@@ -11,9 +11,13 @@ import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Optional;
 import org.apache.commons.lang3.Strings;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Bounded head/tail reader used by the resume-session catalog. */
 final class LiteSessionReader {
+    private static final Logger log = LoggerFactory.getLogger(LiteSessionReader.class);
+
     static final int LITE_READ_BYTES = 64 * 1024;
 
     /**
@@ -66,7 +70,12 @@ final class LiteSessionReader {
             return Optional.of(new LiteSessionFile(size, head, tail, bytesRead,
                 attributes.lastModifiedTime().toMillis(), attributes.creationTime().toMillis(),
                 tailOffset));
-        } catch (IOException | RuntimeException _) {
+        } catch (IOException | RuntimeException failure) {
+            // An empty Optional makes the session invisible in every listing, which
+            // is also what a genuinely absent file looks like. Log it so a
+            // permission error or a locked file is not indistinguishable from a
+            // session that was never there.
+            log.debug("Unable to read the head/tail window of {}", path, failure);
             return Optional.empty();
         }
     }
@@ -135,7 +144,12 @@ final class LiteSessionReader {
                 String hit = lastLineContaining(text, markers);
                 if (hit != null) return hit;
             }
-        } catch (IOException | RuntimeException _) {
+        } catch (IOException | RuntimeException failure) {
+            // Returning null reads as "the marker is absent", which flips an
+            // archived session back to visible. Distinguishing a read failure from
+            // a genuine absence matters here because the caller cannot.
+            log.debug("Unable to scan {} backwards for a latched marker at offset {}",
+                path, scanFrom, failure);
             return null;
         }
         return null;

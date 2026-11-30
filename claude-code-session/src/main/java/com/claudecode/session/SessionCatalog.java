@@ -375,7 +375,7 @@ final class SessionCatalog {
         String aiTitle = firstNonNull(lastString(tail, "aiTitle"), lastString(head, "aiTitle"));
         String summaryField = lastTypedString(tail, "summary", "summary");
         String lastPrompt = lastString(tail, "lastPrompt");
-        String firstPrompt = firstPrompt(head, builtInCommand);
+        String firstPrompt = firstPrompt(head, builtInCommand, candidate.transcript());
         if (visibility != Visibility.PICKER && StringUtils.firstNonBlank(customTitle, aiTitle, summaryField,
                 lastPrompt, firstPrompt) == null) return Optional.empty();
         String summary = StringUtils.firstNonBlank(customTitle, aiTitle, lastPrompt, summaryField, firstPrompt, "(session)");
@@ -439,9 +439,29 @@ final class SessionCatalog {
         return Boolean.TRUE.equals(lastTypedBoolean(row, "archived", "archived"));
     }
 
-    private static String firstPrompt(String head, Predicate<String> builtInCommand) {
+    /**
+     * The first human prompt in the head window, or {@code null} when the window
+     * holds none.
+     *
+     * <p>Falls back to a byte-level scan of the same window when the row walk
+     * finds nothing. The walk parses each candidate row as JSON, so a row the
+     * window cut in half is discarded whole; the byte scan reads the prompt out
+     * of the raw text and survives that. The fallback is what keeps a first-turn
+     * screenshot from costing the session its name — the base64 image alone can
+     * exceed the window, leaving the accompanying {@code "text"} field
+     * unreachable by any parse of the row. See {@link #byteScanField}.
+     *
+     * <p>Order and field preference mirror the 2.1.311 bundle, which chains
+     * {@code lastPrompt}, the row walk, then a {@code "content"} scan and a
+     * {@code "text"} scan.
+     *
+     * @param transcript the transcript being read, named in the diagnostics below
+     */
+    private static String firstPrompt(String head, Predicate<String> builtInCommand,
+                                      Path transcript) {
         String commandFallback = null;
         boolean proactive = false;
+        boolean unparsable = false;
         for (String line : head.split("\n")) {
             if ((!Strings.CS.contains(line, "\"type\":\"user\"")
                     && !Strings.CS.contains(line, "\"type\": \"user\""))
@@ -472,9 +492,25 @@ final class SessionCatalog {
                             || Strings.CS.startsWith(flattened, "[Request interrupted by user")) continue;
                     return flattened.length() > 200 ? flattened.substring(0, 200).trim() + '\u2026' : flattened;
                 }
-            } catch (IOException | RuntimeException _) { }
+            } catch (IOException | RuntimeException failure) {
+                // The expected cause is the window's last row, cut mid-JSON. It is
+                // still worth a line: a row that fails to parse anywhere else means
+                // the catalog is silently dropping titles, and an unreadable
+                // transcript is indistinguishable from an empty one without it.
+                unparsable = true;
+                log.debug("Unable to parse session row while reading the first prompt of {}",
+                    transcript, failure);
+            }
         }
         if (commandFallback != null) return commandFallback;
+        String scanned = byteScanField(head, "content");
+        if (scanned == null) scanned = byteScanField(head, "text");
+        if (scanned != null) {
+            if (unparsable) log.debug(
+                "Recovered the first prompt of {} by byte scan after an unparsable row",
+                transcript);
+            return scanned.length() > 200 ? scanned.substring(0, 200).trim() + '\u2026' : scanned;
+        }
         return proactive ? "Proactive session" : null;
     }
 
@@ -487,6 +523,70 @@ final class SessionCatalog {
             }
         }
         return result;
+    }
+
+    /**
+     * The character budget {@link #byteScanField} reads before giving up on a value.
+     *
+     * <p>Pinned to the same 200-character cap the row-level scan applies to a
+     * prompt, so both paths truncate a long first message identically.
+     */
+    private static final int BYTE_SCAN_CHARS = 200;
+
+    /**
+     * Reads one JSON string field straight out of the raw head window, without
+     * parsing the row that contains it.
+     *
+     * <p>Exists for the one shape {@link #firstPrompt} cannot survive: a first
+     * user row larger than {@link LiteSessionReader#LITE_READ_BYTES}. The head
+     * window then ends mid-row, {@code readTree} throws on the truncated JSON,
+     * and the whole row is discarded — including a {@code "text"} field that was
+     * fully inside the window. A first-turn screenshot is enough to trigger it:
+     * the base64 image is one field of one row, but it pushes every other field
+     * of that row past the truncation point.
+     *
+     * <p>Scanning for the field directly sidesteps the parse, and separates text
+     * from image for free: an image block stores its payload under
+     * {@code "data"}, so the {@code "text"} scan never sees it. Callers chain the
+     * two field names in preference order to cover whichever spelling of the
+     * content a row happens to use.
+     *
+     * <p>Authority: the 2.1.311 bundle's {@code YCt}, which is likewise called
+     * with {@code "content"} then {@code "text"} and is present verbatim in
+     * 2.1.220 ({@code fsp}) and 2.1.236 ({@code Y1m}).
+     *
+     * @param text  the head window to scan
+     * @param field the JSON field name to locate
+     * @return the field's value with newlines and tabs flattened, or {@code null}
+     *         when the field is absent or its value is empty
+     */
+    private static String byteScanField(String text, String field) {
+        for (String marker : List.of("\"" + field + "\":\"", "\"" + field + "\": \"")) {
+            int start = text.indexOf(marker);
+            if (start < 0) continue;
+            int from = start + marker.length();
+            int index = from;
+            int counted = 0;
+            // Walk the value, stepping over escape pairs so an escaped quote inside
+            // the string does not end it early, and stop at the closing quote.
+            while (index < text.length() && counted < BYTE_SCAN_CHARS) {
+                char current = text.charAt(index);
+                if (current == '\\') {
+                    index += 2;
+                    counted++;
+                    continue;
+                }
+                if (current == '"') break;
+                index++;
+                counted++;
+            }
+            // Clamp: an escape pair may have stepped one past the end of the window.
+            int end = Math.min(index, text.length());
+            if (end <= from) continue;
+            String value = text.substring(from, end).replace("\\n", " ").replace("\\t", " ").trim();
+            if (!value.isEmpty()) return value;
+        }
+        return null;
     }
     private static String firstParentField(String head, String field) {
         for (String line : head.split("\n")) if (Strings.CS.contains(line, "\"parentUuid\"")) return firstString(line, field);

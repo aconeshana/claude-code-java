@@ -258,6 +258,58 @@ class SessionCatalogTest {
             "the scan must give up at its budget instead of reading the whole file");
     }
 
+    /**
+     * A first-turn screenshot writes the image as a field of the very row that
+     * carries the prompt, and the base64 payload alone can exceed the head
+     * window. The row walk then sees a half-written line, discards it, and the
+     * session loses its name — the live symptom being a sidebar row labelled with
+     * a bare id prefix. The byte-level fallback must recover the prompt, and must
+     * not pick up the image payload while doing so.
+     */
+    @Test
+    void firstPromptSurvivesAPromptRowLargerThanTheHeadWindow(@TempDir Path base)
+            throws Exception {
+        SessionManager manager = new SessionManager(base, "/repo/main");
+        // One base64 image block past the whole window, so the row is cut mid-JSON.
+        String payload = "iVBORw0KGgo".repeat(64 * 1024);
+        String id = write(manager, "screenshot", false,
+            "{\"type\":\"user\",\"message\":{\"content\":[{"
+                + "\"type\":\"text\",\"text\":\"webui上刚刚开的会话为什么没有名字？ [Image #1]\"},{"
+                + "\"type\":\"image\",\"source\":{\"type\":\"base64\","
+                + "\"media_type\":\"image/png\",\"data\":\"" + payload + "\"}}]}}\n", 1_000);
+
+        SessionCatalog.Listing listing = SessionCatalog.forProject(manager, _ -> false);
+        SessionInfo info = find(listing.loadMore(10), id);
+
+        assertEquals("webui上刚刚开的会话为什么没有名字？ [Image #1]", info.firstPrompt());
+        assertEquals(info.firstPrompt(), info.summary());
+    }
+
+    /**
+     * The fallback reads raw text, so it has to end the value on the closing
+     * quote, step over escape pairs rather than treating {@code \"} as the end,
+     * and leave the image block's own {@code data} field alone.
+     */
+    @Test
+    void byteScanStopsAtTheValueBoundaryAndPrefersThePromptOverTheImage(@TempDir Path base)
+            throws Exception {
+        SessionManager manager = new SessionManager(base, "/repo/main");
+        String payload = "AAAA".repeat(64 * 1024);
+        String id = write(manager, "escaped", false,
+            "{\"type\":\"user\",\"message\":{\"content\":[{"
+                + "\"type\":\"text\",\"text\":\"a \\\"quoted\\\" word\"},{"
+                + "\"type\":\"image\",\"source\":{\"type\":\"base64\","
+                + "\"media_type\":\"image/png\",\"data\":\"" + payload + "\"}}]}}\n", 1_000);
+
+        SessionCatalog.Listing listing = SessionCatalog.forProject(manager, _ -> false);
+        SessionInfo info = find(listing.loadMore(10), id);
+
+        assertEquals("a \\\"quoted\\\" word", info.firstPrompt(),
+            "the value must end at its closing quote, and stay raw until then");
+        assertFalse(Strings.CS.contains(String.valueOf(info.firstPrompt()), "AAAA"),
+            "the image payload lives under `data` and must never be scanned as text");
+    }
+
     /** Archived row, then {@code padding} bytes of ordinary conversation after it. */
     private static String writeArchivedThenGrown(SessionManager manager, String seed,
                                                  long padding) throws Exception {
