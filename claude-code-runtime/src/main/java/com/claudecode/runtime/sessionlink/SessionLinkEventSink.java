@@ -206,13 +206,13 @@ public final class SessionLinkEventSink implements SessionSink {
                     ObjectNode payload = object();
                     payload.put("content", text.text());
                     payload.put("synthetic", false);
-                    if (stepId != null) payload.put("message_id", stepId);
+                    putStepId(payload, stepId);
                     publish("output.text", payload);
                 }
                 case ThinkingBlock thinking -> {
                     ObjectNode payload = object();
                     payload.put("content", thinking.thinking());
-                    if (stepId != null) payload.put("message_id", stepId);
+                    putStepId(payload, stepId);
                     publish("output.thinking", payload);
                 }
                 case ToolUseBlock tool -> {
@@ -224,7 +224,7 @@ public final class SessionLinkEventSink implements SessionSink {
                         payload.put("input", tool.input().toString());
                         payload.set("input_raw", tool.input());
                     }
-                    if (stepId != null) payload.put("message_id", stepId);
+                    putStepId(payload, stepId);
                     publish("tool.started", payload);
                 }
                 default -> { /* Unsupported rich blocks stay in the local renderer. */ }
@@ -236,6 +236,21 @@ public final class SessionLinkEventSink implements SessionSink {
         if (StringUtils.isNotBlank(message.uuid())) return message.uuid();
         AssistantContent envelope = message.message();
         return envelope == null || StringUtils.isBlank(envelope.id()) ? null : envelope.id();
+    }
+
+    /**
+     * Carries the assistant step boundary through the {@code metadata} channel rather than as a
+     * top-level {@code message_id}.
+     *
+     * <p>The Session Link protocol rejects unknown top-level payload fields outright (the Go
+     * client decodes with {@code DisallowUnknownFields}; {@code protocol_test.go} pins that
+     * behavior), and its event payloads declare no {@code message_id}. {@code metadata} is the
+     * protocol's sanctioned open map, so a step id there is additive for clients that do not read
+     * it. The gateway's own mirror projection is a different wire and keeps sending
+     * {@code message_id} at the top level, which is what the Web UI's step grouping consumes.
+     */
+    private static void putStepId(ObjectNode payload, String stepId) {
+        if (stepId != null) payload.putObject("metadata").put("message_id", stepId);
     }
 
     private void publishToolResults(List<ContentBlock> blocks) {

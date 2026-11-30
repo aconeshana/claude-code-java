@@ -121,8 +121,12 @@ public class PermissionEngine {
     /** Core rules/mode decision chain, without the tool-level overlay. */
     private PermissionDecisionResult evaluateDetailedInternal(String toolName, JsonNode input, ToolPermissionContext context) {
         List<PermissionRule> rules = context.rules();
+        // The effective-mode predicate, not the raw mode: plan entered from a
+        // bypass-capable launch keeps auto-allowing. The original derives both the
+        // bypassed path safety and the swallowing of ordinary asks from one
+        // predicate (2.1.311 `fu`), so they can never disagree.
         boolean bypassesOrdinaryPathSafety =
-            context.mode() == PermissionMode.BYPASS_PERMISSIONS;
+            isBypassEffective(context.mode(), context.bypassPermissionsModeAvailable());
 
         PermissionDecisionResult readSafety = readPathSafety(
             toolName, input, context, bypassesOrdinaryPathSafety);
@@ -141,8 +145,13 @@ public class PermissionEngine {
                 new DecisionReason.SandboxOverride("autoAllowBashIfSandboxed: command will run sandboxed"));
         }
 
+        // A rule-sourced ask is an ordinary ask: under an effective bypass it is
+        // swallowed like any other, because the predicate short-circuits before the
+        // rule layer. Only a bypass-immune safety ask (dangerous removal) survives,
+        // and that arrives as an ordinary {@link PermissionDecision.Ask} whose
+        // breaker is consulted by the mode evaluation below, not as a rule.
         Optional<PermissionRule> askMatch = findMatchingRule(toolName, input, rules, PermissionBehavior.ASK, context);
-        if (askMatch.isPresent()) {
+        if (askMatch.isPresent() && !bypassesOrdinaryPathSafety) {
             return applyDontAskTransform(context.mode(), PermissionDecision.ask(), new DecisionReason.Rule(askMatch.get()));
         }
 

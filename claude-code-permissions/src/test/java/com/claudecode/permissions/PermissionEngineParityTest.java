@@ -10,6 +10,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
@@ -183,8 +184,19 @@ class PermissionEngineParityTest {
                 input("file_path", "//server/share/file.txt"), defaults).decision());
     }
 
+    // An explicit DENY rule outranks bypass; an explicit ASK rule does not.
+    //
+    // The ask half was previously asserted the other way round, which is what made
+    // a bypassed session prompt on every write. The original's rule layer returns
+    // its ask as a tool-level verdict (2.1.311's Bash `_8` returns
+    // `{behavior:"ask", decisionReason:{type:"rule"}}` and its callers pass it up
+    // unchanged), and the mode layer then adjudicates it against the same
+    // effective-mode predicate that decides everything else. `bypassPermissions`
+    // there is grouped with `default` — it is the mode layer, not the rule layer,
+    // that owns the bypass outcome. Deny is evaluated ahead of both and is never
+    // swallowed.
     @Test
-    void bypassModeStillRespectsExplicitAskAndDenyRules(@TempDir Path dir) {
+    void bypassModeStillRespectsExplicitDenyRulesButSwallowsExplicitAskRules(@TempDir Path dir) {
         Path cwd = dir.toAbsolutePath().normalize();
         Path sensitive = cwd.resolve(".git/config");
         ToolPermissionContext explicitAsk = ToolPermissionContext.builder()
@@ -200,12 +212,49 @@ class PermissionEngineParityTest {
                 "Write", PermissionBehavior.DENY, RuleSource.POLICY_SETTINGS)))
             .build();
 
-        assertInstanceOf(PermissionDecision.Ask.class,
+        assertInstanceOf(PermissionDecision.Allow.class,
             engine.evaluateDetailed("Write",
                 input("file_path", sensitive.toString()), explicitAsk).decision());
         assertInstanceOf(PermissionDecision.Deny.class,
             engine.evaluateDetailed("Write",
                 input("file_path", sensitive.toString()), explicitDeny).decision());
+    }
+
+    // Sanity check on the ask rule itself: outside bypass it must still ask, so the
+    // swallowing above is attributable to the mode and not to the rule being lost.
+    @Test
+    void explicitAskRuleStillAsksOutsideBypass(@TempDir Path dir) {
+        Path cwd = dir.toAbsolutePath().normalize();
+        ToolPermissionContext defaults = ToolPermissionContext.builder()
+            .workingDirectory(cwd)
+            .mode(PermissionMode.DEFAULT)
+            .rules(List.of(PermissionRule.of(
+                "Write", PermissionBehavior.ASK, RuleSource.PROJECT_SETTINGS)))
+            .build();
+
+        assertInstanceOf(PermissionDecision.Ask.class,
+            engine.evaluateDetailed("Write",
+                input("file_path", cwd.resolve(".git/config").toString()),
+                defaults).decision());
+    }
+
+    // dontAsk turns the swallowed ask into a deny, not an allow: bypass and dontAsk
+    // differ in what an ordinary ask becomes. Getting this wrong would let a
+    // dontAsk session write where it must refuse.
+    @Test
+    void dontAskModeDeniesARuleSourcedAsk(@TempDir Path dir) {
+        Path cwd = dir.toAbsolutePath().normalize();
+        ToolPermissionContext dontAsk = ToolPermissionContext.builder()
+            .workingDirectory(cwd)
+            .mode(PermissionMode.DONT_ASK)
+            .rules(List.of(PermissionRule.of(
+                "Write", PermissionBehavior.ASK, RuleSource.PROJECT_SETTINGS)))
+            .build();
+
+        assertInstanceOf(PermissionDecision.Deny.class,
+            engine.evaluateDetailed("Write",
+                input("file_path", cwd.resolve(".git/config").toString()),
+                dontAsk).decision());
     }
 
     // Finding 8: an unrecognized content rule (input has no known field such as
@@ -236,6 +285,67 @@ class PermissionEngineParityTest {
             .build();
         assertInstanceOf(PermissionDecision.Allow.class,
             engine.evaluateDetailed("StrangeTool", withContent, contentCtx).decision());
+    }
+
+    // A rule-sourced ask is an ordinary ask: bypassPermissions still swallows it.
+    // The original routes every decision through the effective-mode predicate
+    // (2.1.311 `fu`, `mode==="bypassPermissions" || mode==="plan" && isBypassPermissionsModeAvailable`)
+    // and only a bypass-immune circuit breaker may survive; the rule that produced
+    // the ask is irrelevant to that. Returning the ask rule first is what made the
+    // WebUI prompt on every out-of-directory write even with Bypass on.
+    @Test
+    void bypassModeSwallowsRuleSourcedAsk(@TempDir Path dir) throws Exception {
+        Path cwd = dir.toRealPath();
+        ToolPermissionContext bypass = ToolPermissionContext.builder()
+            .workingDirectory(cwd)
+            .mode(PermissionMode.BYPASS_PERMISSIONS)
+            .rules(List.of(PermissionRule.withPattern("Write", PermissionBehavior.ASK,
+                RuleSource.PROJECT_SETTINGS, "scratch/**")))
+            .build();
+
+        assertInstanceOf(PermissionDecision.Allow.class,
+            engine.evaluateDetailed("Write",
+                input("file_path", cwd.resolve("scratch/inspect_head.py").toString()),
+                bypass).decision());
+    }
+
+    // The same swallowing applies to plan-entered-from-bypass, which is the other
+    // half of the effective-mode predicate. Plain plan (no bypass at launch) must
+    // still ask.
+    @Test
+    void planCarriedBypassAlsoSwallowsRuleSourcedAsk(@TempDir Path dir) throws Exception {
+        Path cwd = dir.toRealPath();
+        ToolPermissionContext carried = new ToolPermissionContext(
+            cwd, PermissionMode.PLAN,
+            List.of(PermissionRule.withPattern("Write", PermissionBehavior.ASK,
+                RuleSource.PROJECT_SETTINGS, "scratch/**")),
+            Map.of(), PermissionPathContext.defaults(cwd), true);
+
+        assertInstanceOf(PermissionDecision.Allow.class,
+            engine.evaluateDetailed("Write",
+                input("file_path", cwd.resolve("scratch/inspect_head.py").toString()),
+                carried).decision());
+    }
+
+    // An explicit deny rule outranks bypass in both the original and here; the
+    // swallowing must not turn a deny into an allow.
+    @Test
+    void bypassModeStillHonoursDenyRuleDespiteSwallowingAsks(@TempDir Path dir) throws Exception {
+        Path cwd = dir.toRealPath();
+        ToolPermissionContext bypass = ToolPermissionContext.builder()
+            .workingDirectory(cwd)
+            .mode(PermissionMode.BYPASS_PERMISSIONS)
+            .rules(List.of(
+                PermissionRule.withPattern("Write", PermissionBehavior.DENY,
+                    RuleSource.POLICY_SETTINGS, "scratch/**"),
+                PermissionRule.withPattern("Write", PermissionBehavior.ASK,
+                    RuleSource.PROJECT_SETTINGS, "scratch/**")))
+            .build();
+
+        assertInstanceOf(PermissionDecision.Deny.class,
+            engine.evaluateDetailed("Write",
+                input("file_path", cwd.resolve("scratch/inspect_head.py").toString()),
+                bypass).decision());
     }
 
     @Test

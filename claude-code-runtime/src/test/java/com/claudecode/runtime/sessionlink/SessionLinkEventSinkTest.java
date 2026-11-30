@@ -50,7 +50,12 @@ class SessionLinkEventSinkTest {
         assertEquals("claude-opus-4-6", frames.get(1).payload().path("model").asText());
         assertEquals("Bash", frames.get(4).payload().path("name").asText());
         assertEquals("tool-1", frames.get(4).payload().path("tool_use_id").asText());
-        assertEquals("a1", frames.get(4).payload().path("message_id").asText());
+        // The step id rides in metadata: the Go client rejects unknown top-level
+        // payload fields, and its event payloads declare no message_id. A
+        // top-level placement here is what broke the cross-language interop test.
+        assertEquals("a1", frames.get(4).payload().path("metadata").path("message_id").asText());
+        assertTrue(frames.get(4).payload().path("message_id").isMissingNode(),
+            "message_id must not sit at the top level of a Session Link event payload");
         assertEquals("pwd", frames.get(4).payload().path("input_raw").path("command").asText());
         assertEquals("tool-1", frames.get(5).payload().path("tool_use_id").asText());
         assertEquals("/project", frames.get(5).payload().path("result").asText());
