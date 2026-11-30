@@ -472,19 +472,51 @@ export function fetchWorkspaceTree(
   return requestJson('GET', `/api/workspace-tree${query === '' ? '' : `?${query}`}`)
 }
 
+/** One desktop application registered to open a workspace file. */
+export interface HostApplication {
+  readonly id: string
+  readonly name: string
+  readonly icon: string | null
+  readonly default: boolean
+}
+
+/**
+ * GET /api/workspace-open: the desktop applications registered for one
+ * workspace file, in the order the host prefers them.
+ *
+ * An empty list is a real answer — the host has no association query (any
+ * non-macOS host), so the caller offers reveal alone rather than a broken menu.
+ */
+export function fetchHostApplications(
+  sessionId: string | null | undefined,
+  path: string,
+): Promise<{ readonly path: string; readonly applications: readonly HostApplication[] }> {
+  const params = new URLSearchParams({ path })
+  if (sessionId != null && sessionId !== '') params.set('session_id', sessionId)
+  return requestJson('GET', `/api/workspace-open?${params.toString()}`)
+}
+
 /**
  * POST /api/workspace-open: opens or reveals a workspace-contained file using
  * the local host desktop launcher (`open` / `open -R` on macOS, `xdg-open` on Linux).
+ *
+ * A 422 means the path is not the host's to open — a tool wrote outside the
+ * workspace — which is a fact about the file, not a transport failure.
+ *
+ * @param application one id from {@link fetchHostApplications}; omitted opens
+ *                    with the host's own association
  */
 export function openWorkspaceFileInHost(
   sessionId: string | null | undefined,
   path: string,
   reveal = false,
+  application?: string,
 ): Promise<{ readonly opened: boolean; readonly path: string; readonly reveal: boolean }> {
   return requestJson('POST', '/api/workspace-open', {
     ...(sessionId != null && sessionId !== '' ? { session_id: sessionId } : {}),
     path,
     reveal,
+    ...(application == null ? {} : { application }),
   })
 }
 

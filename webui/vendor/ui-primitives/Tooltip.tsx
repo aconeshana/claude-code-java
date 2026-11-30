@@ -1,8 +1,16 @@
-// Cloning the anchor preserves its layout context. Fixed positioning lets the
-// bubble escape ancestor overflow clipping without a portal.
+// Cloning the anchor preserves its layout context. Fixed positioning escapes a
+// scrolled ancestor but NOT an ancestor that clips (`overflow: hidden`) or that
+// caps the bubble's z-index by opening a stacking context — a fixed bubble is
+// still a DOM descendant of both. `portal` moves the bubble under `document.body`
+// for exactly those seats.
+//
+// Vendored at `5dda764`; the `portal` prop and its `data-portal` z-index are
+// back-ported from the second pin `fcc0ad462172`, where upstream added them for
+// the delivery cards' action control (its `.file` row clips). See webui/UPSTREAM.md.
 
 import { cloneElement, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FocusEventHandler, MouseEventHandler, MutableRefObject, ReactElement, Ref } from 'react'
+import { createPortal } from 'react-dom'
 import css from './Tooltip.module.css'
 
 /** Bubble placement relative to the anchor. */
@@ -28,10 +36,14 @@ type TooltipLabel = string | (() => string)
  * toggling never remounts it (which would cut its CSS transitions).
  * @param props.maxWidth - bubble width cap in pixels, for labels long enough that the default
  * half-viewport cap would render a slab wider than the surface the anchor sits on.
+ * @param props.portal - render the bubble under document.body instead of beside the anchor, so an
+ * ancestor's clipping (`overflow: hidden`) or the stacking context it opens — either of which
+ * would hide a fixed descendant — cannot apply. Use it when the anchor sits inside a card that
+ * clips; the bubble then leaves the anchor's layout context and is positioned from its viewport rect.
  * @param props.children - a single anchor element; its own ref (callback or object) is forwarded alongside the tooltip's.
- * @returns the cloned anchor plus a fixed-position bubble while hovered/focused.
+ * @returns the cloned anchor plus a fixed-position bubble while hovered/focused, portaled to the body when asked.
  */
-export function Tooltip({ label, side = 'right', delayMs = 0, disabled = false, maxWidth, children }: { label: TooltipLabel; side?: TooltipSide; delayMs?: number; disabled?: boolean; maxWidth?: number; children: ReactElement<AnchorProps> }) {
+export function Tooltip({ label, side = 'right', delayMs = 0, disabled = false, portal = false, maxWidth, children }: { label: TooltipLabel; side?: TooltipSide; delayMs?: number; disabled?: boolean; portal?: boolean; maxWidth?: number; children: ReactElement<AnchorProps> }) {
   const anchor = useRef<HTMLElement | null>(null)
   // React 18 keeps the element's ref outside props; forward it so wrapping an
   // anchor in Tooltip never silently severs the owner's ref.
@@ -136,6 +148,19 @@ export function Tooltip({ label, side = 'right', delayMs = 0, disabled = false, 
     if (!triggers.current.hover && !triggers.current.focus) setPos(null)
   }
 
+  const content = pos !== null && (
+    <span
+      ref={bubble}
+      className={css.bubble}
+      data-side={placement}
+      data-portal={portal || undefined}
+      style={{ left: pos.x, top: y, ...maxWidth === undefined ? {} : { maxWidth } }}
+      role="tooltip"
+    >
+      {resolvedLabel}
+    </span>
+  )
+
   return (
     <>
       {cloneElement(children, {
@@ -145,17 +170,7 @@ export function Tooltip({ label, side = 'right', delayMs = 0, disabled = false, 
         onFocus: (e) => { children.props.onFocus?.(e); triggers.current.focus = true; cancelShow(); show() },
         onBlur: (e) => { children.props.onBlur?.(e); triggers.current.focus = false; hide() },
       })}
-      {pos !== null && (
-        <span
-          ref={bubble}
-          className={css.bubble}
-          data-side={placement}
-          style={{ left: pos.x, top: y, ...maxWidth === undefined ? {} : { maxWidth } }}
-          role="tooltip"
-        >
-          {resolvedLabel}
-        </span>
-      )}
+      {portal ? (content !== false && createPortal(content, document.body)) : content}
     </>
   )
 }

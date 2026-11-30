@@ -2,6 +2,7 @@ package com.claudecode.gateway;
 
 import com.claudecode.core.annotation.Explanation;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -79,10 +80,33 @@ class RemoteWorkspaceFilePort implements GatewayWorkspaceFilePort {
     }
 
     @Override
-    public boolean openInHost(String sessionId, String path, boolean reveal) {
-        if (local.openInHost(sessionId, path, reveal)) return true;
+    public OpenOutcome openInHost(String sessionId, String path, boolean reveal, String application) {
+        // A remote session's file is opened on THIS host's desktop — the one the
+        // browser is looking at — so the launcher is the same either way. The
+        // owner's working directory contributes only relative-path resolution,
+        // which is why a local refusal is worth retrying against the remote root:
+        // the local port may simply not know where the session's files live.
+        OpenOutcome own = local.openInHost(sessionId, path, reveal, application);
+        if (own == OpenOutcome.OPENED) return own;
         return remotes.workDirOf(sessionId)
-            .map(workDir -> GatewayWorkspaceFiles.openInHost(Path.of(workDir), path, reveal))
-            .orElse(false);
+            .map(workDir -> GatewayWorkspaceFiles.openInHost(Path.of(workDir), path, reveal, application))
+            .orElse(own);
+    }
+
+    /**
+     * The desktop applications for a file, from whichever root owns the session.
+     *
+     * <p>An empty local answer is not a miss here the way it is for a read: a
+     * host with no association query answers empty for every path, so falling
+     * through would only repeat the same query against the same desktop. The
+     * local port is therefore asked once and its answer taken as final.
+     */
+    @Override
+    public List<HostApplication> hostApplications(String sessionId, String path) {
+        List<HostApplication> own = local.hostApplications(sessionId, path);
+        if (!own.isEmpty()) return own;
+        return remotes.workDirOf(sessionId)
+            .map(workDir -> GatewayWorkspaceFiles.hostApplications(Path.of(workDir), path))
+            .orElseGet(List::of);
     }
 }

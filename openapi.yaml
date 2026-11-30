@@ -1648,6 +1648,109 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/workspace-open:
+    get:
+      tags: [Sessions]
+      summary: List the desktop applications registered for one workspace file
+      description: |
+        Backs the delivery card's split open control: the primary half names
+        the application it will use, and the chevron lists the alternatives.
+        The list comes from the host desktop's own association database
+        (macOS Launch Services), in the order that desktop prefers, with
+        `default` marking the handler a double-click would use.
+
+        An empty list is a real answer, not an error: a host with no
+        association query — every non-macOS host — returns none, and the
+        control then offers reveal alone. Copies of one application that
+        share a bundle identifier and display name are collapsed to a single
+        row, because self-updating applications leave duplicate registrations
+        behind.
+      parameters:
+        - name: session_id
+          in: query
+          required: false
+          schema: { type: string }
+          description: The session to address; absent means the active session
+        - name: path
+          in: query
+          required: true
+          schema: { type: string }
+          description: The workspace-relative path as the session recorded it
+      responses:
+        '200':
+          description: The registered applications, default first; possibly empty
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HostApplications' }
+        '400':
+          description: The path is blank
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Sessions]
+      summary: Open or reveal one workspace file on the host desktop
+      description: |
+        Hands the file to the host's desktop launcher (`open` / `open -R` on
+        macOS, `xdg-open` on Linux).
+
+        **No workspace containment applies.** An absolute path is taken as
+        written; only a relative one is joined to the session's workspace.
+        Handing a path to the user's own desktop grants the caller nothing it
+        did not already have — unlike `/api/workspace-file`, which streams
+        bytes to a remote client and is therefore bounded by the workspace. A
+        tool that wrote an absolute path outside the workspace (a scratch file
+        under `/tmp`) stays openable, which is the point of offering the action.
+
+        A `422` means no openable regular file exists at the path — it was
+        removed since the tool recorded it, or never resolved to one; a `500`
+        means the file exists but the launcher itself failed, which is worth
+        retrying. The distinction is what lets the card report the two
+        conditions differently.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path:
+                  type: string
+                  description: >
+                    An absolute path, taken as written, or one relative to the
+                    session's workspace
+                reveal:
+                  type: boolean
+                  description: Reveal in the OS file manager instead of opening
+                application:
+                  type: string
+                  description: |
+                    An id from `GET /api/workspace-open`; omitted opens with the
+                    host's own association
+      responses:
+        '200':
+          description: The launcher accepted the path
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkspaceOpenResult' }
+        '400':
+          description: The path is blank
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: No openable regular file exists at the path
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500':
+          description: The file exists but the desktop launcher failed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/session/context/timeline:
     get:
       tags: [Sessions]
@@ -2954,6 +3057,40 @@ components:
         text:
           type: string
           description: The full file content; present only when kind is text
+    HostApplications:
+      type: object
+      required: [path, applications]
+      properties:
+        path: { type: string }
+        applications:
+          type: array
+          description: >
+            Registered handlers in the host's own preference order; empty when
+            the host has no association query. The control falls back to a
+            plain reveal action in that case.
+          items:
+            type: object
+            required: [id, name, default]
+            properties:
+              id:
+                type: string
+                description: >
+                  Identifier to pass back as `application`; a bundle path on
+                  macOS, which is what the launcher takes.
+              name:
+                type: string
+                description: Display name for the menu row and the primary label
+              icon: { type: [string, 'null'] }
+              default:
+                type: boolean
+                description: Whether the host marks this the default for the file
+    WorkspaceOpenResult:
+      type: object
+      required: [opened, path, reveal]
+      properties:
+        opened: { type: boolean }
+        path: { type: string }
+        reveal: { type: boolean }
     WorkspaceFileDiff:
       description: >
         One delivered file's recorded change, discriminated on `kind`. `binary`

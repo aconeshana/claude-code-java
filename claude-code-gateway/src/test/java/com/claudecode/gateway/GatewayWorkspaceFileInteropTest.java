@@ -19,8 +19,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
+import okhttp3.RequestBody;
 import okhttp3.Response;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -118,6 +120,121 @@ class GatewayWorkspaceFileInteropTest {
         }
     }
 
+    @Test
+    @Timeout(20)
+    void distinguishesAPathOutsideTheWorkspaceFromALaunchFailure() throws Exception {
+        // The card has to tell "no openable file at this path" apart from "the
+        // launcher broke": the first is a fact about the transcript, the second
+        // is worth retrying.
+        startServer(new GatewayWorkspaceFilePort() {
+            @Override public Optional<TextFile> read(String sessionId, String path) {
+                return Optional.empty();
+            }
+            @Override public OpenOutcome openInHost(
+                    String sessionId, String path, boolean reveal, String application) {
+                return OpenOutcome.UNRESOLVED_PATH;
+            }
+        });
+        try (Response response = post("/api/workspace-open",
+                "{\"path\":\"/tmp/inspect_head2.py\",\"reveal\":false}")) {
+            assertThat(response.code()).isEqualTo(422);
+            assertThat(response.body().string()).contains("\"type\":\"unresolved_path\"");
+        }
+    }
+
+    @Test
+    @Timeout(20)
+    void reportsALauncherFailureAsAServerError() throws Exception {
+        startServer(new GatewayWorkspaceFilePort() {
+            @Override public Optional<TextFile> read(String sessionId, String path) {
+                return Optional.empty();
+            }
+            @Override public OpenOutcome openInHost(
+                    String sessionId, String path, boolean reveal, String application) {
+                return OpenOutcome.LAUNCH_FAILED;
+            }
+        });
+        try (Response response = post("/api/workspace-open", "{\"path\":\"a.txt\",\"reveal\":false}")) {
+            assertThat(response.code()).isEqualTo(500);
+            assertThat(response.body().string()).contains("\"type\":\"launch_failed\"");
+        }
+    }
+
+    @Test
+    @Timeout(20)
+    void passesAnExplicitApplicationThroughToThePort() throws Exception {
+        List<String> seen = new ArrayList<>();
+        startServer(new GatewayWorkspaceFilePort() {
+            @Override public Optional<TextFile> read(String sessionId, String path) {
+                return Optional.empty();
+            }
+            @Override public OpenOutcome openInHost(
+                    String sessionId, String path, boolean reveal, String application) {
+                seen.add(application);
+                return OpenOutcome.OPENED;
+            }
+        });
+        try (Response response = post("/api/workspace-open",
+                "{\"path\":\"a.txt\",\"reveal\":false,\"application\":\"/Applications/TextEdit.app\"}")) {
+            assertThat(response.code()).isEqualTo(200);
+        }
+        assertThat(seen).containsExactly("/Applications/TextEdit.app");
+    }
+
+    @Test
+    @Timeout(20)
+    void listsTheHostApplicationsForAFile() throws Exception {
+        startServer(new GatewayWorkspaceFilePort() {
+            @Override public Optional<TextFile> read(String sessionId, String path) {
+                return Optional.empty();
+            }
+            @Override public List<HostApplication> hostApplications(String sessionId, String path) {
+                return List.of(
+                    new HostApplication("/Applications/TextEdit.app", "TextEdit", null, true),
+                    new HostApplication("/Applications/Cursor.app", "Cursor", null, false));
+            }
+        });
+        try (Response response = get("/api/workspace-open?path=notes.md")) {
+            assertThat(response.code()).isEqualTo(200);
+            var body = JsonUtils.getMapper().readTree(response.body().string());
+            var rows = body.get("applications");
+            assertThat(rows).hasSize(2);
+            assertThat(rows.get(0).get("name").textValue()).isEqualTo("TextEdit");
+            assertThat(rows.get(0).get("default").booleanValue()).isTrue();
+            assertThat(rows.get(0).get("icon").isNull()).isTrue();
+            assertThat(rows.get(1).get("default").booleanValue()).isFalse();
+        }
+    }
+
+    @Test
+    @Timeout(20)
+    void anEmptyApplicationListIsAnAnswerNotAnError() throws Exception {
+        // Every non-macOS host answers empty; the control falls back to reveal,
+        // so the endpoint must not turn "no associations" into a failure.
+        startServer(new GatewayWorkspaceFilePort() {
+            @Override public Optional<TextFile> read(String sessionId, String path) {
+                return Optional.empty();
+            }
+        });
+        try (Response response = get("/api/workspace-open?path=notes.md")) {
+            assertThat(response.code()).isEqualTo(200);
+            var body = JsonUtils.getMapper().readTree(response.body().string());
+            assertThat(body.get("applications")).isEmpty();
+        }
+    }
+
+    @Test
+    @Timeout(20)
+    void rejectsBlankPathOnBothOpenVerbs() throws Exception {
+        startServer(GatewayWorkspaceFilePort.none());
+        try (Response response = get("/api/workspace-open?path=%20")) {
+            assertThat(response.code()).isEqualTo(400);
+        }
+        try (Response response = post("/api/workspace-open", "{\"path\":\"\"}")) {
+            assertThat(response.code()).isEqualTo(400);
+        }
+    }
+
     private void startServer(GatewayWorkspaceFilePort files) throws Exception {
         SessionHostRegistry registry = new SessionHostRegistry(
             new SessionHostRegistry.Activator() {
@@ -145,6 +262,15 @@ class GatewayWorkspaceFileInteropTest {
             .url("http://127.0.0.1:" + server.port() + path)
             .header("Authorization", "Bearer " + TOKEN)
             .get()
+            .build();
+        return client.newCall(request).execute();
+    }
+
+    private Response post(String path, String body) throws Exception {
+        Request request = new Request.Builder()
+            .url("http://127.0.0.1:" + server.port() + path)
+            .header("Authorization", "Bearer " + TOKEN)
+            .post(RequestBody.create(body, MediaType.get("application/json")))
             .build();
         return client.newCall(request).execute();
     }

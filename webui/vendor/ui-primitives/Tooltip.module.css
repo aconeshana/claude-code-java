@@ -19,6 +19,13 @@
   animation: tooltip-in 150ms var(--ds-ease-in-out);
 }
 
+/* A portaled bubble is a child of document.body, so it competes with the app's
+   own overlays rather than with the card it belongs to. The second pin raised
+   it above menu surfaces (`.dsw-menu` sits at 1000) for exactly that reason. */
+.bubble[data-portal] {
+  z-index: 1100;
+}
+
 .bubble[data-side='right'] {
   transform: translateY(-50%);
 }

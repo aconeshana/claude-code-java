@@ -4,6 +4,7 @@ import com.claudecode.gateway.GatewayWorkspaceFilePort;
 import com.claudecode.gateway.GatewayWorkspaceFiles;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -48,10 +49,27 @@ final class CliWorkspaceFileReader {
             }
 
             @Override
-            public boolean openInHost(String sessionId, String path, boolean reveal) {
+            public OpenOutcome openInHost(String sessionId, String path, boolean reveal) {
+                return openWithApplication(sessionId, path, reveal, null);
+            }
+
+            @Override
+            public OpenOutcome openInHost(String sessionId, String path, boolean reveal, String application) {
+                return openWithApplication(sessionId, path, reveal, application);
+            }
+
+            @Override
+            public List<HostApplication> hostApplications(String sessionId, String path) {
                 return rootOf.apply(sessionId)
-                    .map(root -> GatewayWorkspaceFiles.openInHost(root, path, reveal))
-                    .orElse(false);
+                    .map(root -> GatewayWorkspaceFiles.hostApplications(root, path))
+                    .orElse(List.of());
+            }
+
+            private OpenOutcome openWithApplication(
+                    String sessionId, String path, boolean reveal, String application) {
+                return rootOf.apply(sessionId)
+                    .map(root -> GatewayWorkspaceFiles.openInHost(root, path, reveal, application))
+                    .orElse(OpenOutcome.UNRESOLVED_PATH);
             }
         };
     }

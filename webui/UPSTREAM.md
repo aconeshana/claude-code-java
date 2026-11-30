@@ -1334,6 +1334,77 @@ seat for.
 | `vendor/ui-primitives/HoverCard.tsx` + `.module.css`, `HoverCardGroup.tsx`, `overlay-top-margin.ts`, `PathLabel.tsx` + `.module.css` | `packages/client/ui-primitives/src/` | All verbatim. The pinned `HoverCard` had no `variant` at all; the preview variant, the `closing` phase, the `widthAnchorRef` sizing and `overlayTopMargin` arrive with the bump. `PathLabel`'s only seam is importing `pathPartsOf` from `@vendor/workspace-path`. |
 | `vendor/ui-primitives/icons/` (additions) | `src/icons/artwork.ts` | Five glyphs that only the reviewer needs, ported into the existing `index.tsx`: `chevron-down-outline`, `compare-split-outline`, `wrap-fill`, `nowrap-fill`, `inspect-outline`. Upstream renders them through a `<use href="#dsw-icon-…">` sprite this app does not inject, so the same path data is inlined per glyph — which is what every other icon here already does. Upstream's weight split (1px `Regular` / 1.3px `Medium`, `size` as a prop with the glyph's own default) is kept in `ProductIconWeight`; see that type's docblock. |
 | `src/views/RightPanel.tsx` + `.module.css` | *(no upstream counterpart)* | The app's half of the right column: the seat that reads `store/review.ts` and mounts the vendored `ReviewTab`. Upstream's column is a dock whose occupant is whatever tab the route's `dsh-resource://` address resolves to, and a review is one registered tab type among many; this app's column hosts exactly one surface, so the seat is a plain conditional over a store rather than a tab registry. The panel reports its own presence to the layout store (`layoutActions.openRightbar`), which is upstream's arrangement — whether the surface is expanded is a fact the surface owns. The two facts upstream keeps apart are kept apart here too: the *opening* is the surface's report, the *room* is the frame's (`canShow`, solved with the panel counted as open), and the panel shows only while both hold. A frame too narrow for a 300px panel therefore reports the opening and renders nothing — mounting at zero width was the earlier bug, which blamed the panel for a geometry the frame had already ruled out. |
+| `vendor/ui-open-in-app/OpenTargetButton.tsx` + `.module.css` | `ui-open-in-app/src/client/OpenTargetButton.tsx` + `.module.css` (at `fcc0ad462172`) | The delivered-file open control: a 24px hairline split button whose main half opens with the named application and whose chevron half opens the application menu, with reveal as the menu's footer. Kept: the `preferred`/`revealDefault`/`hasMenu` resolution, the `data-open-target`/`data-size`/`data-state` attributes, the `-1`/`+1` chevron sizing, and the whole `OpenTargetButton.module.css` (every one of its 9 `--dsw-*` tokens resolves). Subtractions: the cordis/slot imports and the `shortcut`/`shortcutKeys` keycap (no session command catalog here) become a `labels` prop; `Menu`'s `autoFocus` is dropped, a second-pin prop the vendored pin-1 `Menu` lacks (the menu is pointer-opened from the chevron, and the vendored `Menu` still handles Escape and outside-pointerdown). `FileRouteAction.tsx` is **not** vendored: its `useFileApplications` is a cordis face over the file route, and this app's query is the same `GET /api/workspace-open` through `useHostApplications`. |
+| `src/views/DeliverablesRow.tsx` | *(no upstream counterpart)* | The app's seat for the delivery cards — upstream's is `Deliverables.tsx`, which is cut because this backend has no `workspace/changes` event and no turn-tail node to seat it on. What this file owns is only the seam: it maps a message's tool calls to paths, mounts the vendored card CSS, and hands each card the vendored `OpenTargetButton`. The card markup (`cardPreview` overlay, 40px `fileIcon`, `fileBody`, hover `secondaryText`↔`previewHint` swap) is the vendored `Deliverables.module.css`, not re-derived here. |
+| `src/views/useHostApplications.ts` | *(no upstream counterpart)* | The query behind the split button's menu, wrapping `GET /api/workspace-open`. Upstream injects this as `PresentedOpenController` state through cordis; here it is one hook per card, reading once per path because an association only changes by acting outside the app. |
+
+**Deviation — the delivered-file card carries no `data-*` turn coordinates.**
+Upstream addresses each file as `present.open?sessionId=&seq=&index=`, because it
+replays durable `deliverables/presented` events out of the session log. This
+product's card reads the message's own tool-call results instead and addresses by
+`path`, exactly as its diff endpoints already do — see the `path`-vs-`(seq,
+index)` deviation below, which is the same decision. A `seq` this app cannot
+derive is not invented.
+
+**Correction — the open endpoint is not workspace-bounded.** An earlier revision
+of this file recorded workspace containment on `openInHost` as a deliberate
+deviation. It was not a deviation; it was a mistake, and it is fixed. Upstream's
+rule is a *backend* property, not a universal one: `fs-local` maps host paths
+straight through, and only `fs-sandbox` refuses them — and even that backend's
+scope is "workspace **and temp roots**", so a `/tmp` scratch file is inside it.
+This gateway had applied the *content* endpoints' containment rule (correct for
+`/api/workspace-file`, which streams bytes to a remote client) to the
+*desktop-open* endpoint, which grants the caller nothing new: the file is
+consumed by the user's own applications on the user's own machine. Reusing
+`GatewayWorkspaceFiles.read`'s rule here is what made a delivered row for
+`/tmp/inspect_head2.py` report a workspace problem it did not have. `openInHost`
+and `hostApplications` now resolve an absolute path as written and use the
+workspace only to resolve a relative one; `read` and `list` keep their
+containment, and `GatewayWorkspaceFilesOpenTest` pins both halves.
+
+**Deviation — `openInHost` distinguishes an unresolvable path from a failed
+launcher.** `422` means no openable regular file exists at the path (removed
+since the tool recorded it, or never a regular file); `500` means it exists but
+the launcher would not start. The old shape answered a bare `404` for both.
+Upstream draws the same line with its own `nativeUnavailable` status.
+
+**Deviation — the host-application query is a gateway endpoint, not a client
+fetch of the serving document.** Upstream's `FileRouteAction` `fetch`es the same
+`present.open` URL with `action=open` to get `SessionWorkspacePathApplication[]`.
+That needs a session-log address this product does not have, so the query is a
+`GET` on the gateway's own `/api/workspace-open`, taking `path` — the same
+addressing as the `POST` beside it. The enumeration itself is the host desktop's
+(see `GatewayHostApplications`); nothing about the list is derived here.
+
+**Fixed — `Deliverables.module.css` had been edited off its pin.** The file was
+not verbatim: `.root` had been rewritten from upstream's `--dsw-static-neutral-50`
+/ `-100` to two invented names (`--dsw-alias-card-fill`,
+`--dsw-alias-card-fill-hover`), `.fileIcon`'s `color-mix(… --dsw-static-neutral-00
+50%, transparent)` to a third (`--dsw-alias-card-tile-fill`), and both
+`body[data-ds-dark-theme]` overrides were deleted. None of the three tokens is
+defined anywhere in this project, so the card rendered with **no fill and no dark
+variant** — the "does not belong here" look. Restored byte-for-byte from
+`fcc0ad462172`; all 16 of its tokens now resolve. Every vendored `*.module.css`
+was then swept for `--dsw-alias-*` names with no definition and none remain, so
+this class of edit is not hiding elsewhere. This is the failure mode the
+alignment rule names: an invented name looks plausible and fails silently, which
+is exactly why token resolution has to be checked rather than eyeballed.
+
+**Back-ported — `Tooltip` gained `portal` (vendored at the first pin).** The
+`Tooltip` under `vendor/ui-primitives/` is byte-identical to `5dda764`, whose
+header claims fixed positioning is enough to "escape ancestor overflow clipping
+without a portal". That claim is false for the seat these cards need: `.file` is
+`overflow: hidden` and opens a stacking context (`.fileBody` is
+`position: relative; z-index: 2`), so a fixed bubble that is still a DOM
+descendant of `.file` is clipped by it. Upstream's second-pin `Tooltip` says so
+outright — *"an optional body portal escapes clipping containers and stacking
+contexts that cap the bubble's z-index"* — and its call site passes `portal`. The
+`portal` prop and its `data-portal { z-index: 1100 }` rule are back-ported here;
+the rest of the second-pin `Tooltip` (its `ShortcutKeys` / `tooltip-placement` /
+`useDismissOnOutsidePointer` rewrite and its `openOnClick` pinning) is **not**
+taken, because the pin-1 interaction model is what every other tooltip in this
+app was vendored against and re-vendoring it is a separate, wider change.
+
 | `src/views/AppFrame.tsx` | *(forked)* | Upstream's frame CSS is kept verbatim; the component is this app's. It was two columns and became three by *calling* the vendored `computeColumns` rather than re-deriving the geometry. Two deliberate non-implementations, both visible in the file's header: the drag handles (no pointer geometry is wired) and the fullscreen presentation (no route can reach it). The grid template follows upstream's shape rather than only its numbers: three tracks always, the centre's `minmax(<floor>px, 1fr)` where the floor is `CENTER_MIN` exactly while the right track exists, and the third track a clamped *bid* up to which the grid resolves the squeeze natively. Solving the squeeze in JS made the centre absorb each resize whole and correct two frames later — the jitter upstream's comment in `AppFrame.tsx` warns about. |
 
 **Deviation — the diff is addressed by `path`, not `(seq, index)`.** Upstream

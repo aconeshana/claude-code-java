@@ -86,14 +86,64 @@ final class GatewayWorkspaceFileHandler {
             sessionId = sessionIdOf(exchange);
         }
         boolean reveal = req.path("reveal").asBoolean(false);
-        if (!files.openInHost(sessionId, path, reveal)) {
-            respondJson(exchange, 404, errorBody("not_found", "cannot open file at " + path));
-            return;
+        String application = StringUtils.trimToNull(req.path("application").asText(""));
+        // 422 means the path names no openable file on this host — it was
+        // removed after the tool recorded it, or never resolved to a regular
+        // file. It is NOT a workspace-boundary verdict: an absolute path
+        // outside the workspace opens normally.
+        GatewayWorkspaceFilePort.OpenOutcome outcome =
+            files.openInHost(sessionId, path, reveal, application);
+        switch (outcome) {
+            case OPENED -> { }
+            case UNRESOLVED_PATH -> {
+                respondJson(exchange, 422, errorBody("unresolved_path",
+                    "no openable file at " + path));
+                return;
+            }
+            case LAUNCH_FAILED -> {
+                respondJson(exchange, 500, errorBody("launch_failed",
+                    "the host could not open " + path));
+                return;
+            }
         }
         ObjectNode body = JsonUtils.getMapper().createObjectNode();
         body.put("opened", true);
         body.put("path", path);
         body.put("reveal", reveal);
+        respondJson(exchange, 200, body);
+    }
+
+    /**
+     * {@code GET /api/workspace-open?session_id=&path=} — the desktop
+     * applications registered for one workspace file, as the split button's menu
+     * lists them.
+     *
+     * <p>An empty list is a real answer, not an error: it means the host
+     * enumerates no association and the control falls back to reveal. Only a
+     * missing {@code path} is a 400, because that is the only case the caller can
+     * correct.
+     */
+    void handleOpenApplications(HttpExchange exchange) throws IOException {
+        String path = StringUtils.trimToEmpty(queryParam(exchange, "path"));
+        if (path.isEmpty()) {
+            respondJson(exchange, 400, errorBody("invalid_request", "path is required"));
+            return;
+        }
+        var applications = files.hostApplications(sessionIdOf(exchange), path);
+        ObjectNode body = JsonUtils.getMapper().createObjectNode();
+        body.put("path", path);
+        ArrayNode rows = body.putArray("applications");
+        for (GatewayWorkspaceFilePort.HostApplication app : applications) {
+            ObjectNode row = rows.addObject();
+            row.put("id", app.id());
+            row.put("name", app.name());
+            if (app.icon() == null) {
+                row.putNull("icon");
+            } else {
+                row.put("icon", app.icon());
+            }
+            row.put("default", app.defaultApplication());
+        }
         respondJson(exchange, 200, body);
     }
 }

@@ -125,40 +125,104 @@ public final class GatewayWorkspaceFiles {
     }
 
     /**
-     * Opens or reveals {@code path} inside {@code root} using the host desktop launcher.
-     * Refuses any path that escapes {@code root} after symlink resolution.
+     * Opens or reveals {@code path} using the host desktop launcher.
+     *
+     * <p>{@code root} serves one purpose here: resolving a relative path. It is
+     * not a boundary. An absolute path is taken as written, whether or not it
+     * lies under the workspace, because handing a file to the desktop grants the
+     * caller nothing it does not already have — see
+     * {@link GatewayWorkspaceFilePort#openInHost}.
      */
-    public static boolean openInHost(Path root, String path, boolean reveal) {
+    public static GatewayWorkspaceFilePort.OpenOutcome openInHost(Path root, String path, boolean reveal) {
+        return openInHost(root, path, reveal, null);
+    }
+
+    /**
+     * Opens or reveals {@code path}, optionally through one explicitly chosen
+     * application.
+     *
+     * @param application the host application id to open with, or {@code null}
+     *     for the OS default
+     */
+    public static GatewayWorkspaceFilePort.OpenOutcome openInHost(
+            Path root, String path, boolean reveal, String application) {
+        Path target = resolveForOpen(root, path);
+        if (target == null) {
+            return GatewayWorkspaceFilePort.OpenOutcome.UNRESOLVED_PATH;
+        }
+        ProcessBuilder pb;
+        if (Platform.IS_DARWIN) {
+            // `-a` names the application, `-R` reveals; both accept the target
+            // last. `-R` wins when both are asked for, matching the OS tool.
+            if (reveal) {
+                pb = new ProcessBuilder("/usr/bin/open", "-R", target.toString());
+            } else if (StringUtils.isNotBlank(application)) {
+                pb = new ProcessBuilder("/usr/bin/open", "-a", application, target.toString());
+            } else {
+                pb = new ProcessBuilder("/usr/bin/open", target.toString());
+            }
+        } else if (Platform.IS_WINDOWS) {
+            pb = reveal
+                ? new ProcessBuilder("explorer.exe", "/select," + target)
+                : new ProcessBuilder("cmd.exe", "/c", "start", "", target.toString());
+        } else {
+            Path toOpen = reveal && Files.isRegularFile(target) && target.getParent() != null
+                ? target.getParent()
+                : target;
+            pb = new ProcessBuilder("xdg-open", toOpen.toString());
+        }
+        pb.redirectErrorStream(true);
+        try {
+            pb.start();
+            return GatewayWorkspaceFilePort.OpenOutcome.OPENED;
+        } catch (IOException _) {
+            // The path is the host's to open; only the launcher itself failed.
+            return GatewayWorkspaceFilePort.OpenOutcome.LAUNCH_FAILED;
+        }
+    }
+
+    /**
+     * Resolve the path a desktop gesture addresses, or null when it names no
+     * openable file.
+     *
+     * <p>An absolute path is taken as written; a relative one joins the session
+     * workspace, which is the only thing {@code root} is for here. Existence and
+     * regular-file-ness are checked — not workspace membership — because the
+     * launcher needs a real file and nothing else about the path matters.
+     *
+     * <p>The check is deliberately not a substitute for containment on the
+     * <em>content</em> endpoints: those stream bytes to a remote client and keep
+     * their own containment rule in {@link #read}/{@link #list}.
+     */
+    private static Path resolveForOpen(Path root, String path) {
         if (StringUtils.isBlank(path)) {
-            return false;
+            return null;
         }
         try {
-            Path realRoot = root.toRealPath();
-            Path target = realRoot.resolve(path).normalize().toRealPath();
-            if (!target.startsWith(realRoot) || !Files.exists(target)) {
-                return false;
-            }
-            ProcessBuilder pb;
-            if (Platform.IS_DARWIN) {
-                pb = reveal
-                    ? new ProcessBuilder("/usr/bin/open", "-R", target.toString())
-                    : new ProcessBuilder("/usr/bin/open", target.toString());
-            } else if (Platform.IS_WINDOWS) {
-                pb = reveal
-                    ? new ProcessBuilder("explorer.exe", "/select," + target)
-                    : new ProcessBuilder("cmd.exe", "/c", "start", "", target.toString());
-            } else {
-                Path toOpen = reveal && Files.isRegularFile(target) && target.getParent() != null
-                    ? target.getParent()
-                    : target;
-                pb = new ProcessBuilder("xdg-open", toOpen.toString());
-            }
-            pb.redirectErrorStream(true);
-            pb.start();
-            return true;
+            Path candidate = Path.of(path);
+            Path target = candidate.isAbsolute() ? candidate : root.resolve(candidate);
+            // toRealPath follows symlinks and fails on a missing file, which is
+            // exactly the "names no openable file" case; the launcher should see
+            // the resolved target so a symlink's own path is not what opens.
+            Path real = target.normalize().toRealPath();
+            return Files.isRegularFile(real) ? real : null;
         } catch (IOException | InvalidPathException _) {
-            return false;
+            return null;
         }
+    }
+
+    /**
+     * The applications the host desktop associates with {@code path}, in the
+     * order it prefers them.
+     *
+     * <p>Resolves the same way {@link #openInHost} does, boundary excepted: a
+     * card may offer an application for any file the desktop could open. A host
+     * with no association query — every non-macOS one — answers empty, which the
+     * control renders as a reveal-only action.
+     */
+    public static List<GatewayWorkspaceFilePort.HostApplication> hostApplications(Path root, String path) {
+        Path target = resolveForOpen(root, path);
+        return target == null ? List.of() : GatewayHostApplications.registered(target);
     }
 
     private static GatewayWorkspaceFilePort.TextFile content(String path, Path target)

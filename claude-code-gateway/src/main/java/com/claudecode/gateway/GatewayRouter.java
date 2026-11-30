@@ -730,9 +730,16 @@ final class GatewayRouter {
             serve(exchange, () -> workspaceFileApi.handleList(exchange));
             return;
         }
-        if (post && Strings.CS.equals("/api/workspace-open", targetPath)) {
+        if ((get || post) && Strings.CS.equals("/api/workspace-open", targetPath)) {
             if (rejectIfUnauthenticated(auth, exchange)) return;
-            serve(exchange, () -> workspaceFileApi.handleOpen(exchange));
+            // GET lists the host's registered applications for a path; POST
+            // performs the open. Both address the same action, so they share one
+            // route rather than inventing a second noun for the same resource.
+            if (get) {
+                serve(exchange, () -> workspaceFileApi.handleOpenApplications(exchange));
+            } else {
+                serve(exchange, () -> workspaceFileApi.handleOpen(exchange));
+            }
             return;
         }
         if ((get || post) && Strings.CS.equals("/api/models", targetPath)) {

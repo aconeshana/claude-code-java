@@ -2,20 +2,33 @@ import { useCallback, useState, type ReactNode } from 'react'
 import {
   IconChevronDownOutline14,
   IconChevronUpOutline14,
-  IconFolderOpenOutline16,
-  IconRightUpOutline16,
-  Tooltip,
 } from '@primitives'
 import css from '@vendor/ui-deliverables/Deliverables.module.css'
+import {
+  OpenTargetButton,
+  type OpenTargetLabels,
+  type OpenTargetOutcome,
+} from '@vendor/ui-open-in-app/OpenTargetButton'
 import { openWorkspaceFileInHost } from '../api/client'
+import { ApiError } from '../api/types'
 import type { ToolCallState } from '../store/conversations'
 import { openFileInRightDock } from '../store/rightSidebar'
 import { useSessions } from '../store/sessions'
 import { toast } from '../store/toast'
 import { FileTypeIcon } from './FileTypeIcon'
 import { collectAllDeliverables } from './deliverables'
+import { useHostApplications } from './useHostApplications'
 
 const COLLAPSED_LIMIT = 4
+
+/** The split button's copy; upstream localizes it, this app has no locale seat. */
+const LABELS: OpenTargetLabels = {
+  open: (app) => (app === '' ? '用默认应用打开' : `用 ${app} 打开`),
+  reveal: '在访达中显示',
+  appDefault: (app) => `${app}（默认）`,
+  appsError: '无法读取应用列表',
+  more: '选择其他应用',
+}
 
 function basename(path: string): string {
   return path.split('/').pop() ?? path
@@ -29,31 +42,23 @@ function extensionLabel(path: string): string {
 }
 
 /**
- * Delivered / Presented Files 2-column card grid (adapted from upstream
- * `ui-deliverables/Deliverables.tsx` + `PresentedFileCard.tsx`).
+ * Delivered / Presented Files 2-column card grid.
  *
- * Each card renders a 40×40 tile with the vendored upstream SVG `FileTypeIcon`,
- * opens the file in the Right Multi-Tab Dock on click, and offers native host
- * desktop actions (`用默认应用打开` / `在访达中显示`) backed by
- * `POST /api/workspace-open` with Global Toast feedback.
+ * The card, its grid, its hover swap and its collapse row are the vendored
+ * upstream `Deliverables.module.css`; the split action control is the vendored
+ * upstream `OpenTargetButton`, which owns the hairline pill, its chevron half and
+ * the application menu. What this file contributes is the seam between them: the
+ * gateway's file port answers the application list, and a gesture is reported
+ * through the app's toast rather than a slot.
+ *
+ * @param props.toolCalls the assistant message's settled tool calls; the card
+ *   shows the files they touched, deduped in first-seen order
+ * @returns the file rows, or null when the message produced nothing
  */
 export function DeliverablesRow({ toolCalls }: { toolCalls: readonly ToolCallState[] }): ReactNode {
   const sessionId = useSessions((state) => state.selectedSessionId)
   const [expanded, setExpanded] = useState(false)
-  const [openingPath, setOpeningPath] = useState<string | null>(null)
   const all = collectAllDeliverables(toolCalls)
-
-  const handleOpenInHost = useCallback(async (path: string, reveal: boolean) => {
-    setOpeningPath(path)
-    try {
-      await openWorkspaceFileInHost(sessionId, path, reveal)
-      toast.success(reveal ? `已在访达中显示 ${basename(path)}` : `已用默认应用打开 ${basename(path)}`)
-    } catch {
-      toast.error(`无法在宿主打开 ${basename(path)}（文件不存在或超出工作区范围）`)
-    } finally {
-      setOpeningPath((prev) => (prev === path ? null : prev))
-    }
-  }, [sessionId])
 
   if (all.length === 0) return null
 
@@ -63,104 +68,118 @@ export function DeliverablesRow({ toolCalls }: { toolCalls: readonly ToolCallSta
   return (
     <div className={css.root} data-delivered-files>
       <div className={css.presented} data-single={visible.length === 1 ? 'true' : undefined}>
-        {visible.map((path) => {
-          const name = basename(path)
-          const busy = openingPath === path
-          return (
-            <div key={path} className={css.file} data-presented-file>
-              <button
-                type="button"
-                className={css.cardPreview}
-                title={path}
-                aria-label={`在右侧栏预览 ${path}`}
-                onClick={() => {
-                  if (sessionId != null) openFileInRightDock(sessionId, path)
-                }}
-              />
-              <span className={css.fileIcon}>
-                <FileTypeIcon path={path} size={22} />
-              </span>
-              <div className={css.fileBody}>
-                <div className={css.details}>
-                  <span className={css.fileName}>{name}</span>
-                  <span className={css.description} data-presented-description>
-                    <span className={css.secondaryText}>
-                      {busy ? '正在调用桌面应用…' : extensionLabel(path)}
-                    </span>
-                    <span className={css.previewHint}>点击在右侧栏预览</span>
-                  </span>
-                </div>
-                <div className={css.actions}>
-                  <Tooltip label="用桌面默认应用打开" side="top">
-                    <button
-                      type="button"
-                      aria-label={`用桌面默认应用打开 ${name}`}
-                      data-presented-action="open-in-app"
-                      disabled={busy}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        void handleOpenInHost(path, false)
-                      }}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        width: 26,
-                        height: 26,
-                        padding: 0,
-                        border: 'none',
-                        borderRadius: 6,
-                        background: 'transparent',
-                        color: 'var(--dsw-alias-label-secondary)',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <IconRightUpOutline16 size={14} />
-                    </button>
-                  </Tooltip>
-                  <Tooltip label="在访达中显示" side="top">
-                    <button
-                      type="button"
-                      aria-label={`在访达中显示 ${name}`}
-                      data-presented-action="reveal"
-                      disabled={busy}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        void handleOpenInHost(path, true)
-                      }}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        width: 26,
-                        height: 26,
-                        padding: 0,
-                        border: 'none',
-                        borderRadius: 6,
-                        background: 'transparent',
-                        color: 'var(--dsw-alias-label-secondary)',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <IconFolderOpenOutline16 size={14} />
-                    </button>
-                  </Tooltip>
-                </div>
-              </div>
-            </div>
-          )
-        })}
+        {visible.map((path) => (
+          <DeliveredFileCard key={path} sessionId={sessionId} path={path} />
+        ))}
       </div>
       {hiddenCount > 0 && (
         <button
           type="button"
           className={css.toggle}
+          aria-expanded={expanded}
           onClick={() => { setExpanded((v) => !v) }}
         >
-          {expanded ? <IconChevronUpOutline14 size={14} /> : <IconChevronDownOutline14 size={14} />}
           <span>{expanded ? '收起文件列表' : `展开其余 ${hiddenCount} 个交付文件`}</span>
+          {expanded ? <IconChevronUpOutline14 size={14} /> : <IconChevronDownOutline14 size={14} />}
         </button>
       )}
+    </div>
+  )
+}
+
+/**
+ * One delivered file: preview on click, open through a chosen application from
+ * the split control.
+ *
+ * The card's own click target is the absolute overlay the vendored CSS
+ * positions, so the actions never nest inside a button — which is the structure
+ * upstream's `PresentedFileCard` establishes and why the overlay is a sibling.
+ */
+function DeliveredFileCard({ sessionId, path }: { sessionId: string | null; path: string }): ReactNode {
+  const [busy, setBusy] = useState(false)
+  const host = useHostApplications(sessionId, path)
+  const name = basename(path)
+
+  const execute = useCallback(
+    async (operation: { kind: 'default' } | { kind: 'application'; id: string } | { kind: 'reveal' }): Promise<OpenTargetOutcome> => {
+      setBusy(true)
+      try {
+        await openWorkspaceFileInHost(
+          sessionId,
+          path,
+          operation.kind === 'reveal',
+          operation.kind === 'application' ? operation.id : undefined,
+        )
+        return operation.kind === 'reveal' ? { kind: 'revealed' } : { kind: 'opened' }
+      } catch (error: unknown) {
+        // 422 is the gateway finding no openable file at this path — the file was
+        // removed since the tool recorded it, or never resolved to one. Anything
+        // else is the launcher or transport failing, which a retry may fix.
+        return error instanceof ApiError && error.status === 422
+          ? { kind: 'failed', reason: 'unresolved' }
+          : { kind: 'failed', reason: 'launcher' }
+      } finally {
+        setBusy(false)
+      }
+    },
+    [sessionId, path],
+  )
+
+  const report = useCallback((outcome: OpenTargetOutcome) => {
+    switch (outcome.kind) {
+      case 'opened':
+        toast.success(`已用默认应用打开 ${name}`)
+        return
+      case 'revealed':
+        toast.success(`已在访达中显示 ${name}`)
+        return
+      case 'failed':
+        toast.error(outcome.reason === 'unresolved'
+          ? `找不到 ${name}，可能已被删除或移动`
+          : `无法在宿主打开 ${name}`)
+        return
+      case 'skipped':
+        return
+    }
+  }, [name])
+
+  return (
+    <div className={css.file} data-presented-file>
+      <button
+        type="button"
+        className={css.cardPreview}
+        title={path}
+        aria-label={`在右侧栏预览 ${path}`}
+        onClick={() => {
+          if (sessionId != null) openFileInRightDock(sessionId, path)
+        }}
+      />
+      <span className={css.fileIcon}>
+        <FileTypeIcon path={path} size={20} />
+      </span>
+      <div className={css.fileBody}>
+        <div className={css.details}>
+          <span className={css.fileName}>{name}</span>
+          <span className={css.description} data-presented-description>
+            <span className={css.secondaryText}>{extensionLabel(path)}</span>
+            <span className={css.previewHint}>点击在右侧栏预览</span>
+          </span>
+        </div>
+        <div className={css.actions}>
+          <OpenTargetButton
+            kind="file"
+            applications={host.applications}
+            defaultId={host.applications.find((app) => app.default)?.id}
+            failed={host.failed}
+            busy={busy}
+            loading={host.loading}
+            labels={LABELS}
+            execute={execute}
+            report={report}
+            refresh={host.refresh}
+          />
+        </div>
+      </div>
     </div>
   )
 }
