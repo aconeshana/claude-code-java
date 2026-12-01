@@ -148,18 +148,14 @@ public class McpCommand implements AnnotatedCommand {
     private CommandResult toggleViaCapabilities(
             CommandContext context, SessionCapabilityPort capabilities,
             String rawTarget, boolean enabling) {
-        SessionCapabilityPort.Scope scope = SessionCapabilityPort.Scope.SESSION;
         String cleaned = rawTarget == null ? "" : rawTarget.trim();
         String[] tokens = cleaned.isEmpty() ? new String[0] : cleaned.split("\\s+");
         String target = "";
         for (String token : tokens) {
-            if (Strings.CS.equals("--default", token) || Strings.CS.equals("--persist", token)) {
-                scope = SessionCapabilityPort.Scope.DEFAULT;
-            } else if (Strings.CS.equals("--session", token)) {
-                scope = SessionCapabilityPort.Scope.SESSION;
-            } else if (target.isEmpty()) {
-                target = token;
-            }
+            // A switch always persists, so the retired --default/--session flags
+            // mean nothing; they are skipped rather than read as a name.
+            if (Strings.CS.startsWith(token, "--")) continue;
+            if (target.isEmpty()) target = token;
         }
         if (target.isEmpty()) target = "all";
         String sessionId = context.session().currentSessionId() != null
@@ -168,28 +164,26 @@ public class McpCommand implements AnnotatedCommand {
         // Support per-MCP-tool toggle via canonical mcp__<server>__<tool> name.
         if (Strings.CS.startsWith(target, "mcp__")) {
             var outcome = capabilities.toggle(new SessionCapabilityPort.ToggleRequest(
-                sessionId, SessionCapabilityPort.Kind.MCP_TOOL, target, null, enabling, scope));
+                sessionId, SessionCapabilityPort.Kind.MCP_TOOL, target, null, enabling));
             return CommandResult.of(outcome.message());
         }
 
-        final SessionCapabilityPort.Scope targetScope = scope;
         var snap = capabilities.snapshot(sessionId, context.session().model());
         List<SessionCapabilityPort.McpServerItem> servers = snap.mcpServers();
         if (Strings.CS.equals("all", target)) {
             List<SessionCapabilityPort.McpServerItem> candidates = servers.stream()
-                .filter(s -> (targetScope == SessionCapabilityPort.Scope.DEFAULT
-                    ? s.defaultEnabled() : s.sessionEnabled()) != enabling)
+                .filter(s -> s.sessionEnabled() != enabling)
                 .toList();
             if (candidates.isEmpty()) {
                 return CommandResult.of("All MCP servers are already "
-                    + (enabling ? "enabled" : "disabled") + " (" + scope.wire() + ")");
+                    + (enabling ? "enabled" : "disabled"));
             }
             for (var s : candidates) {
                 capabilities.toggle(new SessionCapabilityPort.ToggleRequest(
-                    sessionId, SessionCapabilityPort.Kind.MCP_SERVER, s.name(), null, enabling, scope));
+                    sessionId, SessionCapabilityPort.Kind.MCP_SERVER, s.name(), null, enabling));
             }
             return CommandResult.of((enabling ? "Enabled " : "Disabled ")
-                + candidates.size() + " MCP server(s) (" + scope.wire() + ")");
+                + candidates.size() + " MCP server(s)");
         }
 
         final String serverName = target;
@@ -198,7 +192,7 @@ public class McpCommand implements AnnotatedCommand {
             return CommandResult.of("MCP server \"" + serverName + "\" not found");
         }
         var outcome = capabilities.toggle(new SessionCapabilityPort.ToggleRequest(
-            sessionId, SessionCapabilityPort.Kind.MCP_SERVER, serverName, null, enabling, scope));
+            sessionId, SessionCapabilityPort.Kind.MCP_SERVER, serverName, null, enabling));
         return CommandResult.of(outcome.message());
     }
 

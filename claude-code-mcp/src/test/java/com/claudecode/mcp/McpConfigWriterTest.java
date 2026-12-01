@@ -169,6 +169,49 @@ class McpConfigWriterTest {
             "project", globalConfig));
     }
 
+    @Test
+    void moveServer_userToLocal_carriesTheEntryVerbatimInOneFile() throws IOException {
+        Files.writeString(globalConfig, """
+            {"theme":"dark","mcpServers":{"rea":{"type":"stdio","command":"rea",
+             "env":{"TOKEN":"${REA_TOKEN}"},"timeout":9000}}}""");
+
+        McpConfigWriter.moveServer(McpServerScope.USER, McpServerScope.LOCAL,
+            projectDir, "rea", globalConfig);
+
+        JsonNode root = read(globalConfig);
+        assertEquals("dark", root.path("theme").asText());
+        assertFalse(root.path("mcpServers").has("rea"));
+        JsonNode moved = currentProject(root).path("mcpServers").path("rea");
+        assertEquals("${REA_TOKEN}", moved.path("env").path("TOKEN").asText());
+        assertEquals(9000, moved.path("timeout").asInt());
+    }
+
+    @Test
+    void moveServer_projectToUser_clearsDotMcpJsonAfterWritingTheTarget() throws IOException {
+        Files.writeString(projectDir.resolve(".mcp.json"),
+            "{\"mcpServers\":{\"gh\":{\"type\":\"http\",\"url\":\"https://x.test\"},\"keep\":{\"command\":\"k\"}}}");
+
+        McpConfigWriter.moveServer(McpServerScope.PROJECT, McpServerScope.USER,
+            projectDir, "gh", globalConfig);
+
+        assertEquals("https://x.test", read(globalConfig).path("mcpServers").path("gh").path("url").asText());
+        JsonNode project = read(projectDir.resolve(".mcp.json")).path("mcpServers");
+        assertFalse(project.has("gh"));
+        assertTrue(project.has("keep"));
+    }
+
+    @Test
+    void moveServer_refusesToOverwriteATargetOfTheSameName() throws IOException {
+        Files.writeString(globalConfig, """
+            {"mcpServers":{"fs":{"command":"a"}}}""");
+        Files.writeString(projectDir.resolve(".mcp.json"), "{\"mcpServers\":{\"fs\":{\"command\":\"b\"}}}");
+
+        assertThrows(IllegalArgumentException.class, () -> McpConfigWriter.moveServer(
+            McpServerScope.PROJECT, McpServerScope.USER, projectDir, "fs", globalConfig));
+        assertEquals("a", read(globalConfig).path("mcpServers").path("fs").path("command").asText());
+        assertEquals("b", read(projectDir.resolve(".mcp.json")).path("mcpServers").path("fs").path("command").asText());
+    }
+
     private static McpServerConfig stdio(String name, String command) {
         return new McpServerConfig(name, command, List.of(), Map.of(), false, "stdio");
     }

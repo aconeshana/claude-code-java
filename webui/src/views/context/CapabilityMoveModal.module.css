@@ -1,0 +1,78 @@
+/* Confirmation body of a scope move: the server's dry-run plan, one row per
+   file, then the consequences. Tokens only; no vendored file is edited. */
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.muted {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.changes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.change {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 2px;
+  align-items: baseline;
+  padding: 6px 8px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.action {
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.action[data-action='add'] {
+  color: var(--dsw-alias-state-success-primary);
+}
+
+.action[data-action='remove'] {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.path {
+  font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, monospace);
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  grid-column: 2;
+  font-size: 11px;
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+
+.notes {
+  margin: 0;
+  padding: 6px 8px 6px 22px;
+  border-radius: 6px;
+  color: var(--dsw-alias-state-warn-label);
+  background: var(--dsw-alias-state-warn-tertiary);
+  line-height: 1.5;
+}
+
+.error {
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: var(--dsw-alias-state-error-primary);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 12%, transparent);
+}

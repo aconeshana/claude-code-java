@@ -1,18 +1,17 @@
 import { create } from 'zustand'
-import { fetchSessionCapabilities, toggleSessionCapability } from '../api/client'
+import { fetchSessionCapabilities, moveSessionCapability, toggleSessionCapability } from '../api/client'
 import type {
+  CapabilityMoveScope,
   SessionCapabilities,
   SessionCapabilityKind,
-  SessionCapabilityScope,
+  SessionCapabilityMoveResponse,
 } from '../api/types'
 
 export interface CapabilitiesStore {
   readonly bySession: Readonly<Record<string, SessionCapabilities>>
   readonly loadingBySession: Readonly<Record<string, boolean>>
   readonly pendingKeys: Readonly<Record<string, boolean>>
-  readonly scope: SessionCapabilityScope
   readonly lastError: string | null
-  setScope(scope: SessionCapabilityScope): void
   refresh(sessionId: string | null): Promise<void>
   toggle(params: {
     sessionId: string | null
@@ -20,8 +19,19 @@ export interface CapabilitiesStore {
     name: string
     serverName?: string | undefined
     enabled: boolean
-    scope?: SessionCapabilityScope | undefined
   }): Promise<string | null>
+  /**
+   * Moves a skill or MCP server to another config scope. A dry run only
+   * describes the files it would change; a real move also replaces the
+   * session's snapshot. Failures reject, so the caller can show them in place.
+   */
+  move(params: {
+    sessionId: string | null
+    kind: 'skill' | 'mcp_server'
+    name: string
+    target: CapabilityMoveScope
+    dryRun: boolean
+  }): Promise<SessionCapabilityMoveResponse>
 }
 
 let refreshEpoch = 0
@@ -34,12 +44,7 @@ export const useCapabilities = create<CapabilitiesStore>((set, get) => ({
   bySession: {},
   loadingBySession: {},
   pendingKeys: {},
-  scope: 'session',
   lastError: null,
-
-  setScope(scope) {
-    if (get().scope !== scope) set({ scope })
-  },
 
   async refresh(sessionId) {
     const k = keyOf(sessionId)
@@ -72,9 +77,10 @@ export const useCapabilities = create<CapabilitiesStore>((set, get) => ({
     }
   },
 
-  async toggle({ sessionId, kind, name, serverName, enabled, scope }) {
+  // A switch is always saved for the project and applied to this session; there
+  // is no session-only mode to choose, so nothing about scope is sent.
+  async toggle({ sessionId, kind, name, serverName, enabled }) {
     const k = keyOf(sessionId)
-    const effectiveScope = scope ?? get().scope
     const pendingId = `${k}:${kind}:${serverName ?? ''}:${name}`
     set((s) => ({
       pendingKeys: { ...s.pendingKeys, [pendingId]: true },
@@ -87,7 +93,6 @@ export const useCapabilities = create<CapabilitiesStore>((set, get) => ({
         name,
         ...(serverName !== undefined ? { server_name: serverName } : {}),
         enabled,
-        scope: effectiveScope,
       })
       set((s) => {
         const nextPending = { ...s.pendingKeys }
@@ -110,5 +115,14 @@ export const useCapabilities = create<CapabilitiesStore>((set, get) => ({
       })
       return msg
     }
+  },
+
+  async move({ sessionId, kind, name, target, dryRun }) {
+    const res = await moveSessionCapability({ session_id: sessionId, kind, name, target, dry_run: dryRun })
+    const moved = res.capabilities
+    if (moved !== null) {
+      set((s) => ({ bySession: { ...s.bySession, [keyOf(sessionId)]: moved } }))
+    }
+    return res
   },
 }))

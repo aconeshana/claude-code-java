@@ -6,7 +6,12 @@ import { ContextCapabilitiesCard } from './ContextCapabilitiesCard'
 import { useContextKit } from './useContextKit'
 import { useCapabilities } from '../../store/capabilities'
 import { useLocale } from '../../store/locale'
-import type { ModelProtocol, SessionCapabilities, SessionCapabilityToggleRequest } from '../../api/types'
+import type {
+  ModelProtocol,
+  SessionCapabilities,
+  SessionCapabilityMoveRequest,
+  SessionCapabilityToggleRequest,
+} from '../../api/types'
 
 declare global {
   // eslint-disable-next-line no-var -- React's act() environment flag
@@ -15,6 +20,7 @@ declare global {
 
 let currentSnap: SessionCapabilities
 const toggleCalls: SessionCapabilityToggleRequest[] = []
+const moveCalls: SessionCapabilityMoveRequest[] = []
 
 vi.mock('../../api/client', () => ({
   fetchSessionCapabilities: vi.fn(async () => ({ capabilities: currentSnap })),
@@ -28,12 +34,34 @@ vi.mock('../../api/client', () => ({
             ? {
                 ...s,
                 session_enabled: req.enabled,
-                default_enabled: req.scope === 'default' ? req.enabled : s.default_enabled,
+                default_enabled: req.enabled,
               }
             : s),
       }
     }
     return { changed: true, message: 'ok', capabilities: currentSnap }
+  }),
+  moveSessionCapability: vi.fn(async (req: SessionCapabilityMoveRequest) => {
+    moveCalls.push(req)
+    if (!req.dry_run) {
+      currentSnap = {
+        ...currentSnap,
+        skills: currentSnap.skills.map((s) =>
+          s.name === req.name ? { ...s, source: req.target, move_targets: ['project'] } : s),
+      }
+    }
+    return {
+      moved: !req.dry_run,
+      from: 'project',
+      to: req.target,
+      changes: [
+        { path: '/repo/.claude/skills/deploy-skill', action: 'remove', detail: '' },
+        { path: '/home/.claude/skills/deploy-skill', action: 'add', detail: '' },
+      ],
+      notes: ['all_projects_gain', 'collaborators_lose'],
+      message: 'ok',
+      capabilities: req.dry_run ? null : currentSnap,
+    }
   }),
 }))
 
@@ -107,6 +135,7 @@ function buildSnapshot(sessionId: string, protocol: ModelProtocol, model: string
         session_enabled: true,
         default_enabled: true,
         protocol_visible: true,
+        move_targets: ['user'],
       },
     ],
     mcp_servers: [
@@ -116,10 +145,12 @@ function buildSnapshot(sessionId: string, protocol: ModelProtocol, model: string
         transport: 'stdio',
         status: 'connected',
         instructions: 'Use github MCP tools to inspect PRs',
+        error: '',
         tokens: 965,
         manageable: true,
         session_enabled: true,
         default_enabled: true,
+        move_targets: ['user', 'local'],
         tools: [
           {
             server_name: 'github',
@@ -142,12 +173,12 @@ describe('ContextCapabilitiesCard', () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true
     window.localStorage.clear()
     toggleCalls.length = 0
+    moveCalls.length = 0
     act(() => {
       useCapabilities.setState({
         bySession: {},
         loadingBySession: {},
         pendingKeys: {},
-        scope: 'session',
         lastError: null,
       })
     })
@@ -180,7 +211,7 @@ describe('ContextCapabilitiesCard', () => {
     }
   })
 
-  it('expands Tool/Skill/MCP groups, inspects Description, and toggles session vs default switches', async () => {
+  it('expands Tool/Skill/MCP groups, inspects Description, and toggles a saved switch', async () => {
     currentSnap = buildSnapshot('sess-cap-1', 'responses', 'glm-5.3')
 
     await act(async () => {
@@ -202,30 +233,24 @@ describe('ContextCapabilitiesCard', () => {
       'Full multi-step deployment workflow description',
     )
 
-    // Toggle switch in default session scope -> sends scope: 'session'
+    // There is no session-only mode left to pick, so the panel offers no
+    // scope selector and a switch carries no scope: the server saves it.
+    expect(container.querySelector('[data-testid^="caps-scope-"]')).toBeNull()
     act(() => { skillRow.querySelector<HTMLElement>('[role="switch"]')?.click() })
     await flushAsync()
     expect(toggleCalls).toHaveLength(1)
-    expect(toggleCalls[0]).toMatchObject({
+    expect(toggleCalls[0]).toEqual({
       session_id: 'sess-cap-1',
       kind: 'skill',
       name: 'deploy-skill',
       enabled: false,
-      scope: 'session',
     })
 
-    // Switch mode to Default (Persisted): default_enabled is still true, so clicking persists false
-    act(() => { getByTestId('caps-scope-default').click() })
+    // The returned snapshot drives the switch, so the next click turns it back on.
     act(() => { getByTestId('caps-skill-row-deploy-skill').querySelector<HTMLElement>('[role="switch"]')?.click() })
     await flushAsync()
     expect(toggleCalls).toHaveLength(2)
-    expect(toggleCalls[1]).toMatchObject({
-      session_id: 'sess-cap-1',
-      kind: 'skill',
-      name: 'deploy-skill',
-      enabled: false,
-      scope: 'default',
-    })
+    expect(toggleCalls[1]).toMatchObject({ name: 'deploy-skill', enabled: true })
 
     // Expand MCP group and inspect nested MCP tool description
     act(() => { getByTestId('caps-group-mcp').click() })
@@ -234,5 +259,89 @@ describe('ContextCapabilitiesCard', () => {
     expect(getByTestId('caps-detail-card').textContent).toContain(
       'Creates a GitHub issue in repository',
     )
+  })
+
+  it('shows the recorded connect failure reason instead of a bare "failed" status', async () => {
+    const base = buildSnapshot('sess-cap-fail', 'chat', 'glm-5.3')
+    currentSnap = {
+      ...base,
+      mcp_servers: [{
+        ...base.mcp_servers[0],
+        status: 'failed',
+        error: 'MCP error -32000: Connection closed',
+      }],
+    }
+
+    await act(async () => {
+      root.render(<Harness sessionId="sess-cap-fail" />)
+    })
+    await flushAsync()
+
+    // Before the error was carried across the module boundary the reason was
+    // recorded by the provider and silently dropped, so the panel could only
+    // ever say "failed" — which is exactly the thing this asserts against.
+    act(() => { getByTestId('caps-group-mcp').click() })
+    // This server has tools, so the row leads with an expand chevron; the
+    // select affordance is the button after it, not `button:first`.
+    act(() => {
+      getByTestId('caps-mcp-server-row-github')
+        .querySelectorAll<HTMLButtonElement>('button')[1]?.click()
+    })
+    expect(getByTestId('caps-mcp-error').textContent).toBe('MCP error -32000: Connection closed')
+  })
+
+  it('drops a skill on another scope lane, shows the planned files, and moves only on confirm', async () => {
+    currentSnap = buildSnapshot('sess-cap-move', 'anthropic', 'claude-opus-5-5')
+    await act(async () => {
+      root.render(<Harness sessionId="sess-cap-move" />)
+    })
+    await flushAsync()
+    act(() => { getByTestId('caps-group-skill').click() })
+
+    // The skill sits in the project lane; the empty user lane is still shown,
+    // because it is somewhere the skill can be dropped.
+    expect(getByTestId('caps-lane-skill-project').contains(getByTestId('caps-skill-row-deploy-skill'))).toBe(true)
+    const userLane = getByTestId('caps-lane-skill-user')
+
+    const fire = (el: Element, type: string): void => {
+      act(() => { el.dispatchEvent(new Event(type, { bubbles: true, cancelable: true })) })
+    }
+    fire(getByTestId('caps-skill-row-deploy-skill'), 'dragstart')
+    fire(userLane, 'dragover')
+    fire(userLane, 'drop')
+    await flushAsync()
+
+    // A drop never writes: it asks for a dry run and lists what would change.
+    expect(moveCalls).toEqual([{
+      session_id: 'sess-cap-move', kind: 'skill', name: 'deploy-skill', target: 'user', dry_run: true,
+    }])
+    const modal = document.querySelector<HTMLElement>('[data-testid="caps-move-modal"]')
+    expect(modal?.textContent).toContain('/home/.claude/skills/deploy-skill')
+    expect(modal?.textContent).toContain('/repo/.claude/skills/deploy-skill')
+
+    act(() => { document.querySelector<HTMLButtonElement>('[data-testid="caps-move-confirm"]')?.click() })
+    await flushAsync()
+
+    expect(moveCalls[1]).toMatchObject({ name: 'deploy-skill', target: 'user', dry_run: false })
+    expect(document.querySelector('[data-testid="caps-move-modal"]')).toBeNull()
+    expect(getByTestId('caps-lane-skill-user').contains(getByTestId('caps-skill-row-deploy-skill'))).toBe(true)
+  })
+
+  it('offers no drop on a lane the item cannot move to', async () => {
+    currentSnap = buildSnapshot('sess-cap-nodrop', 'anthropic', 'claude-opus-5-5')
+    await act(async () => {
+      root.render(<Harness sessionId="sess-cap-nodrop" />)
+    })
+    await flushAsync()
+    act(() => { getByTestId('caps-group-mcp').click() })
+
+    const row = getByTestId('caps-mcp-server-row-github')
+    act(() => { row.dispatchEvent(new Event('dragstart', { bubbles: true })) })
+    // The project lane is where it already is, so dropping there does nothing.
+    const projectLane = getByTestId('caps-lane-mcp-project')
+    act(() => { projectLane.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true })) })
+    await flushAsync()
+    expect(moveCalls).toHaveLength(0)
+    expect(document.querySelector('[data-testid="caps-move-modal"]')).toBeNull()
   })
 })

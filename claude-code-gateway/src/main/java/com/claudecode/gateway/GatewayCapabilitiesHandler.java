@@ -21,9 +21,12 @@ import org.apache.commons.lang3.StringUtils;
 /**
  * {@code GET/POST /api/session/capabilities}: progressive, cache-preserving
  * capability catalog and switches across built-in {@code Tool}s, {@code Skill}s,
- * and {@code MCP} servers/tools for the WebUI DSH Context panel.
+ * and {@code MCP} servers/tools for the WebUI DSH Context panel. A switch persists
+ * for the project and applies to the requesting session at once.
+ * {@code POST /api/session/capabilities/move} moves a skill or MCP server to another
+ * config scope, or with {@code dry_run} only lists the files that would change.
  */
-@Explanation("Exposes session-scoped and persisted default capability switches to the WebUI Context panel")
+@Explanation("Exposes persisted capability switches to the WebUI Context panel")
 final class GatewayCapabilitiesHandler {
 
     private final SessionCapabilityPort capabilities;
@@ -71,7 +74,6 @@ final class GatewayCapabilitiesHandler {
         String kindRaw = StringUtils.trimToNull(text(body, "kind"));
         String name = StringUtils.trimToNull(text(body, "name"));
         String serverName = StringUtils.trimToNull(text(body, "server_name"));
-        String scopeRaw = StringUtils.trimToNull(text(body, "scope"));
         JsonNode enabledNode = body.get("enabled");
         if (kindRaw == null || name == null || enabledNode == null || !enabledNode.isBoolean()) {
             respondJson(exchange, 400, errorBody("invalid_request",
@@ -79,11 +81,12 @@ final class GatewayCapabilitiesHandler {
             return;
         }
 
+        // A switch always persists now. A `scope` field an older client still
+        // sends is ignored rather than rejected: every value it could carry
+        // ends in the same saved state.
         SessionCapabilityPort.Kind kind;
-        SessionCapabilityPort.Scope scope;
         try {
             kind = SessionCapabilityPort.Kind.fromWire(kindRaw);
-            scope = SessionCapabilityPort.Scope.fromWire(scopeRaw);
         } catch (IllegalArgumentException bad) {
             respondJson(exchange, 400, errorBody("invalid_request", bad.getMessage()));
             return;
@@ -93,7 +96,7 @@ final class GatewayCapabilitiesHandler {
         SessionCapabilityPort.ToggleOutcome outcome;
         try {
             outcome = capabilities.toggle(new SessionCapabilityPort.ToggleRequest(
-                sessionId, kind, name, serverName, enabledNode.asBoolean(), scope));
+                sessionId, kind, name, serverName, enabledNode.asBoolean()));
         } catch (IllegalArgumentException | IllegalStateException failure) {
             respondJson(exchange, 400, errorBody("invalid_request", failure.getMessage()));
             return;
@@ -108,6 +111,59 @@ final class GatewayCapabilitiesHandler {
         out.put("changed", outcome.changed());
         out.put("message", outcome.message());
         out.set("capabilities", toJson(refreshed));
+        respondJson(exchange, 200, out);
+    }
+
+    void handleMove(HttpExchange exchange) throws IOException {
+        if (capabilities == null) {
+            respondJson(exchange, 404, errorBody("not_found",
+                "session capabilities controller is not configured"));
+            return;
+        }
+        JsonNode body = readRequestJson(exchange);
+        if (body == null) return;
+        String sessionId = StringUtils.trimToNull(text(body, "session_id"));
+        String kindRaw = StringUtils.trimToNull(text(body, "kind"));
+        String name = StringUtils.trimToNull(text(body, "name"));
+        String target = StringUtils.trimToNull(text(body, "target"));
+        if (kindRaw == null || name == null || target == null) {
+            respondJson(exchange, 400, errorBody("invalid_request", "kind, name, and target are required"));
+            return;
+        }
+        boolean dryRun = body.path("dry_run").asBoolean(false);
+
+        bindProjectIfKnown(sessionId);
+        SessionCapabilityPort.MoveOutcome outcome;
+        try {
+            outcome = capabilities.move(new SessionCapabilityPort.MoveRequest(
+                sessionId, SessionCapabilityPort.Kind.fromWire(kindRaw), name, target, dryRun));
+        } catch (IllegalArgumentException | IllegalStateException | UnsupportedOperationException failure) {
+            respondJson(exchange, 400, errorBody("invalid_request", failure.getMessage()));
+            return;
+        }
+
+        ObjectNode out = JsonUtils.getMapper().createObjectNode();
+        out.put("moved", outcome.moved());
+        out.put("from", outcome.from());
+        out.put("to", outcome.to());
+        ArrayNode changes = out.putArray("changes");
+        for (SessionCapabilityPort.FileChange change : outcome.changes()) {
+            changes.addObject()
+                .put("path", change.path())
+                .put("action", change.action())
+                .put("detail", change.detail());
+        }
+        ArrayNode notes = out.putArray("notes");
+        outcome.notes().forEach(notes::add);
+        out.put("message", outcome.message());
+        if (outcome.snapshot() != null) {
+            String activeModel = resolveActiveModel(sessionId);
+            out.set("capabilities", toJson(StringUtils.isNotBlank(activeModel)
+                ? capabilities.snapshot(sessionId, activeModel)
+                : outcome.snapshot()));
+        } else {
+            out.putNull("capabilities");
+        }
         respondJson(exchange, 200, out);
     }
 
@@ -172,6 +228,8 @@ final class GatewayCapabilitiesHandler {
             item.put("session_enabled", s.sessionEnabled());
             item.put("default_enabled", s.defaultEnabled());
             item.put("protocol_visible", s.protocolVisible());
+            ArrayNode skillTargets = item.putArray("move_targets");
+            s.moveTargets().forEach(skillTargets::add);
         }
 
         ArrayNode mcpServers = node.putArray("mcp_servers");
@@ -186,6 +244,9 @@ final class GatewayCapabilitiesHandler {
             sNode.put("manageable", srv.manageable());
             sNode.put("session_enabled", srv.sessionEnabled());
             sNode.put("default_enabled", srv.defaultEnabled());
+            sNode.put("error", srv.error());
+            ArrayNode serverTargets = sNode.putArray("move_targets");
+            srv.moveTargets().forEach(serverTargets::add);
             ArrayNode srvTools = sNode.putArray("tools");
             for (SessionCapabilityPort.McpToolItem mt : srv.tools()) {
                 ObjectNode tNode = srvTools.addObject();

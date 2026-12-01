@@ -678,6 +678,11 @@ final class GatewayRouter {
             }
             return;
         }
+        if (post && Strings.CS.equals("/api/session/capabilities/move", targetPath)) {
+            if (rejectIfUnauthenticated(auth, exchange)) return;
+            serveAsync(exchange, () -> capabilitiesApi.handleMove(exchange));
+            return;
+        }
         if ((get || post) && Strings.CS.equals("/api/session/context", targetPath)) {
             if (rejectIfUnauthenticated(auth, exchange)) return;
             serve(exchange, () -> {

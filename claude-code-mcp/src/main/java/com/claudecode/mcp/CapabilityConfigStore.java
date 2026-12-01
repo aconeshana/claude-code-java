@@ -22,38 +22,39 @@ import org.slf4j.LoggerFactory;
  * Project-scoped persistent baseline store for progressive capability switches in
  * {@code ~/.claude.json} ({@code projects[<canonicalGitRoot>]}).
  *
- * <p>Reuses {@code disabledMcpServers} alongside {@code disabledMcpTools},
- * {@code disabledSkills}, and {@code disabledTools} so every newly opened session
- * inherits the user's saved default switches while active sessions can override them
- * in-memory without mutating disk defaults.
+ * <p>Reuses {@code disabledMcpServers} — the field {@code /mcp disable} writes for
+ * every server scope — alongside {@code disabledMcpTools} and {@code disabledTools},
+ * so every newly opened session inherits the user's saved switches. Skills are not
+ * kept here: Claude Code persists them as {@code skillOverrides} in settings, and
+ * the {@code disabledSkills} field this store once wrote is only read back so it can
+ * be migrated there and removed.
  */
-@Explanation("Extends ~/.claude.json project config with default disablement sets for tools, skills, and MCP tools")
+@Explanation("Extends ~/.claude.json project config with disablement sets for built-in and individual MCP tools, which Claude Code has no switch for")
 public final class CapabilityConfigStore {
 
     private static final Logger LOG = LoggerFactory.getLogger(CapabilityConfigStore.class);
 
     public static final String FIELD_DISABLED_MCP_SERVERS = "disabledMcpServers";
     public static final String FIELD_DISABLED_MCP_TOOLS = "disabledMcpTools";
-    public static final String FIELD_DISABLED_SKILLS = "disabledSkills";
+    /** Superseded by {@code skillOverrides}; read only to migrate it away. */
+    public static final String FIELD_LEGACY_DISABLED_SKILLS = "disabledSkills";
     public static final String FIELD_DISABLED_TOOLS = "disabledTools";
 
     private CapabilityConfigStore() {}
 
     public record ProjectDefaults(
             Set<String> disabledTools,
-            Set<String> disabledSkills,
             Set<String> disabledMcpServers,
             Set<String> disabledMcpTools) {
 
         public ProjectDefaults {
             disabledTools = disabledTools == null ? Set.of() : Set.copyOf(disabledTools);
-            disabledSkills = disabledSkills == null ? Set.of() : Set.copyOf(disabledSkills);
             disabledMcpServers = disabledMcpServers == null ? Set.of() : Set.copyOf(disabledMcpServers);
             disabledMcpTools = disabledMcpTools == null ? Set.of() : Set.copyOf(disabledMcpTools);
         }
 
         public static ProjectDefaults empty() {
-            return new ProjectDefaults(Set.of(), Set.of(), Set.of(), Set.of());
+            return new ProjectDefaults(Set.of(), Set.of(), Set.of());
         }
     }
 
@@ -75,7 +76,6 @@ public final class CapabilityConfigStore {
             tools.removeAll(SessionCapabilityFilter.KERNEL_TOOLS);
             return new ProjectDefaults(
                 tools,
-                readStringSet(project.get(FIELD_DISABLED_SKILLS)),
                 readStringSet(project.get(FIELD_DISABLED_MCP_SERVERS)),
                 readStringSet(project.get(FIELD_DISABLED_MCP_TOOLS)));
         } catch (IOException e) {
@@ -91,10 +91,48 @@ public final class CapabilityConfigStore {
             ClaudePaths.GLOBAL_JSON);
     }
 
-    public static boolean setSkillDisabled(Path projectDir, String skillName, boolean disabled)
-            throws IOException {
-        return setDisabledEntry(projectDir, FIELD_DISABLED_SKILLS, skillName, disabled,
-            ClaudePaths.GLOBAL_JSON);
+    /** Skill names still recorded under the superseded {@code disabledSkills} field. */
+    public static Set<String> legacyDisabledSkills(Path projectDir) {
+        return legacyDisabledSkills(projectDir, ClaudePaths.GLOBAL_JSON);
+    }
+
+    static Set<String> legacyDisabledSkills(Path projectDir, Path globalConfigPath) {
+        if (projectDir == null || globalConfigPath == null || !Files.isRegularFile(globalConfigPath)) {
+            return Set.of();
+        }
+        try {
+            JsonNode root = JsonUtils.readJson(globalConfigPath);
+            if (root == null || !root.isObject()) return Set.of();
+            JsonNode project = root.path("projects").path(McpConfigLoader.projectConfigKey(projectDir));
+            return project.isObject() && project.has(FIELD_LEGACY_DISABLED_SKILLS)
+                ? Set.copyOf(readStringSet(project.get(FIELD_LEGACY_DISABLED_SKILLS)))
+                : Set.of();
+        } catch (IOException e) {
+            LOG.debug("Failed to read legacy disabled skills from {}: {}", globalConfigPath, e.toString());
+            return Set.of();
+        }
+    }
+
+    /**
+     * Removes the superseded {@code disabledSkills} field from the project entry,
+     * returning whether it was present. Callers carry its names over first, so the
+     * field is only dropped once nothing depends on it.
+     */
+    public static boolean clearLegacyDisabledSkills(Path projectDir) throws IOException {
+        return clearLegacyDisabledSkills(projectDir, ClaudePaths.GLOBAL_JSON);
+    }
+
+    static boolean clearLegacyDisabledSkills(Path projectDir, Path globalConfigPath) throws IOException {
+        if (projectDir == null || !Files.isRegularFile(globalConfigPath)) return false;
+        ObjectNode root = readObject(globalConfigPath);
+        JsonNode project = root.path("projects").path(McpConfigLoader.projectConfigKey(projectDir));
+        if (!(project instanceof ObjectNode entry) || !entry.has(FIELD_LEGACY_DISABLED_SKILLS)) {
+            return false;
+        }
+        entry.remove(FIELD_LEGACY_DISABLED_SKILLS);
+        FileUtils.atomicReplace(globalConfigPath, temp -> JsonUtils.writeJson(temp, root, true));
+        LOG.info("Removed superseded {} from {}", FIELD_LEGACY_DISABLED_SKILLS, globalConfigPath);
+        return true;
     }
 
     public static boolean setMcpServerDisabled(Path projectDir, String serverName, boolean disabled)

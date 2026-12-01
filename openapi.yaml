@@ -935,12 +935,21 @@ paths:
   /api/cc-connect/logs:
     get:
       tags: [Runtime]
-      summary: Read recent sidecar log lines for an attached TUI process
+      summary: Read recent sidecar log lines for an attached collaboration target
+      description: >-
+        A target is a Session Link endpoint, not a process: one Web daemon can
+        host several headless sessions sharing a pid, so `session_id` picks the
+        endpoint whose sidecar logs to read. Omitted (or empty) reads the
+        process-wide sidecar a terminal TUI owns.
       parameters:
         - name: pid
           in: query
           required: true
           schema: { type: integer }
+        - name: session_id
+          in: query
+          required: false
+          schema: { type: string }
         - name: tail
           in: query
           required: false
@@ -1871,9 +1880,11 @@ paths:
       description: |
         Returns the active model's resolved wire protocol (`anthropic`, `chat`,
         `responses`, or `gemini`) alongside the aggregated built-in Tools,
-        Skills, and MCP servers/tools for the addressed session, including both
-        session-scoped overrides (`session_enabled`) and persisted project
-        defaults (`default_enabled` from `~/.claude.json`).
+        Skills, and MCP servers/tools for the addressed session: whether each is
+        on in that session (`session_enabled`, fixed when it started unless it
+        made the switch itself) and in the project's saved switches
+        (`default_enabled`), plus the scopes a skill or server can move to
+        (`move_targets`).
       parameters:
         - $ref: '#/components/parameters/ContextSessionId'
       responses:
@@ -1890,12 +1901,17 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
     post:
       tags: [Sessions]
-      summary: Toggle a Tool, Skill, MCP server, or MCP tool in session or default scope
+      summary: Toggle a Tool, Skill, MCP server, or MCP tool
       description: |
-        Flips a capability switch either for the current session (`scope=session`,
-        preserving disk defaults) or persistently in `~/.claude.json`
-        (`scope=default`) while keeping Turn-1 wire `tools[]` and `system[]`
-        prefixes unchanged via `<system-reminder>` deltas.
+        Saves a capability switch for the session's project and applies it to
+        the requesting session at once. Sessions opened afterwards start
+        without what was switched off; the requesting session keeps its Turn-1
+        wire `tools[]` and `system[]` prefixes and learns of the change through
+        `<system-reminder>` deltas. Skills persist as `skillOverrides` in
+        `.claude/settings.local.json`; MCP servers as `disabledMcpServers`, and
+        built-in or individual MCP tools as `disabledTools` / `disabledMcpTools`,
+        in the project entry of `~/.claude.json`. A skill whose state flag or
+        policy settings fix is rejected with 400.
       requestBody:
         required: true
         content:
@@ -1913,6 +1929,35 @@ paths:
                   changed: { type: boolean }
                   message: { type: string }
                   capabilities: { $ref: '#/components/schemas/SessionCapabilities' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/session/capabilities/move:
+    post:
+      tags: [Sessions]
+      summary: Move a Skill or MCP server to another config scope
+      description: |
+        Moves a skill directory between `~/.claude/skills` (`user`) and the
+        project's `.claude/skills` (`project`), or an MCP server entry between
+        `~/.claude.json` (`user`, or `local` under the project entry) and the
+        project's `.mcp.json` (`project`). The server entry is carried over as
+        written. Names are kept, so saved switches keep applying. Managed,
+        bundled, plugin and MCP-provided skills, and enterprise or
+        command-line (`dynamic`) servers, cannot move. With `dry_run` nothing is
+        written: the response lists the files that would change and notes the
+        consequences, so a client can ask before touching shared files.
+        A target that already holds the same name is rejected with 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SessionCapabilityMoveRequest' }
+      responses:
+        '200':
+          description: What the move changes (or changed) and, once applied, the refreshed snapshot
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionCapabilityMoveResponse' }
         '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -3389,7 +3434,46 @@ components:
         name: { type: string }
         server_name: { type: string }
         enabled: { type: boolean }
-        scope: { type: string, enum: [session, default], default: session }
+    SessionCapabilityMoveRequest:
+      type: object
+      required: [kind, name, target]
+      properties:
+        session_id: { type: string }
+        kind: { type: string, enum: [skill, mcp_server] }
+        name: { type: string }
+        target:
+          type: string
+          enum: [user, project, local]
+          description: '`local` applies to MCP servers only.'
+        dry_run: { type: boolean, default: false }
+    SessionCapabilityMoveResponse:
+      type: object
+      required: [moved, from, to, changes, notes, message, capabilities]
+      properties:
+        moved: { type: boolean, description: False for a dry run }
+        from: { type: string }
+        to: { type: string }
+        changes:
+          type: array
+          items:
+            type: object
+            required: [path, action, detail]
+            properties:
+              path: { type: string, description: The file or skill directory written }
+              action: { type: string, enum: [add, remove, relocate] }
+              detail:
+                type: string
+                description: The entry within the file, such as `mcpServers.rea`; empty for a directory
+        notes:
+          type: array
+          items:
+            type: string
+            enum: [other_projects_lose, all_projects_gain, shared_with_collaborators, collaborators_lose]
+        message: { type: string }
+        capabilities:
+          allOf: [ { $ref: '#/components/schemas/SessionCapabilities' } ]
+          nullable: true
+          description: Null for a dry run
     SessionCapabilities:
       type: object
       required: [session_id, model, protocol, saved_tokens, tools, skills, mcp_servers]
@@ -3421,7 +3505,7 @@ components:
         delivery_mode: { type: string, enum: [prefix_eager, progressive_deferred, disabled] }
     SkillCapability:
       type: object
-      required: [name, source, description, tokens, session_enabled, default_enabled, protocol_visible]
+      required: [name, source, description, tokens, session_enabled, default_enabled, protocol_visible, move_targets]
       properties:
         name: { type: string }
         source: { type: string }
@@ -3430,6 +3514,10 @@ components:
         session_enabled: { type: boolean }
         default_enabled: { type: boolean }
         protocol_visible: { type: boolean }
+        move_targets:
+          type: array
+          items: { type: string, enum: [user, project] }
+          description: Scopes the skill can move to; empty when it cannot move
     McpToolCapability:
       type: object
       required: [server_name, name, full_name, description, input_schema, tokens, session_enabled, default_enabled]
@@ -3444,13 +3532,19 @@ components:
         default_enabled: { type: boolean }
     McpServerCapability:
       type: object
-      required: [name, scope, transport, status, instructions, tokens, manageable, session_enabled, default_enabled, tools]
+      required: [name, scope, transport, status, instructions, tokens, manageable, session_enabled, default_enabled, tools, error, move_targets]
       properties:
         name: { type: string }
         scope: { type: string }
         transport: { type: string }
         status: { type: string }
         instructions: { type: string }
+        error:
+          type: string
+          description: >-
+            Why the connect attempt failed, when `status` is `failed`; empty
+            otherwise. Carries the provider's recorded reason verbatim so the
+            Context panel can explain a failure instead of only naming it.
         tokens: { type: integer }
         manageable: { type: boolean }
         session_enabled: { type: boolean }
@@ -3458,6 +3552,10 @@ components:
         tools:
           type: array
           items: { $ref: '#/components/schemas/McpToolCapability' }
+        move_targets:
+          type: array
+          items: { type: string, enum: [user, project, local] }
+          description: Scopes the server can move to; empty for enterprise and dynamic servers
   parameters:
     ContextSessionId:
       name: session_id

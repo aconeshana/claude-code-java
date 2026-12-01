@@ -443,12 +443,9 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
             Server s = servers.get(serverIdx);
             if (s.manageable()) {
                 String sid = sessionIdSupplier.get();
-                SessionCapabilityPort.Scope scope = (c == ' ')
-                    ? SessionCapabilityPort.Scope.SESSION
-                    : SessionCapabilityPort.Scope.DEFAULT;
                 boolean currentOn = capabilitiesPort.isMcpServerEnabled(sid, s.name());
                 capabilityToggleHandler.accept(new SessionCapabilityPort.ToggleRequest(
-                    sid, SessionCapabilityPort.Kind.MCP_SERVER, s.name(), null, !currentOn, scope));
+                    sid, SessionCapabilityPort.Kind.MCP_SERVER, s.name(), null, !currentOn));
             }
         } else if (t == KeyType.ESCAPE) {
             close();
@@ -498,13 +495,9 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
             Tool tool = currentTools.get(toolIdx);
             String sid = sessionIdSupplier.get();
             String fullName = "mcp__" + selectedServer.name() + "__" + tool.name();
-            SessionCapabilityPort.Scope scope = (c == ' ')
-                ? SessionCapabilityPort.Scope.SESSION
-                : SessionCapabilityPort.Scope.DEFAULT;
             boolean currentOn = capabilitiesPort.isMcpToolEnabled(sid, fullName);
             capabilityToggleHandler.accept(new SessionCapabilityPort.ToggleRequest(
-                sid, SessionCapabilityPort.Kind.MCP_TOOL, fullName, selectedServer.name(),
-                !currentOn, scope));
+                sid, SessionCapabilityPort.Kind.MCP_TOOL, fullName, selectedServer.name(), !currentOn));
         }
         else if (t == KeyType.ESCAPE) navState = NavState.SERVER_MENU;
     }
@@ -768,7 +761,7 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
         }
 
         drawFooter(g, capabilitiesPort != null
-            ? "↑↓ navigate · Space session toggle · d default toggle · Enter menu · Esc back"
+            ? "↑↓ navigate · Space/d toggle · Enter menu · Esc back"
             : "↑↓ navigate · Enter select · Esc back");
     }
 
@@ -966,7 +959,7 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
         // Blank row separates header details from the action menu.
         drawMenuItems(g, cols, /* startRow */ row + 1);
         drawFooter(g, capabilitiesPort != null
-            ? "↑↓ navigate · Space session toggle · d default toggle · Enter menu · Esc back"
+            ? "↑↓ navigate · Space/d toggle · Enter menu · Esc back"
             : "↑↓ navigate · Enter select · Esc back");
     }
 
@@ -1010,7 +1003,7 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
 
         drawMenuItems(g, cols, /* startRow */ 7);
         drawFooter(g, capabilitiesPort != null
-            ? "↑↓ navigate · Space session toggle · d default toggle · Enter menu · Esc back"
+            ? "↑↓ navigate · Space/d toggle · Enter menu · Esc back"
             : "↑↓ navigate · Enter select · Esc back");
     }
 
@@ -1101,7 +1094,7 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
             g.setForegroundColor(TextColor.ANSI.DEFAULT);
         }
         drawFooter(g, capabilitiesPort != null
-            ? "↑↓ navigate · Space session toggle · d default toggle · Enter menu · Esc back"
+            ? "↑↓ navigate · Space/d toggle · Enter menu · Esc back"
             : "↑↓ navigate · Enter select · Esc back");
     }
 

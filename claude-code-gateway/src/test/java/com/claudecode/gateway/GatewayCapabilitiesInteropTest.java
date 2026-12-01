@@ -72,14 +72,15 @@ class GatewayCapabilitiesInteropTest {
                         80, true, true, true, "prefix_eager")),
                     List.of(new SkillItem(
                         "deploy", "project", "Deploy service", 25,
-                        skillEnabled.get(), defaultSkillEnabled.get(), true)),
+                        skillEnabled.get(), defaultSkillEnabled.get(), true, List.of("user"))),
                     List.of(new McpServerItem(
                         "github", "project", "stdio", "connected", "Use GitHub tools", 375,
                         true, true, true,
                         List.of(new McpToolItem(
                             "github", "create_issue", "mcp__github__create_issue",
                             "Create an issue", JsonUtils.getMapper().createObjectNode(),
-                            120, true, true)))));
+                            120, true, true)),
+                        "", List.of("user", "local"))));
             }
 
             @Override
@@ -88,10 +89,18 @@ class GatewayCapabilitiesInteropTest {
                     throw new IllegalArgumentException("Kernel tool cannot be disabled");
                 }
                 skillEnabled.set(request.enabled());
-                if (request.scope() == Scope.DEFAULT) {
-                    defaultSkillEnabled.set(request.enabled());
-                }
+                defaultSkillEnabled.set(request.enabled());
                 return new ToggleOutcome(true, "Updated deploy", snapshot(request.sessionId(), null));
+            }
+
+            @Override
+            public MoveOutcome move(MoveRequest request) {
+                List<FileChange> changes = List.of(
+                    new FileChange("/p/.claude/skills/deploy", "remove", ""),
+                    new FileChange("/h/.claude/skills/deploy", "add", ""));
+                return new MoveOutcome(!request.dryRun(), "project", request.target(), changes,
+                    List.of("all_projects_gain"), "Moved",
+                    request.dryRun() ? null : snapshot(request.sessionId(), null));
             }
         };
 
@@ -127,7 +136,8 @@ class GatewayCapabilitiesInteropTest {
             assertEquals(480, snap.path("saved_tokens").asInt());
             assertTrue(snap.path("skills").get(0).path("session_enabled").asBoolean());
 
-            // Session-scoped disable leaves default_enabled=true
+            // An older client still sending "scope":"session" gets the same saved
+            // switch as everyone else: the field is ignored, not honoured.
             HttpResponse<String> postRes = http.send(
                 HttpRequest.newBuilder(URI.create(base + "/api/session/capabilities"))
                     .header("Authorization", "Bearer " + TOKEN)
@@ -140,7 +150,7 @@ class GatewayCapabilitiesInteropTest {
             assertEquals(200, postRes.statusCode());
             JsonNode updated = JsonUtils.getMapper().readTree(postRes.body()).path("capabilities");
             assertFalse(updated.path("skills").get(0).path("session_enabled").asBoolean());
-            assertTrue(updated.path("skills").get(0).path("default_enabled").asBoolean());
+            assertFalse(updated.path("skills").get(0).path("default_enabled").asBoolean());
 
             // Rejects disabling kernel tool with 400
             HttpResponse<String> badRes = http.send(
@@ -148,11 +158,41 @@ class GatewayCapabilitiesInteropTest {
                     .header("Authorization", "Bearer " + TOKEN)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString("""
-                        {"session_id":"s1","kind":"tool","name":"ToolInvoke","enabled":false,"scope":"session"}
+                        {"session_id":"s1","kind":"tool","name":"ToolInvoke","enabled":false}
                         """))
                     .build(),
                 HttpResponse.BodyHandlers.ofString());
             assertEquals(400, badRes.statusCode());
+            assertEquals("user", snap.path("skills").get(0).path("move_targets").get(0).asText());
+            assertEquals(2, snap.path("mcp_servers").get(0).path("move_targets").size());
+
+            // A dry run lists what would change and carries no snapshot.
+            HttpResponse<String> planRes = http.send(
+                HttpRequest.newBuilder(URI.create(base + "/api/session/capabilities/move"))
+                    .header("Authorization", "Bearer " + TOKEN)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("""
+                        {"session_id":"s1","kind":"skill","name":"deploy","target":"user","dry_run":true}
+                        """))
+                    .build(),
+                HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, planRes.statusCode());
+            JsonNode plan = JsonUtils.getMapper().readTree(planRes.body());
+            assertFalse(plan.path("moved").asBoolean());
+            assertEquals("remove", plan.path("changes").get(0).path("action").asText());
+            assertEquals("all_projects_gain", plan.path("notes").get(0).asText());
+            assertTrue(plan.path("capabilities").isNull());
+
+            HttpResponse<String> missingTarget = http.send(
+                HttpRequest.newBuilder(URI.create(base + "/api/session/capabilities/move"))
+                    .header("Authorization", "Bearer " + TOKEN)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("""
+                        {"session_id":"s1","kind":"skill","name":"deploy"}
+                        """))
+                    .build(),
+                HttpResponse.BodyHandlers.ofString());
+            assertEquals(400, missingTarget.statusCode());
         }
     }
 }

@@ -281,8 +281,8 @@ public class McpConfigLoader {
         }
     }
 
-    /** Canonical key used by. */
-    static String projectConfigKey(Path projectDir) {
+    /** Key of the project's entry under {@code projects} in {@code ~/.claude.json}: its git root, else the directory. */
+    public static String projectConfigKey(Path projectDir) {
         Path gitRoot = GitUtils.findCanonicalGitRoot(projectDir);
         Path keyPath = gitRoot != null ? gitRoot : projectDir.toAbsolutePath().normalize();
         return keyPath.toString().replace('\\', '/');

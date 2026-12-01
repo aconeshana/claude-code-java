@@ -53,20 +53,16 @@ public class SkillsCommand implements AnnotatedCommand {
         if (capabilities == null) {
             return CommandResult.of("Skill capability switching is not available in this session.");
         }
-        SessionCapabilityPort.Scope scope = SessionCapabilityPort.Scope.SESSION;
         String target = "";
         for (String tok : (rawRest.isEmpty() ? new String[0] : rawRest.split("\\s+"))) {
-            if (Strings.CS.equals("--default", tok) || Strings.CS.equals("--persist", tok)) {
-                scope = SessionCapabilityPort.Scope.DEFAULT;
-            } else if (Strings.CS.equals("--session", tok)) {
-                scope = SessionCapabilityPort.Scope.SESSION;
-            } else if (target.isEmpty()) {
-                target = tok;
-            }
+            // A switch always persists, so the retired --default/--session flags
+            // mean nothing; they are skipped rather than read as a name.
+            if (Strings.CS.startsWith(tok, "--")) continue;
+            if (target.isEmpty()) target = tok;
         }
         if (target.isEmpty()) {
             return CommandResult.of("Usage: /skills " + (enabling ? "enable" : "disable")
-                + " <skill-name|all> [--default]");
+                + " <skill-name|all>");
         }
         String sessionId = context.session().currentSessionId() != null
             ? context.session().currentSessionId().get() : "";
@@ -74,16 +70,15 @@ public class SkillsCommand implements AnnotatedCommand {
         if (Strings.CS.equals("all", target)) {
             int count = 0;
             for (var s : snap.skills()) {
-                boolean current = scope == SessionCapabilityPort.Scope.DEFAULT
-                    ? s.defaultEnabled() : s.sessionEnabled();
+                boolean current = s.sessionEnabled();
                 if (current != enabling) {
                     capabilities.toggle(new SessionCapabilityPort.ToggleRequest(
-                        sessionId, SessionCapabilityPort.Kind.SKILL, s.name(), null, enabling, scope));
+                        sessionId, SessionCapabilityPort.Kind.SKILL, s.name(), null, enabling));
                     count++;
                 }
             }
             return CommandResult.of((enabling ? "Enabled " : "Disabled ")
-                + count + " skill(s) (" + scope.wire() + ").");
+                + count + " skill(s).");
         }
         final String skillName = target;
         boolean exists = snap.skills().stream().anyMatch(s -> s.name().equals(skillName));
@@ -91,7 +86,7 @@ public class SkillsCommand implements AnnotatedCommand {
             return CommandResult.of("Skill \"" + skillName + "\" not found.");
         }
         var outcome = capabilities.toggle(new SessionCapabilityPort.ToggleRequest(
-            sessionId, SessionCapabilityPort.Kind.SKILL, skillName, null, enabling, scope));
+            sessionId, SessionCapabilityPort.Kind.SKILL, skillName, null, enabling));
         return CommandResult.of(outcome.message());
     }
 

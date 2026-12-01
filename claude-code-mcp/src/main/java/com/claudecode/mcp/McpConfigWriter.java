@@ -137,6 +137,58 @@ public final class McpConfigWriter {
         return true;
     }
 
+    /**
+     * Moves a server's configuration from one writable scope to another. The entry
+     * is carried over as written, so {@code ${VAR}} references, OAuth settings and
+     * any field this writer does not model survive; the name stays the same, so the
+     * project's {@code disabledMcpServers} switch keeps applying to it.
+     *
+     * <p>When both scopes live in the global config the move is one write. Across
+     * files the target is written before the source is cleared, so an interruption
+     * leaves the server configured twice rather than not at all.
+     */
+    public static void moveServer(McpServerScope from, McpServerScope to, Path projectDir,
+                                  String serverName) throws IOException {
+        moveServer(from, to, projectDir, serverName, ClaudePaths.GLOBAL_JSON);
+    }
+
+    static void moveServer(McpServerScope from, McpServerScope to, Path projectDir,
+                           String serverName, Path globalConfig) throws IOException {
+        if (from == to) throw new IllegalArgumentException("MCP server '" + serverName + "' is already in that scope");
+        for (McpServerScope scope : new McpServerScope[] {from, to}) {
+            if (!McpConfigLoader.isFileScopeEnabled(scope)) {
+                throw new IllegalArgumentException(
+                    "Scope " + scope.name().toLowerCase(Locale.ROOT) + " is not an enabled setting source");
+            }
+        }
+        Path sourcePath = requireWritablePath(from, projectDir, globalConfig, "move MCP server");
+        Path targetPath = requireWritablePath(to, projectDir, globalConfig, "move MCP server");
+        if (!Files.isRegularFile(sourcePath)) {
+            throw new IllegalArgumentException("MCP server '" + serverName + "' is not in " + sourcePath);
+        }
+        ObjectNode sourceRoot = readObject(sourcePath);
+        ObjectNode sourceServers = serverContainer(sourceRoot, from, projectDir, false);
+        JsonNode entry = sourceServers == null ? null : sourceServers.get(serverName);
+        if (entry == null || !entry.isObject()) {
+            throw new IllegalArgumentException("MCP server '" + serverName + "' is not in "
+                + from.name().toLowerCase(Locale.ROOT) + " config (" + sourcePath + ")");
+        }
+        boolean sameFile = sourcePath.equals(targetPath);
+        ObjectNode targetRoot = sameFile ? sourceRoot : readObjectOrCreate(targetPath);
+        ObjectNode targetServers = Objects.requireNonNull(
+            serverContainer(targetRoot, to, projectDir, true), "MCP server container");
+        if (targetServers.has(serverName)) {
+            throw new IllegalArgumentException("MCP server '" + serverName
+                + "' already exists in " + to.name().toLowerCase(Locale.ROOT) + " config (" + targetPath + ")");
+        }
+        targetServers.set(serverName, entry.deepCopy());
+        sourceServers.remove(serverName);
+        writeAtomically(targetPath, targetRoot);
+        if (!sameFile) writeAtomically(sourcePath, sourceRoot);
+        LOG.info("Moved MCP server '{}' from {} to {} scope", serverName,
+            from.name().toLowerCase(Locale.ROOT), to.name().toLowerCase(Locale.ROOT));
+    }
+
     private static Path requireWritablePath(McpServerScope scope, Path projectDir,
                                             Path globalConfig, String operation) {
         Path path = pathForScope(scope, projectDir, globalConfig);

@@ -283,13 +283,10 @@ public final class SkillsDialog extends Panel implements InlineOverlay {
                     Math.min(selectedSkillCursor, skillLineIndices.size() - 1));
                 Skill selected = lines.get(rowIdx).skill();
                 if (selected != null && selected.name() != null) {
-                    SessionCapabilityPort.Scope scope = (ch == ' ')
-                        ? SessionCapabilityPort.Scope.SESSION
-                        : SessionCapabilityPort.Scope.DEFAULT;
                     String sid = sessionIdSupplier.get();
                     boolean nextEnabled = !capabilitiesPort.isSkillEnabled(sid, selected.name());
                     var outcome = capabilitiesPort.toggle(new SessionCapabilityPort.ToggleRequest(
-                        sid, SessionCapabilityPort.Kind.SKILL, selected.name(), null, nextEnabled, scope));
+                        sid, SessionCapabilityPort.Kind.SKILL, selected.name(), null, nextEnabled));
                     lines = loadRows();
                     if (feedbackSink != null) feedbackSink.accept(outcome.message());
                     invalidate();
@@ -409,7 +406,7 @@ public final class SkillsDialog extends Panel implements InlineOverlay {
                 g.setForegroundColor(LanternaTheme.welcomeDim());
                 g.putString(LEFT_PAD, visibleRows + 1, InlineOverlay.clip(summary, cols - LEFT_PAD - 2));
                 g.putString(LEFT_PAD, visibleRows + 2,
-                    "↑/↓ select · Space toggle session · d toggle default · Esc close");
+                    "↑/↓ select · Space/d toggle · Esc close");
             } else {
                 g.setForegroundColor(LanternaTheme.welcomeDim());
                 g.putString(LEFT_PAD, visibleRows + 1, "↑/↓/PgUp/PgDn to scroll · Esc/Enter to close");

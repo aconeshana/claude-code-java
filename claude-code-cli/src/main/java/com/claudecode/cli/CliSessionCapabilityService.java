@@ -4,6 +4,7 @@ import com.claudecode.api.ApiConfig;
 import com.claudecode.commands.CommandRegistry;
 import com.claudecode.commands.impl.integration.McpPromptCommand;
 import com.claudecode.core.annotation.Explanation;
+import com.claudecode.core.config.ClaudePaths;
 import com.claudecode.core.model.CustomModelCatalog;
 import com.claudecode.core.model.CustomModelConfig;
 import com.claudecode.core.model.ModelApiProtocol;
@@ -17,10 +18,12 @@ import com.claudecode.mcp.McpServerConfig;
 import com.claudecode.mcp.McpServerScope;
 import com.claudecode.mcp.McpToolInfo;
 import com.claudecode.runtime.capabilities.SessionCapabilityPort;
+import com.claudecode.services.config.SkillOverrideSettings;
 import com.claudecode.tools.Tool;
 import com.claudecode.tools.ToolRegistry;
 import com.claudecode.tools.mcp.MCPTool;
 import com.claudecode.tools.mcp.McpRuntime;
+import com.claudecode.tools.mcp.McpToolProvider;
 import com.claudecode.tools.skills.Skill;
 import com.claudecode.tools.skills.SkillLoader;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -46,32 +49,42 @@ import org.slf4j.LoggerFactory;
 /**
  * Composition-root controller implementing both {@link SessionCapabilityFilter} (hot-path
  * engine/tool/skill filtering) and {@link SessionCapabilityPort} (TUI + WebUI inspection and
- * session/default switching).
+ * switching).
+ *
+ * <p>Each session snapshots the project's saved switches when it starts. A switch is
+ * saved and applied to the session that made it; sessions already running keep the
+ * snapshot they started with, as separate Claude Code processes would.
+ *
+ * <ul>
+ *   <li>2.1.311 bundle {@code lrt} ({@code /mcp enable|disable}) — MCP server switches
+ *       persist in the project entry's {@code disabledMcpServers}, whatever scope the
+ *       server is configured in.</li>
+ *   <li>2.1.311 bundle {@code IJt} ({@code /skills}) — skill switches persist as
+ *       {@code skillOverrides}; see {@link SkillOverrideSettings}.</li>
+ * </ul>
+ *
+ * <p>Skills and MCP servers can also be moved to another config scope; see
+ * {@link CapabilityScopeMover}.
  */
-@Explanation("Manages per-session progressive capability overrides backed by ~/.claude.json project defaults")
+@Explanation("Built-in and per-MCP-tool switches have no Claude Code counterpart; they persist beside disabledMcpServers in ~/.claude.json")
 final class CliSessionCapabilityService implements SessionCapabilityPort {
 
     private static final Logger LOG = LoggerFactory.getLogger(CliSessionCapabilityService.class);
     private static final String DEFAULT_SESSION_KEY = "__default__";
 
     private static final class SessionState {
-        final Set<String> baseDisabledTools = ConcurrentHashMap.newKeySet();
-        final Set<String> baseDisabledSkills = ConcurrentHashMap.newKeySet();
-        final Set<String> baseDisabledMcpServers = ConcurrentHashMap.newKeySet();
-        final Set<String> baseDisabledMcpTools = ConcurrentHashMap.newKeySet();
-
-        final Map<String, Boolean> toolOverrides = new ConcurrentHashMap<>();
-        final Map<String, Boolean> skillOverrides = new ConcurrentHashMap<>();
-        final Map<String, Boolean> mcpServerOverrides = new ConcurrentHashMap<>();
-        final Map<String, Boolean> mcpToolOverrides = new ConcurrentHashMap<>();
+        final Set<String> disabledTools = ConcurrentHashMap.newKeySet();
+        final Set<String> disabledSkills = ConcurrentHashMap.newKeySet();
+        final Set<String> disabledMcpServers = ConcurrentHashMap.newKeySet();
+        final Set<String> disabledMcpTools = ConcurrentHashMap.newKeySet();
 
         volatile Set<String> frozenEagerTools;
 
-        SessionState(CapabilityConfigStore.ProjectDefaults defaults) {
-            baseDisabledTools.addAll(defaults.disabledTools());
-            baseDisabledSkills.addAll(defaults.disabledSkills());
-            baseDisabledMcpServers.addAll(defaults.disabledMcpServers());
-            baseDisabledMcpTools.addAll(defaults.disabledMcpTools());
+        SessionState(CapabilityConfigStore.ProjectDefaults defaults, Set<String> skillsOff) {
+            disabledTools.addAll(defaults.disabledTools());
+            disabledSkills.addAll(skillsOff);
+            disabledMcpServers.addAll(defaults.disabledMcpServers());
+            disabledMcpTools.addAll(defaults.disabledMcpTools());
         }
     }
 
@@ -83,6 +96,7 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
     private final Supplier<String> defaultSessionIdSupplier;
     private final Supplier<Path> defaultProjectDirSupplier;
     private final Supplier<String> defaultModelSupplier;
+    private final CapabilityScopeMover mover;
     private volatile CommandRegistry commandRegistry;
     private volatile Runnable onCapabilityChanged;
 
@@ -98,6 +112,22 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
             Supplier<String> defaultSessionIdSupplier,
             Supplier<Path> defaultProjectDirSupplier,
             Supplier<String> defaultModelSupplier) {
+        this(toolRegistry, skillLoader, mcpRuntime, customModels, fallbackApiProvider,
+            defaultSessionIdSupplier, defaultProjectDirSupplier, defaultModelSupplier,
+            new CapabilityScopeMover(ClaudePaths.CLAUDE_HOME.resolve("skills"), ClaudePaths.GLOBAL_JSON));
+    }
+
+    CliSessionCapabilityService(
+            ToolRegistry toolRegistry,
+            SkillLoader skillLoader,
+            McpRuntime mcpRuntime,
+            CustomModelCatalog customModels,
+            ApiConfig.ApiProvider fallbackApiProvider,
+            Supplier<String> defaultSessionIdSupplier,
+            Supplier<Path> defaultProjectDirSupplier,
+            Supplier<String> defaultModelSupplier,
+            CapabilityScopeMover mover) {
+        this.mover = Objects.requireNonNull(mover, "mover");
         this.toolRegistry = Objects.requireNonNull(toolRegistry, "toolRegistry");
         this.skillLoader = Objects.requireNonNull(skillLoader, "skillLoader");
         this.mcpRuntime = mcpRuntime;
@@ -129,8 +159,7 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
         if (Files.isDirectory(projectSkillsDir)) {
             skillLoader.addSource(Skill.SkillSource.PROJECT, projectSkillsDir);
         }
-        sessions.computeIfAbsent(sessionId,
-            _ -> new SessionState(CapabilityConfigStore.loadProjectDefaults(path)));
+        sessions.computeIfAbsent(sessionId, _ -> loadState(path));
         ensureSessionMcpConnected(sessionId);
     }
 
@@ -183,19 +212,13 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
     public boolean isBuiltInToolEnabled(String sessionId, String toolName) {
         if (StringUtils.isBlank(toolName)) return false;
         if (KERNEL_TOOLS.contains(toolName)) return true;
-        SessionState state = stateFor(sessionId);
-        Boolean override = state.toolOverrides.get(toolName);
-        if (override != null) return override;
-        return !state.baseDisabledTools.contains(toolName);
+        return !stateFor(sessionId).disabledTools.contains(toolName);
     }
 
     @Override
     public boolean isMcpServerEnabled(String sessionId, String serverName) {
         if (StringUtils.isBlank(serverName)) return true;
-        SessionState state = stateFor(sessionId);
-        Boolean override = state.mcpServerOverrides.get(serverName);
-        if (override != null) return override;
-        return !state.baseDisabledMcpServers.contains(serverName);
+        return !stateFor(sessionId).disabledMcpServers.contains(serverName);
     }
 
     @Override
@@ -205,19 +228,13 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
         if (server != null && !isMcpServerEnabled(sessionId, server)) {
             return false;
         }
-        SessionState state = stateFor(sessionId);
-        Boolean override = state.mcpToolOverrides.get(fullToolName);
-        if (override != null) return override;
-        return !state.baseDisabledMcpTools.contains(fullToolName);
+        return !stateFor(sessionId).disabledMcpTools.contains(fullToolName);
     }
 
     @Override
     public boolean isSkillEnabled(String sessionId, String skillName) {
         if (StringUtils.isBlank(skillName)) return false;
-        SessionState state = stateFor(sessionId);
-        Boolean override = state.skillOverrides.get(skillName);
-        if (override != null) return override;
-        return !state.baseDisabledSkills.contains(skillName);
+        return !stateFor(sessionId).disabledSkills.contains(skillName);
     }
 
     @Override
@@ -254,6 +271,7 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
         Path projectDir = resolveProjectDir(resolvedSessionId);
         CapabilityConfigStore.ProjectDefaults diskDefaults =
             CapabilityConfigStore.loadProjectDefaults(projectDir);
+        Set<String> savedSkillsOff = SkillOverrideSettings.disabled(projectDir);
         String model = resolveModel(modelOverride);
         String protocol = resolveProtocol(model).configValue();
         Set<String> frozenEager = toolRegistry.getFrozenInitialEagerToolNames(resolvedSessionId);
@@ -299,7 +317,7 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
         for (Skill skill : allSkills) {
             String name = skill.name();
             boolean sessionEnabled = isSkillEnabled(resolvedSessionId, name);
-            boolean defaultEnabled = !diskDefaults.disabledSkills().contains(name);
+            boolean defaultEnabled = !savedSkillsOff.contains(name);
             boolean bundled = skill.source() == Skill.SkillSource.BUNDLED
                 || skill.source() == Skill.SkillSource.BUILTIN;
             boolean protocolVisible = !skill.disableModelInvocation()
@@ -316,7 +334,8 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
                 tokens,
                 sessionEnabled,
                 defaultEnabled,
-                protocolVisible));
+                protocolVisible,
+                mover.skillTargets(skill, projectDir)));
         }
 
         // 3. MCP servers & tools
@@ -344,6 +363,17 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
         McpClientRuntime liveClient = mcpRuntime != null ? mcpRuntime.clientRuntime() : null;
         Map<String, String> instructionsMap = liveClient != null
             ? liveClient.getServerInstructions() : Map.of();
+        // The provider records why a connect attempt failed, but only the detail
+        // snapshot carries it. Reading it here is what lets the toggle surface
+        // explain a failure instead of just naming it.
+        Map<String, String> serverErrors = new LinkedHashMap<>();
+        if (mcpRuntime != null) {
+            for (McpToolProvider.ServerStatusSnapshot detail : mcpRuntime.snapshotServerDetails()) {
+                if (StringUtils.isNotBlank(detail.error())) {
+                    serverErrors.put(detail.name(), detail.error());
+                }
+            }
+        }
 
         // Group any registered MCPTools by server in case a dynamic/SDK server is active
         Map<String, List<MCPTool>> registeredMcpToolsByServer = new LinkedHashMap<>();
@@ -420,7 +450,9 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
                 manageable,
                 sessionEnabled,
                 defaultEnabled,
-                toolItems));
+                toolItems,
+                StringUtils.defaultString(serverErrors.get(serverName)),
+                serverCfg != null ? CapabilityScopeMover.mcpTargets(scope) : List.of()));
         }
         items.sort(Comparator.comparing(McpServerItem::name));
         return items;
@@ -435,7 +467,6 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
         }
         String resolvedSessionId = effectiveSessionId(request.sessionId());
         Path projectDir = resolveProjectDir(resolvedSessionId);
-        Scope scope = request.scope() != null ? request.scope() : Scope.SESSION;
         String name = request.name().strip();
         boolean enabled = request.enabled();
 
@@ -446,17 +477,18 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
 
         SessionState state = stateFor(resolvedSessionId);
         boolean changed;
-        String scopeLabel = scope == Scope.DEFAULT ? "default + current session" : "current session";
-
         try {
             changed = switch (request.kind()) {
-                case TOOL -> applyToolToggle(state, projectDir, name, enabled, scope);
-                case SKILL -> applySkillToggle(state, projectDir, name, enabled, scope);
-                case MCP_SERVER -> applyMcpServerToggle(
-                    resolvedSessionId, state, projectDir, name, enabled, scope);
+                case TOOL -> apply(state.disabledTools, name, enabled,
+                    () -> CapabilityConfigStore.setToolDisabled(projectDir, name, !enabled));
+                case SKILL -> apply(state.disabledSkills, name, enabled,
+                    () -> SkillOverrideSettings.setState(projectDir, name,
+                        enabled ? SkillOverrideSettings.ON : SkillOverrideSettings.OFF));
+                case MCP_SERVER -> applyMcpServerToggle(resolvedSessionId, state, projectDir, name, enabled);
                 case MCP_TOOL -> {
                     String fullName = normalizeMcpToolName(request.serverName(), name);
-                    yield applyMcpToolToggle(state, projectDir, fullName, enabled, scope);
+                    yield apply(state.disabledMcpTools, fullName, enabled,
+                        () -> CapabilityConfigStore.setMcpToolDisabled(projectDir, fullName, !enabled));
                 }
             };
         } catch (IOException e) {
@@ -464,57 +496,96 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
         }
 
         notifyChanged();
-        String actionWord = enabled ? "Enabled" : "Disabled";
         String message = changed
-            ? actionWord + " " + request.kind().wire() + " '" + name + "' (" + scopeLabel + ")."
-            : request.kind().wire() + " '" + name + "' is already "
-                + (enabled ? "enabled" : "disabled") + " (" + scopeLabel + ").";
+            ? (enabled ? "Enabled " : "Disabled ") + request.kind().wire() + " '" + name + "'."
+            : request.kind().wire() + " '" + name + "' is already " + (enabled ? "enabled" : "disabled") + ".";
         return new ToggleOutcome(changed, message, snapshot(resolvedSessionId, null));
     }
 
-    private boolean applyToolToggle(
-            SessionState state, Path projectDir, String toolName, boolean enabled, Scope scope)
-            throws IOException {
-        boolean before = evalOverride(state.toolOverrides, state.baseDisabledTools, toolName);
-        if (scope == Scope.DEFAULT) {
-            boolean diskChanged = CapabilityConfigStore.setToolDisabled(projectDir, toolName, !enabled);
-            updateBaseSet(state.baseDisabledTools, toolName, !enabled);
-            state.toolOverrides.remove(toolName);
-            return diskChanged || before != enabled;
+    @Override
+    public MoveOutcome move(MoveRequest request) {
+        Objects.requireNonNull(request, "request is required");
+        Objects.requireNonNull(request.kind(), "kind is required");
+        if (StringUtils.isBlank(request.name())) {
+            throw new IllegalArgumentException("Capability name is required");
         }
-        state.toolOverrides.put(toolName, enabled);
-        return before != enabled;
+        String resolvedSessionId = effectiveSessionId(request.sessionId());
+        Path projectDir = resolveProjectDir(resolvedSessionId);
+        String name = request.name().strip();
+        String target = StringUtils.defaultString(request.target()).strip().toLowerCase(Locale.ROOT);
+        CapabilityScopeMover.Plan plan = switch (request.kind()) {
+            case SKILL -> mover.planSkill(findSkill(name, projectDir), target, projectDir);
+            case MCP_SERVER -> {
+                McpConfig config = McpConfigLoader.loadConfig(projectDir);
+                if (!config.servers().containsKey(name)) {
+                    throw new IllegalArgumentException("MCP server '" + name
+                        + "' is not in any config file, so there is nothing to move");
+                }
+                yield mover.planMcpServer(name, config.scopeOf(name), target, projectDir);
+            }
+            case TOOL, MCP_TOOL -> throw new IllegalArgumentException(
+                "Only skills and MCP servers live in a config scope that can be changed");
+        };
+        String what = request.kind().wire() + " '" + name + "' from " + plan.from() + " to " + plan.to() + " scope";
+        if (request.dryRun()) {
+            return new MoveOutcome(false, plan.from(), plan.to(), plan.changes(), plan.notes(),
+                "Would move " + what + ".", null);
+        }
+        try {
+            plan.apply().run();
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to move " + what + ": " + e.getMessage(), e);
+        }
+        if (request.kind() == Kind.SKILL) {
+            // The project root is only registered when it existed at bind time.
+            if (CapabilityScopeMover.PROJECT.equals(plan.to())) {
+                skillLoader.addSource(Skill.SkillSource.PROJECT, projectDir.resolve(".claude").resolve("skills"));
+            }
+            skillLoader.invalidateCache();
+        }
+        notifyChanged();
+        return new MoveOutcome(true, plan.from(), plan.to(), plan.changes(), plan.notes(),
+            "Moved " + what + ".", snapshot(resolvedSessionId, null));
     }
 
-    private boolean applySkillToggle(
-            SessionState state, Path projectDir, String skillName, boolean enabled, Scope scope)
+    /**
+     * The loader also holds project skills of other sessions' projects, so a name can
+     * match more than once; the one this project can move wins.
+     */
+    private Skill findSkill(String name, Path projectDir) {
+        List<Skill> matches = skillLoader.loadAll().stream()
+            .filter(skill -> Strings.CS.equals(name, skill.name()))
+            .toList();
+        if (matches.isEmpty()) throw new IllegalArgumentException("Unknown skill '" + name + "'");
+        return matches.stream()
+            .filter(skill -> !mover.skillTargets(skill, projectDir).isEmpty())
+            .findFirst()
+            .orElse(matches.getFirst());
+    }
+
+    @FunctionalInterface
+    private interface Persist {
+        boolean write() throws IOException;
+    }
+
+    /**
+     * Saves a switch, then applies it to this session's view. Saving first means a
+     * failed write leaves the session agreeing with what is on disk.
+     */
+    private static boolean apply(Set<String> disabled, String name, boolean enabled, Persist persist)
             throws IOException {
-        boolean before = evalOverride(state.skillOverrides, state.baseDisabledSkills, skillName);
-        if (scope == Scope.DEFAULT) {
-            boolean diskChanged = CapabilityConfigStore.setSkillDisabled(projectDir, skillName, !enabled);
-            updateBaseSet(state.baseDisabledSkills, skillName, !enabled);
-            state.skillOverrides.remove(skillName);
-            return diskChanged || before != enabled;
-        }
-        state.skillOverrides.put(skillName, enabled);
-        return before != enabled;
+        boolean saved = persist.write();
+        boolean applied = enabled ? disabled.remove(name) : disabled.add(name);
+        return saved || applied;
     }
 
     private boolean applyMcpServerToggle(
             String sessionId, SessionState state, Path projectDir,
-            String serverName, boolean enabled, Scope scope) throws IOException {
-        boolean before = evalOverride(
-            state.mcpServerOverrides, state.baseDisabledMcpServers, serverName);
-        boolean diskChanged = false;
-        if (scope == Scope.DEFAULT) {
-            diskChanged = CapabilityConfigStore.setMcpServerDisabled(projectDir, serverName, !enabled);
-            updateBaseSet(state.baseDisabledMcpServers, serverName, !enabled);
-            state.mcpServerOverrides.remove(serverName);
-        } else {
-            state.mcpServerOverrides.put(serverName, enabled);
-        }
-
-        if (enabled && mcpRuntime != null) {
+            String serverName, boolean enabled) throws IOException {
+        boolean changed = apply(state.disabledMcpServers, serverName, enabled,
+            () -> CapabilityConfigStore.setMcpServerDisabled(projectDir, serverName, !enabled));
+        if (mcpRuntime == null) return changed;
+        if (enabled) {
             try {
                 mcpRuntime.ensureServerConnected(serverName);
                 syncServerPromptsIfNeeded();
@@ -522,36 +593,22 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
                 LOG.warn("MCP server '{}' enabled for {} but live connect reported: {}",
                     serverName, sessionId, e.getMessage());
             }
-        } else if (!enabled && scope == Scope.DEFAULT && mcpRuntime != null
-                && !anySessionExplicitlyEnablesServer(serverName)) {
+        } else if (!anyOtherSessionUses(state, serverName)) {
+            // The connection is shared by every session in this process, so it is
+            // only dropped once no running session still has the server on.
             try {
                 mcpRuntime.toggleServer(serverName, false);
             } catch (RuntimeException e) {
                 LOG.debug("MCP server '{}' disconnect skipped: {}", serverName, e.getMessage());
             }
         }
-        return diskChanged || before != enabled;
+        return changed;
     }
 
-    private boolean applyMcpToolToggle(
-            SessionState state, Path projectDir, String fullName, boolean enabled, Scope scope)
-            throws IOException {
-        boolean before = evalOverride(
-            state.mcpToolOverrides, state.baseDisabledMcpTools, fullName);
-        if (scope == Scope.DEFAULT) {
-            boolean diskChanged = CapabilityConfigStore.setMcpToolDisabled(
-                projectDir, fullName, !enabled);
-            updateBaseSet(state.baseDisabledMcpTools, fullName, !enabled);
-            state.mcpToolOverrides.remove(fullName);
-            return diskChanged || before != enabled;
-        }
-        state.mcpToolOverrides.put(fullName, enabled);
-        return before != enabled;
-    }
-
-    private boolean anySessionExplicitlyEnablesServer(String serverName) {
-        return sessions.values().stream()
-            .anyMatch(s -> Boolean.TRUE.equals(s.mcpServerOverrides.get(serverName)));
+    private boolean anyOtherSessionUses(SessionState self, String serverName) {
+        return sessions.entrySet().stream()
+            .filter(entry -> entry.getValue() != self && !DEFAULT_SESSION_KEY.equals(entry.getKey()))
+            .anyMatch(entry -> !entry.getValue().disabledMcpServers.contains(serverName));
     }
 
     private void syncServerPromptsIfNeeded() {
@@ -577,10 +634,40 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
 
     private SessionState stateFor(String sessionId) {
         String key = normalizeSessionKey(sessionId);
-        return sessions.computeIfAbsent(key, _ -> {
-            Path projectDir = resolveProjectDir(sessionId);
-            return new SessionState(CapabilityConfigStore.loadProjectDefaults(projectDir));
-        });
+        return sessions.computeIfAbsent(key, _ -> loadState(resolveProjectDir(sessionId)));
+    }
+
+    private static SessionState loadState(Path projectDir) {
+        migrateLegacyDisabledSkills(projectDir);
+        return new SessionState(
+            CapabilityConfigStore.loadProjectDefaults(projectDir),
+            SkillOverrideSettings.disabled(projectDir));
+    }
+
+    /**
+     * Carries skills saved under the superseded {@code disabledSkills} field over to
+     * {@code skillOverrides}, then drops the field. The field is removed only after
+     * every name is carried over, so an interrupted run is simply repeated next time;
+     * a name a policy already fixes needs no carrying.
+     */
+    static void migrateLegacyDisabledSkills(Path projectDir) {
+        Set<String> legacy = CapabilityConfigStore.legacyDisabledSkills(projectDir);
+        try {
+            for (String name : legacy) {
+                try {
+                    SkillOverrideSettings.setState(projectDir, name, SkillOverrideSettings.OFF);
+                } catch (IllegalStateException _) {
+                    LOG.debug("Skill '{}' is fixed by policy; nothing to migrate", name);
+                }
+            }
+            // An empty field is removed as well; it carries nothing but would
+            // otherwise linger as the only trace of the old store.
+            if (CapabilityConfigStore.clearLegacyDisabledSkills(projectDir)) {
+                LOG.info("Migrated {} disabled skill(s) for {} to skillOverrides", legacy.size(), projectDir);
+            }
+        } catch (IOException e) {
+            LOG.warn("Could not migrate disabledSkills for {}: {}", projectDir, e.getMessage());
+        }
     }
 
     private String effectiveSessionId(String sessionId) {
@@ -608,17 +695,6 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
         if (StringUtils.isNotBlank(modelOverride)) return modelOverride.strip();
         String supplied = defaultModelSupplier.get();
         return StringUtils.isNotBlank(supplied) ? supplied : ModelNames.defaultMainLoopModel();
-    }
-
-    private static boolean evalOverride(
-            Map<String, Boolean> overrides, Set<String> baseDisabled, String name) {
-        Boolean ov = overrides.get(name);
-        return ov != null ? ov : !baseDisabled.contains(name);
-    }
-
-    private static void updateBaseSet(Set<String> set, String name, boolean disabled) {
-        if (disabled) set.add(name);
-        else set.remove(name);
     }
 
     private static String normalizeMcpToolName(String serverName, String toolName) {

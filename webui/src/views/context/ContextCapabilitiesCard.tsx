@@ -1,21 +1,63 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type ReactElement } from 'react'
+import { useEffect, useMemo, useState, type ChangeEvent, type DragEvent, type ReactElement, type ReactNode } from 'react'
 import clsx from 'clsx'
-import { Input, Switch, Tag } from '@primitives'
+import { Button, Input, Switch, Tag } from '@primitives'
 import { CAT_COLOR } from '@dsh-context/client/categories'
 import type { ViewKit } from '@dsh-context/client/viewkit'
 import type {
   BuiltInToolCapability,
+  CapabilityMoveScope,
   McpServerCapability,
   McpToolCapability,
   ModelProtocol,
-  SessionCapabilityScope,
   SkillCapability,
 } from '../../api/types'
 import { useCapabilities } from '../../store/capabilities'
 import { useSessionContext } from '../../store/sessionContext'
+import { CapabilityMoveModal, type CapabilityMoveRequest } from './CapabilityMoveModal'
 import css from './ContextCapabilitiesCard.module.css'
 
 type GroupId = 'tool' | 'skill' | 'mcp'
+type MovableGroup = 'skill' | 'mcp'
+
+/**
+ * Lanes are the config scopes an item can live in. The writable ones are always
+ * shown, empty or not, because they are where a dragged item can be dropped;
+ * read-only sources (managed, bundled, plugin, enterprise, dynamic…) only appear
+ * when something lives there.
+ */
+const WRITABLE_LANES: Readonly<Record<MovableGroup, readonly CapabilityMoveScope[]>> = {
+  skill: ['user', 'project'],
+  mcp: ['user', 'project', 'local'],
+}
+
+/** Where each writable lane is stored, shown beside its name. */
+const LANE_PATH: Readonly<Record<MovableGroup, Readonly<Partial<Record<string, string>>>>> = {
+  skill: { user: '~/.claude/skills', project: '.claude/skills' },
+  mcp: { user: '~/.claude.json', project: '.mcp.json', local: '~/.claude.json · projects' },
+}
+
+function intoLanes<T>(
+  group: MovableGroup,
+  items: readonly T[],
+  laneOf: (item: T) => string,
+): ReadonlyArray<{ readonly lane: string; readonly items: readonly T[] }> {
+  const byLane = new Map<string, T[]>()
+  for (const lane of WRITABLE_LANES[group]) byLane.set(lane, [])
+  for (const item of items) {
+    const lane = laneOf(item)
+    const bucket = byLane.get(lane)
+    if (bucket !== undefined) bucket.push(item)
+    else byLane.set(lane, [item])
+  }
+  return [...byLane.entries()].map(([lane, laneItems]) => ({ lane, items: laneItems }))
+}
+
+interface DragState {
+  readonly group: MovableGroup
+  readonly kind: 'skill' | 'mcp_server'
+  readonly name: string
+  readonly targets: readonly CapabilityMoveScope[]
+}
 
 type SelectedItem =
   | { readonly kind: 'tool'; readonly name: string }
@@ -79,9 +121,7 @@ export function ContextCapabilitiesCard({
   const key = sessionId ?? ''
   const capabilities = useCapabilities((s) => s.bySession[key] ?? null)
   const pendingKeys = useCapabilities((s) => s.pendingKeys)
-  const scope = useCapabilities((s) => s.scope)
   const lastError = useCapabilities((s) => s.lastError)
-  const setScope = useCapabilities((s) => s.setScope)
   const refresh = useCapabilities((s) => s.refresh)
   const toggle = useCapabilities((s) => s.toggle)
 
@@ -100,6 +140,9 @@ export function ContextCapabilitiesCard({
   })
   const [openMcpServers, setOpenMcpServers] = useState<Readonly<Record<string, boolean>>>({})
   const [selected, setSelected] = useState<SelectedItem | null>(null)
+  const [dragging, setDragging] = useState<DragState | null>(null)
+  const [dropLane, setDropLane] = useState<string | null>(null)
+  const [moveRequest, setMoveRequest] = useState<CapabilityMoveRequest | null>(null)
 
   const needle = query.trim().toLowerCase()
 
@@ -153,9 +196,6 @@ export function ContextCapabilitiesCard({
 
   if (capabilities === null) return null
 
-  const effectiveChecked = (sessionEnabled: boolean, defaultEnabled: boolean): boolean =>
-    scope === 'default' ? defaultEnabled : sessionEnabled
-
   const isPending = (kind: string, name: string, serverName?: string): boolean =>
     pendingKeys[`${key}:${kind}:${serverName ?? ''}:${name}`] === true
 
@@ -174,17 +214,86 @@ export function ContextCapabilitiesCard({
   const mcpEnabledCount = capabilities.mcp_servers.filter((x) => x.session_enabled).length
   const mcpTotalTokens = capabilities.mcp_servers.reduce((acc, x) => acc + x.tokens, 0)
 
-  const renderScopeToggle = (nextScope: SessionCapabilityScope, labelKey: string, hintKey: string): ReactElement => (
-    <button
-      type="button"
-      className={'lc-gran-btn' + (scope === nextScope ? ' lc-gran-on' : '')}
-      title={t(hintKey)}
-      data-testid={`caps-scope-${nextScope}`}
-      onClick={() => { setScope(nextScope) }}
-    >
-      {t(labelKey)}
-    </button>
+  const endDrag = (): void => {
+    setDragging(null)
+    setDropLane(null)
+  }
+
+  const dragProps = (drag: DragState): Record<string, unknown> => drag.targets.length === 0 ? {} : {
+    draggable: true,
+    onDragStart: (ev: DragEvent<HTMLElement>) => {
+      // Firefox starts no drag without data; the payload itself is unused.
+      ev.dataTransfer?.setData('text/plain', drag.name)
+      if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move'
+      setDragging(drag)
+    },
+    onDragEnd: endDrag,
+  }
+
+  const renderLane = (group: MovableGroup, lane: string, count: number, body: ReactNode): ReactElement => {
+    const laneId = `${group}:${lane}`
+    const canDrop = dragging !== null && dragging.group === group
+      && (dragging.targets as readonly string[]).includes(lane)
+    const writable = (WRITABLE_LANES[group] as readonly string[]).includes(lane)
+    const path = LANE_PATH[group][lane]
+    return (
+      <div
+        key={laneId}
+        className={clsx(
+          css.lane,
+          canDrop && css.laneDroppable,
+          canDrop && dropLane === laneId && css.laneOver,
+        )}
+        data-testid={`caps-lane-${group}-${lane}`}
+        onDragOver={(ev) => {
+          if (!canDrop) return
+          ev.preventDefault()
+          if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move'
+          setDropLane(laneId)
+        }}
+        onDragLeave={(ev) => {
+          if (ev.currentTarget.contains(ev.relatedTarget as Node | null)) return
+          setDropLane((prev) => (prev === laneId ? null : prev))
+        }}
+        onDrop={(ev) => {
+          if (!canDrop || dragging === null) return
+          ev.preventDefault()
+          setMoveRequest({ kind: dragging.kind, name: dragging.name, target: lane as CapabilityMoveScope })
+          endDrag()
+        }}
+      >
+        <div className={css.laneHead} title={writable ? undefined : t('caps.lane.locked')}>
+          <span className={css.laneName}>{t(`caps.scope.${lane}`)}</span>
+          {path !== undefined ? <span className={css.lanePath}>{path}</span> : null}
+          <span className={css.laneCount}>{count}</span>
+        </div>
+        {count === 0
+          ? <div className={css.laneEmpty}>{canDrop ? t('caps.lane.drop') : t('caps.lane.empty')}</div>
+          : body}
+      </div>
+    )
+  }
+
+  const renderMoveButtons = (
+    kind: 'skill' | 'mcp_server',
+    name: string,
+    targets: readonly CapabilityMoveScope[],
+  ): ReactElement | null => targets.length === 0 ? null : (
+    <div className={css.moveRow}>
+      {targets.map((target) => (
+        <Button
+          key={target}
+          size="sm"
+          variant="outline"
+          data-testid={`caps-move-${target}`}
+          onClick={() => { setMoveRequest({ kind, name, target }) }}
+        >
+          {t('caps.move.to', { scope: t(`caps.scope.${target}`) })}
+        </Button>
+      ))}
+    </div>
   )
+
 
   const renderDetailPane = (): ReactElement => {
     if (selected === null) {
@@ -195,7 +304,7 @@ export function ContextCapabilitiesCard({
       const item = capabilities.tools.find((x) => x.name === selected.name)
       if (item === undefined) return <div className={css.detailEmpty}>{t('caps.detail.empty')}</div>
       const params = extractSchemaProperties(item.input_schema)
-      const checked = effectiveChecked(item.session_enabled, item.default_enabled)
+      const checked = item.session_enabled
       const overridden = item.session_enabled !== item.default_enabled
       return (
         <>
@@ -207,7 +316,7 @@ export function ContextCapabilitiesCard({
                 <Switch
                   checked={checked}
                   disabled={item.kernel || isPending('tool', item.name)}
-                  label={`${item.name} (${scope})`}
+                  label={`${item.name}`}
                   title={item.kernel ? t('caps.kernelLock') : undefined}
                   onChange={(next) => {
                     void toggle({ sessionId, kind: 'tool', name: item.name, enabled: next })
@@ -261,7 +370,7 @@ export function ContextCapabilitiesCard({
     if (selected.kind === 'skill') {
       const item = capabilities.skills.find((x) => x.name === selected.name)
       if (item === undefined) return <div className={css.detailEmpty}>{t('caps.detail.empty')}</div>
-      const checked = effectiveChecked(item.session_enabled, item.default_enabled)
+      const checked = item.session_enabled
       const overridden = item.session_enabled !== item.default_enabled
       return (
         <div className="lc-ts-card" data-testid="caps-detail-card">
@@ -272,7 +381,7 @@ export function ContextCapabilitiesCard({
               <Switch
                 checked={checked}
                 disabled={isPending('skill', item.name)}
-                label={`${item.name} (${scope})`}
+                label={`${item.name}`}
                 onChange={(next) => {
                   void toggle({ sessionId, kind: 'skill', name: item.name, enabled: next })
                 }}
@@ -280,7 +389,7 @@ export function ContextCapabilitiesCard({
             </span>
           </div>
           <div className={css.detailHeaderMeta}>
-            <Tag tone="info">{item.source}</Tag>
+            <Tag tone="info">{t(`caps.scope.${item.source}`)}</Tag>
             {!item.protocol_visible ? <Tag tone="neutral">{t('caps.badge.hidden')}</Tag> : null}
             {overridden ? <Tag tone="warning">{t('caps.badge.overridden')}</Tag> : null}
             <span>
@@ -289,6 +398,7 @@ export function ContextCapabilitiesCard({
               })}
             </span>
           </div>
+          {renderMoveButtons('skill', item.name, item.move_targets)}
           <pre className="lc-ts-desc-body">
             {item.description !== '' ? item.description : t('caps.detail.noDesc')}
           </pre>
@@ -299,7 +409,7 @@ export function ContextCapabilitiesCard({
     if (selected.kind === 'mcp_server') {
       const srv = capabilities.mcp_servers.find((x) => x.name === selected.name)
       if (srv === undefined) return <div className={css.detailEmpty}>{t('caps.detail.empty')}</div>
-      const checked = effectiveChecked(srv.session_enabled, srv.default_enabled)
+      const checked = srv.session_enabled
       const overridden = srv.session_enabled !== srv.default_enabled
       return (
         <>
@@ -311,7 +421,7 @@ export function ContextCapabilitiesCard({
                 <Switch
                   checked={checked}
                   disabled={!srv.manageable || isPending('mcp_server', srv.name)}
-                  label={`${srv.name} (${scope})`}
+                  label={`${srv.name}`}
                   onChange={(next) => {
                     void toggle({ sessionId, kind: 'mcp_server', name: srv.name, enabled: next })
                   }}
@@ -323,7 +433,7 @@ export function ContextCapabilitiesCard({
                 {srv.status}
               </Tag>
               <Tag tone="outline">{srv.transport}</Tag>
-              <Tag tone="outline">{srv.scope}</Tag>
+              <Tag tone="outline">{t(`caps.scope.${srv.scope}`)}</Tag>
               {overridden ? <Tag tone="warning">{t('caps.badge.overridden')}</Tag> : null}
               <span>
                 {t('caps.detail.defaultState', {
@@ -331,11 +441,17 @@ export function ContextCapabilitiesCard({
                 })}
               </span>
             </div>
+            {renderMoveButtons('mcp_server', srv.name, srv.move_targets)}
             <pre className="lc-ts-desc-body">
               {srv.instructions !== ''
                 ? srv.instructions
                 : `${srv.name} (${srv.transport}) · ${srv.tools.length} tools`}
             </pre>
+            {/* A bare "failed" tells the user nothing actionable, so the
+                provider's recorded reason is shown verbatim when there is one. */}
+            {srv.status === 'failed' && srv.error !== '' ? (
+              <pre className={css.detailError} data-testid="caps-mcp-error">{srv.error}</pre>
+            ) : null}
           </div>
           {srv.tools.length > 0 ? (
             <div className="lc-ts-card">
@@ -364,7 +480,7 @@ export function ContextCapabilitiesCard({
     const mt: McpToolCapability | undefined = parentSrv?.tools.find((x) => x.full_name === selected.fullName)
     if (mt === undefined) return <div className={css.detailEmpty}>{t('caps.detail.empty')}</div>
     const params = extractSchemaProperties(mt.input_schema)
-    const checked = effectiveChecked(mt.session_enabled, mt.default_enabled)
+    const checked = mt.session_enabled
     const overridden = mt.session_enabled !== mt.default_enabled
     return (
       <>
@@ -376,7 +492,7 @@ export function ContextCapabilitiesCard({
               <Switch
                 checked={checked}
                 disabled={isPending('mcp_tool', mt.full_name, mt.server_name)}
-                label={`${mt.full_name} (${scope})`}
+                label={`${mt.full_name}`}
                 onChange={(next) => {
                   void toggle({
                     sessionId,
@@ -440,14 +556,6 @@ export function ContextCapabilitiesCard({
         {capabilities.saved_tokens > 0 ? (
           <Tag tone="success">{t('caps.saved', { n: fmt(capabilities.saved_tokens) })}</Tag>
         ) : null}
-        <span className="lc-gran" role="group">
-          {renderScopeToggle('session', 'caps.scope.session', 'caps.scope.sessionHint')}
-          {renderScopeToggle('default', 'caps.scope.default', 'caps.scope.defaultHint')}
-        </span>
-      </div>
-
-      <div className={css.subtitleRow}>
-        <span>{t('caps.subtitle')}</span>
       </div>
 
       {lastError !== null ? <div className={css.errorBanner}>{lastError}</div> : null}
@@ -484,7 +592,7 @@ export function ContextCapabilitiesCard({
               <div className="lc-br-body">
                 {filteredTools.map((tool) => {
                   const isSel = selected?.kind === 'tool' && selected.name === tool.name
-                  const checked = effectiveChecked(tool.session_enabled, tool.default_enabled)
+                  const checked = tool.session_enabled
                   const overridden = tool.session_enabled !== tool.default_enabled
                   return (
                     <div
@@ -508,7 +616,7 @@ export function ContextCapabilitiesCard({
                         <Switch
                           checked={checked}
                           disabled={tool.kernel || isPending('tool', tool.name)}
-                          label={`${tool.name} (${scope})`}
+                          label={`${tool.name}`}
                           title={tool.kernel ? t('caps.kernelLock') : undefined}
                           onChange={(next) => {
                             setSelected({ kind: 'tool', name: tool.name })
@@ -539,17 +647,21 @@ export function ContextCapabilitiesCard({
               </span>
               <span className="lc-br-tokens">~{fmt(skillTotalTokens)}</span>
             </button>
-            {skillGroupOpen && filteredSkills.length > 0 ? (
+            {skillGroupOpen ? (
               <div className="lc-br-body">
-                {filteredSkills.map((sk) => {
+                {intoLanes('skill', filteredSkills, (sk) => sk.source)
+                  .filter((l) => l.items.length > 0 || needle === '' || dragging !== null)
+                  .map(({ lane, items }) => renderLane('skill', lane, items.length, items.map((sk) => {
                   const isSel = selected?.kind === 'skill' && selected.name === sk.name
-                  const checked = effectiveChecked(sk.session_enabled, sk.default_enabled)
+                  const checked = sk.session_enabled
                   const overridden = sk.session_enabled !== sk.default_enabled
                   return (
                     <div
                       key={sk.name}
-                      className={clsx(css.itemRow, isSel && css.itemRowSelected)}
+                      className={clsx(css.itemRow, isSel && css.itemRowSelected,
+                        sk.move_targets.length > 0 && css.itemRowMovable)}
                       data-testid={`caps-skill-row-${sk.name}`}
+                      {...dragProps({ group: 'skill', kind: 'skill', name: sk.name, targets: sk.move_targets })}
                     >
                       <button
                         type="button"
@@ -559,7 +671,6 @@ export function ContextCapabilitiesCard({
                         <span className={clsx(css.itemName, !checked && css.itemNameMuted)} title={sk.name}>
                           {sk.name}
                         </span>
-                        <Tag tone="quiet">{sk.source}</Tag>
                         {overridden ? <Tag tone="warning">{t('caps.badge.overridden')}</Tag> : null}
                       </button>
                       <span className={css.itemMeta}>
@@ -567,7 +678,7 @@ export function ContextCapabilitiesCard({
                         <Switch
                           checked={checked}
                           disabled={isPending('skill', sk.name)}
-                          label={`${sk.name} (${scope})`}
+                          label={`${sk.name}`}
                           onChange={(next) => {
                             setSelected({ kind: 'skill', name: sk.name })
                             void toggle({ sessionId, kind: 'skill', name: sk.name, enabled: next })
@@ -576,7 +687,7 @@ export function ContextCapabilitiesCard({
                       </span>
                     </div>
                   )
-                })}
+                })))}
               </div>
             ) : null}
           </div>
@@ -597,18 +708,22 @@ export function ContextCapabilitiesCard({
               </span>
               <span className="lc-br-tokens">~{fmt(mcpTotalTokens)}</span>
             </button>
-            {mcpGroupOpen && filteredMcpServers.length > 0 ? (
+            {mcpGroupOpen ? (
               <div className="lc-br-body">
-                {filteredMcpServers.map((srv) => {
+                {intoLanes('mcp', filteredMcpServers, (srv) => srv.scope)
+                  .filter((l) => l.items.length > 0 || needle === '' || dragging !== null)
+                  .map(({ lane, items }) => renderLane('mcp', lane, items.length, items.map((srv) => {
                   const isSrvSel = selected?.kind === 'mcp_server' && selected.name === srv.name
-                  const srvChecked = effectiveChecked(srv.session_enabled, srv.default_enabled)
+                  const srvChecked = srv.session_enabled
                   const srvOverridden = srv.session_enabled !== srv.default_enabled
                   const srvOpen = openMcpServers[srv.name] ?? true
                   return (
                     <div key={srv.name}>
                       <div
-                        className={clsx(css.itemRow, isSrvSel && css.itemRowSelected)}
+                        className={clsx(css.itemRow, isSrvSel && css.itemRowSelected,
+                          srv.move_targets.length > 0 && css.itemRowMovable)}
                         data-testid={`caps-mcp-server-row-${srv.name}`}
+                        {...dragProps({ group: 'mcp', kind: 'mcp_server', name: srv.name, targets: srv.move_targets })}
                       >
                         {srv.tools.length > 0 ? (
                           <button
@@ -627,7 +742,14 @@ export function ContextCapabilitiesCard({
                           <span className={clsx(css.itemName, !srvChecked && css.itemNameMuted)} title={srv.name}>
                             {srv.name}
                           </span>
-                          <Tag tone={srv.status === 'connected' ? 'success' : 'neutral'}>{srv.status}</Tag>
+                          {/* `Tag` takes no `title`, and vendored primitives are not edited in
+                              place, so the reason rides a wrapper that the row already
+                              tolerates as a flex item. */}
+                          <span title={srv.status === 'failed' && srv.error !== '' ? srv.error : undefined}>
+                            <Tag tone={srv.status === 'connected' ? 'success' : srv.status === 'failed' ? 'danger' : 'neutral'}>
+                              {srv.status}
+                            </Tag>
+                          </span>
                           {srvOverridden ? <Tag tone="warning">{t('caps.badge.overridden')}</Tag> : null}
                         </button>
                         <span className={css.itemMeta}>
@@ -637,7 +759,7 @@ export function ContextCapabilitiesCard({
                           <Switch
                             checked={srvChecked}
                             disabled={!srv.manageable || isPending('mcp_server', srv.name)}
-                            label={`${srv.name} (${scope})`}
+                            label={`${srv.name}`}
                             onChange={(next) => {
                               setSelected({ kind: 'mcp_server', name: srv.name })
                               void toggle({ sessionId, kind: 'mcp_server', name: srv.name, enabled: next })
@@ -649,7 +771,7 @@ export function ContextCapabilitiesCard({
                         <div className={css.nestedMcpTools}>
                           {srv.tools.map((mt) => {
                             const isMtSel = selected?.kind === 'mcp_tool' && selected.fullName === mt.full_name
-                            const mtChecked = effectiveChecked(mt.session_enabled, mt.default_enabled)
+                            const mtChecked = mt.session_enabled
                             const mtOverridden = mt.session_enabled !== mt.default_enabled
                             return (
                               <div
@@ -678,7 +800,7 @@ export function ContextCapabilitiesCard({
                                   <Switch
                                     checked={mtChecked}
                                     disabled={isPending('mcp_tool', mt.full_name, srv.name)}
-                                    label={`${mt.full_name} (${scope})`}
+                                    label={`${mt.full_name}`}
                                     onChange={(next) => {
                                       setSelected({
                                         kind: 'mcp_tool',
@@ -702,7 +824,7 @@ export function ContextCapabilitiesCard({
                       ) : null}
                     </div>
                   )
-                })}
+                })))}
               </div>
             ) : null}
           </div>
@@ -712,6 +834,12 @@ export function ContextCapabilitiesCard({
           {renderDetailPane()}
         </div>
       </div>
+      <CapabilityMoveModal
+        sessionId={sessionId}
+        request={moveRequest}
+        kit={kit}
+        onClose={() => { setMoveRequest(null) }}
+      />
     </div>
   )
 }

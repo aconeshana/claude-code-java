@@ -11,13 +11,14 @@ import java.util.Locale;
 import org.apache.commons.lang3.Strings;
 
 /**
- * {@code /tools} — inspect and progressively enable/disable built-in tools in the current
- * session (preserving the Turn-1 prefix cache) or persist project defaults ({@code --default}).
+ * {@code /tools} — inspect and enable/disable built-in tools. A switch persists for the
+ * project, so newly opened sessions start without the tool, while the current session
+ * keeps its Turn-1 prefix cache and learns of the change through a reminder.
  */
 @Explanation("Provides TUI slash-command parity with WebUI DSH Context capability switches for built-in tools")
 @SlashCommand(
     name = "tools",
-    description = "Manage built-in tool switches (session or --default)"
+    description = "Manage built-in tool switches"
 )
 public class ToolsCommand implements AnnotatedCommand {
 
@@ -28,7 +29,7 @@ public class ToolsCommand implements AnnotatedCommand {
 
     @Override
     public String argumentHint() {
-        return "[enable|disable <tool-name|all> [--default]]";
+        return "[enable|disable <tool-name|all>]";
     }
 
     @Override
@@ -48,23 +49,19 @@ public class ToolsCommand implements AnnotatedCommand {
         String[] parts = trimmed.split("\\s+", 2);
         String action = parts[0].toLowerCase(Locale.ROOT);
         if (!Strings.CS.equals("enable", action) && !Strings.CS.equals("disable", action)) {
-            return CommandResult.of("Usage: /tools [enable|disable <tool-name|all> [--default]]");
+            return CommandResult.of("Usage: /tools [enable|disable <tool-name|all>]");
         }
         boolean enabling = Strings.CS.equals("enable", action);
         String rest = parts.length > 1 ? parts[1].trim() : "";
-        SessionCapabilityPort.Scope scope = SessionCapabilityPort.Scope.SESSION;
         String target = "";
         for (String tok : (rest.isEmpty() ? new String[0] : rest.split("\\s+"))) {
-            if (Strings.CS.equals("--default", tok) || Strings.CS.equals("--persist", tok)) {
-                scope = SessionCapabilityPort.Scope.DEFAULT;
-            } else if (Strings.CS.equals("--session", tok)) {
-                scope = SessionCapabilityPort.Scope.SESSION;
-            } else if (target.isEmpty()) {
-                target = tok;
-            }
+            // A switch always persists, so the retired --default/--session flags
+            // mean nothing; they are skipped rather than read as a name.
+            if (Strings.CS.startsWith(tok, "--")) continue;
+            if (target.isEmpty()) target = tok;
         }
         if (target.isEmpty()) {
-            return CommandResult.of("Usage: /tools " + action + " <tool-name|all> [--default]");
+            return CommandResult.of("Usage: /tools " + action + " <tool-name|all>");
         }
 
         var snap = capabilities.snapshot(sessionId, context.session().model());
@@ -72,16 +69,15 @@ public class ToolsCommand implements AnnotatedCommand {
             int count = 0;
             for (var t : snap.tools()) {
                 if (t.kernel()) continue;
-                boolean current = scope == SessionCapabilityPort.Scope.DEFAULT
-                    ? t.defaultEnabled() : t.sessionEnabled();
+                boolean current = t.sessionEnabled();
                 if (current != enabling) {
                     capabilities.toggle(new SessionCapabilityPort.ToggleRequest(
-                        sessionId, SessionCapabilityPort.Kind.TOOL, t.name(), null, enabling, scope));
+                        sessionId, SessionCapabilityPort.Kind.TOOL, t.name(), null, enabling));
                     count++;
                 }
             }
             return CommandResult.of((enabling ? "Enabled " : "Disabled ")
-                + count + " built-in tool(s) (" + scope.wire() + ").");
+                + count + " built-in tool(s).");
         }
 
         final String toolName = target;
@@ -94,7 +90,7 @@ public class ToolsCommand implements AnnotatedCommand {
                 + "\" is required for progressive discovery and cannot be disabled.");
         }
         var outcome = capabilities.toggle(new SessionCapabilityPort.ToggleRequest(
-            sessionId, SessionCapabilityPort.Kind.TOOL, toolName, null, enabling, scope));
+            sessionId, SessionCapabilityPort.Kind.TOOL, toolName, null, enabling));
         return CommandResult.of(outcome.message());
     }
 
@@ -115,7 +111,7 @@ public class ToolsCommand implements AnnotatedCommand {
             sb.append(String.format("  %s %-22s %-22s ~%dt%s%n",
                 badge, t.name(), "(" + t.deliveryMode() + ")", t.tokens(), defNote));
         }
-        sb.append("\nTip: /tools enable|disable <ToolName|all> [--default]");
+        sb.append("\nTip: /tools enable|disable <ToolName|all>");
         return CommandResult.of(sb.toString());
     }
 }

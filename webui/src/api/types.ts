@@ -938,7 +938,6 @@ export interface CcConnectSetupResult {
 // ---------------------------------------------------------------------------
 
 export type SessionCapabilityKind = 'tool' | 'skill' | 'mcp_server' | 'mcp_tool'
-export type SessionCapabilityScope = 'session' | 'default'
 export type ToolDeliveryMode = 'prefix_eager' | 'progressive_deferred' | 'disabled'
 
 export interface BuiltInToolCapability {
@@ -960,6 +959,8 @@ export interface SkillCapability {
   readonly session_enabled: boolean
   readonly default_enabled: boolean
   readonly protocol_visible: boolean
+  /** Scopes the skill can move to (`user` / `project`); empty when it cannot move. */
+  readonly move_targets: readonly CapabilityMoveScope[]
 }
 
 export interface McpToolCapability {
@@ -983,7 +984,11 @@ export interface McpServerCapability {
   readonly manageable: boolean
   readonly session_enabled: boolean
   readonly default_enabled: boolean
+  /** Why the connect attempt failed; empty unless `status` is `failed`. */
+  readonly error: string
   readonly tools: readonly McpToolCapability[]
+  /** Scopes the server can move to; empty for enterprise and dynamic servers. */
+  readonly move_targets: readonly CapabilityMoveScope[]
 }
 
 export interface SessionCapabilities {
@@ -1006,13 +1011,48 @@ export interface SessionCapabilityToggleRequest {
   readonly name: string
   readonly server_name?: string | null
   readonly enabled: boolean
-  readonly scope?: SessionCapabilityScope
 }
 
 export interface SessionCapabilityToggleResponse {
   readonly changed: boolean
   readonly message: string
   readonly capabilities: SessionCapabilities
+}
+
+/** A config scope a skill or MCP server can be moved into (`local`: MCP only). */
+export type CapabilityMoveScope = 'user' | 'project' | 'local'
+
+export type CapabilityMoveNote =
+  | 'other_projects_lose'
+  | 'all_projects_gain'
+  | 'shared_with_collaborators'
+  | 'collaborators_lose'
+
+export interface SessionCapabilityMoveRequest {
+  readonly session_id?: string | null
+  readonly kind: 'skill' | 'mcp_server'
+  readonly name: string
+  readonly target: CapabilityMoveScope
+  readonly dry_run: boolean
+}
+
+export interface CapabilityFileChange {
+  /** The file or skill directory written. */
+  readonly path: string
+  readonly action: 'add' | 'remove' | 'relocate'
+  /** The entry within the file, such as `mcpServers.rea`; empty for a directory. */
+  readonly detail: string
+}
+
+export interface SessionCapabilityMoveResponse {
+  /** False for a dry run, which only describes the move. */
+  readonly moved: boolean
+  readonly from: string
+  readonly to: string
+  readonly changes: readonly CapabilityFileChange[]
+  readonly notes: readonly CapabilityMoveNote[]
+  readonly message: string
+  readonly capabilities: SessionCapabilities | null
 }
 
 // ---------------------------------------------------------------------------

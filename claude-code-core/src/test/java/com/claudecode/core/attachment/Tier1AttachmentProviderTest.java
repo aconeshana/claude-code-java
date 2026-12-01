@@ -3,6 +3,7 @@ package com.claudecode.core.attachment;
 import org.apache.commons.lang3.Strings;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.claudecode.core.agent.BuiltInAgentDefinitions.AgentDefinition;
@@ -338,6 +339,29 @@ class Tier1AttachmentProviderTest {
         var second = p.collect(ctx(List.of(), "", null, List.of("Skill"),
             List.of(), null, null, null, Set.of(), skills, null, null));
         assertTrue(second.isEmpty());
+    }
+
+    @Test
+    void skillListing_announcesSkillDisabledMidSession() {
+        var p = new SkillListingAttachmentProvider();
+        List<SkillListingEntry> all = List.of(
+            new SkillListingEntry("deploy", "d"), new SkillListingEntry("reap", "r"));
+        p.collect(ctx(List.of(), "", null, List.of("Skill"),
+            List.of(), null, null, null, Set.of(), all, null, null));
+
+        // One skill disappears from the enabled set between turns; the delta has
+        // to say so, otherwise a skill switched off mid-session stays advertised
+        // to the model for the rest of the conversation.
+        var delta = p.collect(ctx(List.of(), "", null, List.of("Skill"),
+            List.of(), null, null, null, Set.of(),
+            List.of(new SkillListingEntry("deploy", "d")), null, null));
+
+        assertEquals(1, delta.size());
+        SkillListingAttachment a = (SkillListingAttachment) delta.getFirst();
+        assertEquals(List.of("reap"), a.removedNames());
+        assertTrue(a.names().isEmpty());
+        assertFalse(a.isInitial());
+        assertEquals("", a.content());
     }
 
     @Test

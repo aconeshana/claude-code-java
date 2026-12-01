@@ -1098,9 +1098,19 @@ pick up a utility class.
   (`src/store/capabilities.ts`). Recognizes all 4 wire protocols (`anthropic`,
   `chat`, `responses`, `gemini`), aggregates `Tool`, `Skill`, and `MCP` into
   3 collapsible groups with a right-hand Description + JSONSchema parameter
-  inspector, and manages both session-scoped progressive overrides and
-  `~/.claude.json` persisted project defaults without mutating cached `tools[]`
-  or `system[]` prefixes.
+  inspector. Every switch is saved for the project (`skillOverrides` in
+  `.claude/settings.local.json`, `disabledMcpServers` and friends in
+  `~/.claude.json`) and applied to the requesting session without mutating its
+  cached `tools[]` or `system[]` prefixes; the former session-only/default
+  scope picker (`lc-gran`) is gone, since Claude Code has no session-only mode.
+  Skills and MCP servers are listed in one lane per config scope (writable
+  lanes always shown as drop targets, read-only sources only when populated);
+  dragging a row onto another lane, or the detail pane's "Move to" buttons,
+  opens `CapabilityMoveModal` (`@primitives` `Modal` + `Button`), which shows
+  the server's dry-run file plan from `POST /api/session/capabilities/move`
+  and writes nothing until confirmed. dsh has no capability panel, scopes, or
+  drag-and-drop to vendor from, so lanes, drop styling and the modal body are
+  local CSS built only from `--dsw-*` tokens.
 
 ### `vendor/dsh-running-status/` — the running-turn indicator
 
@@ -1704,6 +1714,37 @@ subagent catalog in the same header band (`ShellCatalogMenu`, reusing
 `SubagentCatalogMenu.module.css`) and switch into `ShellDetailView` (backed by
 `GET /api/shells`, `GET /api/shells/{id}`, `POST /api/shells/{id}/stop`, and
 vendored `TerminalBlock`).
+
+### `SessionCollaborationControl` — the per-session IM seat (2026-11-30)
+
+`src/views/SessionCollaborationControl.tsx` is an **app-layer extension with no
+upstream counterpart** — dsh has no IM collaboration surface, so there is
+nothing to vendor and no upstream file to subtract from. It renders into
+`ConversationRoot`'s `headerActions` (upstream's
+`conversation.session.header.actions` slot) as a `Pill` + vendored `Switch`
+pair, and is the second half of a deliberate move: the same attach/detach
+action previously existed only in `SettingsPanel` → 外部协作, where choosing a
+target meant picking a session out of a list keyed by pid.
+
+Two things drove the move, both backend facts rather than styling preferences:
+
+- **A headless session the Web UI opened is now its own target.** Each opened
+  headless session publishes its own Session Link endpoint and registers a
+  per-session discovery record (`<pid>-<sessionId>.json`), so the collaboration
+  list shows it beside the TUIs instead of omitting it. See
+  `docs/session-host-im.md`.
+- **A target is an endpoint, not a process.** Because one gateway process now
+  hosts several endpoints, a pid no longer identifies a target: the client keys
+  busy flags and loaded logs by `ccTargetKey(pid, sessionId)`
+  (`src/store/ccConnect.ts`) and sends `session_id` on
+  `GET /api/cc-connect/logs` (openapi.yaml). The Settings panel keeps the same
+  controls for cross-process management; the header seat is the in-context one.
+
+The control hides itself entirely (rather than disabling) when this session is
+not a published target or collaboration is unconfigured — a switch that cannot
+be turned on is noise in a header. Styling is local
+(`SessionCollaborationControl.module.css`), consuming only tokens that exist in
+`vendor/theme/styles/design-platform.css`.
 
 ## Local modifications
 

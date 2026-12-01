@@ -1,4 +1,4 @@
-import { ApiError, type AgentPromptResponse, type AgentStopResponse, type AgentTranscriptSnapshot, type ArchiveSessionResponse, type BatchSaveModelsResponse, type CatalogProject, type CloseSessionResponse, type CommandsListing, type DeleteSessionResponse, type DiscoverModelsResponse, type FileSuggestionsListing, type FlatSessionCatalog, type ForkSessionResponse, type MessagesSnapshot, type ModelProtocol, type ModelsListing, type OpenSessionResponse, type PermissionBehaviorKind, type PluginInstallScope, type PluginsSnapshot, type RenameSessionResponse, type RespondRequest, type RewindExecuteResponse, type RewindMode, type RewindPreviewResponse, type ScheduleListing, type SessionCapabilitiesResponse, type SessionCapabilityToggleRequest, type SessionCapabilityToggleResponse, type SessionCancelResponse, type SessionCatalog, type SessionContext, type SessionContextSelectResponse, type SessionPermissionModeResponse, type SessionTaskBoard, type SettingsSnapshot, type SettingsTier, type ShellOutputDetail, type ShellsListing, type ShellStopResponse, type SpinnerVerbsListing, type SudoRespondRequest, type UserContentBlock } from './types'
+import { ApiError, type AgentPromptResponse, type AgentStopResponse, type AgentTranscriptSnapshot, type ArchiveSessionResponse, type BatchSaveModelsResponse, type CatalogProject, type CloseSessionResponse, type CommandsListing, type DeleteSessionResponse, type DiscoverModelsResponse, type FileSuggestionsListing, type FlatSessionCatalog, type ForkSessionResponse, type MessagesSnapshot, type ModelProtocol, type ModelsListing, type OpenSessionResponse, type PermissionBehaviorKind, type PluginInstallScope, type PluginsSnapshot, type RenameSessionResponse, type RespondRequest, type RewindExecuteResponse, type RewindMode, type RewindPreviewResponse, type ScheduleListing, type SessionCapabilitiesResponse, type SessionCapabilityMoveRequest, type SessionCapabilityMoveResponse, type SessionCapabilityToggleRequest, type SessionCapabilityToggleResponse, type SessionCancelResponse, type SessionCatalog, type SessionContext, type SessionContextSelectResponse, type SessionPermissionModeResponse, type SessionTaskBoard, type SettingsSnapshot, type SettingsTier, type ShellOutputDetail, type ShellsListing, type ShellStopResponse, type SpinnerVerbsListing, type SudoRespondRequest, type UserContentBlock } from './types'
 import { currentToken } from './token'
 
 /**
@@ -1104,6 +1104,10 @@ export function fetchSessionCapabilities(sessionId?: string | null): Promise<Ses
 
 export function toggleSessionCapability(body: SessionCapabilityToggleRequest): Promise<SessionCapabilityToggleResponse> {
   return requestJson('POST', '/api/session/capabilities', body)
+}
+
+export function moveSessionCapability(body: SessionCapabilityMoveRequest): Promise<SessionCapabilityMoveResponse> {
+  return requestJson('POST', '/api/session/capabilities/move', body)
 }
 
 // ---------------------------------------------------------------------------
