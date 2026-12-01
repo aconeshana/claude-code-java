@@ -15,7 +15,9 @@ import { useProjects } from './projects'
  * `active` marks the TUI's current session and `headless_open` marks the
  * gateway's parallel headless sessions. Selecting a TUI-history session that
  * is not open re-opens it as a headless session (snapshot-restored), which
- * is the web flow's equivalent of /resume.
+ * is the web flow's equivalent of /resume. Every other way a host-less
+ * session ends up on screen (a reload, the TUI moving on or exiting, a fork)
+ * gets the same open through `ensureHost`: no session is view-only here.
  *
  * Until the user picks a session here, the view follows the TUI: a
  * `session.activated` frame with LOCAL origin (a /resume or /clear on the
@@ -67,6 +69,11 @@ export interface SessionsStore {
   selectActiveOrFirst(): Promise<void>
   applyFrame(frame: MirrorFrame): void
   openSession(sessionId: string, projectPath: string | null): Promise<void>
+  /**
+   * Gives a catalogued session with no live host one, so it can be driven
+   * from this client. A no-op for a hosted, unknown, or null id.
+   */
+  ensureHost(sessionId: string | null): Promise<void>
   createSession(projectPath: string | null): Promise<void>
   closeSession(sessionId: string): Promise<void>
   renameSession(sessionId: string, title: string): Promise<void>
@@ -75,6 +82,9 @@ export interface SessionsStore {
   deleteSession(sessionId: string): Promise<void>
   deleteProject(project: CatalogProject): Promise<void>
 }
+
+/** Host opens in flight, so every trigger for one id shares a single request. */
+const hosting = new Map<string, Promise<void>>()
 
 export const useSessions = create<SessionsStore>((set, get) => ({
   projects: [],
@@ -204,6 +214,23 @@ export const useSessions = create<SessionsStore>((set, get) => ({
     }
   },
 
+  ensureHost(sessionId: string | null) {
+    if (sessionId == null) return Promise.resolve()
+    const located = locateSession(get().projects, sessionId)
+    if (located == null || located.session.interactive) return Promise.resolve()
+    const pending = hosting.get(sessionId)
+    if (pending != null) return pending
+    // The open is the same one a sidebar click makes; the gateway hands a
+    // session some TUI already owns back to that TUI instead of opening a
+    // second engine, so this never forks a conversation between hosts.
+    const attach = openHeadlessSession(sessionId, located.projectPath)
+      .then(() => get().refresh())
+      .catch((failure: unknown) => { set({ error: messageOf(failure) }) })
+      .finally(() => { hosting.delete(sessionId) })
+    hosting.set(sessionId, attach)
+    return attach
+  },
+
   async createSession(projectPath: string | null) {
     try {
       set({ followActive: false })
@@ -320,11 +347,11 @@ export const useSessions = create<SessionsStore>((set, get) => ({
  * Whether a live process is hosting `sessionId`, as the catalog last reported
  * it.
  *
- * <p>A session with no host is a transcript on disk: the gateway lists it so
- * the user can read it, but its engine is gone, so the permission mode and the
- * model selection have nobody to answer for them. The composer uses this to
- * decide whether to offer those controls at all, rather than asking and
- * rendering empty menus when the answer comes back null.
+ * <p>A session with no host is a transcript on disk: its engine is gone, so the
+ * permission mode and the model selection have nobody to answer for them. The
+ * composer uses this to decide whether to offer those controls yet, rather than
+ * asking and rendering empty menus when the answer comes back null. It is not a
+ * read-only verdict — `ensureHost` gives such a session a host on demand.
  *
  * <p>An unknown id returns `true` — the catalog is the only authority here, and
  * a session we cannot see yet (just created, row not landed) must not be
@@ -334,11 +361,18 @@ export function isInteractive(
   projects: readonly CatalogProject[], sessionId: string | null | undefined,
 ): boolean {
   if (sessionId == null) return true
+  return locateSession(projects, sessionId)?.session.interactive ?? true
+}
+
+/** The catalog row for `sessionId` and the project directory it belongs to. */
+function locateSession(
+  projects: readonly CatalogProject[], sessionId: string,
+): { readonly session: CatalogSession, readonly projectPath: string } | null {
   for (const project of projects) {
     const row = project.sessions.find((session) => session.id === sessionId)
-    if (row != null) return row.interactive
+    if (row != null) return { session: row, projectPath: project.project_path }
   }
-  return true
+  return null
 }
 
 /** Replaces one session row in the catalog tree, leaving every other untouched. */

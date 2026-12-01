@@ -11,6 +11,7 @@ import com.claudecode.services.config.HookSettings;
 import com.claudecode.services.config.ManagedEnvironmentApplier;
 import com.claudecode.services.config.RuntimeSettings;
 import com.claudecode.services.config.SettingsParseException;
+import com.claudecode.services.config.SettingsSnapshots;
 import com.claudecode.services.config.SettingsSources;
 import com.claudecode.services.config.WorkspaceSettings;
 import com.claudecode.services.hooks.HookEngine;
@@ -33,6 +34,7 @@ import com.claudecode.core.state.CwdState;
 import com.claudecode.core.io.FileUtils;
 import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.core.io.TempFilePaths;
+import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -331,6 +333,24 @@ final class CliWorkspaceBootstrap {
         if (StringUtils.isNotBlank(environmentModel)) return environmentModel;
         if (StringUtils.isNotBlank(settingsModel)) return settingsModel;
         return ModelNames.defaultMainLoopModel();
+    }
+
+    /**
+     * The model a session started now, with no {@code --model}, would launch on.
+     *
+     * <p>The same precedence as {@link #resolveLaunchModel} and the same
+     * allowlist fallback as {@code bootstrap}, but with settings re-read from
+     * disk: a long-lived process asks this when it starts a session, and a
+     * {@code /model} another process persisted since this one launched must win
+     * over the snapshot it launched with.
+     */
+    static String currentDefaultModel(ConfigLoader configLoader, String cwd) {
+        String environmentModel = configLoader.resolveModel();
+        JsonNode settingsModelNode = SettingsSnapshots.withSources(cwd).path("effective").get("model");
+        String settingsModel = settingsModelNode != null && settingsModelNode.isTextual()
+            ? settingsModelNode.asText() : null;
+        String resolved = resolveLaunchModel(null, environmentModel, settingsModel);
+        return ModelAllowlist.isAllowed(resolved) ? resolved : ModelNames.defaultMainLoopModel();
     }
 
     static String resolveLaunchModelPreference(

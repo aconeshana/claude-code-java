@@ -144,10 +144,13 @@ export function App() {
     content: string | readonly UserContentBlock[],
     options?: { readonly steer?: boolean },
   ) => {
-    void submitTurn(selectedId, content, options).catch((failure: unknown) => {
-      console.error('turn submission failed', failure)
-      toast.error(failure instanceof Error ? `发送失败：${failure.message}` : '消息发送失败')
-    })
+    // A session whose host went away is still drivable: attach one first.
+    void useSessions.getState().ensureHost(selectedId)
+      .then(() => submitTurn(selectedId, content, options))
+      .catch((failure: unknown) => {
+        console.error('turn submission failed', failure)
+        toast.error(failure instanceof Error ? `发送失败：${failure.message}` : '消息发送失败')
+      })
   }, [selectedId])
 
   // The composer's stop control: the same user-cancel interrupt the TUI's
@@ -200,6 +203,14 @@ export function App() {
   const catalogProjects = useSessions((state) => state.projects)
   const interactive = sessionIsInteractive(catalogProjects, selectedId)
 
+  // TUI, web and IM are peers on a session: when the one on screen has no live
+  // host (the TUI that held it exited or moved on, or the daemon restarted),
+  // this client attaches one rather than leaving the session view-only.
+  useEffect(() => {
+    if (selectedId == null || interactive) return
+    void useSessions.getState().ensureHost(selectedId)
+  }, [selectedId, interactive])
+
   const [inspected, setInspected] = useState<InspectedTarget>(null)
   const [agentPromptBusy, setAgentPromptBusy] = useState(false)
   const [agentPromptError, setAgentPromptError] = useState<string | null>(null)
@@ -236,7 +247,8 @@ export function App() {
     setAgentPromptError(null)
     setAgentPromptBusy(true)
     useAgentTranscript.getState().appendOptimisticUser(selectedId, inspectedAgentId, text)
-    void promptAgent(selectedId, inspectedAgentId, text)
+    void useSessions.getState().ensureHost(selectedId)
+      .then(() => promptAgent(selectedId, inspectedAgentId, text))
       .then(() => {
         void useAgentTranscript.getState().refresh(selectedId, inspectedAgentId)
       })
@@ -376,11 +388,9 @@ export function App() {
         composer={
           inspected?.kind === 'shell' || activeTrajectorySubagent !== undefined ? null : inspected?.kind === 'subagent' ? (
             <InputBar
-              disabled={selectedId == null || !interactive}
+              disabled={selectedId == null}
               busy={inspectedAgentRunning}
-              placeholder={!interactive
-                ? '此会话没有正在运行的主机，仅供查看'
-                : '向子智能体发送续聊消息，Enter 发送'}
+              placeholder="向子智能体发送续聊消息，Enter 发送"
               onSubmit={onSubmitAgent}
               onStop={onStopAgent}
               sessionId={selectedId}

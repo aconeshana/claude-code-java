@@ -2093,6 +2093,9 @@ components:
             selection are fields of the hosting engine rather than of the
             transcript, so both lookups return null for a row that is not
             interactive and the client must not offer controls for them.
+            False is not read-only: `POST /api/sessions/open` attaches a host
+            (or reports the TUI that already owns the session), after which the
+            row turns interactive.
         running:
           type: boolean
           description: |

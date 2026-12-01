@@ -106,6 +106,75 @@ describe('sessions store', () => {
     expect(useSessions.getState().selectedSessionId).toBe('closed-1')
   })
 
+  describe('ensureHost', () => {
+    const hostless = {
+      projects: [{
+        ...CATALOG.projects[0],
+        sessions: [{ ...CATALOG.projects[0].sessions[1], interactive: false }],
+      }],
+    }
+
+    it('opens a host for a host-less row under its own project, then refreshes', async () => {
+      const calls: string[] = []
+      const bodies: unknown[] = []
+      vi.stubGlobal('fetch', vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = urlOf(input)
+        calls.push(`${init?.method ?? 'GET'} ${url}`)
+        if (url.includes('/open')) {
+          bodies.push(JSON.parse(init?.body as string))
+          return Promise.resolve(jsonResponse({ session_id: 'closed-1', project_path: '/repo', resumed: true, headless: true }))
+        }
+        return Promise.resolve(jsonResponse(CATALOG))
+      }))
+      useSessions.setState({ projects: hostless.projects })
+
+      await useSessions.getState().ensureHost('closed-1')
+
+      expect(calls).toEqual(['POST /api/sessions/open', 'GET /api/sessions'])
+      expect(bodies).toEqual([{ session_id: 'closed-1', project_path: '/repo' }])
+      expect(isInteractive(useSessions.getState().projects, 'closed-1')).toBe(true)
+    })
+
+    it('shares one open between concurrent triggers', async () => {
+      const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL) =>
+        Promise.resolve(jsonResponse(urlOf(input).includes('/open')
+          ? { session_id: 'closed-1', project_path: '/repo', resumed: true, headless: true }
+          : CATALOG)))
+      vi.stubGlobal('fetch', fetchMock)
+      useSessions.setState({ projects: hostless.projects })
+
+      await Promise.all([
+        useSessions.getState().ensureHost('closed-1'),
+        useSessions.getState().ensureHost('closed-1'),
+      ])
+
+      const opens = fetchMock.mock.calls.filter(([input]) => urlOf(input as RequestInfo).includes('/open'))
+      expect(opens).toHaveLength(1)
+    })
+
+    it('leaves hosted, unknown and null ids alone', async () => {
+      const fetchMock = vi.fn()
+      vi.stubGlobal('fetch', fetchMock)
+      useSessions.setState({ projects: CATALOG.projects })
+
+      await useSessions.getState().ensureHost('active-1')
+      await useSessions.getState().ensureHost('not-listed')
+      await useSessions.getState().ensureHost(null)
+
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('reports a failed open instead of throwing', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(
+        JSON.stringify({ error: { type: 'invalid_request_error', message: 'project_path is not a directory: /gone' } }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } })))
+      useSessions.setState({ projects: hostless.projects })
+
+      await expect(useSessions.getState().ensureHost('closed-1')).resolves.toBeUndefined()
+      expect(useSessions.getState().error).toContain('/gone')
+    })
+  })
+
   it('createSession opens a session with no session_id, then refreshes and selects the minted id', async () => {
     const bodies: unknown[] = []
     const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {

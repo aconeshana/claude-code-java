@@ -43,7 +43,8 @@ export interface CatalogSession {
   /**
    * A live process is hosting this session right now. The permission mode and
    * the model selection live on that process, not in the transcript, so a
-   * session without a host returns null for both and cannot be driven.
+   * session without a host returns null for both until one is attached
+   * (`POST /api/sessions/open`; see `useSessions.ensureHost`).
    */
   readonly interactive: boolean
 }

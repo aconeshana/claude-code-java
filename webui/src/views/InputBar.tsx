@@ -255,18 +255,20 @@ export function InputBar({
 
   // Model seat + context meter: refreshed on mount, on every conversation
   // switch (the addressed session moves), after every settled turn (the
-  // finalized usage anchor moves then), and after each selection change
-  // (the store already refreshes itself there).
+  // finalized usage anchor moves then), after each selection change (the
+  // store already refreshes itself there), and when a host attaches (a
+  // host-less session answers null for both until then).
   useEffect(() => {
     void refreshSessionContext(sessionId)
-  }, [refreshSessionContext, busy, sessionId])
+  }, [refreshSessionContext, busy, sessionId, interactive])
 
   // Permission-mode chip: same refresh cadence as the model seat above —
-  // mount, conversation switch, and every settled turn (a hook or /permission
-  // command mid-turn can move the mode without a chip-driven refresh).
+  // mount, conversation switch, host attach, and every settled turn (a hook or
+  // /permission command mid-turn can move the mode without a chip-driven
+  // refresh).
   useEffect(() => {
     void refreshPermissionMode(sessionId)
-  }, [refreshPermissionMode, busy, sessionId])
+  }, [refreshPermissionMode, busy, sessionId, interactive])
 
   const addFiles = (files: readonly File[]): void => {
     if (files.length === 0) return
@@ -946,7 +948,7 @@ export function InputBar({
             )}
             <span style={{ fontSize: 12, color: 'var(--dsw-alias-label-tertiary)' }}>
               {!interactive
-                ? uiT('composer.readOnly')
+                ? uiT('composer.attaching')
                 : queuedItems.length > 0
                   ? uiT('composer.queued')
                   : uiT('composer.hint')}

@@ -69,6 +69,7 @@ class SessionOwnershipMatrixInteropTest {
     private Path socketPath;
     private ServerSocketChannel workerServer;
     private volatile SocketChannel workerPeer;
+    private final AtomicInteger listCalls = new AtomicInteger();
 
     private final StubHeadless headless = new StubHeadless();
     private GatewayServer gateway;
@@ -142,6 +143,7 @@ class SessionOwnershipMatrixInteropTest {
                     writeFrame(ch, SessionLinkFrame.response(
                         req.id(), req.name(), null, JsonUtils.getMapper().createObjectNode()));
                 } else if (Strings.CS.equals(req.name(), "session.list")) {
+                    listCalls.incrementAndGet();
                     var payload = JsonUtils.getMapper().createObjectNode();
                     var session = payload.putArray("sessions").addObject();
                     session.put("id", sessionId)
@@ -238,6 +240,47 @@ class SessionOwnershipMatrixInteropTest {
         assertThat(second.path("headless").asBoolean()).isTrue();
         assertThat(second.path("resumed").asBoolean()).isFalse();
         assertThat(headless.hubs).containsOnlyKeys("hl-m2");
+    }
+
+    @Test
+    void m2b_ownHeadlessEndpointIsNotBadgedAsALiveTui() throws Exception {
+        // A headless session publishes a per-session endpoint (for IM) under
+        // this daemon's own pid, so the pool lists it beside real TUIs. The row
+        // must read as hosted here: interactive, but neither remote nor a TUI.
+        String sessionId = "hl-own-endpoint";
+        startGateway();
+        postJson("/api/sessions/open",
+            "{\"session_id\":\"" + sessionId + "\",\"project_path\":\"/work/own\"}");
+        WebWorkerDirectory dir = new WebWorkerDirectory(workerDir);
+        try (AutoCloseable ignored = dir.register(new WebWorkerRegistration(
+                ProcessHandle.current().pid(), socketPath.toString(), "worker-tok", "/work/own",
+                "web", sessionId))) {
+            Thread.ofVirtual().start(() -> {
+                try {
+                    SocketChannel peer = workerServer.accept();
+                    workerPeer = peer;
+                    serveWorkerPeer(peer, sessionId, "/work/own");
+                } catch (IOException _) {
+                    // closed on teardown
+                }
+            });
+            awaitTuiSessionInCatalog(sessionId);
+            // The row exists from the open alone; wait until the pool has
+            // actually listed the endpoint, or the assertions prove nothing.
+            long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+            while (listCalls.get() == 0 && System.nanoTime() < deadline) {
+                getJson("/api/sessions");
+                Thread.sleep(50);
+            }
+            assertThat(listCalls.get()).isPositive();
+            getJson("/api/sessions");
+            JsonNode row = findSession(getJson("/api/sessions"), sessionId);
+            assertThat(row.path("headless_open").asBoolean()).isTrue();
+            assertThat(row.path("interactive").asBoolean()).isTrue();
+            assertThat(row.has("tui_attached")).isFalse();
+            assertThat(row.has("remote")).isFalse();
+            assertThat(row.has("tui_pid")).isFalse();
+        }
     }
 
     @Test

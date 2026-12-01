@@ -70,8 +70,13 @@ final class GatewaySessionListingProjection {
         ObjectNode body =
             JsonUtils.getMapper().createObjectNode();
         List<SessionHostInfo> remote = remoteSessions();
+        // A headless session this daemon opened publishes its own IM endpoint,
+        // so the pool lists it beside the TUIs. It is hosted here, not by
+        // another process: badging it `remote`/`tui_attached` labelled every
+        // web-hosted session as a live TUI.
         Set<String> remoteIds = remote.stream()
             .map(SessionHostInfo::id)
+            .filter(id -> !headless.isOpen(id))
             .collect(Collectors.toSet());
         List<SessionHostInfo> live = liveSessions(remote);
         List<GatewaySessionCatalogPort.ProjectEntry> projects = LiveSessionMerge.merge(

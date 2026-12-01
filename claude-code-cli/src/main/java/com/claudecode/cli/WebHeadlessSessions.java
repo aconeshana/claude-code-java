@@ -44,10 +44,13 @@ final class WebHeadlessSessions {
         CliPluginRuntime pluginRuntime = createAndLoadPluginRuntime(
             workspace, toolchain, mcpRuntime, resources, errorOutput);
         pluginRuntimeRef.set(pluginRuntime);
+        // Asked per session, not frozen at daemon launch: see currentDefaultModel.
+        String projectRoot = workspace.cwd();
         CliHeadlessSessionFactory factory = new CliHeadlessSessionFactory(
             new LlmClientAdapter(toolchain.llmClient(), HEADLESS_STREAM_CONNECT_TIMEOUT),
             toolchain.toolRegistry(), new DefaultQuerySessionFactory(),
-            toolchain.permissionGate(), workspace.launch().model(),
+            toolchain.permissionGate(),
+            () -> CliWorkspaceBootstrap.currentDefaultModel(workspace.configLoader(), projectRoot),
             toolchain.customModelCatalog(), toolchain.modelAvailability().showBuiltInModelFamilies(),
             interactions,
             toolchain.capabilityService(),

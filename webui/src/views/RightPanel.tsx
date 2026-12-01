@@ -37,7 +37,7 @@ import {
   useRightSidebar,
 } from '../store/rightSidebar'
 import { reviewStore, reviewTabId, useOpenReview, useReviewSeat, useReviewTabState } from '../store/review'
-import { isInteractive as sessionIsInteractive, useSessions } from '../store/sessions'
+import { useSessions } from '../store/sessions'
 import { useShells } from '../store/shells'
 import type { RightbarOwnerProps } from './AppFrame'
 import { FilePreview } from './FilePreview'
@@ -440,8 +440,6 @@ function SidebarSubagentTab({
   const { agents } = useSessionAgents(sessionId)
   const agent = agents?.find((a) => (a.agentId ?? a.id) === agentId)
   const transcript = useAgentTranscript((s) => s.transcripts[`${sessionId}\u0000${agentId}`])
-  const projects = useSessions((s) => s.projects)
-  const interactive = sessionIsInteractive(projects, sessionId)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const running = busy || transcript?.running === true || agent?.status === 'running'
@@ -452,7 +450,8 @@ function SidebarSubagentTab({
     setError(null)
     setBusy(true)
     useAgentTranscript.getState().appendOptimisticUser(sessionId, agentId, text)
-    void promptAgent(sessionId, agentId, text)
+    void useSessions.getState().ensureHost(sessionId)
+      .then(() => promptAgent(sessionId, agentId, text))
       .then(() => { void useAgentTranscript.getState().refresh(sessionId, agentId) })
       .catch((failure: unknown) => {
         useAgentTranscript.getState().setRunning(sessionId, agentId, false)
@@ -483,9 +482,9 @@ function SidebarSubagentTab({
       </div>
       <div className={css.tabComposerWrap}>
         <InputBar
-          disabled={!interactive}
+          disabled={false}
           busy={running}
-          placeholder={!interactive ? '此会话无活动主机，仅供查看' : '向子智能体发送续聊消息，Enter 发送'}
+          placeholder="向子智能体发送续聊消息，Enter 发送"
           onSubmit={onSubmit}
           onStop={onStop}
           sessionId={sessionId}

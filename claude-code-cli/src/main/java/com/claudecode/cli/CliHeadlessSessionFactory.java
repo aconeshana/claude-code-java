@@ -74,6 +74,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 /**
  * Assembles one parallel headless {@code QuerySession} for the web gateway.
@@ -102,7 +103,7 @@ final class CliHeadlessSessionFactory {
     private final ToolRegistry toolRegistry;
     private final QuerySessionFactory querySessionFactory;
     private final PermissionGate sharedGate;
-    private final String resolvedModel;
+    private final Supplier<String> defaultModel;
     private final CustomModelCatalog customModels;
     private final boolean showBuiltInModelFamilies;
     private final InteractionCoordinator interactions;
@@ -145,11 +146,33 @@ final class CliHeadlessSessionFactory {
             InteractionCoordinator interactions,
             CliSessionCapabilityService capabilityService,
             SkillLoader skillLoader) {
+        this(client, toolRegistry, querySessionFactory, sharedGate, () -> resolvedModel,
+            customModels, showBuiltInModelFamilies, interactions, capabilityService, skillLoader);
+    }
+
+    /**
+     * @param defaultModel the model a newly assembled session starts on, asked
+     *     once per {@link #assemble}. A long-lived {@code claude web} daemon
+     *     passes a fresh settings read here rather than its launch-time value:
+     *     a session it takes over from a TUI (which may have run {@code /model}
+     *     since the daemon started) must start where a TUI launched now would.
+     */
+    CliHeadlessSessionFactory(
+            StreamingClient client,
+            ToolRegistry toolRegistry,
+            QuerySessionFactory querySessionFactory,
+            PermissionGate sharedGate,
+            Supplier<String> defaultModel,
+            CustomModelCatalog customModels,
+            boolean showBuiltInModelFamilies,
+            InteractionCoordinator interactions,
+            CliSessionCapabilityService capabilityService,
+            SkillLoader skillLoader) {
         this.client = client;
         this.toolRegistry = toolRegistry;
         this.querySessionFactory = querySessionFactory;
         this.sharedGate = sharedGate;
-        this.resolvedModel = resolvedModel;
+        this.defaultModel = defaultModel;
         this.customModels = customModels;
         this.showBuiltInModelFamilies = showBuiltInModelFamilies;
         this.interactions = interactions;
@@ -206,13 +229,14 @@ final class CliHeadlessSessionFactory {
         }
 
         AtomicReference<QuerySession> engineRef = new AtomicReference<>();
+        String startModel = defaultModel.get();
         List<String> initialTools = capabilityService != null
             ? List.copyOf(toolRegistry.getFrozenInitialEagerToolNames(sessionId))
             : toolRegistry.getAll().stream().map(Tool::name).toList();
 
         QuerySessionSpec.Builder builder = QuerySessionSpec.builder()
             .llmClient(client)
-            .model(resolvedModel)
+            .model(startModel)
             .customModel(name -> customModels != null && customModels.find(name).isPresent())
             .tools(initialTools)
             .toolExecutor(toolRegistry)
@@ -256,7 +280,7 @@ final class CliHeadlessSessionFactory {
                     try {
                         QuerySession live = engineRef.get();
                         String currentModel = live != null
-                            ? live.configuration().getConfig().model() : resolvedModel;
+                            ? live.configuration().getConfig().model() : startModel;
                         return CliPromptInventoryAssembler.skillListingEntries(
                             skillLoader.loadEnabled(sessionId), currentModel);
                     } catch (Throwable _) {
