@@ -185,6 +185,11 @@ final class CliHeadlessSessionFactory {
         return capabilityService;
     }
 
+    /** Releases per-session state bound in the shared {@link ToolRegistry}. */
+    void releaseSession(String sessionId) {
+        toolRegistry.clearSessionPermissionGate(sessionId);
+    }
+
     /**
      * Assembles one headless session bound to {@code projectPath}, optionally
      * resuming {@code priorMessages}.
@@ -303,6 +308,7 @@ final class CliHeadlessSessionFactory {
         }
 
         PermissionGate gate = gateFor(projectPath);
+        toolRegistry.setSessionPermissionGate(sessionId, gate);
         if (interactions != null) {
             engine.execution().setPermissionAskCallback(context -> {
                 var feature = Strings.CS.equals("AskUserQuestion", context.toolName())

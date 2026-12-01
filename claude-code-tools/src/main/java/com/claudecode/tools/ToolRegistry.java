@@ -148,6 +148,7 @@ public class ToolRegistry implements ToolExecutor {
     private final Map<ToolResultBudgetKey, ToolResultBudget.State> toolResultBudgetStates =
         new ConcurrentHashMap<>();
     private volatile PermissionGate permissionGate;
+    private final Map<String, PermissionGate> sessionPermissionGates = new ConcurrentHashMap<>();
     private volatile Supplier<List<Message>> messagesSupplier;
     private volatile AutoModeClassifier autoModeClassifier;
     private volatile SessionCapabilityFilter capabilityFilter;
@@ -245,6 +246,40 @@ public class ToolRegistry implements ToolExecutor {
 
     public PermissionGate getPermissionGate() {
         return permissionGate;
+    }
+
+    /**
+     * Installs a per-session {@link PermissionGate} override for {@code sessionId}.
+     * Used by the headless gateway when multiple WebUI sessions share one
+     * {@link ToolRegistry} so each session's mode (e.g. {@code bypassPermissions})
+     * and rules govern its own tool calls instead of the process-wide gate.
+     */
+    public void setSessionPermissionGate(String sessionId, PermissionGate gate) {
+        if (StringUtils.isBlank(sessionId)) return;
+        if (gate == null) {
+            sessionPermissionGates.remove(sessionId);
+        } else {
+            sessionPermissionGates.put(sessionId, gate);
+        }
+    }
+
+    /** Removes any per-session {@link PermissionGate} registered for {@code sessionId}. */
+    public void clearSessionPermissionGate(String sessionId) {
+        if (StringUtils.isBlank(sessionId)) return;
+        sessionPermissionGates.remove(sessionId);
+    }
+
+    /** Resolves the effective permission gate for {@code sessionId} (session override first). */
+    public PermissionGate getPermissionGate(String sessionId) {
+        if (StringUtils.isNotBlank(sessionId)) {
+            PermissionGate scoped = sessionPermissionGates.get(sessionId);
+            if (scoped != null) return scoped;
+        }
+        return permissionGate;
+    }
+
+    private PermissionGate resolvePermissionGate(ToolExecutionContext context) {
+        return getPermissionGate(context != null ? context.sessionId() : null);
     }
 
     /**
@@ -582,7 +617,7 @@ public class ToolRegistry implements ToolExecutor {
             return ToolResult.error("<tool_use_error>" + message + "</tool_use_error>")
                 .withToolUseResult("Error: " + message);
         }
-        PermissionGate gate = this.permissionGate;
+        PermissionGate gate = resolvePermissionGate(context);
         if (gate != null) {
             // Consult the tool's own checkPermissions and merge it into the rules/mode decision.
             var permCtx = gate.currentContext();
@@ -616,7 +651,7 @@ public class ToolRegistry implements ToolExecutor {
             if (result.decision() instanceof PermissionDecision.Ask) {
                 AutoModeClassifier classifier = this.autoModeClassifier;
                 if ((permCtx.mode() == PermissionMode.AUTO
-                        || permissionGate != null && permissionGate.isPlanAutoModeActive())
+                        || gate.isPlanAutoModeActive())
                         && classifier != null
                         && !tool.requiresUserInteraction()) {
                     String action = compactToolUse(canonicalName, tool, permissionInput);
@@ -815,7 +850,7 @@ public class ToolRegistry implements ToolExecutor {
             logRegistryEvent("execute.success", toolName, "-");
             ToolResult mapped = invocation.mappedResult();
             ToolResult success = applySkillModifier(mapped != null
-                ? mapped : toSuccessResult(result, tool, input));
+                ? mapped : toSuccessResult(result, tool, input), context);
             success = ToolResultStorage.process(success, tool, context);
             return acceptFeedback != null ? success.withAcceptFeedback(acceptFeedback) : success;
         } catch (Exception e) {
@@ -827,14 +862,15 @@ public class ToolRegistry implements ToolExecutor {
     }
 
 
-    private ToolResult applySkillModifier(ToolResult result) {
+    private ToolResult applySkillModifier(ToolResult result, ToolExecutionContext context) {
         ToolContextModifier mod = result.contextModifier();
+        PermissionGate gate = resolvePermissionGate(context);
         if (mod != null && mod.allowedTools() != null && !mod.allowedTools().isEmpty()
-                && permissionGate != null) {
+                && gate != null) {
             List<PermissionRule> rules = mod.allowedTools().stream()
                 .map(t -> PermissionRule.of(t, PermissionBehavior.ALLOW, RuleSource.SKILL))
                 .toList();
-            permissionGate.addRules(rules);
+            gate.addRules(rules);
         }
         return result;
     }

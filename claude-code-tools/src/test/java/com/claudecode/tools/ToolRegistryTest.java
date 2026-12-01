@@ -1703,4 +1703,43 @@ class ToolRegistryTest {
             registry.interruptBehavior("SteerableTool"),
             "the registry must surface the tool's own CANCEL declaration");
     }
+
+    @Test
+    void sessionPermissionGateOverridesSharedDefaultGateForBypassAndReleasesOnClear() {
+        registry.register(new ToolBuilder<JsonNode, String>()
+            .name("Write")
+            .description("stub write")
+            .call((_, _) -> "written")
+            .build());
+
+        PermissionGate sharedGate = new PermissionGate(
+            ToolPermissionContext.of(Path.of("/workspace/project")));
+        registry.setPermissionGate(sharedGate);
+
+        PermissionGate sessionGate = new PermissionGate(
+            ToolPermissionContext.of(Path.of("/workspace/project")));
+        sessionGate.setBypassPermissionsModeAvailable(true);
+        sessionGate.setMode(PermissionMode.BYPASS_PERMISSIONS);
+        registry.setSessionPermissionGate("web-session-bypass", sessionGate);
+
+        ObjectNode outsideInput = mapper.createObjectNode()
+            .put("file_path", "/tmp/outside-workspace.txt")
+            .put("content", "ok");
+
+        // Session with Bypass override executes out-of-workspace Write without prompting.
+        ToolExecutionContext bypassCtx = ToolExecutionContext.of(new AbortController(), "web-session-bypass");
+        ToolResult bypassResult = registry.execute("Write", outsideInput, bypassCtx);
+        assertFalse(bypassResult.isError(), () -> "expected bypass allow, got: " + firstText(bypassResult));
+        assertEquals("written", firstText(bypassResult));
+
+        // Another session without override still hits the shared DEFAULT gate (no callback -> rejected).
+        ToolExecutionContext defaultCtx = ToolExecutionContext.of(new AbortController(), "web-session-default");
+        ToolResult defaultResult = registry.execute("Write", outsideInput, defaultCtx);
+        assertTrue(defaultResult.isError(), "session without bypass override must still be gated by shared DEFAULT gate");
+
+        // Clearing the session override restores fallback to the shared DEFAULT gate.
+        registry.clearSessionPermissionGate("web-session-bypass");
+        ToolResult afterClear = registry.execute("Write", outsideInput, bypassCtx);
+        assertTrue(afterClear.isError(), "cleared session must fall back to shared DEFAULT gate");
+    }
 }

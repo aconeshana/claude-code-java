@@ -311,6 +311,7 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
         HeadlessSessionLink link = removed.link();
         if (link != null) link.close();
         removed.assembled().abort().abort("gateway_session_closed");
+        factory.releaseSession(sessionId);
         TaskRegistry.global().store().updateStatus(removed.taskId(), TaskStatus.COMPLETED);
         return true;
     }
