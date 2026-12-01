@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MirrorFrame } from '../api/types'
+import { detailStoreOf, resetTimelineDetailStores } from '@dsh-context/client/timelineSource'
 import {
-  forgetContextContent, headerContentOf, makeContentFetcher, nodeOfContent,
+  detailFetcher, forgetContextContent, headerContentOf, makeContentFetcher, nodeOfContent,
   resetContextTimelineViewers, useContextTimeline,
 } from './contextTimeline'
 
@@ -121,6 +122,24 @@ describe('contextTimeline store', () => {
     expect(urls).toHaveLength(1)
   })
 
+  it('a lone tool.started refreshes: a running foreground Agent call has no tool.completed yet', async () => {
+    const urls: string[] = []
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((input: RequestInfo | URL) => {
+      urls.push(urlOf(input))
+      return Promise.resolve(jsonResponse({ timeline: head(3) }))
+    }))
+    const release = useContextTimeline.getState().open('s1')
+    await vi.runAllTimersAsync()
+    urls.length = 0
+
+    useContextTimeline.getState().applyFrame({
+      event: 'tool.started', id: 4, data: { session_id: 's1', name: 'Agent', tool_use_id: 'tu-1' },
+    } as MirrorFrame)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(urls).toEqual(['/api/session/context/timeline?session_id=s1'])
+    release()
+  })
+
   it('releasing the last viewer cancels a pending debounce', async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ timeline: head(1) }))
     vi.stubGlobal('fetch', fetchMock)
@@ -139,6 +158,59 @@ describe('contextTimeline store', () => {
     expect(useContextTimeline.getState().takeJump('other')).toBeNull()
     expect(useContextTimeline.getState().takeJump('s1')).toEqual({ time: 5_000, turn: 2 })
     expect(useContextTimeline.getState().takeJump('s1')).toBeNull()
+  })
+})
+
+describe('sub-agent progress refresh', () => {
+  beforeEach(() => {
+    sessionStorage.setItem('gateway-token', 'fake-token')
+    resetContextTimelineViewers()
+    resetTimelineDetailStores()
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    sessionStorage.clear()
+  })
+
+  const progress = (toolUseId: string, agentId?: string): MirrorFrame => ({
+    event: 'tool.progress', id: 0,
+    data: { session_id: 's1', tool_use_id: toolUseId, kind: 'agent_progress', content: 'step',
+      ...(agentId !== undefined ? { agent_id: agentId } : {}) },
+  } as MirrorFrame)
+
+  /** Opens a viewer whose ledger copy holds `agents`, and returns the head GETs issued after it. */
+  async function viewing(agents: readonly Record<string, unknown>[]): Promise<string[]> {
+    const heads: string[] = []
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((input: RequestInfo | URL) => {
+      const url = urlOf(input)
+      if (url.includes('/detail')) return Promise.resolve(jsonResponse({ detail: { rev: 1, agents } }))
+      heads.push(url)
+      return Promise.resolve(jsonResponse({ timeline: head(1) }))
+    }))
+    useContextTimeline.getState().open('s1')
+    detailStoreOf('s1', detailFetcher).request(1)
+    await vi.runAllTimersAsync()
+    expect(detailStoreOf('s1', detailFetcher).getSnapshot().detail?.agents).toHaveLength(agents.length)
+    heads.length = 0
+    return heads
+  }
+
+  it('a running record with no id yet re-reads once its progress names the agent', async () => {
+    const heads = await viewing([{ id: 'tu-1', seq: 1, status: 'running' }])
+    useContextTimeline.getState().applyFrame(progress('tu-1', 'a1'))
+    await vi.advanceTimersByTimeAsync(300)
+    expect(heads).toHaveLength(1)
+  })
+
+  it('progress on a record that already has its id, or without an id, reads nothing', async () => {
+    const heads = await viewing([{ id: 'tu-1', seq: 1, status: 'running', agentId: 'a1' }])
+    useContextTimeline.getState().applyFrame(progress('tu-1', 'a1'))
+    useContextTimeline.getState().applyFrame(progress('tu-2'))
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(heads).toEqual([])
   })
 })
 

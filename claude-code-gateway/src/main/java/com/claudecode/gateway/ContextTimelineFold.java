@@ -118,6 +118,13 @@ final class ContextTimelineFold {
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
     private static final Pattern REMINDER_TAGS =
         Pattern.compile("</?system-reminder>", Pattern.CASE_INSENSITIVE);
+    private static final Pattern TASK_NOTIFICATION =
+        Pattern.compile("<task-notification>(.*?)</task-notification>", Pattern.DOTALL);
+    private static final Pattern TOOL_USE_ID_TAG = Pattern.compile("<tool-use-id>([^<]*)</tool-use-id>");
+    private static final Pattern STATUS_TAG = Pattern.compile("<status>([^<]*)</status>");
+    private static final Pattern SUBAGENT_TOKENS_TAG = Pattern.compile("<subagent_tokens>([^<]*)</subagent_tokens>");
+    private static final Pattern TOOL_USES_TAG = Pattern.compile("<tool_uses>([^<]*)</tool_uses>");
+    private static final Pattern DURATION_MS_TAG = Pattern.compile("<duration_ms>([^<]*)</duration_ms>");
 
     enum Category { USER, INJECT, SKILL, ASSISTANT, TOOL;
         String wire() { return name().toLowerCase(Locale.ROOT); }
@@ -421,6 +428,7 @@ final class ContextTimelineFold {
             node.text = preview(stripReminder(text));
             node.content = bounded(text);
             node.imgs = imageCount(blocks);
+            settleNotifiedAgents(text, node.seq, time);
             EventRecord event = new EventRecord(node.seq, timeOr(time), "inject");
             event.form = node.form;
             event.name = node.name;
@@ -434,6 +442,7 @@ final class ContextTimelineFold {
         node.text = preview(text);
         node.content = bounded(text);
         node.imgs = imageCount(blocks);
+        settleNotifiedAgents(text, node.seq, time);
         // Human-prompted rows open the next turn — the metrics tracker's
         // opener rule (GatewayMessagesSnapshotHandler.opensTurn).
         turn += 1;
@@ -586,6 +595,7 @@ final class ContextTimelineFold {
         node.content = bounded(text);
         if (skill) node.skill = typeName;
         push(node);
+        settleNotifiedAgents(text, node.seq, time);
         EventRecord event = new EventRecord(node.seq, timeOr(time), "inject");
         event.form = skill ? "instructions" : "attachment";
         if (skill) event.sub = "skill";
@@ -666,19 +676,45 @@ final class ContextTimelineFold {
         agentsByCall.put(use.id(), agent);
     }
 
+    /**
+     * Records the sub-agent id a running call's progress reported. The tool
+     * result is otherwise the first place the id appears, and a foreground
+     * call holds that back until the child is done — so without this, a
+     * running record has no key for its sidechain transcript.
+     *
+     * @return whether the record changed
+     */
+    boolean agentStarted(String toolUseId, String agentId) {
+        if (toolUseId == null || StringUtils.isBlank(agentId)) return false;
+        AgentRecord agent = agentsByCall.get(toolUseId);
+        if (agent == null || agent.agentId != null) return false;
+        agent.agentId = agentId;
+        bump();
+        return true;
+    }
+
     private void settleAgent(AgentRecord agent, Node node, Object toolUseResult,
                              Long time, boolean error) {
-        agent.status = error ? "failed" : "done";
-        agent.endSeq = node.seq;
-        agent.endTime = time;
-        if (agent.time != null && time != null) agent.durationMs = Math.max(0, time - agent.time);
-        if (toolUseResult == null) return;
-        JsonNode payload;
-        try {
-            payload = JsonUtils.getMapper().valueToTree(toolUseResult);
-        } catch (RuntimeException _) {
-            return;
+        JsonNode payload = null;
+        if (toolUseResult != null) {
+            try {
+                payload = JsonUtils.getMapper().valueToTree(toolUseResult);
+            } catch (RuntimeException _) {
+                payload = null;
+            }
         }
+        // A background launch (or a foreground call sent to the background)
+        // answers at once while the child keeps running; it ends with a
+        // <task-notification>, not with this result.
+        boolean launched = !error && payload != null
+            && Strings.CS.equals(textField(payload, "status"), "async_launched");
+        if (!launched) {
+            agent.status = error ? "failed" : "done";
+            agent.endSeq = node.seq;
+            agent.endTime = time;
+            if (agent.time != null && time != null) agent.durationMs = Math.max(0, time - agent.time);
+        }
+        if (payload == null) return;
         String agentId = textField(payload, "agentId");
         if (agentId != null) agent.agentId = agentId;
         String type = textField(payload, "agentType");
@@ -704,6 +740,46 @@ final class ContextTimelineFold {
                 agent.usage = null;
             }
         }
+    }
+
+    /**
+     * Settles the background sub-agents a {@code <task-notification>} reports
+     * (TaskNotificationBuilder's agent shape): the call is found by
+     * {@code <tool-use-id>}, its end by {@code <status>}, and the totals by
+     * {@code <usage>}. An agent resumed through SendMessage notifies again, so
+     * the newest notification wins.
+     */
+    private void settleNotifiedAgents(String text, long seq, Long time) {
+        if (!Strings.CS.contains(text, "<task-notification>")) return;
+        var notifications = TASK_NOTIFICATION.matcher(text);
+        while (notifications.find()) {
+            String body = notifications.group(1);
+            AgentRecord agent = agentsByCall.get(tagValue(TOOL_USE_ID_TAG, body));
+            String status = tagValue(STATUS_TAG, body);
+            if (agent == null || status == null) continue;
+            agent.status = Strings.CS.equals(status, "completed") ? "done"
+                : Strings.CS.equalsAny(status, "failed", "killed") ? "failed" : agent.status;
+            if (Strings.CS.equals(agent.status, "running")) continue;
+            agent.endSeq = seq;
+            agent.endTime = time;
+            Long tokens = longTag(SUBAGENT_TOKENS_TAG, body);
+            if (tokens != null) agent.tokens = tokens;
+            Long toolUses = longTag(TOOL_USES_TAG, body);
+            if (toolUses != null) agent.toolUses = toolUses;
+            Long duration = longTag(DURATION_MS_TAG, body);
+            if (duration != null) agent.durationMs = duration;
+            else if (agent.time != null && time != null) agent.durationMs = Math.max(0, time - agent.time);
+        }
+    }
+
+    private static String tagValue(Pattern tag, String body) {
+        var matcher = tag.matcher(body);
+        return matcher.find() ? matcher.group(1).strip() : null;
+    }
+
+    private static Long longTag(Pattern tag, String body) {
+        String value = tagValue(tag, body);
+        return value == null || !StringUtils.isNumeric(value) ? null : Long.valueOf(value);
     }
 
     // ------------------------------------------------------------ file ops

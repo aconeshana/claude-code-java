@@ -301,6 +301,83 @@ class ContextTimelineFoldTest {
     }
 
     @Test
+    void aRunningCallTakesItsAgentIdFromProgressAndKeepsTheSettledOne() {
+        ContextTimelineFold fold = new ContextTimelineFold(ZoneOffset.UTC);
+        List<Message> rows = new ArrayList<>();
+        rows.add(user("delegate", T0));
+        rows.add(assistant("r1", List.of(new ToolUseBlock("agent-1", "Agent",
+            JsonUtils.getMapper().createObjectNode())), usage(10, 5, 0, 0), "m", T0.plusSeconds(1)));
+        fold.sync(rows);
+        long rev = fold.detailRev();
+
+        assertThat(fold.agentStarted("agent-1", "a1")).isTrue();
+        assertThat(fold.detailRev()).isGreaterThan(rev);
+        // Later progress, an unknown call, or a blank id change nothing.
+        assertThat(fold.agentStarted("agent-1", "other")).isFalse();
+        assertThat(fold.agentStarted("missing", "a2")).isFalse();
+        assertThat(fold.agentStarted("agent-1", " ")).isFalse();
+
+        JsonNode agent = agents(fold).get(0);
+        assertThat(agent.path("status").asText()).isEqualTo("running");
+        assertThat(agent.path("agentId").asText()).isEqualTo("a1");
+    }
+
+    @Test
+    void aBackgroundLaunchStaysRunningUntilItsTaskNotification() {
+        ContextTimelineFold fold = new ContextTimelineFold(ZoneOffset.UTC);
+        List<Message> rows = new ArrayList<>();
+        rows.add(user("delegate", T0));
+        rows.add(assistant("r1", List.of(new ToolUseBlock("agent-1", "Agent",
+            JsonUtils.getMapper().createObjectNode())), usage(10, 5, 0, 0), "m", T0.plusSeconds(1)));
+        rows.add(new UserMessage(UUID.randomUUID().toString(),
+            MessageContent.ofBlocks(List.of(new ToolResultBlock("agent-1",
+                List.of(new TextBlock("Async agent launched successfully.")), false))),
+            false, false, Map.of("isAsync", true, "status", "async_launched", "agentId", "bg-1"),
+            MessageOrigin.TOOL_RESULT, null, T0.plusSeconds(2), null, null));
+        fold.sync(rows);
+
+        JsonNode launched = agents(fold).get(0);
+        assertThat(launched.path("status").asText()).isEqualTo("running");
+        assertThat(launched.path("agentId").asText()).isEqualTo("bg-1");
+        assertThat(launched.has("endSeq")).isFalse();
+
+        // TaskNotificationBuilder's agent shape, queued back as a user turn.
+        rows.add(new UserMessage(UUID.randomUUID().toString(), MessageContent.ofText("""
+            <task-notification>
+            <task-id>bg-1</task-id>
+            <tool-use-id>agent-1</tool-use-id>
+            <output-file>/tmp/bg-1.output</output-file>
+            <status>completed</status>
+            <summary>Agent "x" finished</summary>
+            <usage><subagent_tokens>900</subagent_tokens><tool_uses>4</tool_uses><duration_ms>61000</duration_ms></usage>
+            </task-notification>"""),
+            false, false, null, MessageOrigin.TASK_NOTIFICATION, null, T0.plusSeconds(62), null, null));
+        fold.sync(rows);
+
+        JsonNode settled = agents(fold).get(0);
+        assertThat(settled.path("status").asText()).isEqualTo("done");
+        assertThat(settled.path("tokens").asLong()).isEqualTo(900);
+        assertThat(settled.path("toolUses").asLong()).isEqualTo(4);
+        assertThat(settled.path("durationMs").asLong()).isEqualTo(61_000);
+        assertThat(settled.path("endSeq").asLong()).isGreaterThan(settled.path("seq").asLong());
+    }
+
+    @Test
+    void aStoppedBackgroundAgentReadsAsFailed() {
+        ContextTimelineFold fold = new ContextTimelineFold(ZoneOffset.UTC);
+        List<Message> rows = new ArrayList<>();
+        rows.add(assistant("r1", List.of(new ToolUseBlock("agent-1", "Agent",
+            JsonUtils.getMapper().createObjectNode())), usage(10, 5, 0, 0), "m", T0));
+        rows.add(user("<task-notification><tool-use-id>agent-1</tool-use-id>"
+            + "<status>killed</status></task-notification>", T0.plusSeconds(3)));
+        fold.sync(rows);
+
+        JsonNode agent = agents(fold).get(0);
+        assertThat(agent.path("status").asText()).isEqualTo("failed");
+        assertThat(agent.path("durationMs").asLong()).isEqualTo(3_000);
+    }
+
+    @Test
     void fileOpsDeriveKindPathAndLineDeltasFromCallArguments() {
         ObjectNode edit = JsonUtils.getMapper().createObjectNode();
         edit.put("file_path", "/w/x.java");
@@ -361,6 +438,12 @@ class ContextTimelineFoldTest {
     }
 
     // ------------------------------------------------------------- helpers
+
+    private static JsonNode agents(ContextTimelineFold fold) {
+        ObjectNode detail = JsonUtils.getMapper().createObjectNode();
+        fold.detailInto(detail);
+        return detail.path("agents");
+    }
 
     private static UserMessage user(String text, Instant time) {
         return new UserMessage(UUID.randomUUID().toString(), MessageContent.ofText(text),

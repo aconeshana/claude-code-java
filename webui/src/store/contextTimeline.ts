@@ -7,8 +7,8 @@
  * is what this store polls — cheap, and its `detailRev` is the cursor the
  * vendored `DetailStore` (vendor/dsh-context/client/timelineSource.ts)
  * trails with a single-flight, debounced detail read. Refresh triggers are
- * mirror frames (`turn.started` / `tool.completed` / `turn.completed` /
- * `session.idle`) for the addressed session, debounced 300ms, and only
+ * mirror frames (`turn.started` / `tool.started` / `tool.completed` /
+ * `turn.completed` / `session.idle`) for the addressed session, debounced 300ms, and only
  * while a viewer (tab, modal, jump) is open on that session — closed tabs
  * fetch nothing. A cold session (not attached in this gateway process)
  * answers `timeline: null`; the store marks it `cold` and the UI shows the
@@ -70,8 +70,11 @@ export interface ContextJump extends ContextJumpTarget {
   readonly sessionId: string
 }
 
+// `tool.started` is what lands a launched subagent in the ledger while it
+// runs: a lone foreground Agent call produces no `tool.completed` until the
+// child is done, so without it the header catalog stays empty the whole time.
 const REFRESH_EVENTS: ReadonlySet<string> = new Set([
-  'turn.started', 'tool.completed', 'turn.completed', 'session.idle', 'turn.cancelled',
+  'turn.started', 'tool.started', 'tool.completed', 'turn.completed', 'session.idle', 'turn.cancelled',
 ])
 const DEBOUNCE_MS = 300
 
@@ -150,9 +153,13 @@ export const useContextTimeline = create<ContextTimelineStore>((set, get) => {
     },
 
     applyFrame(frame) {
-      if (!REFRESH_EVENTS.has(frame.event)) return
       const sessionId = (frame.data as { session_id?: unknown }).session_id
       if (typeof sessionId !== 'string' || !viewers.has(sessionId)) return
+      if (frame.event === 'tool.progress') {
+        if (namesUnknownAgent(sessionId, frame.data.tool_use_id, frame.data.agent_id)) schedule(sessionId)
+        return
+      }
+      if (!REFRESH_EVENTS.has(frame.event)) return
       schedule(sessionId)
     },
 
@@ -252,6 +259,23 @@ export function useAgentRecord(sessionId: string | null, toolUseId: string): Age
   const agents = snap.detail?.agents
   if (key === '' || agents === undefined) return null
   return agents.find((record) => record.id === toolUseId) ?? null
+}
+
+/**
+ * Whether a `tool.progress` frame names a sub-agent the client's ledger copy
+ * does not have an id for yet. The gateway ledger learns the id from that same
+ * progress, so this is the one frame worth a refresh — progress itself is
+ * per child message and would otherwise re-read the head several times a
+ * second while an agent runs.
+ */
+function namesUnknownAgent(sessionId: string, toolUseId: unknown, agentId: unknown): boolean {
+  if (typeof toolUseId !== 'string' || typeof agentId !== 'string') return false
+  const agents = detailStoreOf(sessionId, detailFetcher).getSnapshot().detail?.agents
+  if (agents === undefined) return false
+  // A call the copy has not seen at all counts too: its progress can beat
+  // the read that `tool.started` scheduled.
+  const record = agents.find((each) => each.id === toolUseId)
+  return record === undefined || record.agentId === undefined
 }
 
 // ---- on-demand content -----------------------------------------------------

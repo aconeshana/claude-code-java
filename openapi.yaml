@@ -2798,7 +2798,16 @@ components:
         archive: { type: array, items: { type: object, additionalProperties: true } }
         fileOps: { type: array, items: { type: object, additionalProperties: true } }
         headers: { type: object, additionalProperties: true }
-        agents: { type: array, items: { type: object, additionalProperties: true } }
+        agents:
+          type: array
+          description: |
+            One record per Task/Agent call, keyed by its tool-use `id`. `status`
+            is `running` from the call until it ends — the tool result for a
+            foreground call, the `<task-notification>` for a background one
+            (whose `async_launched` result does not end it) — then `done` or
+            `failed`. `agentId` (the sidechain transcript key) appears with the
+            first sub-agent progress that names it, or with the tool result.
+          items: { type: object, additionalProperties: true }
     ContextOverview:
       type: object
       required: [sessions, time]

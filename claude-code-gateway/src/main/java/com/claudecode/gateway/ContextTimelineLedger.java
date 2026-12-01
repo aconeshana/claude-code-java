@@ -434,6 +434,23 @@ public final class ContextTimelineLedger {
         return result;
     }
 
+    /**
+     * A sub-agent's progress names its id while the launching call is still
+     * open; the fold keeps it so a running record can be opened. A map lookup
+     * under the entry monitor — no re-fold on the high-rate progress path.
+     */
+    private void agentStarted(String sessionId, SDKMessage.Progress progress) {
+        var message = progress.message();
+        if (message == null || message.data() == null || message.data().agentId() == null) return;
+        Entry entry = entries.get(sessionId);
+        if (entry == null) return;
+        synchronized (entry.lock) {
+            if (entry.fold.agentStarted(message.toolUseId(), message.data().agentId())) {
+                entry.updatedAt = System.currentTimeMillis();
+            }
+        }
+    }
+
     private SessionSink sink(String sessionId) {
         return new SessionSink() {
             @Override public void onTurnStart(UserInput input) {
@@ -444,6 +461,10 @@ public final class ContextTimelineLedger {
                 syncRows(sessionId, entry);
             }
             @Override public void onMessage(SDKMessage msg) {
+                if (msg instanceof SDKMessage.Progress progress) {
+                    agentStarted(sessionId, progress);
+                    return;
+                }
                 // Only rows that change the conversation list re-fold; stream
                 // deltas, progress, and status frames would otherwise cost an
                 // O(n) diff each on the engine thread under the hub lock.
