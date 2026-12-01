@@ -56,7 +56,7 @@ class GatewayCcConnectHandlerTest {
             }
 
             @Override
-            public LogsResponse logs(long pid, int tail) {
+            public LogsResponse logs(long pid, String sessionId, int tail) {
                 return new LogsResponse(pid, List.of("connected to feishu", "ready"));
             }
 

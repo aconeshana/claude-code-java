@@ -8,9 +8,11 @@ import com.claudecode.gateway.GatewayHeadlessSessions;
 import com.claudecode.gateway.GatewayLanProxyPort;
 import com.claudecode.gateway.GatewaySessionMessagesPort;
 import com.claudecode.runtime.capabilities.SessionCapabilityPort;
+import com.claudecode.runtime.interaction.InteractionCoordinator;
 import com.claudecode.runtime.query.QuerySession;
 import com.claudecode.runtime.sessionhost.SessionHostInfo;
 import com.claudecode.runtime.sessionhost.SessionHostSession;
+import com.claudecode.runtime.webworker.HeadlessSessionLink;
 import com.claudecode.runtime.webworker.WebWorkerDirectory;
 import com.claudecode.runtime.webworker.WebWorkerRegistration;
 import com.claudecode.session.SessionManager;
@@ -22,6 +24,7 @@ import com.claudecode.tools.tasks.TaskRegistry;
 import com.claudecode.tools.tasks.TaskState;
 import com.claudecode.tools.tasks.TaskStatus;
 import com.claudecode.tools.tasks.TaskType;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -32,6 +35,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import org.apache.commons.lang3.Strings;
 import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The CLI implementation of the gateway's headless-session port: owns the
@@ -40,6 +45,8 @@ import org.apache.commons.lang3.StringUtils;
  * TUI footer pill counts it and the tasks dialog can view and stop it.
  */
 final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
+
+    private static final Logger log = LoggerFactory.getLogger(CliHeadlessGatewaySessions.class);
 
     private final CliHeadlessSessionFactory factory;
     private final String mainCwd;
@@ -63,7 +70,8 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
             CliHeadlessSessionFactory.Assembled assembled,
             String taskId,
             Instant openedAt,
-            boolean locallyOwned) {}
+            boolean locallyOwned,
+            HeadlessSessionLink link) {}
 
     CliHeadlessGatewaySessions(CliHeadlessSessionFactory factory, String mainCwd) {
         this(factory, mainCwd, CliLanProxyAdapter.catalogOnly(new CustomModelJsonStore()));
@@ -210,11 +218,46 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
         TaskState task = TaskRegistry.global().store()
             .create(TaskType.WEB_SESSION, webSessionLabel(projectPath));
         TaskRegistry.global().store().updateStatus(task.id(), TaskStatus.RUNNING);
-        sessions.put(id, new Entry(assembled.host(), assembled, task.id(), Instant.now(), true));
+        sessions.put(id, new Entry(assembled.host(), assembled, task.id(), Instant.now(), true,
+            publishForCollaboration(id, assembled)));
         // The tasks dialog's kill stops the session through this action; the
         // entry is removed by then, so close() re-runs harmlessly as a no-op.
         TaskRegistry.global().registerWebSession(task.id(), () -> close(id));
         return new Opened(assembled.host(), projectPath, resumed);
+    }
+
+    /**
+     * Publishes one open session as an IM-attachable target, or returns null
+     * when it could not be — or should not be — published.
+     *
+     * <p>Without this a session opened from the Web UI can never be selected in
+     * the CC Connector target list: that list is built from {@code web-workers}
+     * registrations, and only a TUI process used to write them. A headless
+     * session needs its own link endpoint to be in it; see
+     * {@link HeadlessSessionLink}.
+     *
+     * <p>A factory built without an interaction coordinator yields sessions
+     * whose permission asks have no presenter, so they are deliberately left
+     * unpublished: offering IM a target that cannot ask would stall its turns.
+     */
+    private HeadlessSessionLink publishForCollaboration(
+            String sessionId, CliHeadlessSessionFactory.Assembled assembled) {
+        Optional<InteractionCoordinator> interactions = factory.interactions();
+        if (interactions.isEmpty()) return null;
+        try {
+            Path socketDirectory = CliSessionHostRuntime.createSocketDirectory(
+                ClaudePaths.currentClaudeHome());
+            // The call-time home, not the constant: the constant is a snapshot
+            // taken at class load, so a redirected configuration home (every
+            // test, and any embedded use) would publish into the real one.
+            Path workerDirectory = ClaudePaths.currentClaudeHome().resolve("web-workers");
+            return HeadlessSessionLink.start(assembled.host(), interactions.get(),
+                socketDirectory, workerDirectory, assembled.projectPath())
+                .orElse(null);
+        } catch (IOException | RuntimeException failure) {
+            log.warn("Session {} stays local-only: {}", sessionId, failure.toString());
+            return null;
+        }
     }
 
     /**
@@ -262,6 +305,11 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
         Entry removed = sessions.remove(sessionId);
         if (removed == null) return false;
         TaskRegistry.global().unregisterWebSession(removed.taskId());
+        // Withdraw the IM endpoint with the session itself: the target list is
+        // built from registrations, so leaving this one behind would advertise a
+        // session that can no longer answer.
+        HeadlessSessionLink link = removed.link();
+        if (link != null) link.close();
         removed.assembled().abort().abort("gateway_session_closed");
         TaskRegistry.global().store().updateStatus(removed.taskId(), TaskStatus.COMPLETED);
         return true;

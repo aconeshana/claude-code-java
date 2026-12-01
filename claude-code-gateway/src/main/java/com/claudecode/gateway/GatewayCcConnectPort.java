@@ -121,6 +121,18 @@ public interface GatewayCcConnectPort {
     /** Notifies the manager that an online TUI worker disconnected from Session Link. */
     default void onWorkerDisconnected(long pid) {}
 
+    /**
+     * Notifies the manager that a headless session's endpoint was withdrawn.
+     *
+     * <p>Closing a session withdraws the Session Link endpoint it published, so
+     * a sidecar dialled to that endpoint has nothing left to serve. The pool
+     * cannot see this on its own: the discovery record disappears without any
+     * process exiting, which is the only signal {@link #onWorkerDisconnected}
+     * reacts to, so the sidecar would otherwise keep running until the whole
+     * daemon stopped.
+     */
+    default void onSessionClosed(String sessionId) {}
+
     default Snapshot snapshot() {
         return new Snapshot(false, false, false, "", List.of(), false, List.of());
     }
@@ -133,7 +145,15 @@ public interface GatewayCcConnectPort {
         throw new UnsupportedOperationException("CC Connector is not available in this gateway");
     }
 
-    default LogsResponse logs(long pid, int tail) {
+    /**
+     * Recent log lines from the sidecar serving one target.
+     *
+     * <p>Identified by the target, not the process: a Web daemon's headless
+     * sessions each have their own sidecar and log, so a pid-only lookup could
+     * return a sibling session's output. {@code sessionId} is blank only for a
+     * process-wide target.
+     */
+    default LogsResponse logs(long pid, String sessionId, int tail) {
         return new LogsResponse(pid, List.of());
     }
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Input, Pill, Switch } from '@primitives'
-import { useCcConnect } from '../store/ccConnect'
+import { ccTargetKey, useCcConnect } from '../store/ccConnect'
 import type { CcConnectSetupMode, CcConnectTarget } from '../api/types'
 import { MenuSelect, SettingsRow } from './SettingsPanel'
 import localCss from './SettingsPanel.module.css'
@@ -24,9 +24,9 @@ function targetStatusLabel(target: CcConnectTarget): string {
 export function CcConnectSection() {
   const snapshot = useCcConnect((state) => state.snapshot)
   const loading = useCcConnect((state) => state.loading)
-  const busyPids = useCcConnect((state) => state.busyPids)
+  const busyTargets = useCcConnect((state) => state.busyTargets)
   const error = useCcConnect((state) => state.error)
-  const logsByPid = useCcConnect((state) => state.logsByPid)
+  const logsByTarget = useCcConnect((state) => state.logsByTarget)
   const setupRunning = useCcConnect((state) => state.setupRunning)
   const setupLogs = useCcConnect((state) => state.setupLogs)
   const setupResult = useCcConnect((state) => state.setupResult)
@@ -37,8 +37,8 @@ export function CcConnectSection() {
   const runSetup = useCcConnect((state) => state.runSetup)
   const cancelSetup = useCcConnect((state) => state.cancelSetup)
 
-  const [selectedChannels, setSelectedChannels] = useState<Record<number, string>>({})
-  const [expandedLogsPid, setExpandedLogsPid] = useState<number | null>(null)
+  const [selectedChannels, setSelectedChannels] = useState<Record<string, string>>({})
+  const [expandedLogs, setExpandedLogs] = useState<string | null>(null)
   const [showSetup, setShowSetup] = useState(false)
   const [setupMode, setSetupMode] = useState<CcConnectSetupMode>('bind')
   const [appId, setAppId] = useState('')
@@ -56,17 +56,18 @@ export function CcConnectSection() {
   }))
 
   function channelFor(target: CcConnectTarget): string {
-    return selectedChannels[target.pid]
+    return selectedChannels[ccTargetKey(target.pid, target.session_id)]
       ?? (target.channel !== '' ? target.channel : (channels[0] ?? 'feishu'))
   }
 
-  function handleToggleLogs(pid: number) {
-    if (expandedLogsPid === pid) {
-      setExpandedLogsPid(null)
+  function handleToggleLogs(target: CcConnectTarget) {
+    const key = ccTargetKey(target.pid, target.session_id)
+    if (expandedLogs === key) {
+      setExpandedLogs(null)
       return
     }
-    setExpandedLogsPid(pid)
-    void loadLogs(pid)
+    setExpandedLogs(key)
+    void loadLogs(target.pid, target.session_id)
   }
 
   async function handleStartSetup() {
@@ -80,7 +81,7 @@ export function CcConnectSection() {
   return (
     <>
       <p className={cardCss.intro}>
-        CC Connector 由 Web 守护进程统一托管，可在此配置飞书/外部 IM 渠道，并按需开启或关闭对任意在线 TUI 终端进程的实时双向同步与权限审批。从 TUI 底栏开启外部协作时也会自动上报至此同步显示。
+        CC Connector 由 Web 守护进程统一托管，可在此配置飞书/外部 IM 渠道，并按需开启或关闭对任意在线目标（终端 TUI 进程或 Web UI 中打开的会话）的实时双向同步与权限审批。从 TUI 底栏开启外部协作时也会自动上报至此同步显示。
       </p>
 
       {error != null && <div className={localCss.error} role="alert">{error}</div>}
@@ -201,8 +202,8 @@ export function CcConnectSection() {
 
       <div className={cardCss.card} style={{ marginTop: 12 }}>
         <SettingsRow
-          title={`在线 TUI 监听目标 (${targets.length})`}
-          description="选择需要由 CC Connector 监听的在线 TUI 进程；支持同时监听多个 TUI，进程退出时自动回收 sidecar"
+          title={`在线监听目标 (${targets.length})`}
+          description="选择需要由 CC Connector 监听的目标；支持同时监听多个，进程退出或 Web 会话关闭时自动回收 sidecar"
         >
           <button
             type="button"
@@ -216,18 +217,19 @@ export function CcConnectSection() {
 
         {targets.length === 0 ? (
           <p className={cardCss.intro} style={{ marginTop: 10, marginBottom: 0 }}>
-            暂无在线 TUI 进程。在终端启动 <code>poco</code> 后，该实例将自动出现在此处。
+            暂无在线目标。在终端启动 <code>poco</code>，或在 Web UI 中打开一个会话，都会自动出现在此处。
           </p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }}>
             {targets.map((target) => {
-              const busy = Boolean(busyPids[target.pid])
+              const targetKey = ccTargetKey(target.pid, target.session_id)
+              const busy = Boolean(busyTargets[targetKey])
               const selectedChannel = channelFor(target)
-              const showingLogs = expandedLogsPid === target.pid
-              const logLines = logsByPid[target.pid] ?? []
+              const showingLogs = expandedLogs === targetKey
+              const logLines = logsByTarget[targetKey] ?? []
               return (
                 <div
-                  key={target.pid}
+                  key={targetKey}
                   style={{
                     padding: 12,
                     borderRadius: 10,
@@ -243,9 +245,11 @@ export function CcConnectSection() {
                         {target.work_dir || '(unknown workspace)'}
                       </div>
                       <div style={{ fontSize: 12, opacity: 0.72, marginTop: 2 }}>
+                        {target.session_title !== '' ? `${target.session_title} · ` : ''}
+                        {target.session_id !== ''
+                          ? `会话 ${target.session_id.slice(0, 8)} · `
+                          : ''}
                         PID {target.pid}
-                        {target.session_title !== '' ? ` · ${target.session_title}` : ''}
-                        {target.session_id !== '' ? ` (${target.session_id.slice(0, 8)})` : ''}
                       </div>
                     </div>
                     <div className={localCss.inline}>
@@ -258,7 +262,7 @@ export function CcConnectSection() {
                           ariaLabel={`Channel for PID ${target.pid}`}
                           onChange={(id) => {
                             if (busy || target.attached) return
-                            setSelectedChannels((prev) => ({ ...prev, [target.pid]: id }))
+                            setSelectedChannels((prev) => ({ ...prev, [targetKey]: id }))
                           }}
                         />
                       )}
@@ -292,7 +296,7 @@ export function CcConnectSection() {
                         <button
                           type="button"
                           className={localCss.button}
-                          onClick={() => { void loadLogs(target.pid) }}
+                          onClick={() => { void loadLogs(target.pid, target.session_id) }}
                         >
                           刷新日志
                         </button>
@@ -300,7 +304,7 @@ export function CcConnectSection() {
                       <button
                         type="button"
                         className={localCss.button}
-                        onClick={() => { handleToggleLogs(target.pid) }}
+                        onClick={() => { handleToggleLogs(target) }}
                       >
                         {showingLogs ? '收起日志' : '查看日志'}
                       </button>

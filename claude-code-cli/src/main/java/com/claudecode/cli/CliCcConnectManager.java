@@ -34,12 +34,15 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Supervises per-TUI {@code cc-connect} IM collaboration sidecars inside the
- * standalone {@code claude web} daemon.
+ * Supervises {@code cc-connect} IM collaboration sidecars inside the standalone
+ * {@code claude web} daemon.
  *
- * <p>Each attached TUI gets its own lightweight {@code cc-connect} child process
- * connected directly to that TUI's Session Link Unix domain socket, preserving
- * full {@code sessionhost} semantics without modifying the bundled Go binary.
+ * <p>Each attached target gets its own lightweight {@code cc-connect} child
+ * process connected directly to that target's Session Link Unix domain socket,
+ * preserving full {@code sessionhost} semantics without modifying the bundled Go
+ * binary. A target is a Session Link endpoint, not a process: a TUI publishes one
+ * for the session it is showing, and each headless session opened from the Web UI
+ * publishes its own, so one process can be listening on several at once.
  */
 final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
 
@@ -48,10 +51,47 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
     private static final long HANDSHAKE_POLL_MS = 150L;
     private static final long WATCHDOG_FALLBACK_INTERVAL_MS = 15_000L;
 
+    /**
+     * Identifies one collaboration target.
+     *
+     * <p>A pid alone stopped being an identity once the Web daemon's headless
+     * sessions began publishing their own endpoints: several targets share the
+     * process of the TUI that hosts them. A sidecar dials one endpoint, so it
+     * belongs to a target — the pid that must stay alive for it to be useful,
+     * plus the session that endpoint serves. Two sessions in one process need
+     * two sidecars, and keying by pid would silently give the second the first's.
+     *
+     * @param pid       the process that must be alive for the target to exist
+     * @param sessionId the session the endpoint serves; empty for a process-wide
+     *                  endpoint, which is the whole process's one target
+     */
+    private record TargetKey(long pid, String sessionId) implements Comparable<TargetKey> {
+
+        TargetKey {
+            sessionId = sessionId == null ? "" : sessionId;
+        }
+
+        /** The target a worker names. */
+        static TargetKey of(GatewayCcConnectPort.LiveWorker worker) {
+            return new TargetKey(worker.pid(), worker.sessionId());
+        }
+
+        /** Every target hosted by {@code pid}, whatever session each serves. */
+        boolean hostedBy(long candidatePid) {
+            return pid == candidatePid;
+        }
+
+        @Override
+        public int compareTo(TargetKey other) {
+            int byPid = Long.compare(pid, other.pid);
+            return byPid != 0 ? byPid : sessionId.compareTo(other.sessionId);
+        }
+    }
+
+    private final Map<TargetKey, ManagedSidecar> sidecars = new ConcurrentHashMap<>();
     private final String defaultWorkDir;
     private volatile Path sourceConfig;
     private volatile RemoteBridge bridge;
-    private final Map<Long, ManagedSidecar> sidecars = new ConcurrentHashMap<>();
     private final AtomicReference<Process> setupProcess = new AtomicReference<>();
     private final AtomicBoolean closed = new AtomicBoolean();
     private final CountDownLatch closeSignal = new CountDownLatch(1);
@@ -75,7 +115,7 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
 
     @Override
     public void onWorkerDisconnected(long pid) {
-        if (closed.get() || pid <= 0 || !sidecars.containsKey(pid)) {
+        if (closed.get() || pid <= 0 || !hostsAnyTarget(pid)) {
             return;
         }
         // Only tear down if the TUI process actually exited; a transient Session Link drop
@@ -84,11 +124,61 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
             return;
         }
         Thread.ofVirtual().name("cc-connect-reap-" + pid).start(() -> {
-            if (!closed.get() && stopAndCleanupIfPresent(pid)) {
-                log.info("TUI pid={} disconnected and exited; stopped managed cc-connect sidecar", pid);
+            // Every target the process published dies with it, so all of them go.
+            if (!closed.get() && stopAndCleanupHostedBy(pid)) {
+                log.info("TUI pid={} disconnected and exited; stopped managed cc-connect sidecars", pid);
                 notifyChanged();
             }
         });
+    }
+
+    /**
+     * Stops the sidecar serving a headless session whose endpoint just went away.
+     *
+     * <p>Unlike a TUI going offline, no process exits here: the daemon withdraws
+     * one session's endpoint and its discovery record while itself staying up, so
+     * the target can never be reaped by liveness. Left alone, its sidecar would
+     * hold a Feishu connection open for a session that no longer exists.
+     */
+    @Override
+    public void onSessionClosed(String sessionId) {
+        if (closed.get() || StringUtils.isBlank(sessionId)) {
+            return;
+        }
+        Thread.ofVirtual().name("cc-connect-reap-session").start(() -> {
+            // The key carries the pid that hosted the session, which the caller
+            // does not know here — only the session identifies it. A pid-agnostic
+            // scan is therefore the lookup, not a placeholder pid: a record's
+            // equality includes every component, so (0, session) would match
+            // nothing and the sidecar would outlive the session it serves.
+            if (closed.get() || !stopAndCleanupServing(sessionId)) {
+                return;
+            }
+            log.info("Session {} closed; stopped its managed cc-connect sidecar", sessionId);
+            notifyChanged();
+        });
+    }
+
+    /**
+     * Stops the target serving {@code sessionId}, whatever pid hosts it.
+     *
+     * <p>A session id identifies one endpoint on its own; the pid is only part
+     * of the key so two processes could never collide. A caller closing a
+     * session knows which session and nothing else, so the lookup is by session.
+     */
+    private boolean stopAndCleanupServing(String sessionId) {
+        boolean changed = false;
+        for (TargetKey key : List.copyOf(sidecars.keySet())) {
+            if (Strings.CS.equals(key.sessionId(), sessionId) && stopAndCleanupIfPresent(key)) {
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    /** Whether any target is hosted by {@code pid}. */
+    private boolean hostsAnyTarget(long pid) {
+        return sidecars.keySet().stream().anyMatch(key -> key.hostedBy(pid));
     }
 
     /** Re-reads configuration path after an in-place Web runtime reload. */
@@ -110,7 +200,8 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
         List<LiveWorker> workers = currentBridge == null ? List.of() : currentBridge.liveWorkers();
         List<TargetStatus> targets = new ArrayList<>(workers.size());
         for (LiveWorker worker : workers) {
-            ManagedSidecar sidecar = sidecars.get(worker.pid());
+            TargetKey key = TargetKey.of(worker);
+            ManagedSidecar sidecar = sidecars.get(key);
             boolean alive = sidecar != null && sidecar.isAlive();
             String channel = sidecar != null ? sidecar.channel : "";
             String status = sidecar == null
@@ -169,11 +260,12 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
             ? request.channel().trim().toLowerCase(Locale.ROOT)
             : (configuredChannels.isEmpty() ? "feishu" : configuredChannels.getFirst());
 
-        ManagedSidecar existing = sidecars.get(worker.pid());
+        TargetKey key = TargetKey.of(worker);
+        ManagedSidecar existing = sidecars.get(key);
         if (existing == null || !existing.isAlive()) {
-            stopAndCleanup(worker.pid());
-            existing = startSidecar(worker, config, channel);
-            sidecars.put(worker.pid(), existing);
+            stopAndCleanup(key);
+            existing = startSidecar(worker, key, config, channel);
+            sidecars.put(key, existing);
         } else {
             existing.channel = channel;
             existing.lastError = "";
@@ -203,31 +295,39 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
 
     @Override
     public synchronized Snapshot detach(DetachRequest request) {
-        long pid = request.pid();
-        String sessionId = request.sessionId();
-        if (pid <= 0 && StringUtils.isNotBlank(sessionId)) {
-            pid = findWorker(0L, sessionId).map(LiveWorker::pid).orElse(0L);
-        }
+        String sessionId = StringUtils.defaultString(request.sessionId());
+        Optional<LiveWorker> target = findWorker(request.pid(), sessionId);
+        long pid = target.map(LiveWorker::pid).orElse(request.pid());
         if (pid <= 0) {
             throw new IllegalArgumentException("No matching TUI pid or session_id to detach");
         }
         RemoteBridge currentBridge = bridge;
         if (currentBridge != null) {
             try {
-                currentBridge.setCollaboration(pid, sessionId, "", false);
+                currentBridge.setCollaboration(
+                    pid, target.map(LiveWorker::sessionId).orElse(sessionId), "", false);
             } catch (RuntimeException failure) {
                 log.debug("Could not notify TUI pid={} of collaboration detach: {}",
                     pid, failure.getMessage());
             }
         }
-        stopAndCleanup(pid);
+        // Prefer the resolved target's key so two sessions in one process detach
+        // independently; an unresolved pid still tears down its process-wide
+        // entry, which is the only target such a request can name.
+        stopAndCleanup(target.map(TargetKey::of).orElseGet(() -> new TargetKey(pid, "")));
         notifyChanged();
         return snapshot();
     }
 
     @Override
-    public LogsResponse logs(long pid, int tail) {
-        ManagedSidecar sidecar = sidecars.get(pid);
+    public LogsResponse logs(long pid, String sessionId, int tail) {
+        // The sidecar belongs to a target, not a process: two sessions in one
+        // process each have their own log, so a pid-only lookup would show a
+        // sibling's. The session is absent only for a process-wide target.
+        ManagedSidecar sidecar = sidecars.get(new TargetKey(pid, sessionId));
+        if (sidecar == null && StringUtils.isBlank(sessionId)) {
+            sidecar = processWideSidecar(pid);
+        }
         if (sidecar == null || sidecar.logFile == null || !Files.isRegularFile(sidecar.logFile)) {
             return new LogsResponse(pid, List.of());
         }
@@ -238,6 +338,15 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
         } catch (IOException _) {
             return new LogsResponse(pid, List.of());
         }
+    }
+
+    /** The one sidecar a request naming only a process can mean, if any. */
+    private ManagedSidecar processWideSidecar(long pid) {
+        return sidecars.entrySet().stream()
+            .filter(entry -> entry.getKey().hostedBy(pid))
+            .map(Map.Entry::getValue)
+            .findFirst()
+            .orElse(null);
     }
 
     @Override
@@ -335,11 +444,15 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
         return false;
     }
 
-    private ManagedSidecar startSidecar(LiveWorker worker, Path config, String channel) {
+    private ManagedSidecar startSidecar(
+            LiveWorker worker, TargetKey key, Path config, String channel) {
         Path runtimeDir = null;
         Path socketDir = null;
         try {
-            runtimeDir = Files.createTempDirectory("claude-code-cc-connect-" + worker.pid() + "-");
+            // Named for the target, not the process: two sessions hosting in one
+            // process would otherwise race for the same directory.
+            runtimeDir = Files.createTempDirectory("claude-code-cc-connect-"
+                + key.pid() + "-" + sanitizeForPath(key.sessionId()) + "-");
             CcConnectSupport.restrict(runtimeDir, Set.of(
                 PosixFilePermission.OWNER_READ,
                 PosixFilePermission.OWNER_WRITE,
@@ -368,18 +481,18 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
 
             Process process = builder.start();
             ManagedSidecar managed = new ManagedSidecar(
-                worker.pid(), channel, process, runtimeDir, socketDir, logFile, Instant.now());
+                key, channel, process, runtimeDir, socketDir, logFile, Instant.now());
             process.onExit().thenAccept(exited -> {
                 if (!closed.get() && !managed.stopping.get()) {
                     managed.status = "error";
                     managed.lastError = "cc-connect exited with code " + exited.exitValue();
-                    log.warn("Managed cc-connect sidecar for TUI pid={} exited with code {}; log={}",
-                        worker.pid(), exited.exitValue(), logFile);
+                    log.warn("Managed cc-connect sidecar for pid={} session={} exited with code {}; log={}",
+                        key.pid(), key.sessionId(), exited.exitValue(), logFile);
                     notifyChanged();
                 }
             });
-            log.info("Started managed cc-connect sidecar for TUI pid={} workDir={} channel={}",
-                worker.pid(), worker.workDir(), channel);
+            log.info("Started managed cc-connect sidecar for pid={} session={} workDir={} channel={}",
+                key.pid(), key.sessionId(), worker.workDir(), channel);
             return managed;
         } catch (IOException failure) {
             cleanupDirs(runtimeDir, socketDir);
@@ -393,7 +506,7 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
         long deadlineNanos = System.nanoTime() + HANDSHAKE_TIMEOUT.toNanos();
         while (true) {
             if (!sidecar.isAlive()) {
-                sidecar.lastError = formatEarlyExitError(worker.pid());
+                sidecar.lastError = formatEarlyExitError(worker.pid(), worker.sessionId());
                 return false;
             }
             Optional<CollaborationState> state =
@@ -408,7 +521,7 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
             try {
                 if (sidecar.process.waitFor(
                         Math.min(HANDSHAKE_POLL_MS, remainingMs), TimeUnit.MILLISECONDS)) {
-                    sidecar.lastError = formatEarlyExitError(worker.pid());
+                    sidecar.lastError = formatEarlyExitError(worker.pid(), worker.sessionId());
                     return false;
                 }
             } catch (InterruptedException _) {
@@ -418,8 +531,8 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
         }
     }
 
-    private String formatEarlyExitError(long pid) {
-        List<String> tail = logs(pid, 10).lines();
+    private String formatEarlyExitError(long pid, String sessionId) {
+        List<String> tail = logs(pid, sessionId, 10).lines();
         return tail.isEmpty()
             ? "cc-connect exited before completing Session Link handshake"
             : "cc-connect exited: " + tail.getLast();
@@ -441,9 +554,10 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
 
     private void reapExitedTuis() {
         boolean changed = false;
-        for (Long pid : List.copyOf(sidecars.keySet())) {
-            if (!isProcessAlive(pid) && stopAndCleanupIfPresent(pid)) {
-                log.info("TUI pid={} exited; stopping managed cc-connect sidecar", pid);
+        for (TargetKey key : List.copyOf(sidecars.keySet())) {
+            if (!isProcessAlive(key.pid()) && stopAndCleanupIfPresent(key)) {
+                log.info("TUI pid={} exited; stopping managed cc-connect sidecar for session {}",
+                    key.pid(), key.sessionId());
                 changed = true;
             }
         }
@@ -454,30 +568,68 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
         return ProcessUtils.isProcessRunning(pid);
     }
 
+    /**
+     * The live target matching the request, or empty when none does.
+     *
+     * <p>A pid is not an identity on its own any more: a Web daemon's headless
+     * sessions publish their own endpoints from the same process as the TUI
+     * that hosts them, so several targets can share one pid. When the caller
+     * names a session, that is what selects the target; the pid is only a
+     * fallback for a request that names a process and nothing else.
+     */
     private Optional<LiveWorker> findWorker(long pid, String sessionId) {
         RemoteBridge currentBridge = bridge;
         if (currentBridge == null) return Optional.empty();
         List<LiveWorker> workers = currentBridge.liveWorkers();
-        if (pid > 0) {
-            Optional<LiveWorker> byPid = workers.stream()
-                .filter(worker -> worker.pid() == pid)
-                .findFirst();
-            if (byPid.isPresent()) return byPid;
-        }
         if (StringUtils.isNotBlank(sessionId)) {
-            return workers.stream()
+            Optional<LiveWorker> bySession = workers.stream()
                 .filter(worker -> Strings.CS.equals(worker.sessionId(), sessionId))
+                .findFirst();
+            if (bySession.isPresent()) return bySession;
+        }
+        if (pid > 0) {
+            return workers.stream()
+                .filter(worker -> worker.pid() == pid)
                 .findFirst();
         }
         return Optional.empty();
     }
 
-    private void stopAndCleanup(long pid) {
-        stopAndCleanupIfPresent(pid);
+    /** A session id used as one path component; anything path-like is flattened. */
+    private static String sanitizeForPath(String sessionId) {
+        if (StringUtils.isBlank(sessionId)) return "process";
+        StringBuilder safe = new StringBuilder(sessionId.length());
+        for (int i = 0; i < sessionId.length(); i++) {
+            char c = sessionId.charAt(i);
+            boolean ordinary = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                || (c >= '0' && c <= '9') || c == '-' || c == '_';
+            safe.append(ordinary ? c : '_');
+        }
+        return safe.toString();
     }
 
-    private boolean stopAndCleanupIfPresent(long pid) {
-        ManagedSidecar sidecar = sidecars.remove(pid);
+    private void stopAndCleanup(TargetKey key) {
+        stopAndCleanupIfPresent(key);
+    }
+
+    /**
+     * Stops every target hosted by {@code pid}; true when at least one was removed.
+     *
+     * <p>Used by the paths that react to a process ending, where each target it
+     * published has lost its endpoint whether or not the caller knew of them.
+     */
+    private boolean stopAndCleanupHostedBy(long pid) {
+        boolean changed = false;
+        for (TargetKey key : List.copyOf(sidecars.keySet())) {
+            if (key.hostedBy(pid) && stopAndCleanupIfPresent(key)) {
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    private boolean stopAndCleanupIfPresent(TargetKey key) {
+        ManagedSidecar sidecar = sidecars.remove(key);
         if (sidecar == null) return false;
         sidecar.stopping.set(true);
         Process process = sidecar.process;
@@ -551,13 +703,13 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
         closeSignal.countDown();
         watchdog.interrupt();
         cancelSetup();
-        for (Long pid : List.copyOf(sidecars.keySet())) {
-            stopAndCleanup(pid);
+        for (TargetKey key : List.copyOf(sidecars.keySet())) {
+            stopAndCleanup(key);
         }
     }
 
     private static final class ManagedSidecar {
-        final long pid;
+        final TargetKey key;
         volatile String channel;
         final Process process;
         final Path runtimeDir;
@@ -568,9 +720,9 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
         volatile String status = "starting";
         volatile String lastError = "";
 
-        ManagedSidecar(long pid, String channel, Process process,
+        ManagedSidecar(TargetKey key, String channel, Process process,
                        Path runtimeDir, Path socketDir, Path logFile, Instant startedAt) {
-            this.pid = pid;
+            this.key = key;
             this.channel = channel;
             this.process = process;
             this.runtimeDir = runtimeDir;

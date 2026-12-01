@@ -981,9 +981,13 @@ export function detachCcConnect(input: {
 
 export function fetchCcConnectLogs(
   pid: number,
+  sessionId?: string,
   tail = 200,
 ): Promise<import('./types').CcConnectLogsResponse> {
-  return requestJson('GET', `/api/cc-connect/logs?pid=${encodeURIComponent(String(pid))}&tail=${encodeURIComponent(String(tail))}`)
+  const session = sessionId !== undefined && sessionId !== ''
+    ? `&session_id=${encodeURIComponent(sessionId)}`
+    : ''
+  return requestJson('GET', `/api/cc-connect/logs?pid=${encodeURIComponent(String(pid))}${session}&tail=${encodeURIComponent(String(tail))}`)
 }
 
 export async function runCcConnectSetup(

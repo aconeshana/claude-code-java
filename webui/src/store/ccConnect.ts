@@ -17,16 +17,16 @@ import type {
 export interface CcConnectStore {
   readonly snapshot: CcConnectSnapshot | null
   readonly loading: boolean
-  readonly busyPids: Readonly<Record<number, boolean>>
+  readonly busyTargets: Readonly<Record<string, boolean>>
   readonly error: string | null
-  readonly logsByPid: Readonly<Record<number, readonly string[]>>
+  readonly logsByTarget: Readonly<Record<string, readonly string[]>>
   readonly setupRunning: boolean
   readonly setupLogs: readonly string[]
   readonly setupResult: CcConnectSetupResult | null
   refresh(): Promise<void>
   attach(pid: number, sessionId?: string, channel?: string): Promise<void>
   detach(pid: number, sessionId?: string): Promise<void>
-  loadLogs(pid: number): Promise<void>
+  loadLogs(pid: number, sessionId?: string): Promise<void>
   runSetup(input: {
     readonly mode: CcConnectSetupMode
     readonly appId?: string
@@ -38,6 +38,15 @@ export interface CcConnectStore {
   applyFrame(frame: MirrorFrame): void
 }
 
+/**
+ * One target's identity as a map key: several targets can share a pid once a
+ * Web daemon publishes a headless session per endpoint, so busy flags and
+ * loaded logs must be keyed by the target, not the process.
+ */
+export function ccTargetKey(pid: number, sessionId?: string): string {
+  return `${String(pid)}:${sessionId ?? ''}`
+}
+
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
@@ -45,9 +54,9 @@ function errorMessage(err: unknown): string {
 export const useCcConnect = create<CcConnectStore>((set, get) => ({
   snapshot: null,
   loading: false,
-  busyPids: {},
+  busyTargets: {},
   error: null,
-  logsByPid: {},
+  logsByTarget: {},
   setupRunning: false,
   setupLogs: [],
   setupResult: null,
@@ -63,8 +72,9 @@ export const useCcConnect = create<CcConnectStore>((set, get) => ({
   },
 
   async attach(pid, sessionId, channel) {
+    const key = ccTargetKey(pid, sessionId)
     set((state) => ({
-      busyPids: { ...state.busyPids, [pid]: true },
+      busyTargets: { ...state.busyTargets, [key]: true },
       error: null,
     }))
     try {
@@ -74,22 +84,23 @@ export const useCcConnect = create<CcConnectStore>((set, get) => ({
         ...(channel === undefined ? {} : { channel }),
       })
       set((state) => {
-        const nextBusy = { ...state.busyPids }
-        delete nextBusy[pid]
-        return { snapshot, busyPids: nextBusy, error: null }
+        const nextBusy = { ...state.busyTargets }
+        delete nextBusy[key]
+        return { snapshot, busyTargets: nextBusy, error: null }
       })
     } catch (err) {
       set((state) => {
-        const nextBusy = { ...state.busyPids }
-        delete nextBusy[pid]
-        return { busyPids: nextBusy, error: errorMessage(err) }
+        const nextBusy = { ...state.busyTargets }
+        delete nextBusy[key]
+        return { busyTargets: nextBusy, error: errorMessage(err) }
       })
     }
   },
 
   async detach(pid, sessionId) {
+    const key = ccTargetKey(pid, sessionId)
     set((state) => ({
-      busyPids: { ...state.busyPids, [pid]: true },
+      busyTargets: { ...state.busyTargets, [key]: true },
       error: null,
     }))
     try {
@@ -98,24 +109,25 @@ export const useCcConnect = create<CcConnectStore>((set, get) => ({
         ...(sessionId === undefined ? {} : { sessionId }),
       })
       set((state) => {
-        const nextBusy = { ...state.busyPids }
-        delete nextBusy[pid]
-        return { snapshot, busyPids: nextBusy, error: null }
+        const nextBusy = { ...state.busyTargets }
+        delete nextBusy[key]
+        return { snapshot, busyTargets: nextBusy, error: null }
       })
     } catch (err) {
       set((state) => {
-        const nextBusy = { ...state.busyPids }
-        delete nextBusy[pid]
-        return { busyPids: nextBusy, error: errorMessage(err) }
+        const nextBusy = { ...state.busyTargets }
+        delete nextBusy[key]
+        return { busyTargets: nextBusy, error: errorMessage(err) }
       })
     }
   },
 
-  async loadLogs(pid) {
+  async loadLogs(pid, sessionId) {
+    const key = ccTargetKey(pid, sessionId)
     try {
-      const response = await fetchCcConnectLogs(pid, 200)
+      const response = await fetchCcConnectLogs(pid, sessionId, 200)
       set((state) => ({
-        logsByPid: { ...state.logsByPid, [pid]: response.lines },
+        logsByTarget: { ...state.logsByTarget, [key]: response.lines },
       }))
     } catch (err) {
       set({ error: errorMessage(err) })

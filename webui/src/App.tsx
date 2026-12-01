@@ -45,6 +45,7 @@ import { parseGoalSlashInput, useGoalPlanDock } from './store/goalPlanDock'
 import { GoalDockCard, PlanDockCard } from './views/GoalPlanDock'
 import { RightPanel } from './views/RightPanel'
 import { RightPanelToggle } from './views/RightPanelToggle'
+import { SessionCollaborationControl } from './views/SessionCollaborationControl'
 import { ToastHost } from './views/ToastHost'
 import { ContextView } from './views/context/ContextView'
 import { TrajectoryPane } from './views/trajectory/TrajectoryPane'
@@ -324,6 +325,7 @@ export function App() {
         }}
         headerActions={(
           <>
+            <SessionCollaborationControl sessionId={selectedId} />
             <ShellCatalogMenu
               shells={shells}
               currentShellId={inspectedShellId ?? undefined}

@@ -33,6 +33,16 @@ final class GatewayCcConnectHandler {
         this.port = Objects.requireNonNull(port, "port");
     }
 
+    /**
+     * The bound port, so a lifecycle path that tears a session down can also
+     * reclaim whatever it had attached. The handler owns the single bound
+     * instance, so lending it out keeps one port rather than wiring the same
+     * configured object a second time.
+     */
+    GatewayCcConnectPort port() {
+        return port;
+    }
+
     void handleGetStatus(HttpExchange exchange) throws IOException {
         respondJson(exchange, 200, serializeSnapshot(port.snapshot()));
     }
@@ -82,14 +92,16 @@ final class GatewayCcConnectHandler {
     void handleLogs(HttpExchange exchange) throws IOException {
         Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
         long pid = parseLong(query.get("pid"), 0L);
+        String sessionId = StringUtils.defaultString(query.get("session_id")).trim();
         int tail = (int) Math.max(1, Math.min(MAX_LOG_TAIL, parseLong(query.get("tail"), DEFAULT_LOG_TAIL)));
         if (pid <= 0) {
             respondJson(exchange, 400, errorBody("invalid_request", "pid query parameter is required"));
             return;
         }
-        GatewayCcConnectPort.LogsResponse logs = port.logs(pid, tail);
+        GatewayCcConnectPort.LogsResponse logs = port.logs(pid, sessionId, tail);
         ObjectNode out = JsonUtils.getMapper().createObjectNode();
         out.put("pid", logs.pid());
+        JsonUtils.putIfNotBlank(out, "session_id", sessionId);
         ArrayNode lines = out.putArray("lines");
         for (String line : logs.lines()) {
             lines.add(line);

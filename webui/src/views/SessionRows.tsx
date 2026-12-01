@@ -33,7 +33,7 @@ import type { MenuEntry, StateDotState } from '@primitives'
 import type { CatalogSession } from '../api/types'
 import type { PendingInteraction } from '../store/approvals'
 import type { SessionActivity } from '../store/sessions'
-import { useCcConnect } from '../store/ccConnect'
+import { ccTargetKey, useCcConnect } from '../store/ccConnect'
 import css from '@chat-styles/WorkspaceRows.module.css'
 import localCss from './Sidebar.module.css'
 
@@ -288,7 +288,9 @@ export function SessionNodeItem({ session, selected, pinned = false, now, activi
     (t) => t.session_id !== '' && t.session_id === session.id,
   ))
   const ccConfigured = useCcConnect((state) => state.snapshot?.configured ?? false)
-  const ccBusy = useCcConnect((state) => (ccTarget != null ? Boolean(state.busyPids[ccTarget.pid]) : false))
+  const ccBusy = useCcConnect((state) => (ccTarget != null
+    ? Boolean(state.busyTargets[ccTargetKey(ccTarget.pid, ccTarget.session_id)])
+    : false))
   const ccChannel = ccTarget?.attached === true ? ccTarget.channel : ''
   const title = displayTitle(session)
   const menuItems: readonly MenuEntry[] = [

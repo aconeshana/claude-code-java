@@ -70,6 +70,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -166,6 +167,18 @@ final class CliHeadlessSessionFactory {
     /** Tool registry shared by headless sessions assembled by this factory. */
     ToolRegistry toolRegistry() {
         return toolRegistry;
+    }
+
+    /**
+     * The interaction coordinator these sessions raise permission asks through,
+     * or empty when the factory was built without one.
+     *
+     * <p>Absent means a session cannot be driven from IM: a permission ask has
+     * nowhere to go, so nothing should offer it as a target. See
+     * {@code CliHeadlessGatewaySessions.publishForCollaboration}.
+     */
+    Optional<InteractionCoordinator> interactions() {
+        return Optional.ofNullable(interactions);
     }
 
     CliSessionCapabilityService capabilityService() {

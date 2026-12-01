@@ -1,0 +1,15 @@
+/* The header's IM-collaboration control: a quiet chip plus the primitive
+   switch, sized to the header band so it sits in the title row next to the
+   icon controls rather than floating above them. */
+.control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+}
+
+/* The label is informative, not clickable — the switch carries the action, so
+   the chip must not steal the pointer or the header's own hit targets. */
+.control > :first-child {
+  pointer-events: none;
+}

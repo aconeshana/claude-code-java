@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useCcConnect } from './ccConnect'
+import { ccTargetKey, useCcConnect } from './ccConnect'
 import type { CcConnectSnapshot } from '../api/types'
 
 const SAMPLE_SNAPSHOT: CcConnectSnapshot = {
@@ -45,9 +45,9 @@ describe('useCcConnect store', () => {
     useCcConnect.setState({
       snapshot: null,
       loading: false,
-      busyPids: {},
+      busyTargets: {},
       error: null,
-      logsByPid: {},
+      logsByTarget: {},
       setupRunning: false,
       setupLogs: [],
       setupResult: null,
@@ -81,8 +81,10 @@ describe('useCcConnect store', () => {
 
   it('loads sidecar logs and refreshes on cc_connect.changed SSE frame', async () => {
     vi.mocked(fetchCcConnectLogs).mockResolvedValue({ pid: 4242, lines: ['line 1', 'line 2'] })
-    await useCcConnect.getState().loadLogs(4242)
-    expect(useCcConnect.getState().logsByPid[4242]).toEqual(['line 1', 'line 2'])
+    await useCcConnect.getState().loadLogs(4242, 'sess-1234')
+    expect(fetchCcConnectLogs).toHaveBeenCalledWith(4242, 'sess-1234', 200)
+    expect(useCcConnect.getState().logsByTarget[ccTargetKey(4242, 'sess-1234')])
+      .toEqual(['line 1', 'line 2'])
 
     vi.mocked(fetchCcConnectStatus).mockResolvedValue(SAMPLE_SNAPSHOT)
     useCcConnect.getState().applyFrame({

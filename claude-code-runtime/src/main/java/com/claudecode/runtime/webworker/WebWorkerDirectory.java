@@ -20,8 +20,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The {@code ~/.claude/web-workers/} directory: one registration file per live interactive process,
- * written by the process itself and read by the standalone {@code claude web} supervisor.
+ * The {@code ~/.claude/web-workers/} directory: one registration file per live Session Link
+ * endpoint, written by the owning process itself and read by the standalone {@code claude web}
+ * supervisor.
+ *
+ * <p>An interactive TUI publishes one process-wide entry. The Web daemon's headless sessions each
+ * publish their own entry naming the session they serve, so a Web UI session is discoverable and
+ * IM-attachable exactly like a terminal one; see {@link WebWorkerRegistration#sessionId()}.
  *
  * <p>Registration is deliberately advisory. A process that dies without running
  * {@link Registration#close()} leaves its file behind, so {@link #scan()} treats a registration
@@ -49,14 +54,15 @@ public record WebWorkerDirectory(Path directory) {
     }
 
     /**
-     * Publishes a registration for this process and returns a handle that deletes the file on close.
-     * A failure to publish is reported to the caller as an exception: the supervisor would otherwise
-     * silently never see this process, and the user would be told {@code claude web} shows nothing.
+     * Publishes a registration for this endpoint and returns a handle that deletes the file on
+     * close. A failure to publish is reported to the caller as an exception: the supervisor would
+     * otherwise silently never see this process, and the user would be told {@code claude web}
+     * shows nothing.
      */
     public Registration register(WebWorkerRegistration registration) throws IOException {
         Files.createDirectories(directory);
         restrictDirectory(directory);
-        Path target = fileFor(registration.pid());
+        Path target = fileFor(registration);
         writeAtomically(target, registration);
         return new Registration(target);
     }
@@ -93,12 +99,40 @@ public record WebWorkerDirectory(Path directory) {
             }
             live.add(registration);
         }
-        live.sort(Comparator.comparingLong(WebWorkerRegistration::pid));
+        live.sort(Comparator
+            .comparingLong(WebWorkerRegistration::pid)
+            .thenComparing(WebWorkerRegistration::sessionId,
+                Comparator.nullsFirst(String::compareTo)));
         return List.copyOf(live);
     }
 
-    private Path fileFor(long pid) {
-        return directory.resolve(pid + ".json");
+    /**
+     * The file this registration is published under.
+     *
+     * <p>A process-wide endpoint is keyed by pid alone. A per-session endpoint
+     * must not overwrite it: several headless sessions share the pid, and the
+     * TUI that hosts them publishes its own process-wide entry beside them. The
+     * session id is part of the key so they are all distinct files, and the
+     * pid prefix keeps them scannable as one family.
+     */
+    private Path fileFor(WebWorkerRegistration registration) {
+        if (!registration.perSession()) {
+            return directory.resolve(registration.pid() + ".json");
+        }
+        return directory.resolve(
+            registration.pid() + "-" + sanitize(registration.sessionId()) + ".json");
+    }
+
+    /** A session id is a filename component here; anything path-like is flattened. */
+    private static String sanitize(String sessionId) {
+        StringBuilder safe = new StringBuilder(sessionId.length());
+        for (int i = 0; i < sessionId.length(); i++) {
+            char c = sessionId.charAt(i);
+            boolean ordinary = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.';
+            safe.append(ordinary ? c : '_');
+        }
+        return safe.toString();
     }
 
     private static Optional<WebWorkerRegistration> read(Path file) {

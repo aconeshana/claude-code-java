@@ -13,15 +13,23 @@ Since the Web gateway was decoupled into the standalone single-instance daemon
 Feishu onboarding live in the Web daemon (`CliCcConnectManager`), not inside
 individual TUI processes**:
 
-- **TUI processes** only expose their authenticated `SessionLinkServer` Unix
-  domain socket and publish `~/.claude/web-workers/<pid>.json`. They never spawn
+- **TUI processes** expose their authenticated `SessionLinkServer` Unix domain
+  socket and publish `~/.claude/web-workers/<pid>.json`. They never spawn
   `cc-connect` directly at startup.
-- **Web daemon (`claude web`)** discovers every online TUI via
+- **Web daemon (`claude web`)** discovers every online endpoint via
   `RemoteWorkerPool`, manages `~/.claude/cc-connect.toml` and Feishu onboarding
   (`/api/cc-connect/setup`), and spawns/supervises one lightweight `cc-connect`
-  child process per attached TUI (dialing that TUI's `link.sock` directly).
+  child process per attached target (dialing that target's `link.sock` directly).
+- **Headless sessions opened from the Web UI** are IM-attachable on the same
+  terms. Each publishes its own endpoint — a private `SessionLinkServer` over a
+  registry whose single activation is that session — and registers as
+  `~/.claude/web-workers/<pid>-<sessionId>.json`, so it appears in the target
+  list and a sidecar can attach to it exactly like a terminal session. The
+  endpoint is created when the session opens and closed with it. A session is
+  not reachable through its TUI's link instead: that link serves only the one
+  session the terminal is currently showing.
 - **Web UI management**: Open **Settings → CC Connector (外部协作)** to view
-  all online TUI processes, toggle IM listening ON/OFF per TUI, run the Feishu
+  all online targets, toggle IM listening ON/OFF per target, run the Feishu
   setup wizard, and inspect live sidecar logs; attached sessions also show a
   clickable `feishu ×` pill and row-menu toggle directly in the sidebar.
 - **TUI footer entry preserved**: Focusing `Collaboration: Off` in the TUI

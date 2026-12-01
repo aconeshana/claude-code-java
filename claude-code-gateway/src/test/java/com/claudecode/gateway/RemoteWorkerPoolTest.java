@@ -316,6 +316,87 @@ class RemoteWorkerPoolTest {
         }
     }
 
+    /**
+     * A headless session publishes its own endpoint so IM can attach to it, and
+     * the pool must list it — that listing is what puts it in the CC Connector
+     * target list. It must not, however, treat it as remote-owned: a session this
+     * process hosts is not a remote claim on itself, and claiming it would route
+     * its turns back over the link instead of to the engine holding it — and make
+     * the gateway's TUI-claim handoff close the session the moment it opened.
+     */
+    @Test
+    void aSelfPublishedHeadlessEndpointIsListedButNotRemotelyOwned() throws Exception {
+        WebWorkerDirectory directory = new WebWorkerDirectory(root.resolve("workers"));
+        try (var ignored = directory.register(new WebWorkerRegistration(
+                ProcessHandle.current().pid(), socketPath.toString(), "tok", "/work", "test",
+                "headless-1"))) {
+            Thread host = Thread.ofVirtual().start(() -> {
+                try {
+                    peer = server.accept();
+                    peerInput = Channels.newInputStream(peer);
+                    SessionLinkFrame hello = readFrame();
+                    writeFrame(SessionLinkFrame.response(hello.id(), hello.name(), null,
+                        JsonUtils.getMapper().createObjectNode()));
+                    SessionLinkFrame list = readFrame();
+                    var payload = JsonUtils.getMapper().createObjectNode();
+                    payload.putArray("sessions").addObject()
+                        .put("id", "headless-1").put("work_dir", "/work");
+                    writeFrame(SessionLinkFrame.response(list.id(), list.name(), null, payload));
+                } catch (IOException failure) {
+                    throw new IllegalStateException(failure);
+                }
+            });
+
+            try (RemoteWorkerPool pool = new RemoteWorkerPool(directory, new MirrorHub(emptyRegistry()))) {
+                assertThat(pool.liveSessions().stream().map(SessionHostInfo::id))
+                    .containsExactly("headless-1");
+                assertThat(pool.liveWorkers().stream()
+                        .map(GatewayCcConnectPort.LiveWorker::sessionId))
+                    .containsExactly("headless-1");
+                assertThat(pool.owns("headless-1")).isFalse();
+                assertThat(pool.pidOf("headless-1")).isEmpty();
+            }
+            host.join(Duration.ofSeconds(5).toMillis());
+        }
+    }
+
+    /** A process-wide registration is another process's TUI, and stays remote-owned. */
+    @Test
+    void aProcessWideRegistrationIsStillRemotelyOwned() throws Exception {
+        WebWorkerDirectory directory = new WebWorkerDirectory(root.resolve("workers"));
+        try (var ignored = directory.register(new WebWorkerRegistration(
+                ProcessHandle.current().pid(), socketPath.toString(), "tok", "/work", "test"))) {
+            Thread host = Thread.ofVirtual().start(() -> {
+                try {
+                    peer = server.accept();
+                    peerInput = Channels.newInputStream(peer);
+                    SessionLinkFrame hello = readFrame();
+                    writeFrame(SessionLinkFrame.response(hello.id(), hello.name(), null,
+                        JsonUtils.getMapper().createObjectNode()));
+                    SessionLinkFrame list = readFrame();
+                    var payload = JsonUtils.getMapper().createObjectNode();
+                    payload.putArray("sessions").addObject().put("id", "s-tui").put("work_dir", "/work");
+                    writeFrame(SessionLinkFrame.response(list.id(), list.name(), null, payload));
+                    // The pool only subscribes for a session it owns, so this read is
+                    // itself the assertion; answering it would race the pool's close
+                    // and log a broken pipe from this thread.
+                    SessionLinkFrame subscribe = readFrame();
+                    assertThat(subscribe.name()).isEqualTo("session.subscribe");
+                    assertThat(subscribe.sessionId()).isEqualTo("s-tui");
+                } catch (IOException _) {
+                    // The pool closed the socket once it had what it needed.
+                }
+            });
+
+            try (RemoteWorkerPool pool = new RemoteWorkerPool(directory, new MirrorHub(emptyRegistry()))) {
+                pool.liveSessions();
+                assertThat(pool.owns("s-tui")).isTrue();
+                assertThat(pool.pidOf("s-tui")).contains(ProcessHandle.current().pid());
+            }
+            host.join(Duration.ofSeconds(5).toMillis());
+        }
+    }
+
     private static SessionHostRegistry emptyRegistry() {
         return new SessionHostRegistry(new SessionHostRegistry.Activator() {
             @Override public CompletableFuture<SessionHostSession> activate(

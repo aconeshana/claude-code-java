@@ -102,6 +102,12 @@ public final class GatewayServer implements AutoCloseable {
     private final LanModelProxyHandler lanModelProxy;
     private final GatewayLanAdminHandler lanAdminApi;
     private final GatewayCcConnectHandler ccConnectApi;
+    /**
+     * The bound CC Connector port, for lifecycle paths that must reclaim a
+     * session's sidecar. Assigned after {@code sessionsApi} is constructed —
+     * that handler's close hook reads it lazily, only once a request arrives.
+     */
+    private volatile GatewayCcConnectPort ccConnectPort;
     private final GatewayPluginsHandler pluginsApi;
     private final MacAwakeGuard awakeGuard = new MacAwakeGuard();
     private final ContextTimelineLedger contextTimeline;
@@ -453,6 +459,10 @@ public final class GatewayServer implements AutoCloseable {
                 @Override public void onClosed(String sessionId) {
                     mirror.detachSession(sessionId);
                     contextTimeline.forget(sessionId);
+                    // The endpoint this session published is withdrawn with it, so
+                    // whatever IM attached to that endpoint has nothing to serve.
+                    GatewayCcConnectPort ccConnect = ccConnectPort;
+                    if (ccConnect != null) ccConnect.onSessionClosed(sessionId);
                 }
             },
             sessionId -> remoteWorkers != null && remoteWorkers.owns(sessionId)
@@ -465,10 +475,19 @@ public final class GatewayServer implements AutoCloseable {
                 // Orthogonal Matrix M5: when a live TUI /resumes a session that was
                 // previously open as a local headless handle, hand off ownership cleanly
                 // to the TUI so two engines never race on the same transcript.
+                //
+                // Only genuinely remote claims arrive here. The pool keeps this
+                // daemon's own headless endpoints out of its ownership maps, so a
+                // session publishing itself is never mistaken for such a race —
+                // otherwise opening it would close it.
                 if (headless.isOpen(sessionId)) {
                     headless.close(sessionId);
                     mirror.detachSession(sessionId);
                     contextTimeline.forget(sessionId);
+                    // Same reclaim as an explicit close: the local endpoint is
+                    // gone, so its sidecar is no longer dialled to anything.
+                    GatewayCcConnectPort ccConnect = ccConnectPort;
+                    if (ccConnect != null) ccConnect.onSessionClosed(sessionId);
                 }
             });
         }
@@ -553,6 +572,7 @@ public final class GatewayServer implements AutoCloseable {
             this::rebindLanSharing,
             this::withBindLock);
         this.ccConnectApi = new GatewayCcConnectHandler(bindCcConnectPort(builder.ccConnect));
+        this.ccConnectPort = ccConnectApi.port();
         this.pluginsApi = new GatewayPluginsHandler(builder.plugins);
         this.sessionActionsApi = new GatewaySessionActionsHandler(actions);
         // The turn-completion delta folds read the same durable metrics the

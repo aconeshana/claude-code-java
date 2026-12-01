@@ -119,6 +119,13 @@ class HeadlessSessionsInteropTest {
         });
 
     private final ScriptedHeadless headless = new ScriptedHeadless();
+    /**
+     * Sessions the CC Connector port was told had closed. Closing a headless
+     * session withdraws the Session Link endpoint it published, and nothing else
+     * in the process can see that — no pid exits — so this callback is the only
+     * thing that stops the IM sidecar dialled to the withdrawn endpoint.
+     */
+    private final List<String> ccConnectClosedSessions = new CopyOnWriteArrayList<>();
     private GatewayServer server;
     private final OkHttpClient client = new OkHttpClient.Builder()
         .readTimeout(Duration.ofSeconds(30)).build();
@@ -133,6 +140,12 @@ class HeadlessSessionsInteropTest {
     private void startServer() throws IOException {
         server = GatewayServer.builder(new GatewayServer.Config("127.0.0.1", 0), TOKEN, registry)
             .headless(headless)
+            .ccConnect(new GatewayCcConnectPort() {
+                @Override
+                public void onSessionClosed(String sessionId) {
+                    ccConnectClosedSessions.add(sessionId);
+                }
+            })
             .build();
         server.start();
     }
@@ -160,6 +173,7 @@ class HeadlessSessionsInteropTest {
             assertThat(response.body().string()).contains("\"closed\":true");
         }
         assertThat(headless.find("ws-1")).isEmpty();
+        assertThat(ccConnectClosedSessions).containsExactly("ws-1");
         // Closing an unknown session is 404.
         try (Response response = post("/api/sessions/close", "{\"session_id\":\"ws-1\"}")) {
             assertThat(response.code()).isEqualTo(404);
