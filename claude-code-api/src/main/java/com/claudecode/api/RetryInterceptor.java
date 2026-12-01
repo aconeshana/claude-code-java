@@ -55,6 +55,7 @@ public class RetryInterceptor implements Interceptor {
             request = request.newBuilder().tag(ApiRequestTiming.class, timing).build();
         }
         RetryRequestPolicy policy = request.tag(RetryRequestPolicy.class);
+        int budget = policy != null ? policy.effectiveMaxRetries(maxRetries) : maxRetries;
         LlmRequestTraceCollector trace = request.tag(LlmRequestTraceCollector.class);
         int attempt = 0;
         // Lifetime count of 529s seen in this call, NOT reset by intervening
@@ -69,17 +70,17 @@ public class RetryInterceptor implements Interceptor {
                 // Connection-level failure — no Response, no status code.
 
                 // APIConnectionError, unconditionally retryable).
-                if (attempt >= maxRetries) {
+                if (attempt >= budget) {
                     throw e;
                 }
                 log.debug("Retrying API request (attempt {}/{}) after connection error: {}",
-                        attempt + 1, maxRetries, e.getMessage());
+                        attempt + 1, budget, e.getMessage());
                 Duration delay = calculateDelay(attempt, null);
                 if (trace != null) {
-                    trace.recordHttpRetry(0, attempt + 1, maxRetries, delay.toMillis());
+                    trace.recordHttpRetry(0, attempt + 1, budget, delay.toMillis());
                 }
                 ApiRetryEvents.emit(new ApiRetryEvents.Event(
-                    0, attempt + 1, maxRetries, delay.toMillis()));
+                    0, attempt + 1, budget, delay.toMillis()));
                 sleepOrThrow(delay);
                 attempt++;
                 continue;
@@ -96,18 +97,18 @@ public class RetryInterceptor implements Interceptor {
                 }
             }
             boolean exhausted529 = count529 >= MAX_529_RETRIES;
-            if (!shouldRetry(response) || attempt >= maxRetries || exhausted529) {
+            if (!shouldRetry(response) || attempt >= budget || exhausted529) {
                 return response;
             }
 
             Duration delay = calculateDelay(attempt, parseRetryAfterSeconds(response.header("Retry-After")));
             log.debug("Retrying API request (attempt {}/{}), delay: {}ms, status: {}",
-                    attempt + 1, maxRetries, delay.toMillis(), response.code());
+                    attempt + 1, budget, delay.toMillis(), response.code());
             if (trace != null) {
-                trace.recordHttpRetry(response.code(), attempt + 1, maxRetries, delay.toMillis());
+                trace.recordHttpRetry(response.code(), attempt + 1, budget, delay.toMillis());
             }
             ApiRetryEvents.emit(new ApiRetryEvents.Event(
-                response.code(), attempt + 1, maxRetries, delay.toMillis()));
+                response.code(), attempt + 1, budget, delay.toMillis()));
             response.close();
             sleepOrThrow(delay);
             attempt++;

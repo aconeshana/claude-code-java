@@ -9,6 +9,7 @@ import okhttp3.Response;
 import okhttp3.ResponseBody;
 import org.junit.jupiter.api.Test;
 
+import java.net.ConnectException;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
@@ -17,6 +18,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RetryInterceptorPolicyTest {
@@ -96,6 +98,42 @@ class RetryInterceptorPolicyTest {
         }
 
         assertEquals(3, attempts.get());
+    }
+
+    @Test
+    void modelValidationProbeNeverRetries() throws Exception {
+        AtomicInteger attempts = new AtomicInteger();
+        OkHttpClient client = fixtureClient(attempts, 503, null);
+        Request request = new Request.Builder()
+            .url("https://example.com")
+            .tag(RetryRequestPolicy.class, RetryRequestPolicy.forQuerySource("model_validation"))
+            .build();
+
+        try (Response response = client.newCall(request).execute()) {
+            assertEquals(503, response.code());
+        }
+
+        assertEquals(1, attempts.get(), "the /model probe surfaces the first failure, like maxRetries:0");
+    }
+
+    @Test
+    void modelValidationProbeDoesNotRetryConnectionFailures() {
+        AtomicInteger attempts = new AtomicInteger();
+        OkHttpClient client = new OkHttpClient.Builder()
+            .retryOnConnectionFailure(false)
+            .addInterceptor(new RetryInterceptor(10, Duration.ZERO))
+            .addInterceptor(_ -> {
+                attempts.incrementAndGet();
+                throw new ConnectException("refused");
+            })
+            .build();
+        Request request = new Request.Builder()
+            .url("https://example.com")
+            .tag(RetryRequestPolicy.class, RetryRequestPolicy.forQuerySource("model_validation"))
+            .build();
+
+        assertThrows(ConnectException.class, () -> client.newCall(request).execute());
+        assertEquals(1, attempts.get());
     }
 
     @Test
