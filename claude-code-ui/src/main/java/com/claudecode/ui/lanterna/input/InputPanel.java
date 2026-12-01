@@ -31,6 +31,7 @@ import com.googlecode.lanterna.gui2.TextBox;
 import com.googlecode.lanterna.input.KeyStroke;
 import com.googlecode.lanterna.input.KeyType;
 import com.googlecode.lanterna.input.MouseAction;
+import com.googlecode.lanterna.input.MouseActionType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -87,6 +88,7 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
     // Child components
     private final Label  promptLabel;
     private final PromptTextBox textBox;
+    private final Panel promptRow;
     /**
      * Cached visual row count, including.
      */
@@ -386,10 +388,15 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
             if (byUser && historyController.hasHistoryCursor()) {
                 historyController.onUserEdit();
             }
+            // Align with 2.1.311 (`UE` -> `$n(kx)`): any user text edit clears
+            // footer selection so focus and Enter return immediately to the prompt.
+            if (byUser) {
+                footer.clearSelection();
+            }
             refreshTextLayout();
         });
 
-        Panel promptRow = new Panel(new LinearLayout(Direction.HORIZONTAL));
+        promptRow = new Panel(new LinearLayout(Direction.HORIZONTAL));
         promptRow.addComponent(promptLabel);
         // FILL (stretch to promptRow's height) + CAN_GROW (absorb every column
         // promptRow has left over after promptLabel) — without CAN_GROW, a
@@ -1205,6 +1212,38 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
      * Coordinates are absolute terminal cells and the hit target begins at the
      * text box, deliberately excluding the prompt glyph and layout gap.
      */
+    /**
+     * Clears any footer selection and restores prompt focus on a left mouse
+     * press anywhere on the prompt input row (including the {@code > } prefix),
+     * without consuming the event so drag-selection and bare-click caret
+     * placement continue uninterrupted.
+     */
+    public void handlePromptMouseDown(MouseAction mouse) {
+        if (mouse == null || mouse.getActionType() != MouseActionType.CLICK_DOWN
+                || mouse.getButton() != 1) {
+            return;
+        }
+        TerminalPosition pos = mouse.getPosition();
+        if (pos == null) return;
+        handlePromptMouseDownForTest(pos.getColumn(), pos.getRow(),
+            promptRow.getGlobalPosition(), promptRow.getSize());
+    }
+
+    boolean handlePromptMouseDownForTest(int screenColumn, int screenRow,
+                                         TerminalPosition origin, TerminalSize size) {
+        if (origin == null || size == null
+                || screenColumn < origin.getColumn()
+                || screenColumn >= origin.getColumn() + size.getColumns()
+                || screenRow < origin.getRow()
+                || screenRow >= origin.getRow() + size.getRows()) {
+            return false;
+        }
+        if (historyController.isSearching()) return false;
+        clearFooterSelection();
+        textBox.takeFocus();
+        return true;
+    }
+
     public boolean handlePromptBareClick(int screenColumn, int screenRow) {
         return handlePromptBareClickForTest(screenColumn, screenRow,
             textBox.getGlobalPosition(), textBox.getSize());

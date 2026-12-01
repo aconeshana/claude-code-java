@@ -300,10 +300,13 @@ final class ReplComposer {
         // Screen-level selection: the GUI intercepts selection mouse events above window
         // dispatch and paints the highlight over the full back buffer after every draw.
         gui.wireSelection(selection, selectionController::handleMouse,
-            mouse -> messagePanel.handleJumpToBottomMouse(mouse)
-                || inputPanel.handleProjectsButtonMouse(mouse)
-                || inputPanel.handleTasksPillMouse(mouse)
-                || inputPanel.handleCoordinatorPanelMouse(mouse));
+            mouse -> {
+                inputPanel.handlePromptMouseDown(mouse);
+                return messagePanel.handleJumpToBottomMouse(mouse)
+                    || inputPanel.handleProjectsButtonMouse(mouse)
+                    || inputPanel.handleTasksPillMouse(mouse)
+                    || inputPanel.handleCoordinatorPanelMouse(mouse);
+            });
         // SlashHost is a pure command port; the components a slash command reads/renders into
         // are injected as plain references (see ReplRefs / SlashHost).
         ReplRefs replRefs = new ReplRefs(gui, messagePanel, inputPanel, ctx.messageHistory(),

@@ -172,11 +172,7 @@ final class PromptFooter {
      * suppressed the direct-edit fast path.
      */
     boolean capturesPlainInput() {
-        return taskNavigation.isActive()
-            || taskNavigation.isPillSelected()
-            || collaboration.isSelected()
-            || workflows.isSelected()
-            || coordinator.isPanelSelected();
+        return taskNavigation.isActive() || isAnySelected();
     }
 
     boolean isCoordinatorPanelSelected() { return coordinator.isPanelSelected(); }
@@ -646,6 +642,9 @@ final class PromptFooter {
             host.refreshHint();
             return Result.HANDLED;
         }
+        if (type == KeyType.ARROW_LEFT) {
+            return Result.HANDLED; // ← is the leftmost stop
+        }
         if (type == KeyType.ENTER && !key.isShiftDown()) {
             projectsButton.setSelected(false);
             refreshPills();
@@ -654,7 +653,10 @@ final class PromptFooter {
             if (actions != null) actions.toggleProjectPanel();
             return Result.HANDLED;
         }
-        return Result.HANDLED; // ← is the leftmost stop; everything else is swallowed
+        // Align with 2.1.311: PromptInput stays focused while a footer stop is
+        // selected; non-footer keys (typing, Backspace, Paste, shortcuts) fall
+        // through to the editor and clear footer selection on edit.
+        return null;
     }
 
     private Result handleWorkflowKey(KeyStroke key) {
@@ -713,10 +715,6 @@ final class PromptFooter {
             refreshCoordinatorPanel();
             refreshPills();
             host.refreshHint();
-            return Result.HANDLED;
-        }
-        if (type == KeyType.CHARACTER && key.getCharacter() != null
-                && !key.isCtrlDown() && !key.isAltDown()) {
             return Result.HANDLED;
         }
         return null;
@@ -790,21 +788,12 @@ final class PromptFooter {
                 refreshPills();
                 return Result.HANDLED;
             }
-            if (nav.coordinatorIndex() <= 0) {
-                return Result.HANDLED;
-            }
-            clearSelection();
+            // Align with 2.1.311 (`zy`): when no dismissible agent is selected
+            // (main row, pill row, or already viewing the selected agent), 'x'
+            // falls through to the prompt editor rather than being swallowed.
             return null;
         }
-        if (type == KeyType.CHARACTER && key.getCharacter() != null
-                && !key.isCtrlDown() && !key.isAltDown()) {
-            if (nav.isViewingSelectedAgent()) {
-                clearSelection();
-                return null;
-            }
-            return Result.HANDLED;
-        }
-        // Ctrl/Alt combos fall through to global handling.
+        // Align with 2.1.311: non-footer keys fall through to the prompt editor.
         return null;
     }
 
@@ -846,8 +835,7 @@ final class PromptFooter {
             }
             return null;
         }
-        if (key.isCtrlDown() || key.isAltDown()) return null;
-        return Result.HANDLED;
+        return null;
     }
 
     // ── Mouse protocol ──────────────────────────────────────────────────────

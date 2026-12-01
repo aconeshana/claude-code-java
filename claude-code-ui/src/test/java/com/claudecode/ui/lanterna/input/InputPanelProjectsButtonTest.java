@@ -175,6 +175,19 @@ class InputPanelProjectsButtonTest {
     }
 
     @Test
+    void plainTypingWhileProjectsButtonSelectedTypesIntoPromptAndClearsSelection() {
+        Fixture f = fixture();
+        f.panel().handleKeyForTest(DOWN);
+        assertTrue(f.panel().isProjectsButtonSelectedForTest());
+
+        f.panel().handleKeyForTest(new KeyStroke('h', false, false));
+        f.panel().handleKeyForTest(new KeyStroke('i', false, false));
+
+        assertEquals("hi", f.panel().getText());
+        assertFalse(f.panel().isProjectsButtonSelectedForTest());
+    }
+
+    @Test
     void mouseClickOnProjectsButtonToggles() {
         Fixture f = fixture();
         TerminalPosition origin = new TerminalPosition(0, 10);

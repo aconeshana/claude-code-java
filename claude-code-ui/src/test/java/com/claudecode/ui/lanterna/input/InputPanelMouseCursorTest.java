@@ -85,6 +85,23 @@ class InputPanelMouseCursorTest {
     }
 
     @Test
+    void mouseDownAnywhereOnPromptRowIncludingPrefixClearsProjectsButtonSelection() {
+        InputPanel panel = panel("", new RecordingActions());
+        panel.handleKeyForTest(new KeyStroke(KeyType.ARROW_DOWN)); // ≡ projects button
+        assertTrue(panel.isProjectsButtonSelectedForTest());
+
+        // Click on the "> " prefix column (col 0) of the prompt row.
+        assertTrue(panel.handlePromptMouseDownForTest(
+            0, 4, new TerminalPosition(0, 4), new TerminalSize(23, 1)));
+        assertFalse(panel.isProjectsButtonSelectedForTest());
+
+        // Subsequent typing goes straight into the prompt.
+        panel.handleKeyForTest(new KeyStroke('o', false, false));
+        panel.handleKeyForTest(new KeyStroke('k', false, false));
+        assertEquals("ok", panel.getText());
+    }
+
+    @Test
     void vimInsertUsesTheCaretSetByThePreviousClick() {
         InputPanel panel = panel("abcde", new RecordingActions());
         panel.setVimEnabled(true);

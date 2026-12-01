@@ -402,7 +402,7 @@ class InputPanelTasksPillTest {
     }
 
     @Test
-    void plainTyping_whilePillSelected_isDropped() {
+    void plainTyping_whilePillSelected_typesIntoPromptAndClearsSelection() {
         Fixture f = fixture();
         runningShell(f.registry(), "task");
         f.panel().handleKeyForTest(new KeyStroke('a', false, false));
@@ -412,9 +412,10 @@ class InputPanelTasksPillTest {
 
         f.panel().handleKeyForTest(new KeyStroke('z', false, false));
 
-        assertEquals("a", f.panel().getText(),
-            "typed characters go nowhere while the pill is selected (TS TextInput focus=false)");
-        assertTrue(f.panel().isTasksPillSelected(), "typing does not clear the selection");
+        assertEquals("az", f.panel().getText(),
+            "2.1.311 keeps PromptInput focused while a footer stop is selected");
+        assertFalse(f.panel().isTasksPillSelected(),
+            "2.1.311 onChange (`UE` -> `$n(kx)`) clears footerSelection on edit");
     }
 
     // ── Shift+↓ direct open ───────────────────────────────────────────────
@@ -790,7 +791,7 @@ class InputPanelTasksPillTest {
     }
 
     @Test
-    void plainTypingWhileCoordinatorFooterIsSelectedIsDropped() {
+    void plainTypingWhileCoordinatorFooterIsSelectedTypesIntoPromptAndClearsSelection() {
         Fixture f = fixture();
         wireCoordinator(f.panel(), f.registry());
         TaskState agent = f.registry().store().create(TaskType.LOCAL_AGENT, "agent");
@@ -801,9 +802,10 @@ class InputPanelTasksPillTest {
         f.panel().handleKeyForTest(DOWN); // main
         f.panel().handleKeyForTest(new KeyStroke('z', false, false));
 
-        assertEquals("draft", f.panel().getText());
-        assertTrue(f.panel().isCoordinatorPanelSelected(),
-            "197 TextInput focus=false while any footer item is selected");
+        assertEquals("draftz", f.panel().getText(),
+            "2.1.311 keeps PromptInput focused while coordinator footer is selected");
+        assertFalse(f.panel().isCoordinatorPanelSelected(),
+            "2.1.311 onChange (`UE` -> `$n(kx)`) clears footerSelection on edit");
     }
 
     @Test
@@ -864,14 +866,14 @@ class InputPanelTasksPillTest {
     }
 
     @Test
-    void plainTypingWhileWorkflowFooterIsSelectedIsDropped() {
+    void plainTypingWhileWorkflowFooterIsSelectedTypesIntoPromptAndClearsSelection() {
         Fixture f = fixture();
         WorkflowRunStore runs = new WorkflowRunStore();
         TaskState task = f.registry().store().create(TaskType.LOCAL_WORKFLOW, "workflow");
         f.registry().store().updateStatus(task.id(), TaskStatus.RUNNING);
         runs.put(WorkflowRun.builder("wf_typing", task.id(), TaskStatus.RUNNING)
             .workflowName("typing")
-            .summary("Typing must not escape footer focus")
+            .summary("Typing enters prompt and clears footer focus")
             .script("")
             .scriptPath(Path.of("/tmp/workflow.js"))
             .transcriptDir(Path.of("/tmp"))
@@ -885,8 +887,8 @@ class InputPanelTasksPillTest {
         f.panel().handleKeyForTest(DOWN); // → workflow footer
         f.panel().handleKeyForTest(new KeyStroke('z', false, false));
 
-        assertEquals("draft", f.panel().getText());
-        assertTrue(f.panel().isWorkflowFooterSelectedForTest());
+        assertEquals("draftz", f.panel().getText());
+        assertFalse(f.panel().isWorkflowFooterSelectedForTest());
     }
 
     @Test

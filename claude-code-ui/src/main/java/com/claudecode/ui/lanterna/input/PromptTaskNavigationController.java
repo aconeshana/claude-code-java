@@ -145,8 +145,7 @@ final class PromptTaskNavigationController {
             }
             return null;
         }
-        if (key.isCtrlDown() || key.isAltDown()) return null;
-        return TextBox.Result.HANDLED;
+        return null;
     }
 
     /** Dispatches a resolved Footer-context action. */
