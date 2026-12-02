@@ -447,12 +447,16 @@ final class CliHeadlessSessionFactory {
         if (!EffortHelpers.modelSupportsEffort(model)) {
             return new SessionHostEffortState("auto", "", List.of());
         }
-        String configured = engine.configuration().getConfig().effortValue();
+        String configured = engine.configuration().getEffortOverride() != null
+            ? engine.configuration().getEffortOverride()
+            : engine.configuration().getConfig().effortValue();
         String current = StringUtils.isBlank(configured) ? "auto" : configured;
+        boolean customModel = engine.configuration().getConfig().isCustomModel(model);
         // One shared projection so webui offers and renders ultracode exactly as the TUI does;
-        // effective stays folded to the real level that reaches the wire.
+        // effective stays folded to the real level that reaches the wire (empty for custom models
+        // left on auto, matching the TUI HUD).
         EffortHelpers.EffortProjection projection = EffortHelpers.projectEffort(
-            model, configured, CliEngineAssembler.workflowsEnabled(), null);
+            model, configured, CliEngineAssembler.workflowsEnabled(), null, customModel);
         List<String> choices = new ArrayList<>();
         choices.add("auto");
         choices.addAll(projection.choices());

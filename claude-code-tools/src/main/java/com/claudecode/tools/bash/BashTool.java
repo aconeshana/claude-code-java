@@ -389,12 +389,24 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
             }
         }
 
+        ShellWorkingDirectoryTracker.CwdRecovery cwdRecovery =
+            ShellWorkingDirectoryTracker.recoverIfMissing(context, envLookup);
+        if (cwdRecovery instanceof ShellWorkingDirectoryTracker.CwdRecovery.Refused(String message)) {
+            return "Error: " + message;
+        }
+        Path effectiveCwd = switch (cwdRecovery) {
+            case ShellWorkingDirectoryTracker.CwdRecovery.Intact(Path cwd) -> cwd;
+            case ShellWorkingDirectoryTracker.CwdRecovery.Recovered(Path cwd) -> cwd;
+            case ShellWorkingDirectoryTracker.CwdRecovery.Refused _ ->
+                throw new AssertionError("unreachable");
+        };
+
         BackgroundHint backgroundHint = new BackgroundHint(context);
         try {
             if (runInBackground) {
-                return executeBackgroundCommand(command, context, decision);
+                return executeBackgroundCommand(command, effectiveCwd, context, decision);
             }
-            return executeCommand(command, timeoutMs, context, decision, backgroundHint);
+            return executeCommand(command, effectiveCwd, timeoutMs, context, decision, backgroundHint);
         } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
             return "Error: command was interrupted";
@@ -494,7 +506,7 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         return hasNonFallbackCommand;
     }
 
-    private Object executeCommand(String command, long timeoutMs,
+    private Object executeCommand(String command, Path effectiveCwd, long timeoutMs,
                                    ToolExecutionContext context,
                                    SandboxDecision decision,
                                    BackgroundHint backgroundHint) throws IOException, InterruptedException {
@@ -507,14 +519,14 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
             sudoResult instanceof SudoCommandAdapter.Result.Prepared prepared ? prepared : null;
 
         // Task 56.8: Track git operations
-        trackGitOperation(command, context.workingDirectory());
+        trackGitOperation(command, effectiveCwd.toString());
 
         SandboxConfig sandboxConfig = context.sandboxConfig();
         ShellWorkingDirectoryTracker cwdTracker =
-            ShellWorkingDirectoryTracker.start(context, envLookup);
+            ShellWorkingDirectoryTracker.start(effectiveCwd, context.workingDirectoryController(), envLookup);
         String commandToExecute = sudoCommand == null ? command : sudoCommand.command();
         String executableCommand = cwdTracker.wrap(commandToExecute);
-        Path bareGitCwd = Path.of(context.workingDirectory());
+        Path bareGitCwd = effectiveCwd;
         List<String> argv = resolveCommandLine(executableCommand, bareGitCwd, decision, sandboxConfig);
         ProcessBuilder pb = new ProcessBuilder(argv);
         SubprocessEnvironment.applyTo(pb.environment());
@@ -918,6 +930,7 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
      * Task 56.2: Execute command in background.
      */
     private String executeBackgroundCommand(String command,
+                                             Path effectiveCwd,
                                              ToolExecutionContext context,
                                              SandboxDecision decision) throws IOException {
         TaskRegistry registry = TaskRegistry.global();
@@ -929,7 +942,7 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
             context.progressSink());
 
         try {
-            handle.start(context.workingDirectory());
+            handle.start(effectiveCwd.toString());
         } catch (IOException | RuntimeException e) {
             // The process never started: evict the just-created PENDING task
             // so it doesn't linger forever as an un-killable phantom row in

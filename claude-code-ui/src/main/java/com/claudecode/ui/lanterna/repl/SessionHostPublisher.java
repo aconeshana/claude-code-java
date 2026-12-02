@@ -341,13 +341,17 @@ final class SessionHostPublisher {
         if (!EffortHelpers.modelSupportsEffort(model)) {
             return new SessionHostEffortState("auto", "", List.of());
         }
-        String configured = queryEngine.configuration().getConfig().effortValue();
+        String configured = queryEngine.configuration().getEffortOverride() != null
+            ? queryEngine.configuration().getEffortOverride()
+            : queryEngine.configuration().getConfig().effortValue();
         String current = StringUtils.isBlank(configured) ? "auto" : configured;
+        boolean customModel = queryEngine.configuration().getConfig().isCustomModel(model);
         // The same projection the TUI effort dialog uses, off the same workflow reading, so a
         // session set to ultracode in the TUI is offered and rendered identically in webui.
-        // effective stays folded to the real level that reaches the wire.
+        // effective stays folded to the real level that reaches the wire (empty for custom models
+        // left on auto, matching the TUI HUD).
         EffortHelpers.EffortProjection projection = EffortHelpers.projectEffort(
-            model, configured, workflowsEnabled(), null);
+            model, configured, workflowsEnabled(), null, customModel);
         List<String> choices = new ArrayList<>();
         choices.add("auto");
         choices.addAll(projection.choices());

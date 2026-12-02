@@ -346,4 +346,17 @@ class EffortHelpersTest {
         assertEquals("medium", projection.selection());
         assertEquals("medium", projection.effective());
     }
+
+    @Test
+    void projection_customModelOnAutoLeavesEffectiveEmptyInsteadOfHigh() {
+        EffortHelpers.EffortProjection autoProjection =
+            EffortHelpers.projectEffort("glm-5.3", null, false, null, true);
+        assertEquals("auto", autoProjection.selection());
+        assertEquals("", autoProjection.effective());
+
+        EffortHelpers.EffortProjection explicitProjection =
+            EffortHelpers.projectEffort("glm-5.3", "high", false, null, true);
+        assertEquals("high", explicitProjection.selection());
+        assertEquals("high", explicitProjection.effective());
+    }
 }

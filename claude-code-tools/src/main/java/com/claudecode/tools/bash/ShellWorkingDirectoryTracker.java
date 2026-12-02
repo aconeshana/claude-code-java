@@ -17,6 +17,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Function;
 
+import org.apache.commons.lang3.StringUtils;
+
 /**
  * Captures a successful foreground Bash command's physical {@code pwd -P} and
  * publishes the resulting session cwd before the caller continues.
@@ -45,6 +47,102 @@ public final class ShellWorkingDirectoryTracker {
         this.trackingFile = trackingFile;
         this.controller = controller;
         this.envLookup = envLookup;
+    }
+
+    /**
+     * Outcome of checking whether the shell's working directory still exists before spawning a
+     * child process, mirroring official Claude Code 2.1.311's missing-cwd recovery chain
+     * ({@code [originalCwd, homeDir, tmpDir]}).
+     */
+    sealed interface CwdRecovery {
+        /** Directory is intact and usable as-is. */
+        record Intact(Path cwd) implements CwdRecovery {}
+        /** Directory was deleted, but recovered cleanly to {@code originalCwd} so execution may proceed. */
+        record Recovered(Path cwd) implements CwdRecovery {}
+        /** Command must not execute yet (either fell back beyond {@code originalCwd} or no candidate exists). */
+        record Refused(String message) implements CwdRecovery {}
+    }
+
+    /**
+     * Verifies {@code context.workingDirectory()} exists before launching a shell subprocess.
+     *
+     * <p>When the directory has been deleted or moved, searches {@code [originalCwd, homeDir, tmpDir]}
+     * in order:
+     * <ul>
+     *   <li>If {@code originalCwd} (index 0) exists, updates the session cwd and proceeds directly.</li>
+     *   <li>If {@code originalCwd} is also gone and recovery falls back to {@code homeDir} or
+     *       {@code tmpDir} (index &gt; 0), updates the session cwd and returns a refusal message asking
+     *       the caller to re-issue the command from the recovered directory.</li>
+     *   <li>If no candidate exists, returns a refusal asking the user to restart from an existing
+     *       directory.</li>
+     * </ul>
+     */
+    static CwdRecovery recoverIfMissing(
+            ToolExecutionContext context, Function<String, String> envLookup) {
+        Path requested = Path.of(context.workingDirectory());
+        return recoverIfMissing(requested, context.workingDirectoryController(),
+            envLookup != null ? envLookup : SubprocessEnvironment::get,
+            System.getProperty("user.home"), System.getProperty("java.io.tmpdir"));
+    }
+
+    static CwdRecovery recoverIfMissing(
+            Path requested, WorkingDirectoryController controller,
+            Function<String, String> envLookup, String homeDirProp, String tmpDirProp) {
+        if (resolveExistingDirectory(requested) != null) {
+            return new CwdRecovery.Intact(requested);
+        }
+        WorkingDirectoryController actual = controller != null
+            ? controller : WorkingDirectoryController.NOOP;
+        Path original = actual.originalDirectory();
+        Path home = StringUtils.isNotBlank(homeDirProp) ? Path.of(homeDirProp) : null;
+        String envTmp = envLookup != null ? envLookup.apply("CLAUDE_CODE_TMPDIR") : null;
+        Path tmp = StringUtils.isNotBlank(envTmp)
+            ? Path.of(envTmp)
+            : (StringUtils.isNotBlank(tmpDirProp) ? Path.of(tmpDirProp) : Path.of("/tmp"));
+
+        List<Path> candidates = List.of(
+            original != null ? original : Path.of(""),
+            home != null ? home : Path.of(""),
+            tmp);
+        Path recovered = null;
+        int recoveredIndex = -1;
+        for (int i = 0; i < candidates.size(); i++) {
+            Path candidate = candidates.get(i);
+            if (candidate.toString().isEmpty()) continue;
+            Path resolved = resolveExistingDirectory(candidate);
+            if (resolved != null) {
+                recovered = resolved;
+                recoveredIndex = i;
+                break;
+            }
+        }
+        if (recovered == null) {
+            return new CwdRecovery.Refused(
+                "Working directory \"" + requested + "\" no longer exists. "
+                    + "Please restart Claude from an existing directory.");
+        }
+        if (actual.mutable()) {
+            actual.update(requested.toAbsolutePath().normalize(), recovered);
+        } else if (recoveredIndex > 0) {
+            return new CwdRecovery.Refused(
+                "Working directory \"" + requested + "\" no longer exists.");
+        }
+        if (recoveredIndex > 0) {
+            return new CwdRecovery.Refused(
+                "Working directory \"" + requested + "\" was deleted; shell cwd recovered to \""
+                    + recovered + "\". Re-issue your command (it will run from the recovered directory).");
+        }
+        return new CwdRecovery.Recovered(recovered);
+    }
+
+    private static Path resolveExistingDirectory(Path candidate) {
+        if (candidate == null) return null;
+        try {
+            Path real = candidate.toRealPath();
+            return Files.isDirectory(real) ? real : null;
+        } catch (IOException | RuntimeException _) {
+            return null;
+        }
     }
 
     public static ShellWorkingDirectoryTracker start(

@@ -427,16 +427,31 @@ public final class EffortHelpers {
      */
     public static EffortProjection projectEffort(
             String model, String appStateEffort, boolean workflowsEnabled, String orgMaxLevel) {
+        return projectEffort(model, appStateEffort, workflowsEnabled, orgMaxLevel, false);
+    }
+
+    /**
+     * Variant of {@link #projectEffort(String, String, boolean, String)} that preserves
+     * server-default {@code auto} for unknown custom models (leaving {@code effective} empty
+     * when no explicit effort is configured and {@link #resolveAppliedEffort} resolves to
+     * {@code null}), matching the TUI HUD and actual wire behavior.
+     */
+    public static EffortProjection projectEffort(
+            String model, String appStateEffort, boolean workflowsEnabled,
+            String orgMaxLevel, boolean customModel) {
         List<String> levels = supportedEffortLevels(model);
         List<String> choices = new ArrayList<>(levels);
         if (isUltracodeAvailable(model, workflowsEnabled, orgMaxLevel)
                 && !choices.contains(ULTRACODE)) {
             choices.add(ULTRACODE);
         }
-        return new EffortProjection(
-            getDisplayedEffortSelection(model, appStateEffort),
-            getDisplayedEffortLevel(model, appStateEffort),
-            choices);
+        String resolved = resolveAppliedEffort(model, appStateEffort, customModel);
+        if (customModel && resolved == null) {
+            return new EffortProjection("auto", "", choices);
+        }
+        String effective = resolved != null ? resolved : "high";
+        String selection = isUltracode(appStateEffort) && resolved != null ? ULTRACODE : effective;
+        return new EffortProjection(selection, effective, choices);
     }
 
 
