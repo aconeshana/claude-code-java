@@ -45,16 +45,40 @@ public final class CapabilityConfigStore {
     public record ProjectDefaults(
             Set<String> disabledTools,
             Set<String> disabledMcpServers,
-            Set<String> disabledMcpTools) {
+            Set<String> disabledMcpTools,
+            Set<String> userDisabledMcpServers) {
+
+        public ProjectDefaults(
+                Set<String> disabledTools,
+                Set<String> disabledMcpServers,
+                Set<String> disabledMcpTools) {
+            this(disabledTools, disabledMcpServers, disabledMcpTools, Set.of());
+        }
 
         public ProjectDefaults {
             disabledTools = disabledTools == null ? Set.of() : Set.copyOf(disabledTools);
             disabledMcpServers = disabledMcpServers == null ? Set.of() : Set.copyOf(disabledMcpServers);
             disabledMcpTools = disabledMcpTools == null ? Set.of() : Set.copyOf(disabledMcpTools);
+            userDisabledMcpServers = userDisabledMcpServers == null ? Set.of() : Set.copyOf(userDisabledMcpServers);
         }
 
         public static ProjectDefaults empty() {
-            return new ProjectDefaults(Set.of(), Set.of(), Set.of());
+            return new ProjectDefaults(Set.of(), Set.of(), Set.of(), Set.of());
+        }
+
+        /**
+         * Resolves whether {@code serverName} is disabled by saved defaults for its winning scope.
+         * Project/local definitions take precedence over user-level disablement, while user-scoped
+         * servers honor the global top-level {@code disabledMcpServers} set (plus any legacy
+         * project-level entry).
+         */
+        public boolean isMcpServerDisabled(String serverName, McpServerScope scope) {
+            if (StringUtils.isBlank(serverName)) return false;
+            if (scope == McpServerScope.USER) {
+                return userDisabledMcpServers.contains(serverName)
+                    || disabledMcpServers.contains(serverName);
+            }
+            return disabledMcpServers.contains(serverName);
         }
     }
 
@@ -63,21 +87,28 @@ public final class CapabilityConfigStore {
     }
 
     static ProjectDefaults loadProjectDefaults(Path projectDir, Path globalConfigPath) {
-        if (projectDir == null || globalConfigPath == null || !Files.isRegularFile(globalConfigPath)) {
+        if (globalConfigPath == null || !Files.isRegularFile(globalConfigPath)) {
             return ProjectDefaults.empty();
         }
         try {
             JsonNode root = JsonUtils.readJson(globalConfigPath);
             if (root == null || !root.isObject()) return ProjectDefaults.empty();
+            Set<String> userDisabledMcp = readStringSet(root.get(FIELD_DISABLED_MCP_SERVERS));
+            if (projectDir == null) {
+                return new ProjectDefaults(Set.of(), Set.of(), Set.of(), userDisabledMcp);
+            }
             String key = McpConfigLoader.projectConfigKey(projectDir);
             JsonNode project = root.path("projects").path(key);
-            if (!project.isObject()) return ProjectDefaults.empty();
+            if (!project.isObject()) {
+                return new ProjectDefaults(Set.of(), Set.of(), Set.of(), userDisabledMcp);
+            }
             Set<String> tools = readStringSet(project.get(FIELD_DISABLED_TOOLS));
             tools.removeAll(SessionCapabilityFilter.KERNEL_TOOLS);
             return new ProjectDefaults(
                 tools,
                 readStringSet(project.get(FIELD_DISABLED_MCP_SERVERS)),
-                readStringSet(project.get(FIELD_DISABLED_MCP_TOOLS)));
+                readStringSet(project.get(FIELD_DISABLED_MCP_TOOLS)),
+                userDisabledMcp);
         } catch (IOException e) {
             LOG.debug("Failed to read project capability defaults from {}: {}",
                 globalConfigPath, e.toString());
@@ -139,6 +170,66 @@ public final class CapabilityConfigStore {
             throws IOException {
         return setDisabledEntry(projectDir, FIELD_DISABLED_MCP_SERVERS, serverName, disabled,
             ClaudePaths.GLOBAL_JSON);
+    }
+
+    /**
+     * Persists an MCP server enable/disable switch at the server's owning scope:
+     * {@link McpServerScope#USER} writes to top-level {@code disabledMcpServers} in
+     * {@code ~/.claude.json} (global across all projects) and clears any stale entry under the
+     * current project; project/local scopes write to {@code projects[<projectDir>].disabledMcpServers}.
+     */
+    @Explanation("Persists user-scoped MCP server switches at top-level ~/.claude.json disabledMcpServers so global MCP toggles propagate across projects")
+    public static boolean setMcpServerDisabled(
+            Path projectDir, String serverName, McpServerScope scope, boolean disabled)
+            throws IOException {
+        return setMcpServerDisabled(projectDir, serverName, scope, disabled, ClaudePaths.GLOBAL_JSON);
+    }
+
+    static boolean setMcpServerDisabled(
+            Path projectDir, String serverName, McpServerScope scope, boolean disabled,
+            Path globalConfigPath) throws IOException {
+        if (scope != McpServerScope.USER) {
+            return setDisabledEntry(projectDir, FIELD_DISABLED_MCP_SERVERS, serverName, disabled,
+                globalConfigPath);
+        }
+        if (StringUtils.isBlank(serverName)) {
+            throw new IllegalArgumentException("Capability name must not be blank");
+        }
+        String trimmed = serverName.strip();
+        ObjectNode root = Files.isRegularFile(globalConfigPath)
+            ? readObject(globalConfigPath)
+            : JsonUtils.getMapper().createObjectNode();
+
+        LinkedHashSet<String> userNames = readStringSet(root.get(FIELD_DISABLED_MCP_SERVERS));
+        boolean userChanged = disabled ? userNames.add(trimmed) : userNames.remove(trimmed);
+
+        boolean clearedProject = false;
+        ObjectNode projectEntry = null;
+        LinkedHashSet<String> projectNames = null;
+        if (projectDir != null && root.get("projects") instanceof ObjectNode projects) {
+            JsonNode candidate = projects.get(McpConfigLoader.projectConfigKey(projectDir));
+            if (candidate instanceof ObjectNode proj && proj.has(FIELD_DISABLED_MCP_SERVERS)) {
+                projectNames = readStringSet(proj.get(FIELD_DISABLED_MCP_SERVERS));
+                if (projectNames.remove(trimmed)) {
+                    clearedProject = true;
+                    projectEntry = proj;
+                }
+            }
+        }
+        if (!userChanged && !clearedProject) return false;
+
+        if (userChanged) {
+            ArrayNode arr = root.putArray(FIELD_DISABLED_MCP_SERVERS);
+            userNames.forEach(arr::add);
+        }
+        if (clearedProject && projectEntry != null) {
+            ArrayNode arr = projectEntry.putArray(FIELD_DISABLED_MCP_SERVERS);
+            projectNames.forEach(arr::add);
+        }
+        FileUtils.atomicReplace(globalConfigPath, temp -> JsonUtils.writeJson(temp, root, true));
+        LOG.info("Updated user-level {} '{}' disabled={} in {}",
+            FIELD_DISABLED_MCP_SERVERS, trimmed, disabled, globalConfigPath);
+        return true;
     }
 
     public static boolean setMcpToolDisabled(Path projectDir, String fullToolName, boolean disabled)

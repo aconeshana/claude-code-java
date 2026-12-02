@@ -474,7 +474,8 @@ public class McpCliCommand extends McpOutputCommand implements Callable<Integer>
             return 1;
         }
         try {
-            boolean changed = CapabilityConfigStore.setMcpServerDisabled(cwd, serverName, !enable);
+            McpServerScope scope = McpConfigLoader.loadConfig(cwd).scopeOf(serverName);
+            boolean changed = CapabilityConfigStore.setMcpServerDisabled(cwd, serverName, scope, !enable);
             if (!changed) {
                 out.println("MCP server \"" + serverName + "\" is already "
                     + (enable ? "enabled" : "disabled") + ".");

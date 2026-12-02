@@ -80,10 +80,12 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
 
         volatile Set<String> frozenEagerTools;
 
-        SessionState(CapabilityConfigStore.ProjectDefaults defaults, Set<String> skillsOff) {
+        SessionState(CapabilityConfigStore.ProjectDefaults defaults,
+                     Set<String> disabledMcpServers,
+                     Set<String> skillsOff) {
             disabledTools.addAll(defaults.disabledTools());
             disabledSkills.addAll(skillsOff);
-            disabledMcpServers.addAll(defaults.disabledMcpServers());
+            this.disabledMcpServers.addAll(disabledMcpServers);
             disabledMcpTools.addAll(defaults.disabledMcpTools());
         }
     }
@@ -397,7 +399,7 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
             boolean manageable = scope != McpServerScope.DYNAMIC;
             String transport = serverCfg != null ? serverCfg.transportType() : "dynamic";
             boolean sessionEnabled = isMcpServerEnabled(sessionId, serverName);
-            boolean defaultEnabled = !diskDefaults.disabledMcpServers().contains(serverName)
+            boolean defaultEnabled = !diskDefaults.isMcpServerDisabled(serverName, scope)
                 && (serverCfg == null || !serverCfg.disabled());
 
             String rawStatus = liveStatuses.getOrDefault(serverName,
@@ -582,8 +584,9 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
     private boolean applyMcpServerToggle(
             String sessionId, SessionState state, Path projectDir,
             String serverName, boolean enabled) throws IOException {
+        McpServerScope scope = McpConfigLoader.loadConfig(projectDir).scopeOf(serverName);
         boolean changed = apply(state.disabledMcpServers, serverName, enabled,
-            () -> CapabilityConfigStore.setMcpServerDisabled(projectDir, serverName, !enabled));
+            () -> CapabilityConfigStore.setMcpServerDisabled(projectDir, serverName, scope, !enabled));
         if (mcpRuntime == null) return changed;
         if (enabled) {
             try {
@@ -639,8 +642,20 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
 
     private static SessionState loadState(Path projectDir) {
         migrateLegacyDisabledSkills(projectDir);
+        CapabilityConfigStore.ProjectDefaults defaults =
+            CapabilityConfigStore.loadProjectDefaults(projectDir);
+        McpConfig mcpConfig = McpConfigLoader.loadConfig(projectDir);
+        Set<String> effectiveDisabledMcp = new LinkedHashSet<>(defaults.disabledMcpServers());
+        for (String name : defaults.userDisabledMcpServers()) {
+            McpServerScope scope = mcpConfig.scopeOf(name);
+            // Project/local definitions take precedence over user-level disablement.
+            if (scope == null || scope == McpServerScope.USER) {
+                effectiveDisabledMcp.add(name);
+            }
+        }
         return new SessionState(
-            CapabilityConfigStore.loadProjectDefaults(projectDir),
+            defaults,
+            effectiveDisabledMcp,
             SkillOverrideSettings.disabled(projectDir));
     }
 
