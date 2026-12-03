@@ -573,7 +573,7 @@ final class RemoteWorkerPool implements AutoCloseable {
             feed = null;
         }
         if (feed == null) {
-            if (!connectAndRegister(worker)) return Optional.empty();
+            if (!connectAndRegister(worker, selfHosted)) return Optional.empty();
             feed = feeds.get(worker.socket());
         }
         try {
@@ -607,7 +607,7 @@ final class RemoteWorkerPool implements AutoCloseable {
         }
     }
 
-    private boolean connectAndRegister(WebWorkerRegistration worker) {
+    private boolean connectAndRegister(WebWorkerRegistration worker, boolean selfHosted) {
         SessionLinkEndpoint endpoint;
         try {
             endpoint = SessionLinkEndpoint.parse(worker.socket());
@@ -617,7 +617,7 @@ final class RemoteWorkerPool implements AutoCloseable {
         long pid = worker.pid();
         try {
             feeds.put(worker.socket(), RemoteWorkerFeed.connect(
-                hub, endpoint, worker.token(), () -> notifyWorkerDisconnected(pid)));
+                hub, endpoint, worker.token(), selfHosted, () -> notifyWorkerDisconnected(pid)));
             return true;
         } catch (IOException _) {
             return false;

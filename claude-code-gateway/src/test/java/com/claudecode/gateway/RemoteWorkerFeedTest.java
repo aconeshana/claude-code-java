@@ -97,6 +97,54 @@ class RemoteWorkerFeedTest {
         assertThat(frame.data()).contains("\"content\":\"hi\"");
     }
 
+    @Test
+    void selfHostedFeedSkipsSubscribeAndSessionMirroringButForwardsCollaborationChanged() throws Exception {
+        MirrorHub hub = new MirrorHub(registry);
+        RemoteWorkerFeed feed = new RemoteWorkerFeed(
+            hub, new com.claudecode.runtime.sessionlink.SessionLinkEndpoint.UnixDomain(socketPath),
+            "tok", true, null);
+        CompletableFuture<Void> ccChanged = new CompletableFuture<>();
+        CompletableFuture<String> unexpectedRequest = new CompletableFuture<>();
+        try (var _ = hub.subscribe(frame -> {
+                if (Strings.CS.equals("cc_connect.changed", frame.event())) {
+                    ccChanged.complete(null);
+                }
+            })) {
+            Thread host = Thread.ofVirtual().start(() -> {
+                try {
+                    peer = server.accept();
+                    peerInput = Channels.newInputStream(peer);
+                    SessionLinkFrame hello = readFrame();
+                    writeFrame(SessionLinkFrame.response(hello.id(), hello.name(), null,
+                        JsonUtils.getMapper().createObjectNode()));
+                    writeFrame(SessionLinkFrame.event("session.activated", "headless-1",
+                        JsonUtils.getMapper().createObjectNode().put("id", "headless-1")));
+                    writeFrame(SessionLinkFrame.event("output.text", "headless-1",
+                        JsonUtils.getMapper().createObjectNode().put("content", "loopback")));
+                    writeFrame(SessionLinkFrame.event("collaboration.changed", "headless-1",
+                        JsonUtils.getMapper().createObjectNode()
+                            .put("channel", "feishu").put("enabled", true)));
+                    // If the feed wrongly sends session.subscribe, capture it.
+                    SessionLinkFrame next = readFrame();
+                    unexpectedRequest.complete(next.name());
+                } catch (IOException _) {
+                    // Expected when feed.close() ends the socket without any subscribe frame.
+                }
+            });
+
+            feed.start();
+            ccChanged.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(feed.subscribe("headless-1").get(5, java.util.concurrent.TimeUnit.SECONDS)).isNull();
+            Thread.sleep(150);
+            feed.close();
+            host.join(Duration.ofSeconds(5).toMillis());
+        }
+
+        assertThat(unexpectedRequest).isNotDone();
+        assertThat(hub.replayAfter(0).stream().map(MirrorHub.MirrorFrame::event))
+            .doesNotContain("output.text", "sessions.changed");
+    }
+
     private static void awaitReplay(MirrorHub hub, String event) throws InterruptedException {
         long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
         while (System.nanoTime() < deadline) {

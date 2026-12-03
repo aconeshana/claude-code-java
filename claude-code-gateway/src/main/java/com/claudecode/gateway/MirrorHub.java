@@ -1081,6 +1081,13 @@ public final class MirrorHub {
      * journaled like any local frame: a reconnecting browser replays it.
      */
     public void publishRemote(String sessionId, String event, JsonNode payload) {
+        if (sessionId != null && subscriptions.containsKey(sessionId)) {
+            // Defense-in-depth: a session already followed directly in-process by this hub must
+            // never accept looped-back remote mirror frames, which would otherwise publish a
+            // second copy of every output.text / output.thinking / tool.started event under a new
+            // journal id.
+            return;
+        }
         if (Strings.CS.equals("output.text", event)
                 && payload != null
                 && payload.path("synthetic").asBoolean(false)) {

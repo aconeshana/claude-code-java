@@ -360,6 +360,81 @@ class RemoteWorkerPoolTest {
         }
     }
 
+    /**
+     * Regression test for double-rendered assistant text / thinking in Web UI:
+     * {@code SessionLinkServer} pushes {@code session.activated} immediately after the
+     * {@code hello} handshake. A self-hosted headless worker is already followed directly
+     * in-process by {@link MirrorHub}, so its control-only feed must not auto-subscribe
+     * on {@code session.activated} or republish session events into {@link MirrorHub},
+     * while still forwarding {@code collaboration.changed} notifications.
+     */
+    @Test
+    void aSelfPublishedHeadlessEndpointDoesNotAutoSubscribeOrMirrorEventsOnActivation() throws Exception {
+        WebWorkerDirectory directory = new WebWorkerDirectory(root.resolve("workers"));
+        MirrorHub hub = new MirrorHub(emptyRegistry());
+        CompletableFuture<String> unexpectedSubscribe = new CompletableFuture<>();
+        CompletableFuture<Void> ccChanged = new CompletableFuture<>();
+        try (var _ = hub.subscribe(frame -> {
+                if (Strings.CS.equals("cc_connect.changed", frame.event())) {
+                    ccChanged.complete(null);
+                }
+            });
+             var ignored = directory.register(new WebWorkerRegistration(
+                 ProcessHandle.current().pid(), socketPath.toString(), "tok", "/work", "test",
+                 "headless-1"))) {
+            Thread host = Thread.ofVirtual().start(() -> {
+                try {
+                    peer = server.accept();
+                    peerInput = Channels.newInputStream(peer);
+                    SessionLinkFrame hello = readFrame();
+                    writeFrame(SessionLinkFrame.response(hello.id(), hello.name(), null,
+                        JsonUtils.getMapper().createObjectNode()));
+                    // Real SessionLinkServer pushes session.activated right after hello.
+                    writeFrame(SessionLinkFrame.event("session.activated", "headless-1",
+                        JsonUtils.getMapper().createObjectNode().put("id", "headless-1")));
+                    writeFrame(SessionLinkFrame.event("collaboration.changed", "headless-1",
+                        JsonUtils.getMapper().createObjectNode()
+                            .put("channel", "feishu").put("enabled", true)));
+                    while (true) {
+                        SessionLinkFrame request = readFrame();
+                        if (Strings.CS.equals("session.list", request.name())) {
+                            var payload = JsonUtils.getMapper().createObjectNode();
+                            payload.putArray("sessions").addObject()
+                                .put("id", "headless-1").put("work_dir", "/work");
+                            writeFrame(SessionLinkFrame.response(
+                                request.id(), request.name(), null, payload));
+                        } else if (Strings.CS.equals("session.subscribe", request.name())) {
+                            unexpectedSubscribe.complete(request.sessionId());
+                            writeFrame(SessionLinkFrame.response(
+                                request.id(), request.name(), request.sessionId(),
+                                JsonUtils.getMapper().createObjectNode()));
+                            writeFrame(SessionLinkFrame.event("output.thinking", "headless-1",
+                                JsonUtils.getMapper().createObjectNode().put("content", "dup thinking")));
+                            writeFrame(SessionLinkFrame.event("output.text", "headless-1",
+                                JsonUtils.getMapper().createObjectNode().put("content", "dup text")));
+                        }
+                    }
+                } catch (IOException _) {
+                    // Pool closed the link.
+                }
+            });
+
+            try (RemoteWorkerPool pool = new RemoteWorkerPool(directory, hub)) {
+                assertThat(pool.liveSessions().stream().map(SessionHostInfo::id))
+                    .containsExactly("headless-1");
+                ccChanged.get(5, TimeUnit.SECONDS);
+                // Give any async activation-driven subscribe a brief window to surface.
+                Thread.sleep(200);
+                assertThat(unexpectedSubscribe)
+                    .as("self-hosted feed must not subscribe to its own headless session")
+                    .isNotDone();
+                assertThat(hub.replayAfter(0).stream().map(MirrorHub.MirrorFrame::event))
+                    .doesNotContain("output.text", "output.thinking");
+            }
+            host.join(Duration.ofSeconds(5).toMillis());
+        }
+    }
+
     /** A process-wide registration is another process's TUI, and stays remote-owned. */
     @Test
     void aProcessWideRegistrationIsStillRemotelyOwned() throws Exception {

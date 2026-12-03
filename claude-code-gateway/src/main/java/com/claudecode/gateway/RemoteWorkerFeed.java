@@ -40,19 +40,30 @@ final class RemoteWorkerFeed implements AutoCloseable {
 
     private final MirrorHub hub;
     private final SessionLinkClient client;
+    private final boolean selfHosted;
     private final Set<String> subscribed = ConcurrentHashMap.newKeySet();
 
     RemoteWorkerFeed(MirrorHub hub, Path socket, String token) {
-        this(hub, new SessionLinkEndpoint.UnixDomain(socket), token, null);
+        this(hub, new SessionLinkEndpoint.UnixDomain(socket), token, false, null);
     }
 
     RemoteWorkerFeed(MirrorHub hub, SessionLinkEndpoint endpoint, String token) {
-        this(hub, endpoint, token, null);
+        this(hub, endpoint, token, false, null);
     }
 
     RemoteWorkerFeed(
             MirrorHub hub, SessionLinkEndpoint endpoint, String token, Runnable onDisconnect) {
+        this(hub, endpoint, token, false, onDisconnect);
+    }
+
+    RemoteWorkerFeed(
+            MirrorHub hub,
+            SessionLinkEndpoint endpoint,
+            String token,
+            boolean selfHosted,
+            Runnable onDisconnect) {
         this.hub = hub;
+        this.selfHosted = selfHosted;
         this.client = new SessionLinkClient(endpoint, token, this::onFrame, onDisconnect);
     }
 
@@ -62,8 +73,24 @@ final class RemoteWorkerFeed implements AutoCloseable {
             SessionLinkEndpoint endpoint,
             String token,
             Runnable onDisconnect) throws IOException {
+        return connect(hub, endpoint, token, false, onDisconnect);
+    }
+
+    /**
+     * Creates and connects a feed, closing it automatically if the handshake fails.
+     *
+     * <p>When {@code selfHosted} is {@code true}, the endpoint belongs to a headless session
+     * hosted by this same gateway process (already followed in-process by {@link MirrorHub}); the
+     * feed stays control-only so {@code session.activated} never triggers a loopback subscription.
+     */
+    static RemoteWorkerFeed connect(
+            MirrorHub hub,
+            SessionLinkEndpoint endpoint,
+            String token,
+            boolean selfHosted,
+            Runnable onDisconnect) throws IOException {
         AtomicBoolean started = new AtomicBoolean();
-        RemoteWorkerFeed feed = new RemoteWorkerFeed(hub, endpoint, token, () -> {
+        RemoteWorkerFeed feed = new RemoteWorkerFeed(hub, endpoint, token, selfHosted, () -> {
             if (started.get() && onDisconnect != null) {
                 onDisconnect.run();
             }
@@ -190,9 +217,9 @@ final class RemoteWorkerFeed implements AutoCloseable {
         return client.request("session.list", null, JsonUtils.getMapper().createObjectNode());
     }
 
-    /** Attaches to a session once; repeated calls for an attached session are no-ops. */
+    /** Attaches to a session once; repeated calls (or self-hosted feeds) are no-ops. */
     CompletableFuture<SessionLinkFrame> subscribe(String sessionId) {
-        if (!subscribed.add(sessionId)) return CompletableFuture.completedFuture(null);
+        if (selfHosted || !subscribed.add(sessionId)) return CompletableFuture.completedFuture(null);
         log.debug("[remote-feed] subscribe session={}", sessionId);
         return client.request("session.subscribe", sessionId,
             JsonUtils.getMapper().createObjectNode()).whenComplete((_, failure) -> {
@@ -203,8 +230,18 @@ final class RemoteWorkerFeed implements AutoCloseable {
     }
 
     private void onFrame(SessionLinkFrame frame) {
-        log.debug("[remote-feed] frame name={} session={}", frame.name(), frame.sessionId());
+        log.debug("[remote-feed] frame name={} session={} selfHosted={}",
+            frame.name(), frame.sessionId(), selfHosted);
         if (frame.sessionId() == null) return;
+        if (selfHosted) {
+            // A self-hosted headless endpoint is already followed directly in-process by
+            // MirrorHub. Keep this connection control-only (session.list / collaboration.*);
+            // only propagate collaboration.changed so IM toggle state stays live.
+            if (COLLABORATION_CHANGED.equals(frame.name())) {
+                hub.publishCcConnectChanged();
+            }
+            return;
+        }
         if (ACTIVATED.equals(frame.name())) {
             subscribe(frame.sessionId());
             hub.publishSessionsChanged();
