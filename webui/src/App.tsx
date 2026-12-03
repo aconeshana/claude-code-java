@@ -142,12 +142,17 @@ export function App() {
 
   const onSubmit = useCallback((
     content: string | readonly UserContentBlock[],
-    options?: { readonly steer?: boolean },
-  ) => {
+    options?: { readonly steer?: boolean; readonly fromQueue?: boolean },
+  ): Promise<void> => {
     // A session whose host went away is still drivable: attach one first.
-    void useSessions.getState().ensureHost(selectedId)
+    return useSessions.getState().ensureHost(selectedId)
       .then(() => submitTurn(selectedId, content, options))
       .catch((failure: unknown) => {
+        // Multi-tab queued auto-flush collision (HTTP 429): rethrow so InputBar
+        // re-queues and retries cleanly instead of silently dropping the prompt.
+        if (options?.fromQueue === true && failure instanceof ApiError && failure.status === 429) {
+          throw failure
+        }
         console.error('turn submission failed', failure)
         toast.error(failure instanceof Error ? `发送失败：${failure.message}` : '消息发送失败')
       })

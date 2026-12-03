@@ -9,6 +9,7 @@ import com.claudecode.core.serialization.JsonUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
+import java.util.function.Consumer;
 import org.apache.commons.lang3.StringUtils;
 import com.sun.net.httpserver.HttpExchange;
 
@@ -29,14 +30,23 @@ final class GatewaySessionActionsHandler {
 
     private final GatewaySessionActionsPort actions;
     private final Runnable onMutated;
+    private final Consumer<String> onBeforeDelete;
 
     GatewaySessionActionsHandler(GatewaySessionActionsPort actions) {
-        this(actions, () -> {});
+        this(actions, () -> {}, _ -> {});
     }
 
     GatewaySessionActionsHandler(GatewaySessionActionsPort actions, Runnable onMutated) {
+        this(actions, onMutated, _ -> {});
+    }
+
+    GatewaySessionActionsHandler(
+            GatewaySessionActionsPort actions,
+            Runnable onMutated,
+            Consumer<String> onBeforeDelete) {
         this.actions = actions;
         this.onMutated = onMutated != null ? onMutated : () -> {};
+        this.onBeforeDelete = onBeforeDelete != null ? onBeforeDelete : _ -> {};
     }
 
     void handleRename(HttpExchange exchange, String sessionId) throws IOException {
@@ -116,6 +126,9 @@ final class GatewaySessionActionsHandler {
     void handleDelete(HttpExchange exchange, String sessionId) throws IOException {
         boolean deleted;
         try {
+            // Cancel any active turn and close the live headless session BEFORE removing the
+            // transcript on disk so an in-flight tool call cannot recreate/resurrect the file.
+            onBeforeDelete.accept(sessionId);
             deleted = actions.delete(sessionId);
         } catch (IllegalArgumentException failure) {
             respondJson(exchange, 400, errorBody("invalid_request",

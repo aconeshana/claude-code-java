@@ -193,6 +193,9 @@ public class MCPTool extends Tool<JsonNode, ToolResult> {
 
     @Override
     public ToolResult call(JsonNode input, ToolExecutionContext context) {
+        if (context != null && context.abortController() != null) {
+            context.abortController().throwIfAborted();
+        }
         long started = System.currentTimeMillis();
         reportProgress(context, "started", 0L);
         try {

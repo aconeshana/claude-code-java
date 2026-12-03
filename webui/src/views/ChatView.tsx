@@ -241,18 +241,6 @@ export function ChatView(
           const role = foldView.roles[message.id]
           const controlTurn = foldView.controlTurns[message.id]
           const rows = []
-          if (controlTurn !== undefined && foldView.counts[message.id] !== undefined) {
-            rows.push(
-              <div key={`${message.id}-process`} className={css.flowItem} data-chat-flow-kind="turn-process">
-                <TurnProcessControl
-                  turn={controlTurn}
-                  counts={foldView.counts[message.id]}
-                  open={foldView.expandedTurns.has(controlTurn)}
-                  onToggle={(open) => { setOpen(sessionId, controlTurn, open) }}
-                />
-              </div>,
-            )
-          }
           const memberTurn = foldView.memberTurns[message.id]
           const collapsed = role === 'member' && memberTurn !== undefined
             && !foldView.expandedTurns.has(memberTurn)
@@ -287,6 +275,21 @@ export function ChatView(
               />
             </div>,
           )
+          // The turn-process fold control is anchored on the user row that starts
+          // the turn, so it must render AFTER the user prompt bubble (directly
+          // above the assistant's folded steps / final answer).
+          if (controlTurn !== undefined && foldView.counts[message.id] !== undefined) {
+            rows.push(
+              <div key={`${message.id}-process`} className={css.flowItem} data-chat-flow-kind="turn-process">
+                <TurnProcessControl
+                  turn={controlTurn}
+                  counts={foldView.counts[message.id]}
+                  open={foldView.expandedTurns.has(controlTurn)}
+                  onToggle={(open) => { setOpen(sessionId, controlTurn, open) }}
+                />
+              </div>,
+            )
+          }
           return rows
         })}
         {conversation != null && conversation.turnRunning && (

@@ -4,6 +4,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
 import com.claudecode.core.engine.AbortController;
+import com.claudecode.core.engine.AbortException;
 import com.claudecode.core.mcp.ChannelMessageWrapper;
 import com.claudecode.core.queue.MessageQueueManager;
 import com.claudecode.core.queue.QueuedCommand;
@@ -131,7 +132,7 @@ public class McpClientManager implements McpClientRuntime, AutoCloseable {
         disconnect(config.name());
 
         McpTransport transport = createTransport(config);
-        McpConnection connection = new McpConnection(config, transport);
+        McpConnection connection = new McpConnection(config, transport, false);
         if (retainedTools != null) {
             connection.setCachedTools(retainedTools);
         }
@@ -149,6 +150,7 @@ public class McpClientManager implements McpClientRuntime, AutoCloseable {
             // calls so the server knows what we support and vice-versa. See
             // spec: https://modelcontextprotocol.io/specification/basic/lifecycle
             performInitialize(transport, connection, sdkHosted);
+            connection.markInitialized();
 
             // Channel handler registration is post-initialize because the server's
             // experimental capabilities (needed for the gate) are only known after
@@ -660,10 +662,16 @@ public class McpClientManager implements McpClientRuntime, AutoCloseable {
         boolean reconnected = false;
         int elicitationAttempts = 0;
         while (true) {
+            if (abortController != null && abortController.isAborted()) {
+                throw new AbortException("Operation was aborted");
+            }
             try {
                 McpConnectionView connection = ensureConnectedForOperation(serverId);
                 return connection.sendToolRequest(params, abortController);
             } catch (McpException failure) {
+                if (abortController != null && abortController.isAborted()) {
+                    throw new AbortException("Operation was aborted");
+                }
                 if (!reconnected && isRecoverableSessionFailure(failure)) {
                     reconnected = true;
                     reconnectForRetry(serverId);

@@ -82,7 +82,7 @@ final class GatewaySessionListingProjection {
         List<GatewaySessionCatalogPort.ProjectEntry> projects = LiveSessionMerge.merge(
             catalog.listProjects(perProjectLimit), live, catalog::canonicalizeProjectPath,
             discarded(live));
-        if (!projects.isEmpty()) {
+        if (!projects.isEmpty() || catalog.isConfigured()) {
             ArrayNode projectArray = body.putArray("projects");
             for (GatewaySessionCatalogPort.ProjectEntry project : projects) {
                 ObjectNode projectNode = JsonUtils.getMapper().createObjectNode();

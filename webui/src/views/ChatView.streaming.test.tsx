@@ -70,4 +70,19 @@ describe('ChatView live streaming', () => {
     expect(assistantRows).toHaveLength(1)
     expect(assistantRows[0].textContent).toContain('Partial')
   })
+
+  it('renders user prompt before its turn-process fold control once the turn closes', async () => {
+    await apply(
+      frame('turn.started', 1, { display_text: 'user prompt order check', permission_mode: 'ask', origin: 'chat' }),
+      frame('output.thinking', 2, { content: 'Hidden reasoning', message_id: 'm1' }),
+      frame('output.text', 3, { content: 'Final answer', message_id: 'm1' }),
+      frame('turn.completed', 4, { done: true, elapsed_ms: 500, user_cancel: false, turn: 1 }),
+    )
+    const kinds = Array.from(container.querySelectorAll('[data-chat-flow-kind]'))
+      .map((el) => el.getAttribute('data-chat-flow-kind'))
+    const userIndex = kinds.indexOf('user')
+    const turnProcessIndex = kinds.indexOf('turn-process')
+    expect(userIndex).toBeGreaterThanOrEqual(0)
+    expect(turnProcessIndex).toBeGreaterThan(userIndex)
+  })
 })

@@ -126,6 +126,7 @@ export function Sidebar() {
   const deleteProject = useSessions((state) => state.deleteProject)
   const refresh = useSessions((state) => state.refresh)
   const growPerPage = useSessions((state) => state.growPerPage)
+  const loadAllSessions = useSessions((state) => state.loadAllSessions)
   const loading = useSessions((state) => state.loading)
   const error = useSessions((state) => state.error)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -292,6 +293,14 @@ export function Sidebar() {
 
   const searching = searchQuery.trim() !== ''
 
+  // Fetch the full catalog (?per_project=all) once when the user starts
+  // searching so unloaded non-top-5 historical sessions are discoverable.
+  useEffect(() => {
+    if (searching) {
+      void loadAllSessions()
+    }
+  }, [searching, loadAllSessions])
+
   const flatEntries = useMemo(() => {
     const entries: { session: CatalogSession; projectPath: string; projectName: string }[] = []
     for (const project of filtered.projects) {
@@ -357,9 +366,10 @@ export function Sidebar() {
       setCollapsedGroups((keys) => keys.filter((key) => !newlyDiscovered.includes(key)))
     }
   }, [regularProjects])
-  // Local overflow expansion per project (upstream's expandedSessionGroups):
-  // one list of project paths whose rows are NOT folded to the 5-row limit.
-  const [expandedGroups, setExpandedGroups] = useState<string[]>([])
+  // Per-project visible row limit (defaults to COLLAPSED_SESSION_LIMIT = 5).
+  // Expanding one project grows only that project's limit; collapsing resets
+  // only that project without issuing any backend request.
+  const [projectLimits, setProjectLimits] = useState<Readonly<Record<string, number>>>({})
 
   return (
     <div
@@ -685,7 +695,7 @@ export function Sidebar() {
                           key={project.project_path}
                           project={project}
                           expanded={!collapsedGroups.includes(project.project_path)}
-                          overflowExpanded={expandedGroups.includes(project.project_path)}
+                          visibleLimit={projectLimits[project.project_path] ?? COLLAPSED_SESSION_LIMIT}
                           selectedId={selectedId}
                           pinnedIds={pinnedIdSet}
                           now={now}
@@ -732,17 +742,26 @@ export function Sidebar() {
                       setDeleteAcknowledged(false)
                     }}
                     onTogglePin={handleTogglePin}
-                    onOverflowToggle={() => {
-                      // Upstream's overflow control is a local fold toggle —
-                      // expanded shows every row the account holds and flips
-                      // the button to "Show less". This port's account rows
-                      // are a gateway page, so expanding also grows the page
-                      // one step when the listing still truncates
-                      // (session_count > the rows it carried).
-                      setExpandedGroups((keys) => toggled(keys, project.project_path))
-                      if (project.session_count > project.sessions.length) {
-                        void growPerPage(currentPageSize(projects) + COLLAPSED_SESSION_LIMIT)
+                    onShowMore={() => {
+                      const currentLimit = projectLimits[project.project_path] ?? COLLAPSED_SESSION_LIMIT
+                      const totalCount = Math.max(project.session_count, project.sessions.length)
+                      const nextLimit = Math.min(totalCount, currentLimit + COLLAPSED_SESSION_LIMIT)
+                      setProjectLimits((prev) => ({ ...prev, [project.project_path]: nextLimit }))
+                      if (nextLimit > project.sessions.length) {
+                        if (nextLimit > 1000) {
+                          void loadAllSessions()
+                        } else {
+                          void growPerPage(nextLimit)
+                        }
                       }
+                    }}
+                    onShowLess={() => {
+                      setProjectLimits((prev) => {
+                        if (!(project.project_path in prev)) return prev
+                        const next = { ...prev }
+                        delete next[project.project_path]
+                        return next
+                      })
                     }}
                           t={t}
                         />
@@ -880,30 +899,12 @@ export function Sidebar() {
   )
 }
 
-/** Fold one project without charging hidden rows against the visible limit (upstream collapsedSessionRows). */
-function collapsedSessionRows(sessions: readonly CatalogSession[]): {
-  rows: readonly CatalogSession[]
-  hiddenCount: number
-} {
-  return { rows: sessions.slice(0, COLLAPSED_SESSION_LIMIT), hiddenCount: Math.max(0, sessions.length - COLLAPSED_SESSION_LIMIT) }
-}
-
-/** The largest per-project page the current listing already carries. */
-function currentPageSize(projects: readonly CatalogProject[]): number {
-  return projects.reduce((max, project) => Math.max(max, project.sessions.length), 0)
-}
-
-/** Immutable membership toggle for the local overflow-expansion array (upstream's toggled). */
-function toggled(list: readonly string[], key: string): string[] {
-  return list.includes(key) ? list.filter(k => k !== key) : [...list, key]
-}
-
 /** One project group: the 34px header row plus its 32px session rows. */
-function GroupSection({ project, expanded, overflowExpanded, selectedId, pinnedIds, now, pending, activity, containsCurrent, onToggle, onNewSession, onHideProject, onDeleteProject, onOpen, onClose, onRename, onFork, onArchive, onDelete, onTogglePin, onOverflowToggle, t }: {
+function GroupSection({ project, expanded, visibleLimit, selectedId, pinnedIds, now, pending, activity, containsCurrent, onToggle, onNewSession, onHideProject, onDeleteProject, onOpen, onClose, onRename, onFork, onArchive, onDelete, onTogglePin, onShowMore, onShowLess, t }: {
   project: CatalogProject
   expanded: boolean
-  /** Rows unfolded past the 5-row limit (upstream's sessionsExpanded). */
-  overflowExpanded: boolean
+  /** Maximum rows currently revealed for this project (defaults to COLLAPSED_SESSION_LIMIT). */
+  visibleLimit: number
   selectedId: string | null
   pinnedIds: ReadonlySet<string>
   now: number
@@ -923,8 +924,10 @@ function GroupSection({ project, expanded, overflowExpanded, selectedId, pinnedI
   onArchive: (session: CatalogSession) => void
   onDelete: (session: CatalogSession) => void
   onTogglePin: (session: CatalogSession) => void
-  /** Toggles this group's overflow fold (upstream's overflow-button onClick). */
-  onOverflowToggle: () => void
+  /** Reveals the next page of sessions for this project. */
+  onShowMore: () => void
+  /** Collapses this project back to COLLAPSED_SESSION_LIMIT without refetching. */
+  onShowLess: () => void
   t: ReturnType<typeof useTranslate>
 }) {
   // The selected session lifts to the head of its group before the fold is
@@ -940,15 +943,11 @@ function GroupSection({ project, expanded, overflowExpanded, selectedId, pinnedI
       : project.sessions,
     [project.sessions, containsCurrent, selectedId],
   )
-  const collapsed = collapsedSessionRows(ordered)
-  // The page may still truncate (session_count > sessions.length): the folded
-  // view hides the paged-out remainder too, so it counts against hiddenCount.
-  const hiddenCount = overflowExpanded
-    ? Math.max(0, project.session_count - ordered.length)
-    : collapsed.hiddenCount + Math.max(0, project.session_count - ordered.length)
-  const rows = expanded && (overflowExpanded || collapsed.hiddenCount === 0)
-    ? ordered
-    : collapsed.rows
+  const totalCount = Math.max(project.session_count, ordered.length)
+  const effectiveLimit = expanded ? visibleLimit : COLLAPSED_SESSION_LIMIT
+  const rows = ordered.slice(0, effectiveLimit)
+  const remainingCount = Math.max(0, totalCount - rows.length)
+  const canCollapse = expanded && visibleLimit > COLLAPSED_SESSION_LIMIT && rows.length > COLLAPSED_SESSION_LIMIT
   return (
     <div className={browserCss.groupSection}>
       <ProjectRowItem
@@ -980,16 +979,24 @@ function GroupSection({ project, expanded, overflowExpanded, selectedId, pinnedI
           t={t}
         />
       ))}
-      {hiddenCount > 0 && (
+      {remainingCount > 0 && (
         <button
           type="button"
           className={browserCss.sessionOverflowButton}
-          aria-expanded={overflowExpanded}
-          onClick={onOverflowToggle}
+          aria-expanded={canCollapse}
+          onClick={onShowMore}
         >
-          {overflowExpanded
-            ? t('sessions.collapse')
-            : t('sessions.expand', { n: hiddenCount })}
+          {t('sessions.expand', { n: remainingCount })}
+        </button>
+      )}
+      {canCollapse && (
+        <button
+          type="button"
+          className={browserCss.sessionOverflowButton}
+          aria-expanded={true}
+          onClick={onShowLess}
+        >
+          {t('sessions.collapse')}
         </button>
       )}
     </div>

@@ -110,8 +110,14 @@ final class CliSessionRestoreCoordinator {
             case Target.AmbiguousTitle ambiguous -> request.interactiveStartup()
                 ? Restoration.picker(ambiguous.query())
                 : rejectAmbiguousTitle(request, ambiguous);
-            case Target.MissingSessionId missing ->
-                abort(request, "No conversation found with session ID: " + missing.sessionId());
+            case Target.MissingSessionId missing -> {
+                java.util.Optional<Path> crossProject = new SessionManager(request.cwd())
+                    .findSessionFile(missing.sessionId());
+                if (crossProject.isPresent()) {
+                    yield restoreExisting(request, crossProject.get(), missing.sessionId(), false);
+                }
+                yield abort(request, "No conversation found with session ID: " + missing.sessionId());
+            }
             case Target.UnreadableTranscriptFile file ->
                 abortUnreadableTranscript(request, file.rawValue());
         };

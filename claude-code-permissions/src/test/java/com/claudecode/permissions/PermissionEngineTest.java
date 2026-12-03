@@ -244,18 +244,36 @@ class PermissionEngineTest {
     }
 
     @Test
-    void planModeAsksForWriteTools() {
+    void planModeDeniesWriteTools() {
         ToolPermissionContext ctx = ToolPermissionContext.builder()
             .workingDirectory(Path.of("."))
             .mode(PermissionMode.PLAN)
             .build();
 
+        assertInstanceOf(PermissionDecision.Deny.class, engine.evaluateDetailed("Bash", createInput("command", "rm file"), ctx).decision());
+        assertInstanceOf(PermissionDecision.Deny.class, engine.evaluateDetailed("Write", createInput("path", "/tmp/f"), ctx).decision());
+        assertInstanceOf(PermissionDecision.Deny.class, engine.evaluateDetailed("Edit", createInput("path", "/tmp/f"), ctx).decision());
+        assertInstanceOf(PermissionDecision.Deny.class, engine.evaluateDetailed("NotebookEdit", createInput("path", "/tmp/n.ipynb"), ctx).decision());
+    }
 
-        // their ordinary permission decisions through the interactive prompt.
-        assertInstanceOf(PermissionDecision.Ask.class, engine.evaluateDetailed("Bash", createInput("command", "rm file"), ctx).decision());
-        assertInstanceOf(PermissionDecision.Ask.class, engine.evaluateDetailed("Write", createInput("path", "/tmp/f"), ctx).decision());
-        assertInstanceOf(PermissionDecision.Ask.class, engine.evaluateDetailed("Edit", createInput("path", "/tmp/f"), ctx).decision());
-        assertInstanceOf(PermissionDecision.Ask.class, engine.evaluateDetailed("NotebookEdit", createInput("path", "/tmp/n.ipynb"), ctx).decision());
+    @Test
+    void planModeAllowsInternalPlanFileEdits() {
+        Path planDir = Path.of("/tmp/claude-plans-test").toAbsolutePath().normalize();
+        PermissionEngine planEngine = new PermissionEngine(new PermissionPaths() {
+            @Override public java.util.Set<Path> internalEditablePaths() { return java.util.Set.of(planDir); }
+            @Override public java.util.Set<Path> internalReadablePaths() { return java.util.Set.of(planDir); }
+        });
+        ToolPermissionContext ctx = ToolPermissionContext.builder()
+            .workingDirectory(Path.of("."))
+            .mode(PermissionMode.PLAN)
+            .build();
+
+        assertInstanceOf(PermissionDecision.Allow.class,
+            planEngine.evaluateDetailed("Write",
+                createInput("file_path", planDir.resolve("plan.md").toString()), ctx).decision());
+        assertInstanceOf(PermissionDecision.Deny.class,
+            planEngine.evaluateDetailed("Write",
+                createInput("file_path", "/tmp/other-workspace-file.txt"), ctx).decision());
     }
 
     @Test

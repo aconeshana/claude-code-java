@@ -289,31 +289,100 @@ public class McpConfigLoader {
     private static void applyEnablement(Path globalConfigPath, Path projectDir,
                                         Map<String, McpServerConfig> servers,
                                         Map<String, McpServerScope> scopes) {
-        if (!Files.isRegularFile(globalConfigPath) || servers.isEmpty()) return;
-        try {
-            JsonNode root = JsonUtils.readJson(globalConfigPath);
-            if (root == null || !root.isObject()) return;
-            Set<String> userDisabled = readDisabledNames(root.path("disabledMcpServers"));
-            Set<String> projectDisabled = projectDir != null
-                ? readDisabledNames(root.path("projects")
-                    .path(projectConfigKey(projectDir))
-                    .path("disabledMcpServers"))
-                : Set.of();
-            if (userDisabled.isEmpty() && projectDisabled.isEmpty()) return;
-            servers.replaceAll((name, cfg) -> {
-                McpServerScope scope = scopes.getOrDefault(name, McpServerScope.USER);
-                // Project/local definitions take precedence over user-level disablement.
-                boolean isDisabled = scope == McpServerScope.USER
-                    ? (userDisabled.contains(name) || projectDisabled.contains(name))
-                    : projectDisabled.contains(name);
-                return isDisabled
-                    ? new McpServerConfig(cfg.name(), cfg.command(), cfg.args(), cfg.env(), true,
-                        cfg.transportType(), cfg.url(), cfg.headers())
-                    : cfg;
-            });
-        } catch (IOException e) {
-            LOG.debug("Failed to apply MCP enabled state from {}: {}", globalConfigPath, e.toString());
+        if (servers.isEmpty()) return;
+        Set<String> userDisabled = Set.of();
+        Set<String> projectDisabled = Set.of();
+        if (globalConfigPath != null && Files.isRegularFile(globalConfigPath)) {
+            try {
+                JsonNode root = JsonUtils.readJson(globalConfigPath);
+                if (root != null && root.isObject()) {
+                    userDisabled = readDisabledNames(root.path("disabledMcpServers"));
+                    projectDisabled = projectDir != null
+                        ? readDisabledNames(root.path("projects")
+                            .path(projectConfigKey(projectDir))
+                            .path("disabledMcpServers"))
+                        : Set.of();
+                }
+            } catch (IOException e) {
+                LOG.debug("Failed to apply MCP enabled state from {}: {}", globalConfigPath, e.toString());
+            }
         }
+        ProjectMcpSettings projectSettings = loadProjectMcpSettings(projectDir);
+        if (userDisabled.isEmpty() && projectDisabled.isEmpty() && !projectSettings.hasRestrictions()) {
+            return;
+        }
+        Set<String> finalUserDisabled = userDisabled;
+        Set<String> finalProjectDisabled = projectDisabled;
+        servers.replaceAll((name, cfg) -> {
+            McpServerScope scope = scopes.getOrDefault(name, McpServerScope.USER);
+            // Project/local definitions take precedence over user-level disablement.
+            boolean isDisabled = switch (scope) {
+                case USER -> finalUserDisabled.contains(name) || finalProjectDisabled.contains(name);
+                case PROJECT -> finalProjectDisabled.contains(name)
+                    || projectSettings.isProjectServerDisabled(name);
+                default -> finalProjectDisabled.contains(name);
+            };
+            return isDisabled
+                ? new McpServerConfig(cfg.name(), cfg.command(), cfg.args(), cfg.env(), true,
+                    cfg.transportType(), cfg.url(), cfg.headers())
+                : cfg;
+        });
+    }
+
+    /** Project-level `.mcp.json` enablement policy loaded from `.claude/settings(.local).json`. */
+    record ProjectMcpSettings(
+            Set<String> disabledMcpjsonServers,
+            Set<String> enabledMcpjsonServers,
+            Boolean enableAllProjectMcpServers) {
+        static final ProjectMcpSettings EMPTY = new ProjectMcpSettings(Set.of(), Set.of(), null);
+
+        boolean hasRestrictions() {
+            return !disabledMcpjsonServers.isEmpty() || Boolean.FALSE.equals(enableAllProjectMcpServers);
+        }
+
+        boolean isProjectServerDisabled(String serverName) {
+            if (StringUtils.isBlank(serverName)) return false;
+            if (disabledMcpjsonServers.contains(serverName)) return true;
+            return Boolean.FALSE.equals(enableAllProjectMcpServers)
+                && !enabledMcpjsonServers.contains(serverName);
+        }
+    }
+
+    static ProjectMcpSettings loadProjectMcpSettings(Path projectDir) {
+        if (projectDir == null) return ProjectMcpSettings.EMPTY;
+        List<Path> roots = new ArrayList<>(2);
+        Path normalized = projectDir.toAbsolutePath().normalize();
+        Path gitRoot = GitUtils.findCanonicalGitRoot(normalized);
+        if (gitRoot != null && !gitRoot.equals(normalized)) {
+            roots.add(gitRoot);
+        }
+        roots.add(normalized);
+
+        Set<String> disabled = new HashSet<>();
+        Set<String> enabled = new HashSet<>();
+        Boolean enableAll = null;
+        for (Path root : roots) {
+            for (String fileName : List.of("settings.json", "settings.local.json")) {
+                Path settingsPath = root.resolve(".claude").resolve(fileName);
+                if (!Files.isRegularFile(settingsPath)) continue;
+                try {
+                    JsonNode node = JsonUtils.readJson(settingsPath);
+                    if (node == null || !node.isObject()) continue;
+                    disabled.addAll(readDisabledNames(node.get("disabledMcpjsonServers")));
+                    enabled.addAll(readDisabledNames(node.get("enabledMcpjsonServers")));
+                    JsonNode enableAllNode = node.get("enableAllProjectMcpServers");
+                    if (enableAllNode != null && enableAllNode.isBoolean()) {
+                        enableAll = enableAllNode.asBoolean();
+                    }
+                } catch (IOException e) {
+                    LOG.debug("Failed to read project MCP settings from {}: {}", settingsPath, e.toString());
+                }
+            }
+        }
+        if (disabled.isEmpty() && enabled.isEmpty() && enableAll == null) {
+            return ProjectMcpSettings.EMPTY;
+        }
+        return new ProjectMcpSettings(Set.copyOf(disabled), Set.copyOf(enabled), enableAll);
     }
 
     private static Set<String> readDisabledNames(JsonNode disabled) {

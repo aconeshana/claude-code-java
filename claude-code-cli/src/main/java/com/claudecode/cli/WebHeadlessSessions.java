@@ -66,7 +66,7 @@ final class WebHeadlessSessions {
         // happened to launch the daemon.
         return new CliHeadlessGatewaySessions(
             factory, CliHeadlessGatewaySessions.DEFAULT_WORKSPACE_SENTINEL,
-            lanProxy, pluginRuntime, toolchain.customModelCatalog());
+            lanProxy, pluginRuntime, toolchain.customModelCatalog(), toolchain.taskBoard());
     }
 
     private static CliPluginRuntime createAndLoadPluginRuntime(

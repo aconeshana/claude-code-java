@@ -1799,10 +1799,12 @@ class QueryLoop implements SdkEventSequencedIterator {
                         emit(new SDKMessage.StreamEvent("message_stop", ""));
                     case StreamingClient.StreamingEvent.FallbackBeganEvent _ ->
                         emit(new SDKMessage.StreamEvent("streaming_fallback_began", ""));
-                    case StreamingClient.StreamingEvent.ApiRetryEvent retry ->
+                    case StreamingClient.StreamingEvent.ApiRetryEvent retry -> {
+                        inProgressBlocks.clear();
                         emit(new SDKMessage.ApiRetry(retry.attempt(), retry.maxRetries(),
                             retry.retryDelayMs(), retry.status() > 0 ? retry.status() : null,
                             retry.status() == 529 ? "overloaded" : "api_error"));
+                    }
                     case StreamingClient.StreamingEvent.SystemApiErrorEvent warning ->
                         apiErrorMessage = MessageFactory.createAssistantAPIErrorMessage(
                             warning.content(), warning.apiError(), warning.error());
@@ -1846,7 +1848,9 @@ class QueryLoop implements SdkEventSequencedIterator {
             streamError = true;
         }
 
-        if (!inProgressBlocks.isEmpty()) {
+        if (streamError) {
+            inProgressBlocks.clear();
+        } else if (!inProgressBlocks.isEmpty()) {
             List<Map.Entry<Integer, QueryHelpers.BlockBuilder>> pending =
                 new ArrayList<>(inProgressBlocks.entrySet());
             pending.sort(Map.Entry.comparingByKey());

@@ -25,7 +25,7 @@ import {
   IconStopFill16,
   IconTrashOutline16,
 } from '@primitives'
-import type { FileCandidate, UserContentBlock } from '../api/types'
+import { ApiError, type FileCandidate, type UserContentBlock } from '../api/types'
 import {
   AttachmentError,
   buildContentBlocks,
@@ -36,7 +36,6 @@ import {
 } from '../attachments/attachments'
 import { AttachmentStrip } from './AttachmentStrip'
 import {
-  clearQueuedSubmission,
   extractQueuedPreview,
   mergeQueuedContents,
   readQueuedItems,
@@ -141,7 +140,10 @@ export function InputBar({
   disabled: boolean
   busy: boolean
   placeholder: string
-  onSubmit: (content: string | readonly UserContentBlock[], options?: { readonly steer?: boolean }) => void
+  onSubmit: (
+    content: string | readonly UserContentBlock[],
+    options?: { readonly steer?: boolean; readonly fromQueue?: boolean },
+  ) => void | Promise<void>
   /**
    * Stops the running turn. Absent on surfaces that expose no cancellation —
    * the primary control then never renders its stop form.
@@ -224,9 +226,25 @@ export function InputBar({
   const searchFiles = useFileSuggestions((state) => state.search)
   const resetFiles = useFileSuggestions((state) => state.reset)
   const wasBusyRef = useRef(busy)
+  const busyRef = useRef(busy)
+  busyRef.current = busy
+  const queuedItemsRef = useRef(queuedItems)
+  queuedItemsRef.current = queuedItems
   // The session the current queue state was read for: a queue row parked
   // under another session must never flush through this composer.
   const queuedSessionRef = useRef(sessionId)
+  const flushingRef = useRef(false)
+  const retryTimerRef = useRef<number | undefined>(undefined)
+  const retryAttemptRef = useRef(0)
+
+  const clearRetryTimer = useCallback(() => {
+    if (retryTimerRef.current !== undefined) {
+      window.clearTimeout(retryTimerRef.current)
+      retryTimerRef.current = undefined
+    }
+  }, [])
+
+  useEffect(() => clearRetryTimer, [clearRetryTimer])
 
   // A session switch (or mount) re-bases the composer's queue view onto the
   // addressed session: its own parked row rehydrates (a reload mid-turn loses
@@ -234,10 +252,61 @@ export function InputBar({
   // drops from view (it stays in storage for its own session's next mount),
   // and the busy-edge baseline resets so the switch itself never flushes.
   useEffect(() => {
+    clearRetryTimer()
+    flushingRef.current = false
+    retryAttemptRef.current = 0
     queuedSessionRef.current = sessionId
     wasBusyRef.current = busy
     setQueuedItems(sessionId == null ? [] : readQueuedItems(sessionId))
-  }, [sessionId]) // busy is the edge baseline, read once per re-base
+  }, [sessionId, clearRetryTimer]) // busy is the edge baseline, read once per re-base
+
+  const flushQueued = useCallback((itemsToFlush: readonly QueuedItem[]) => {
+    if (flushingRef.current || itemsToFlush.length === 0 || queuedSessionRef.current !== sessionId) return
+    clearRetryTimer()
+    flushingRef.current = true
+    const targetSession = sessionId
+    const flushedIds = new Set(itemsToFlush.map((item) => item.id))
+    const merged = mergeQueuedContents(itemsToFlush.map((item) => item.content))
+    setQueuedItems((prev) => {
+      const remaining = prev.filter((item) => !flushedIds.has(item.id))
+      if (targetSession != null) storeQueuedItems(targetSession, remaining)
+      return remaining
+    })
+    void Promise.resolve(onSubmit(merged, { fromQueue: true }))
+      .then(() => {
+        retryAttemptRef.current = 0
+      })
+      .catch((failure: unknown) => {
+        if (failure instanceof ApiError && failure.status === 429) {
+          // Another tab won the turn slot right after busy→idle: re-queue the
+          // items instead of dropping them, and schedule a short backoff retry
+          // in case the winning turn finishes before `busy` cycles in this tab.
+          if (targetSession != null) {
+            const existing = readQueuedItems(targetSession)
+            const restored = [...itemsToFlush, ...existing.filter((item) => !flushedIds.has(item.id))]
+            storeQueuedItems(targetSession, restored)
+          }
+          if (queuedSessionRef.current === targetSession) {
+            setQueuedItems((prev) => [
+              ...itemsToFlush,
+              ...prev.filter((item) => !flushedIds.has(item.id)),
+            ])
+            const attempt = retryAttemptRef.current
+            retryAttemptRef.current = attempt + 1
+            const delayMs = Math.min(2000, 250 * (2 ** Math.min(attempt, 4))) + Math.floor(Math.random() * 100)
+            retryTimerRef.current = window.setTimeout(() => {
+              retryTimerRef.current = undefined
+              if (!busyRef.current && queuedSessionRef.current === targetSession && queuedItemsRef.current.length > 0) {
+                flushQueued(queuedItemsRef.current)
+              }
+            }, delayMs)
+          }
+        }
+      })
+      .finally(() => {
+        flushingRef.current = false
+      })
+  }, [clearRetryTimer, onSubmit, sessionId])
 
   // The flush: only the session the rows were queued under, only on its own
   // busy→idle edge. A session switch resets the baseline above, so parked
@@ -245,13 +314,10 @@ export function InputBar({
   useEffect(() => {
     if (wasBusyRef.current && !busy
         && queuedItems.length > 0 && queuedSessionRef.current === sessionId) {
-      const merged = mergeQueuedContents(queuedItems.map((item) => item.content))
-      onSubmit(merged)
-      if (sessionId != null) clearQueuedSubmission(sessionId)
-      setQueuedItems([])
+      flushQueued(queuedItems)
     }
     wasBusyRef.current = busy
-  }, [busy, queuedItems, onSubmit, sessionId])
+  }, [busy, queuedItems, flushQueued, sessionId])
 
   // Model seat + context meter: refreshed on mount, on every conversation
   // switch (the addressed session moves), after every settled turn (the

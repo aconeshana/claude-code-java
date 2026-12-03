@@ -38,6 +38,10 @@ final class ProtocolTurnRunner {
 
         PerTurnProjection newTurn(JsonNode request);
 
+        default PerTurnProjection newTurn(JsonNode request, String activeModel) {
+            return newTurn(request);
+        }
+
         String extractPrompt(JsonNode request);
 
         default SubmissionAttachments extractAttachments(JsonNode request) {
@@ -182,7 +186,8 @@ final class ProtocolTurnRunner {
             || !request.get("stream").isBoolean()
             || request.get("stream").asBoolean();
 
-        PerTurnProjection perTurn = projection.newTurn(request);
+        String activeModel = activeModelOf(session);
+        PerTurnProjection perTurn = projection.newTurn(request, activeModel);
         if (!streaming) {
             handleUnary(session, targetId, prompt, attachments, messageId, perTurn, responder);
             return;
@@ -195,7 +200,7 @@ final class ProtocolTurnRunner {
             for (SseFrame frame : perTurn.openingFrames()) {
                 connection.offer(SseFrameWriter.event(frame.event(), null, frame.data()));
             }
-            submitPrompt(session, prompt, attachments, messageId, turnScope::fail);
+            submitPrompt(session, prompt, attachments, messageId, turnScope::fail, turnScope::deduplicated);
         } catch (RuntimeException failure) {
             inFlight.release(targetId);
             turnScope.fail(StringUtils.defaultIfBlank(failure.getMessage(),
@@ -215,7 +220,7 @@ final class ProtocolTurnRunner {
         unaryScope.attach(session.events());
         perTurn.openingFrames();
         try {
-            submitPrompt(session, prompt, attachments, messageId, unaryScope::fail);
+            submitPrompt(session, prompt, attachments, messageId, unaryScope::fail, unaryScope::deduplicated);
         } catch (RuntimeException failure) {
             inFlight.release(targetId);
             unaryScope.fail(StringUtils.defaultIfBlank(failure.getMessage(), "turn submission failed"));
@@ -287,22 +292,41 @@ final class ProtocolTurnRunner {
             String prompt,
             SubmissionAttachments attachments,
             String messageId,
-            Consumer<String> onSubmitFailure) {
+            Consumer<String> onSubmitFailure,
+            Runnable onDeduplicated) {
         String sessionId = session.info().id();
         SessionHostSubmission submission = new SessionHostSubmission(
             prompt, messageId, attachments.images(), attachments.files());
         log.debug("[gw-turn] submitting session={} messageId={}", sessionId, messageId);
+        AtomicBoolean invoked = new AtomicBoolean();
         ledger.submit(sessionId, messageId,
-            () -> session.submit(submission))
+            () -> {
+                invoked.set(true);
+                return session.submit(submission);
+            })
             .whenComplete((_, failure) -> {
-                log.debug("[gw-turn] submit settled session={} failure={}", sessionId,
-                    failure == null ? "none" : failure.toString());
+                log.debug("[gw-turn] submit settled session={} invoked={} failure={}", sessionId,
+                    invoked.get(), failure == null ? "none" : failure.toString());
                 if (failure != null) {
                     inFlight.release(sessionId);
                     onSubmitFailure.accept(StringUtils.defaultIfBlank(failure.getMessage(),
                         "turn submission failed"));
+                } else if (!invoked.get()) {
+                    inFlight.release(sessionId);
+                    onDeduplicated.run();
                 }
             });
+    }
+
+    private static String activeModelOf(SessionHostSession session) {
+        if (session == null || session.models() == null) return null;
+        try {
+            var state = session.models().get();
+            return state != null && StringUtils.isNotBlank(state.current())
+                ? state.current() : null;
+        } catch (RuntimeException _) {
+            return null;
+        }
     }
 
     private static ObjectNode errorJson(String message) {
@@ -359,6 +383,13 @@ final class ProtocolTurnRunner {
                 }
                 @Override public void onError(Throwable error, boolean userCancel) {
                     if (!turnObserved) return;
+                    if (!userCancel && error != null) {
+                        if (!ended.compareAndSet(false, true)) return;
+                        inFlight.release(sessionId);
+                        close();
+                        future.completeExceptionally(error);
+                        return;
+                    }
                     complete(userCancel);
                 }
                 @Override public void onTurnComplete(TurnOutcome outcome) {
@@ -367,6 +398,10 @@ final class ProtocolTurnRunner {
                 }
                 @Override public void onIdle() { }
             }, false);
+        }
+
+        void deduplicated() {
+            complete(false);
         }
 
         private void complete(boolean userCancel) {
@@ -425,6 +460,11 @@ final class ProtocolTurnRunner {
                 }
                 @Override public void onError(Throwable error, boolean userCancel) {
                     if (!turnObserved) return;
+                    if (!userCancel && error != null) {
+                        inFlight.release(sessionId);
+                        fail(StringUtils.defaultIfBlank(error.getMessage(), "turn failed"));
+                        return;
+                    }
                     for (SseFrame frame : projection.closingFrames(userCancel)) {
                         connection.offer(
                             SseFrameWriter.event(frame.event(), null, frame.data()));
@@ -441,6 +481,10 @@ final class ProtocolTurnRunner {
                 }
                 @Override public void onIdle() { }
             }, false);
+        }
+
+        void deduplicated() {
+            finishTurn();
         }
 
         private void finishTurn() {

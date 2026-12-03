@@ -218,7 +218,21 @@ final class CliHeadlessSessionFactory {
      * Assembles one headless session bound to {@code projectPath}, optionally
      * resuming {@code priorMessages}.
      */
-    Assembled assemble(String sessionId, String projectPath, List<Message> priorMessages) {
+    Assembled assemble(String sessionId, String rawProjectPath, List<Message> priorMessages) {
+        return assemble(sessionId, rawProjectPath, priorMessages, null);
+    }
+
+    Assembled assemble(String sessionId, String rawProjectPath,
+            SessionStorage.RestoreSnapshot restoreSnapshot) {
+        List<Message> priorMessages = restoreSnapshot != null ? restoreSnapshot.messages() : List.of();
+        return assemble(sessionId, rawProjectPath, priorMessages, restoreSnapshot);
+    }
+
+    private Assembled assemble(String sessionId, String rawProjectPath, List<Message> priorMessages,
+            SessionStorage.RestoreSnapshot restoreSnapshot) {
+        String projectPath = StringUtils.isNotBlank(rawProjectPath)
+            ? SessionManager.canonicalizePath(rawProjectPath)
+            : rawProjectPath;
         SessionIdentity identity = SessionIdentity.of(sessionId);
         AbortController abort = new AbortController();
         SessionEventHub events = new SessionEventHub(new NoopSink(), failure ->
@@ -229,7 +243,7 @@ final class CliHeadlessSessionFactory {
         }
 
         AtomicReference<QuerySession> engineRef = new AtomicReference<>();
-        String startModel = defaultModel.get();
+        String startModel = resolveResumedModel(priorMessages).orElseGet(defaultModel);
         List<String> initialTools = capabilityService != null
             ? List.copyOf(toolRegistry.getFrozenInitialEagerToolNames(sessionId))
             : toolRegistry.getAll().stream().map(Tool::name).toList();
@@ -308,16 +322,10 @@ final class CliHeadlessSessionFactory {
         // full turnId coverage is required by the tracker; anything short
         // stays INCOMPLETE, which the gateway serves as null rather than a
         // partial total. Must land before any turn can start.
-        if (Files.isRegularFile(sessionFile)) {
-            // Restore BEFORE the sink install: the recorder flushes writes
-            // asynchronously, so a restore that reads after setTranscriptSink
-            // races the just-emitted session/start row — an unflushed queue
-            // makes the read miss it and the empty-events branch then emits a
-            // second session/start with a reset seq, permanently breaking the
-            // strict-sequence restore for this transcript. Restoring first
-            // reads a pristine file; a successful replay marks the session
-            // started, which also suppresses the sink install's own
-            // ensureStarted emit.
+        if (restoreSnapshot != null) {
+            engine.execution().restoreSessionMetrics(sessionId,
+                restoreSnapshot.sessionMetrics(), restoreSnapshot.metricTurnIds());
+        } else if (Files.isRegularFile(sessionFile)) {
             SessionStorage storage = new SessionStorage();
             engine.execution().restoreSessionMetrics(sessionId,
                 storage.readSessionMetrics(sessionFile), storage.readMetricTurnIds(sessionFile));
@@ -517,8 +525,22 @@ final class CliHeadlessSessionFactory {
     }
 
     private static Path settingsRootFor(Path cwdPath) {
+        if (cwdPath != null) return cwdPath;
         Path original = CwdState.getOriginalCwd();
-        return original != null ? original : cwdPath;
+        return original != null ? original : Path.of(System.getProperty("user.dir", "."));
+    }
+
+    private static Optional<String> resolveResumedModel(List<Message> priorMessages) {
+        if (priorMessages == null || priorMessages.isEmpty()) return Optional.empty();
+        for (int i = priorMessages.size() - 1; i >= 0; i--) {
+            Message msg = priorMessages.get(i);
+            if (msg instanceof com.claudecode.core.message.AssistantMessage assistant
+                    && assistant.message() != null
+                    && StringUtils.isNotBlank(assistant.message().model())) {
+                return Optional.of(assistant.message().model().strip());
+            }
+        }
+        return Optional.empty();
     }
 
     private static String loadClaudeMd(Path cwd) {

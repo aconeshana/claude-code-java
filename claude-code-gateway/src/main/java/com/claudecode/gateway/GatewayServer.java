@@ -519,19 +519,21 @@ public final class GatewayServer implements AutoCloseable {
             headless.isOpen(sessionId)
                 || registry.isCurrent(sessionId)
                 || (remoteWorkers != null && remoteWorkers.owns(sessionId));
+        java.nio.file.Path gatewayConfigHome = builder.webWorkers != null
+            ? TranscriptSessionActions.configurationHomeOf(builder.webWorkers)
+            : null;
         this.messagesSnapshotApi = new GatewayMessagesSnapshotHandler(headless,
             effectiveMessages,
             mirror::runningSince, mirror::streamingDraft,
-            liveSessionCheck);
+            liveSessionCheck,
+            gatewayConfigHome);
         this.trajectoryApi = new GatewayTrajectoryHandler(
             headless,
             effectiveMessages,
             mirror::runningSince,
             mirror::streamingDraft,
             liveSessionCheck,
-            builder.webWorkers != null
-                ? TranscriptSessionActions.configurationHomeOf(builder.webWorkers)
-                : null);
+            gatewayConfigHome);
         this.settingsApi = new GatewaySettingsHandler(settings);
         this.projectsApi = new GatewayProjectsHandler(
             builder.projects,
@@ -574,7 +576,13 @@ public final class GatewayServer implements AutoCloseable {
         this.ccConnectApi = new GatewayCcConnectHandler(bindCcConnectPort(builder.ccConnect));
         this.ccConnectPort = ccConnectApi.port();
         this.pluginsApi = new GatewayPluginsHandler(builder.plugins);
-        this.sessionActionsApi = new GatewaySessionActionsHandler(actions, catalog::invalidate);
+        this.sessionActionsApi = new GatewaySessionActionsHandler(
+            actions,
+            catalog::invalidate,
+            sessionId -> {
+                headless.find(sessionId).ifPresent(SessionHostSession::cancel);
+                headless.close(sessionId);
+            });
         // The turn-completion delta folds read the same durable metrics the
         // session-context endpoint serves — one projection, two consumers.
         mirror.metricsReader(sessionContext::metrics);

@@ -456,6 +456,42 @@ public class McpToolProvider implements ManagedMcpRuntime, WaitForMcpServersTool
         reconnectServer(serverName);
     }
 
+    @Override public synchronized CompletableFuture<Void> ensureServerConnectedAsync(
+            String serverName, McpServerConfig desiredConfig, McpServerScope desiredScope) {
+        if (desiredConfig == null) {
+            return ensureServerConnectedAsync(serverName);
+        }
+        McpServerConfig connectable = withDisabled(desiredConfig, false);
+        configuredNames.add(serverName);
+        if (!configuredOrder.contains(serverName)) configuredOrder.add(serverName);
+        if (desiredScope != null) {
+            serverScopes.put(serverName, desiredScope);
+        }
+        McpServerConfig existing = serverConfigs.get(serverName);
+        boolean sameConfig = Objects.equals(connectable, existing);
+        if (clientManager.getConnectedServerIds().contains(serverName)) {
+            if (sameConfig) {
+                return CompletableFuture.completedFuture(null);
+            }
+            // Project/local config shadows a user-scope server of the same name:
+            // disconnect the old process and connect the higher-precedence config.
+            disconnectAndUnregister(serverName);
+        }
+        CompletableFuture<ServerState> inflight = attempts.get(serverName);
+        if (inflight != null && !inflight.isDone() && sameConfig) {
+            return inflight.thenApply(_ -> null);
+        }
+        if (inflight != null && inflight.isDone()
+                && inflight.getNow(ServerState.FAILED) != ServerState.CONNECTED
+                && sameConfig) {
+            return CompletableFuture.completedFuture(null);
+        }
+        serverConfigs.put(serverName, connectable);
+        disabledNames.remove(serverName);
+        serverErrors.remove(serverName);
+        return startDynamicConnect(connectable).thenApply(_ -> null);
+    }
+
     @Override public synchronized CompletableFuture<Void> ensureServerConnectedAsync(String serverName) {
         McpServerConfig current = resolveServerConfigForConnect(serverName);
         if (current == null) {
@@ -470,6 +506,14 @@ public class McpToolProvider implements ManagedMcpRuntime, WaitForMcpServersTool
             return inflight.thenApply(_ -> null);
         }
         McpServerConfig connectable = withDisabled(current, false);
+        if (inflight != null && inflight.isDone()
+                && inflight.getNow(ServerState.FAILED) != ServerState.CONNECTED
+                && Objects.equals(connectable, serverConfigs.get(serverName))) {
+            // Do not endlessly respawn a crashed/timed-out server on passive status/session
+            // polls; preserve its FAILED / NEEDS_AUTH state and diagnostic error until an
+            // explicit reconnect or config change occurs.
+            return CompletableFuture.completedFuture(null);
+        }
         serverConfigs.put(serverName, connectable);
         disabledNames.remove(serverName);
         serverErrors.remove(serverName);
@@ -733,14 +777,16 @@ public class McpToolProvider implements ManagedMcpRuntime, WaitForMcpServersTool
     private ServerState onConnectFailure(McpServerConfig config, Throwable e, long timeoutMs) {
         Throwable cause = e instanceof CompletionException && e.getCause() != null
             ? e.getCause() : e;
-        serverErrors.put(config.name(), errorMessage(cause));
         if (cause instanceof TimeoutException) {
+            String timeoutMsg = "Connection timed out after " + timeoutMs + "ms";
+            serverErrors.put(config.name(), timeoutMsg);
             LOG.warn("MCP server '{}' did not connect within {}ms — disconnecting",
                 config.name(), timeoutMs);
             try {
                 clientManager.disconnect(config.name());
             } catch (Exception _) { }
         } else {
+            serverErrors.put(config.name(), errorMessage(cause));
             LOG.warn("Failed to connect to MCP server '{}': {}",
                 config.name(), cause.getMessage());
         }

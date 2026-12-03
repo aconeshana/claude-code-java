@@ -19,10 +19,14 @@ import com.claudecode.core.message.Usage;
 import com.claudecode.core.message.UserMessage;
 import com.claudecode.core.paste.PastedRefParser;
 import com.claudecode.core.serialization.JsonUtils;
+import com.claudecode.session.SessionManager;
+import com.claudecode.session.SessionStorage;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -75,12 +79,13 @@ final class GatewayMessagesSnapshotHandler {
     private final Function<String, Optional<MirrorHub.StreamingDraft>> streaming;
     /** Whether a session is live right now even before its first transcript append. */
     private final Predicate<String> isLiveSession;
+    private final Path configHome;
 
     GatewayMessagesSnapshotHandler(
             GatewayHeadlessSessions headless, GatewaySessionMessagesPort messages,
             Function<String, OptionalLong> runningSince,
             Function<String, Optional<MirrorHub.StreamingDraft>> streaming) {
-        this(headless, messages, runningSince, streaming, headless::isOpen);
+        this(headless, messages, runningSince, streaming, headless::isOpen, null);
     }
 
     GatewayMessagesSnapshotHandler(
@@ -88,11 +93,21 @@ final class GatewayMessagesSnapshotHandler {
             Function<String, OptionalLong> runningSince,
             Function<String, Optional<MirrorHub.StreamingDraft>> streaming,
             Predicate<String> isLiveSession) {
+        this(headless, messages, runningSince, streaming, isLiveSession, null);
+    }
+
+    GatewayMessagesSnapshotHandler(
+            GatewayHeadlessSessions headless, GatewaySessionMessagesPort messages,
+            Function<String, OptionalLong> runningSince,
+            Function<String, Optional<MirrorHub.StreamingDraft>> streaming,
+            Predicate<String> isLiveSession,
+            Path configHome) {
         this.headless = Objects.requireNonNull(headless, "headless");
         this.messages = messages == null ? new GatewaySessionMessagesPort() {} : messages;
         this.runningSince = Objects.requireNonNull(runningSince, "runningSince");
         this.streaming = Objects.requireNonNull(streaming, "streaming");
         this.isLiveSession = isLiveSession == null ? headless::isOpen : isLiveSession;
+        this.configHome = configHome;
     }
 
     /** Handles one snapshot exchange; {@code sessionId} from the URL path. */
@@ -103,6 +118,9 @@ final class GatewayMessagesSnapshotHandler {
             rows = messages.messages(sessionId, openHeadlessId).orElse(null);
         } catch (RuntimeException _) {
             rows = null;
+        }
+        if (rows == null && configHome != null) {
+            rows = loadFromDiskTranscript(sessionId);
         }
         if (rows == null) {
             if (isLiveSession.test(sessionId)) {
@@ -122,6 +140,19 @@ final class GatewayMessagesSnapshotHandler {
             node.put("content", draft.content());
         });
         respondJson(exchange, 200, body);
+    }
+
+    private List<Message> loadFromDiskTranscript(String sessionId) {
+        try {
+            SessionManager mgr = new SessionManager(configHome, ".");
+            Path file = mgr.findSessionFile(sessionId).orElse(null);
+            if (file == null || !Files.isRegularFile(file)) {
+                return null;
+            }
+            return new SessionStorage().readMessages(file);
+        } catch (RuntimeException _) {
+            return null;
+        }
     }
 
     /**

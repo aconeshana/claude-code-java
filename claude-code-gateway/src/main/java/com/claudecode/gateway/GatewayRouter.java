@@ -963,11 +963,15 @@ final class GatewayRouter {
         Iterable<MirrorHub.MirrorFrame> replay = freshClient
             ? mirror.pendingPermissionFrames(sessionFilter)
             : mirror.replayAfter(lastEventId);
+        long cursorId = lastEventId;
         for (MirrorHub.MirrorFrame frame : replay) {
             if (sessionFilter == null
                     || Strings.CS.contains(frame.data(), "\"session_id\":\"" + sessionFilter + "\"")) {
                 connection.offer(SseFrameWriter.event(
                     frame.event(), Long.toString(frame.id()), frame.data()));
+                if (frame.id() > cursorId) {
+                    cursorId = frame.id();
+                }
             }
         }
         subscriptions.set(mirror.subscribe(frame -> {
@@ -985,7 +989,7 @@ final class GatewayRouter {
         // subscription (e.g. publishing right after opening the stream) can
         // wait on this instead of depending on ring history to prove liveness.
         connection.offer(SseFrameWriter.event(
-            "connection.ready", Long.toString(lastEventId), "{}"));
+            "connection.ready", Long.toString(cursorId), "{}"));
     }
 
     /** One query parameter's decoded value, or null when absent. */

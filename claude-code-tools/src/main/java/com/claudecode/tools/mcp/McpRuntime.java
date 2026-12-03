@@ -4,6 +4,7 @@ import com.claudecode.mcp.McpClientRuntime;
 import com.claudecode.mcp.McpConfig;
 import com.claudecode.mcp.McpPromptInfo;
 import com.claudecode.mcp.McpServerConfig;
+import com.claudecode.mcp.McpServerScope;
 import com.claudecode.mcp.McpToolInfo;
 import com.claudecode.tools.ToolRegistry;
 import com.claudecode.tools.skills.SkillLoader;
@@ -57,6 +58,15 @@ public interface McpRuntime {
     default CompletableFuture<Void> ensureServerConnectedAsync(String serverName) {
         return CompletableFuture.runAsync(() -> ensureServerConnected(serverName),
             command -> Thread.ofVirtual().name("mcp-ensure-" + serverName).start(command));
+    }
+
+    /**
+     * Connects (or reconnects when shadowed by a higher-precedence project/local config) an MCP
+     * server using an explicit session-scoped {@link McpServerConfig}.
+     */
+    default CompletableFuture<Void> ensureServerConnectedAsync(
+            String serverName, McpServerConfig desiredConfig, McpServerScope desiredScope) {
+        return ensureServerConnectedAsync(serverName);
     }
 
     void clearServerAuth(String serverName);

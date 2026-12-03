@@ -73,6 +73,26 @@ describe('sessions store', () => {
     expect(useSessions.getState().perPage).toBe(5)
   })
 
+  it('loadAllSessions fetches ?per_project=all once when projects are truncated', async () => {
+    const truncated = {
+      projects: [{
+        ...CATALOG.projects[0],
+        session_count: 15,
+      }],
+    }
+    const urls: string[] = []
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((input: RequestInfo | URL) => {
+      urls.push(urlOf(input))
+      return Promise.resolve(jsonResponse(CATALOG))
+    }))
+    useSessions.setState({ projects: truncated.projects, perPage: null })
+    await useSessions.getState().loadAllSessions()
+    await useSessions.getState().loadAllSessions()
+    await useSessions.getState().growPerPage(20)
+    expect(urls).toEqual(['/api/sessions?per_project=all'])
+    expect(useSessions.getState().perPage).toBe('all')
+  })
+
   it('select on an already-open session only loads its snapshot, no open round-trip', async () => {
     const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL) => {
       const url = urlOf(input)

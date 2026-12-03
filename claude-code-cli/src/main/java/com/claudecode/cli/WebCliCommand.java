@@ -185,7 +185,9 @@ public class WebCliCommand implements Callable<Integer> {
                 // Headless sessions opened inside claude web support interrupt/cancel;
                 // remote TUI sessions are intercepted by GatewayServer's remote decorator first.
                 CliInteractiveSessionRunner.gatewaySessionCancel(emptyRegistry(), headless),
-                null,
+                sessionId -> headless.taskBoard() == null
+                    ? Optional.empty()
+                    : Optional.of(headless.taskBoard().snapshot()),
                 remoteFileDiff(sessionMessages),
                 // Headless sessions resolve workspace files against their own projectPath;
                 // remote TUI sessions are intercepted by RemoteWorkspaceFilePort first.
@@ -198,8 +200,23 @@ public class WebCliCommand implements Callable<Integer> {
             runtime.setRuntimeControl(runtimeControl);
             runtime.setCcConnect(ccConnectManager);
             runtime.setPlugins(CliGatewayPorts.plugins(pluginMarketplace, pluginRuntime));
+            AutoCloseable taskBoardSub = headless.taskBoard() == null
+                ? () -> { }
+                : headless.taskBoard().subscribe(snapshot -> {
+                    var mirror = runtime.mirrorOrNull();
+                    if (mirror == null) return;
+                    String activeId = CliHeadlessSessionFactory.currentSessionIdOrEmpty();
+                    if (org.apache.commons.lang3.StringUtils.isNotBlank(activeId)) {
+                        mirror.publishTaskBoard(activeId, snapshot);
+                        return;
+                    }
+                    for (var listing : headless.list()) {
+                        mirror.publishTaskBoard(listing.sessionId(), snapshot);
+                    }
+                });
             CountDownLatch stopped = new CountDownLatch(1);
             Runtime.getRuntime().addShutdownHook(Thread.ofPlatform().unstarted(() -> {
+                try { taskBoardSub.close(); } catch (Exception _) { }
                 ccConnectManager.close();
                 runtime.close();
                 stopped.countDown();

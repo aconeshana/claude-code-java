@@ -516,7 +516,10 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         // ExitWorktreeTool / /resume restore) mutates System.setProperty("user.dir", ...)
         // and env_info_simple needs to reflect it on the very next turn, same reasoning
         // as isWorktree below.
-        String liveCwd = System.getProperty("user.dir");
+        String liveCwd = runtime.isWorktree()
+            ? System.getProperty("user.dir", config.workingDirectory())
+            : (StringUtils.isNotBlank(config.workingDirectory())
+                ? config.workingDirectory() : System.getProperty("user.dir"));
         String gitStatus = includeGitInstructions() ? gitStatusMemoized() : null;
         SystemPromptConfig promptConfig =
             SystemPromptConfig.builder()
@@ -592,7 +595,10 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         SystemPromptRuntime runtime = config.promptRuntimeSupplier() != null
             ? valueOrDefault(config.promptRuntimeSupplier(), SystemPromptRuntime.empty())
             : SystemPromptRuntime.empty();
-        String liveCwd = System.getProperty("user.dir");
+        String liveCwd = runtime.isWorktree()
+            ? System.getProperty("user.dir", config.workingDirectory())
+            : (StringUtils.isNotBlank(config.workingDirectory())
+                ? config.workingDirectory() : System.getProperty("user.dir"));
         String gitStatus = includeGitInstructions() ? gitStatusMemoized() : null;
         SystemPromptConfig promptConfig = SystemPromptConfig.builder()
             .modelId(config.model())
@@ -737,9 +743,13 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
 
             @Override
             public Path originalDirectory() {
+                String configuredInitial = config.initialWorkingDirectory();
+                if (StringUtils.isNotBlank(configuredInitial)) {
+                    return Path.of(configuredInitial).toAbsolutePath().normalize();
+                }
                 Path original = CwdState.getOriginalCwd();
                 return original != null ? original
-                    : Path.of(config.initialWorkingDirectory());
+                    : Path.of(System.getProperty("user.dir", ".")).toAbsolutePath().normalize();
             }
 
             @Override

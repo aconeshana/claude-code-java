@@ -387,11 +387,12 @@ public final class ContextTimelineLedger {
     }
 
     /** Builds the head under the entry monitor from a metrics snapshot read outside it. */
-    private static ObjectNode head(Entry entry, SessionMetricsSnapshot metrics) {
+    private ObjectNode head(Entry entry, SessionMetricsSnapshot metrics) {
         Long contextWindow = null;
         String model = entry.fold.model();
         if (StringUtils.isNotBlank(model)) {
-            long window = ModelContextWindows.defaultContextWindow(model);
+            long configured = port.contextWindow(model).orElse(0L);
+            long window = configured > 0 ? configured : ModelContextWindows.defaultContextWindow(model);
             if (window > 0) contextWindow = window;
         }
         ObjectNode timing = null;

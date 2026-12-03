@@ -63,6 +63,10 @@ public interface GatewaySessionCatalogPort {
         return workDir;
     }
 
+    default boolean isConfigured() {
+        return false;
+    }
+
     /**
      * Signals that an on-disk session mutation (rename, fork, archive, delete) just completed so
      * any short-lived listing cache revalidates before the next read.

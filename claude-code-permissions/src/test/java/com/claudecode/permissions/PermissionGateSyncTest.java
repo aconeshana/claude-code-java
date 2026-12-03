@@ -12,14 +12,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PermissionGateSyncTest {
 
-    /**
-     * A session that was not launched bypass-capable must still be prompted from inside plan
-     * mode — entering plan from {@code BYPASS_PERMISSIONS} only carries the capability when the
-     * launch flag made it available. (The bypass-capable case is covered by
-     * {@code PlanModeLifecycleTest.enteringPlanFromBypassKeepsAutoAllowingUntilPlanEnds}.)
-     */
     @Test
-    void planModeFromBypassStillAsksWithoutTheLaunchCapability() {
+    void planModeDeniesMutatingToolsWithoutLeavingPlanMode() {
         PermissionGate gate = new PermissionGate();
         gate.setBypassPermissionsModeAvailable(false);
         gate.setMode(PermissionMode.PLAN);
@@ -27,7 +21,7 @@ class PermissionGateSyncTest {
         PermissionDecisionResult result = gate.checkDetailed(
             "Bash", JsonNodeFactory.instance.objectNode().put("command", "npm test"));
 
-        assertInstanceOf(PermissionDecision.Ask.class, result.decision());
+        assertInstanceOf(PermissionDecision.Deny.class, result.decision());
         assertEquals(PermissionMode.PLAN, gate.currentMode(),
             "permission evaluation must not visibly leave plan mode");
     }

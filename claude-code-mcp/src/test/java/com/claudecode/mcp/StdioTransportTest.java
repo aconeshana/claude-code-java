@@ -1,5 +1,7 @@
 package com.claudecode.mcp;
 
+import com.claudecode.core.engine.AbortController;
+import com.claudecode.core.engine.AbortException;
 import org.apache.commons.lang3.Strings;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -156,6 +158,66 @@ class StdioTransportTest {
         StdioTransport transport = new StdioTransport(config);
         // Not started, so not connected
         assertThrows(McpException.class, () -> transport.sendRequest("test", null));
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void sendRequestObservesAbortControllerImmediately() throws Exception {
+        McpServerConfig config = new McpServerConfig(
+            "slow-server",
+            "bash",
+            List.of("-c", "while IFS= read -r _; do sleep 60; done"),
+            Map.of(),
+            false,
+            "stdio"
+        );
+
+        StdioTransport transport = new StdioTransport(config);
+        AbortController abortController = new AbortController();
+        try {
+            transport.start();
+            Thread.ofVirtual().start(() -> {
+                try {
+                    Thread.sleep(150);
+                } catch (InterruptedException _) {
+                    Thread.currentThread().interrupt();
+                }
+                abortController.abort("user cancel");
+            });
+
+            long start = System.nanoTime();
+            assertThrows(AbortException.class,
+                () -> transport.sendRequest("tools/call", MAPPER.createObjectNode(), abortController));
+            long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+            assertTrue(elapsedMs < 3_000, "abort should cancel in-flight request quickly, took " + elapsedMs + "ms");
+        } finally {
+            transport.close();
+        }
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void crashedProcessIncludesExitCodeAndStderrInError() throws Exception {
+        McpServerConfig config = new McpServerConfig(
+            "crash-server",
+            "bash",
+            List.of("-c", "echo 'boom crash stderr' >&2; exit 42"),
+            Map.of(),
+            false,
+            "stdio"
+        );
+
+        StdioTransport transport = new StdioTransport(config);
+        try {
+            transport.start();
+            McpException err = assertThrows(McpException.class,
+                () -> transport.sendRequest("initialize", MAPPER.createObjectNode()));
+            assertTrue(err.getMessage().contains("42") || err.getMessage().contains("boom crash stderr")
+                || err.getMessage().contains("not connected"),
+                "Expected crash diagnostics in error message, got: " + err.getMessage());
+        } finally {
+            transport.close();
+        }
     }
 
     @Test

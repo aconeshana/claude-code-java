@@ -409,6 +409,35 @@ class McpToolProviderTest {
         provider.close();
     }
 
+    @Test
+    void ensureServerConnectedAsyncDoesNotRespawnAlreadyFailedServer() throws Exception {
+        var manager = new RecordingManager();
+        manager.releaseConnect.countDown();
+        manager.failNames = Set.of("crasher");
+        var provider = new McpToolProvider(manager, 100);
+        provider.initialize(new McpConfig(Map.of("crasher", server("crasher", false))),
+            new ToolRegistry());
+
+        provider.whenReady().get(1, TimeUnit.SECONDS);
+        assertEquals("failed", provider.snapshotServerStatuses().get("crasher"));
+        assertEquals(1, manager.connectCount);
+        var detailsBefore = provider.snapshotServerDetails().stream()
+            .filter(d -> d.name().equals("crasher")).findFirst().orElseThrow();
+        assertNotNull(detailsBefore.error());
+        assertFalse(detailsBefore.error().isBlank());
+
+        // Passive reconnect polls must not respawn the failed server or clear its error.
+        provider.ensureServerConnectedAsync("crasher").get(1, TimeUnit.SECONDS);
+        provider.ensureServerConnectedAsync("crasher").get(1, TimeUnit.SECONDS);
+
+        assertEquals(1, manager.connectCount, "must not respawn failed server on passive ensure");
+        assertEquals("failed", provider.snapshotServerStatuses().get("crasher"));
+        var detailsAfter = provider.snapshotServerDetails().stream()
+            .filter(d -> d.name().equals("crasher")).findFirst().orElseThrow();
+        assertEquals(detailsBefore.error(), detailsAfter.error());
+        provider.close();
+    }
+
     private static McpServerConfig server(String name, boolean disabled) {
         return new McpServerConfig(name, "fake", List.of(), Map.of(), disabled, "stdio");
     }

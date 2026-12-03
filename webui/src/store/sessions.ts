@@ -51,8 +51,8 @@ export interface SessionsStore {
   readonly activity: Readonly<Record<string, SessionActivity>>
   /** The conversation the UI is currently showing. */
   readonly selectedSessionId: string | null
-  /** Sessions fetched per project so far (null = the gateway's default page). */
-  readonly perPage: number | null
+  /** Sessions fetched per project so far (null = the gateway's default page, 'all' = full catalog). */
+  readonly perPage: number | 'all' | null
   /**
    * Whether TUI-side session switches still move this client's selection.
    * True until the user selects a session here; see `selectByUser`.
@@ -61,6 +61,8 @@ export interface SessionsStore {
   refresh(): Promise<void>
   /** Refetches with a larger per-project page (the "load more" affordance). */
   growPerPage(next: number): Promise<void>
+  /** Loads every session across all projects (`?per_project=all`), idempotently. */
+  loadAllSessions(): Promise<void>
   select(sessionId: string): Promise<void>
   /** `select` for a deliberate choice in this client; stops following the TUI. */
   selectByUser(sessionId: string): Promise<void>
@@ -117,11 +119,37 @@ export const useSessions = create<SessionsStore>((set, get) => ({
   },
 
   async growPerPage(next) {
-    if (next <= (get().perPage ?? 0)) return
+    const current = get().perPage
+    if (current === 'all' || next <= (current ?? 0)) return
     set({ perPage: next, loading: true })
     try {
       const catalog = await fetchCatalog(next)
-      set({ projects: catalog.projects, loading: false, error: null })
+      set((state) => ({
+        projects: catalog.projects,
+        activity: seedRunning(state.activity, catalog.projects),
+        loading: false,
+        error: null,
+      }))
+    } catch (failure) {
+      set({ loading: false, error: messageOf(failure) })
+    }
+  },
+
+  async loadAllSessions() {
+    if (get().perPage === 'all') return
+    const { projects } = get()
+    if (projects.length > 0 && projects.every((project) => project.sessions.length >= project.session_count)) {
+      return
+    }
+    set({ perPage: 'all', loading: true })
+    try {
+      const catalog = await fetchCatalog('all')
+      set((state) => ({
+        projects: catalog.projects,
+        activity: seedRunning(state.activity, catalog.projects),
+        loading: false,
+        error: null,
+      }))
     } catch (failure) {
       set({ loading: false, error: messageOf(failure) })
     }

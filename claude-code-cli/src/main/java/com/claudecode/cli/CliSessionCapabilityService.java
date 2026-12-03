@@ -182,10 +182,13 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
         if (mcpRuntime == null) return;
         Path projectDir = resolveProjectDir(sessionId);
         McpConfig config = McpConfigLoader.loadConfig(projectDir);
-        for (String serverName : config.servers().keySet()) {
+        for (Map.Entry<String, McpServerConfig> entry : config.servers().entrySet()) {
+            String serverName = entry.getKey();
             if (isMcpServerEnabled(sessionId, serverName)) {
                 try {
-                    mcpRuntime.ensureServerConnectedAsync(serverName).whenComplete((_, error) -> {
+                    mcpRuntime.ensureServerConnectedAsync(
+                        serverName, entry.getValue(), config.scopeOf(serverName))
+                        .whenComplete((_, error) -> {
                         if (error != null) {
                             LOG.debug("Deferred MCP connect failed for '{}': {}",
                                 serverName, error.getMessage());

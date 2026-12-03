@@ -20,14 +20,21 @@ import org.apache.commons.lang3.StringUtils;
 public final class GatewayAuthFilter {
 
     private final byte[] expectedToken;
+    private final byte[] envAuthToken;
 
     public GatewayAuthFilter(String token) {
+        this(token, System.getenv("ANTHROPIC_AUTH_TOKEN"));
+    }
+
+    GatewayAuthFilter(String token, String envToken) {
         Objects.requireNonNull(token, "token");
         if (token.length() < 32 || token.length() > 4096) {
             throw new IllegalArgumentException(
                 "Gateway auth token must contain 32-4096 characters");
         }
         this.expectedToken = token.getBytes(StandardCharsets.UTF_8);
+        this.envAuthToken = StringUtils.isNotBlank(envToken)
+            ? envToken.strip().getBytes(StandardCharsets.UTF_8) : null;
     }
 
     /** True when the exchange carries the launch token in either form. */
@@ -51,8 +58,9 @@ public final class GatewayAuthFilter {
 
     private boolean matches(String candidate) {
         if (StringUtils.isEmpty(candidate)) return false;
-        return MessageDigest.isEqual(
-            candidate.getBytes(StandardCharsets.UTF_8), expectedToken);
+        byte[] actual = candidate.getBytes(StandardCharsets.UTF_8);
+        if (MessageDigest.isEqual(actual, expectedToken)) return true;
+        return envAuthToken != null && MessageDigest.isEqual(actual, envAuthToken);
     }
 
     private static String percentDecoded(String value) {

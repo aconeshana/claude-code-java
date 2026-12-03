@@ -84,6 +84,8 @@ final class GatewayTrajectoryHandler {
     private final Function<String, Optional<MirrorHub.StreamingDraft>> streaming;
     private final Predicate<String> isLiveSession;
     private final Path configHome;
+    private final java.util.concurrent.ConcurrentHashMap<String, ObjectNode> trajectoryCache =
+        new java.util.concurrent.ConcurrentHashMap<>();
     private final TrajectoryTranscriptReader reader = new TrajectoryTranscriptReader();
 
     private record ToolOutcome(ToolResultBlock result, Object toolUseResult, Long timestampMs) {}
@@ -148,15 +150,39 @@ final class GatewayTrajectoryHandler {
             }
         }
 
-        TrajectoryTranscriptReader.TrajectoryTranscript transcript =
-            reader.readSession(sessionFile, liveRows);
         Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
         Long runningAt = runningSince.apply(sessionId).isPresent()
             ? runningSince.apply(sessionId).getAsLong() : null;
         MirrorHub.StreamingDraft liveDraft = streaming.apply(sessionId).orElse(null);
 
+        String cacheKey = null;
+        if (runningAt == null && liveDraft == null && sessionFile != null && Files.isRegularFile(sessionFile)) {
+            try {
+                long mtime = Files.getLastModifiedTime(sessionFile).toMillis();
+                long size = Files.size(sessionFile);
+                cacheKey = sessionId + "|" + exchange.getRequestURI().getRawQuery()
+                    + "|" + mtime + "|" + size;
+                ObjectNode cached = trajectoryCache.get(cacheKey);
+                if (cached != null) {
+                    respondJson(exchange, 200, cached);
+                    return;
+                }
+            } catch (IOException _) {
+                cacheKey = null;
+            }
+        }
+
+        TrajectoryTranscriptReader.TrajectoryTranscript transcript =
+            reader.readSession(sessionFile, liveRows);
+
         ObjectNode response = projectTrajectory(
             sessionId, null, null, 0, transcript, effectiveHome, query, runningAt, liveDraft);
+        if (cacheKey != null) {
+            if (trajectoryCache.size() >= 16) {
+                trajectoryCache.clear();
+            }
+            trajectoryCache.put(cacheKey, response);
+        }
         respondJson(exchange, 200, response);
     }
 

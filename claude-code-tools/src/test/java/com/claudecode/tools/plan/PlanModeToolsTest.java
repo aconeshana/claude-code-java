@@ -110,9 +110,9 @@ class PlanModeToolsTest {
 
 
         var blockedResult = registry.execute("Write", writeInput, ctx);
-        assertTrue(blockedResult.isError(), "headless Write should be rejected after entering plan mode");
-        assertEquals(MessageConstants.autoRejectMessage("Write"),
-            ((TextBlock) blockedResult.content().getFirst()).text());
+        assertTrue(blockedResult.isError(), "headless Write should be denied after entering plan mode");
+        assertTrue(((TextBlock) blockedResult.content().getFirst()).text()
+            .toLowerCase(java.util.Locale.ROOT).contains("denied"));
     }
 
     @Test

@@ -67,7 +67,7 @@ async function requestJson<T>(method: string, path: string, body?: unknown): Pro
  * (?per_project=; session_count keeps the total) — the sidebar grows the
  * page on demand instead of one unbounded listing.
  */
-export async function fetchCatalog(perPage?: number): Promise<SessionCatalog> {
+export async function fetchCatalog(perPage?: number | 'all'): Promise<SessionCatalog> {
   const query = perPage != null ? `?per_project=${perPage}` : ''
   const raw = await requestJson<SessionCatalog | FlatSessionCatalog>('GET', `/api/sessions${query}`)
   if ('projects' in raw) return raw

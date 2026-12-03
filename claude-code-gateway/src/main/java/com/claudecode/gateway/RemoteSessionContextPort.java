@@ -6,6 +6,7 @@ import com.claudecode.core.metrics.SessionMetricsSnapshot;
 import com.claudecode.runtime.sessionhost.SessionHostInfo;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.stream.Stream;
 import org.apache.commons.lang3.StringUtils;
 
@@ -91,6 +92,11 @@ final class RemoteSessionContextPort implements GatewaySessionContextPort {
     public Optional<ModelSelection> selection(String sessionId) {
         if (!isRemote(sessionId)) return local.selection(sessionId);
         return remotes.modelSelection(sessionId);
+    }
+
+    @Override
+    public OptionalLong contextWindow(String model) {
+        return local.contextWindow(model);
     }
 
     /**

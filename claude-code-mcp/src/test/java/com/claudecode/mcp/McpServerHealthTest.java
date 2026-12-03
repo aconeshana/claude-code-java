@@ -72,6 +72,20 @@ class McpServerHealthTest {
     }
 
     @Test
+    void disabledServerReportsDisabledStatusWithoutConnecting() {
+        McpServerConfig disabledCfg = new McpServerConfig(
+            "dis", "cmd", List.of(), Map.of(), true, "stdio");
+        FakeManager manager = new FakeManager(false,
+            new IllegalStateException("must not connect disabled server"), null);
+
+        McpServerHealth.HealthResult result = McpServerHealth.check(manager, disabledCfg);
+
+        assertEquals(McpServerHealth.DISABLED, result.status());
+        assertFalse(result.status().contains("Failed to connect"));
+        assertNull(result.issue());
+    }
+
+    @Test
     void expectedConnectFailureAndUnexpectedErrorUseDifferentStatuses() {
         assertEquals(McpServerHealth.FAILED,
             McpServerHealth.check(new FakeManager(false,

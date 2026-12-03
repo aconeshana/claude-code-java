@@ -75,6 +75,17 @@ paths:
       responses:
         '200':
           description: SSE stream of the turn (Anthropic streaming events)
+        '202':
+          description: Accepted asynchronously for forwarding to a TUI-attached session (turn events stream on GET /api/events)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accepted, session_id, message_id]
+                properties:
+                  accepted: { type: boolean }
+                  session_id: { type: string }
+                  message_id: { type: string }
         '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/UnknownSession' }
@@ -166,6 +177,22 @@ paths:
                 oneOf:
                   - $ref: '#/components/schemas/SessionCatalog'
                   - $ref: '#/components/schemas/FlatSessionList'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/projects:
+    get:
+      tags: [Sessions]
+      summary: Registered web multi-folder projects and custom display names
+      description: |
+        Lists projects explicitly registered in the web UI project registry
+        (including custom display names and additional directories). Unlike
+        GET /api/sessions, this returns only explicitly registered web projects
+        rather than all historical transcript directories on disk.
+      responses:
+        '200':
+          description: Registered web project entries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebProjectsListing' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /api/sessions/open:
     post:
@@ -2327,11 +2354,19 @@ components:
         without a switch (an interactive process started or exited). Its body
         is FrameSessionOnly with an empty session_id; clients re-read
         GET /api/sessions.
+
+        connection.ready is emitted immediately when a client subscribes to
+        GET /api/events with id: 0 (or the current cursor) and an empty object
+        body ({}, no session_id).
+
+        task_board carries a live SessionTaskBoardResponse snapshot whenever
+        the session's task board changes.
       required: [event, id, data]
       properties:
         event:
           type: string
           enum:
+            - connection.ready
             - session.activated
             - sessions.changed
             - turn.started
@@ -2350,12 +2385,14 @@ components:
             - permission.resolved
             - sudo.asked
             - sudo.resolved
+            - task_board
         id:
           type: integer
           format: int64
           description: Monotonic journal cursor; bounded ring replay via Last-Event-ID. Absent on transient live stream frames.
         data:
           oneOf:
+            - $ref: '#/components/schemas/FrameConnectionReady'
             - $ref: '#/components/schemas/FrameSessionActivated'
             - $ref: '#/components/schemas/FrameTurnStarted'
             - $ref: '#/components/schemas/FrameOutputText'
@@ -2371,6 +2408,11 @@ components:
             - $ref: '#/components/schemas/FramePermissionResolved'
             - $ref: '#/components/schemas/SudoAsk'
             - $ref: '#/components/schemas/FrameSudoResolved'
+            - $ref: '#/components/schemas/SessionTaskBoardResponse'
+    FrameConnectionReady:
+      type: object
+      description: Initial SSE handshake payload emitted on GET /api/events subscription (empty object, no session_id)
+      additionalProperties: true
     FrameSessionActivated:
       type: object
       description: The active session switched; mirrors rebind to the new id
@@ -3568,6 +3610,27 @@ components:
           type: array
           items: { type: string, enum: [user, project, local] }
           description: Scopes the server can move to; empty for enterprise and dynamic servers
+    ErrorResponse:
+      $ref: '#/components/schemas/Error'
+    WebProjectEntry:
+      type: object
+      required: [path, name, additional_directories, updated_at_ms]
+      properties:
+        path: { type: string }
+        name: { type: string }
+        additional_directories:
+          type: array
+          items: { type: string }
+        updated_at_ms:
+          type: integer
+          format: int64
+    WebProjectsListing:
+      type: object
+      required: [projects]
+      properties:
+        projects:
+          type: array
+          items: { $ref: '#/components/schemas/WebProjectEntry' }
   parameters:
     ContextSessionId:
       name: session_id
@@ -3576,6 +3639,11 @@ components:
       schema: { type: string }
       description: The live session to address; absent means the active TUI session
   responses:
+    BadRequest:
+      description: Malformed or invalid request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     InvalidRequest:
       description: Malformed request
       content:

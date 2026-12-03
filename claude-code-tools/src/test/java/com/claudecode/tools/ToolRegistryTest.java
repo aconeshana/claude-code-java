@@ -476,14 +476,14 @@ class ToolRegistryTest {
         ToolExecutionContext ctx = ToolExecutionContext.of(new AbortController(), "test-session");
 
         ToolResult result = registry.execute("Write", input, ctx);
-        assertTrue(result.isError(), "headless PLAN mode should reject when it cannot prompt");
+        assertTrue(result.isError(), "headless PLAN mode should deny mutating Write");
         String text = firstText(result);
-        assertEquals(MessageConstants.autoRejectMessage("Write"), text);
-        assertEquals("Error: " + text, result.toolUseResult());
+        assertTrue(text.toLowerCase(java.util.Locale.ROOT).contains("denied"),
+            "expected Plan mode denial, got: " + text);
     }
 
     @Test
-    void permissionGate_planModeBashUsesInteractiveCallback() {
+    void permissionGate_planModeBashIsDenied() {
         registry.register(new ToolBuilder<JsonNode, String>()
             .name("Bash")
             .description("test")
@@ -496,7 +496,6 @@ class ToolRegistryTest {
         boolean[] asked = {false};
         PermissionAskCallback askCallback = askContext -> {
             asked[0] = true;
-            assertEquals("Bash", askContext.toolName());
             return PermissionAskCallback.Result.allow();
         };
         ToolExecutionContext context = ToolExecutionContext.of(
@@ -505,9 +504,8 @@ class ToolRegistryTest {
         ToolResult result = registry.execute("Bash",
             mapper.createObjectNode().put("command", "touch /tmp/plan-probe"), context);
 
-        assertTrue(asked[0], "released 2.1.197 shows the normal permission dialog in plan mode");
-        assertFalse(result.isError());
-        assertEquals("TOOL-RAN", firstText(result));
+        assertFalse(asked[0], "plan mode must deny mutating Bash without prompting");
+        assertTrue(result.isError());
     }
 
     @Test
@@ -523,7 +521,7 @@ class ToolRegistryTest {
             })
             .build());
         PermissionGate gate = new PermissionGate();
-        gate.setMode(PermissionMode.PLAN);
+        gate.setMode(PermissionMode.DEFAULT);
         registry.setPermissionGate(gate);
         ToolExecutionContext.ToolDurationTiming timing =
             new ToolExecutionContext.ToolDurationTiming(recordedMs::set, clockNanos::get);
@@ -692,8 +690,8 @@ class ToolRegistryTest {
             autoClassifierContext("toolu_plan_auto"));
 
         assertEquals(PermissionMode.PLAN, gate.currentMode());
-        assertTrue(ran.get());
-        assertFalse(result.isError());
+        assertFalse(ran.get(), "plan mode must deny mutating Bash even when auto classifier is wired");
+        assertTrue(result.isError());
     }
 
     @Test

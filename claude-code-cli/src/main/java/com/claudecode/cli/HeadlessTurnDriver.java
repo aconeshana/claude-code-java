@@ -82,7 +82,8 @@ final class HeadlessTurnDriver {
         // Synchronous on the caller thread: the gateway's turn-scoped
         // subscription must observe onTurnStart before any message.
         events.onTurnStart(UserInput.of(prompt, prompt,
-            assembled.pasted().isEmpty() ? null : assembled.pasted(), mode));
+            assembled.pasted().isEmpty() ? null : assembled.pasted(), mode)
+            .withInputOrigin("web"));
         Thread.ofVirtual().name("headless-turn", 0).start(() -> {
             boolean userCancel;
             boolean recordedApiError = false;
@@ -102,6 +103,8 @@ final class HeadlessTurnDriver {
                             && engine.execution().getAbortController().isAborted();
                         if (!userCancel && !recordedApiError) {
                             persistTurnError(error);
+                        } else if (transcriptSink != null && StringUtils.isNotBlank(sessionId)) {
+                            transcriptSink.awaitPendingWrites(sessionId, ERROR_FLUSH_TIMEOUT_MS);
                         }
                         events.onError(error, userCancel);
                         done.complete(null);
@@ -109,8 +112,16 @@ final class HeadlessTurnDriver {
                     }
                     events.onMessage(message);
                 }
-                events.onTurnComplete(turnOutcome(
-                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos)));
+                if (transcriptSink != null && StringUtils.isNotBlank(sessionId)) {
+                    transcriptSink.awaitPendingWrites(sessionId, ERROR_FLUSH_TIMEOUT_MS);
+                }
+                boolean aborted = isEngineAborted();
+                if (aborted) {
+                    events.onError(null, true);
+                } else {
+                    events.onTurnComplete(turnOutcome(
+                        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos)));
+                }
                 done.complete(null);
             } catch (RuntimeException failure) {
                 if (!recordedApiError) {
@@ -150,6 +161,17 @@ final class HeadlessTurnDriver {
             return cause.getMessage().trim();
         }
         return error.getClass().getSimpleName();
+    }
+
+    private boolean isEngineAborted() {
+        try {
+            var execution = engine.execution();
+            return execution != null
+                && execution.getAbortController() != null
+                && execution.getAbortController().isAborted();
+        } catch (UnsupportedOperationException _) {
+            return false;
+        }
     }
 
     /** A turn that ran to completion; its wall time feeds the webui turn tail's time pill. */

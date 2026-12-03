@@ -4,6 +4,8 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
 import com.claudecode.mcp.oauth.McpOAuthProvider;
+import com.claudecode.core.engine.AbortController;
+import com.claudecode.core.engine.AbortException;
 import com.claudecode.core.serialization.JsonUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -333,6 +335,14 @@ public class SseTransport implements McpTransport {
 
     @Override
     public JsonNode sendRequest(String method, JsonNode params) {
+        return sendRequest(method, params, null);
+    }
+
+    @Override
+    public JsonNode sendRequest(String method, JsonNode params, AbortController abortController) {
+        if (abortController != null && abortController.isAborted()) {
+            throw new AbortException("Operation was aborted");
+        }
         // 197: send() throws "Not connected" when no endpoint was negotiated — never
         // fall back to POSTing the SSE stream URL itself.
         String endpoint = postEndpoint;
@@ -350,6 +360,12 @@ public class SseTransport implements McpTransport {
         pending.put(id, future);
         Duration operationTimeout = McpTimeouts.operationTimeout(method);
         long operationDeadline = System.nanoTime() + operationTimeout.toNanos();
+        AutoCloseable abortRegistration = abortController == null
+            ? null
+            : abortController.registerOnAbort(() -> {
+                pending.remove(id);
+                future.completeExceptionally(new AbortException("Operation was aborted"));
+            });
 
         try {
             Request.Builder builder = new Request.Builder()
@@ -381,17 +397,40 @@ public class SseTransport implements McpTransport {
             long remainingNanos = operationDeadline - System.nanoTime();
             if (remainingNanos <= 0) throw new TimeoutException();
             return future.get(remainingNanos, TimeUnit.NANOSECONDS);
-        } catch (McpException e) {
+        } catch (AbortException | McpException e) {
             pending.remove(id);
             throw e;
         } catch (TimeoutException e) {
             pending.remove(id);
             throw new McpException("SSE request " + method + " timed out after "
                 + operationTimeout.toMillis() + "ms", e);
+        } catch (ExecutionException e) {
+            pending.remove(id);
+            if (e.getCause() instanceof AbortException abort) throw abort;
+            if (e.getCause() instanceof McpException mcp) throw mcp;
+            throw new McpException("SSE request failed: " + e.getMessage(), e);
+        } catch (InterruptedException e) {
+            pending.remove(id);
+            if (abortController != null && abortController.isAborted()) {
+                throw new AbortException("Operation was aborted");
+            }
+            Thread.currentThread().interrupt();
+            throw new McpException("SSE request interrupted", e);
         } catch (Exception e) {
             pending.remove(id);
+            if (abortController != null && abortController.isAborted()) {
+                throw new AbortException("Operation was aborted");
+            }
             throw new McpException(
                 "SSE request failed: " + e.getMessage(), e);
+        } finally {
+            if (abortRegistration != null) {
+                try {
+                    abortRegistration.close();
+                } catch (Exception _) {
+                    // Best-effort cleanup
+                }
+            }
         }
     }
 

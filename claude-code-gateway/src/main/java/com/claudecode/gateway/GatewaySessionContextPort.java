@@ -5,6 +5,7 @@ import com.claudecode.core.metrics.SessionMetricsSnapshot;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
 
 /**
  * Consumer-owned boundary for one session's model selection and context
@@ -142,6 +143,14 @@ public interface GatewaySessionContextPort {
      */
     default Optional<ModelSelection> selection(String sessionId) {
         return Optional.empty();
+    }
+
+    /**
+     * Custom context window configured for {@code model} (e.g. from {@code model.json}),
+     * or empty to fall back to built-in model context window defaults.
+     */
+    default OptionalLong contextWindow(String model) {
+        return OptionalLong.empty();
     }
 
     /**

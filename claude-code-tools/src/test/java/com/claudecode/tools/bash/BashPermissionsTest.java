@@ -141,14 +141,9 @@ class BashPermissionsTest {
         BashTool tool = new BashTool();
         ObjectMapper mapper = new ObjectMapper();
 
-        // Mirrors CliToolchainAssembler: launch capability granted...
+        // Mirrors CliToolchainAssembler: launch capability granted in BYPASS_PERMISSIONS.
         PermissionGate bypassGate = launchCapableGate();
-        // ...and mirrors entering plan mode afterwards, where the mode is no longer
-        // BYPASS_PERMISSIONS but auto-allow must persist.
-        PermissionGate planFromBypassGate = launchCapableGate();
-        planFromBypassGate.setMode(PermissionMode.PLAN);
-
-        for (PermissionGate gate : List.of(bypassGate, planFromBypassGate)) {
+        for (PermissionGate gate : List.of(bypassGate)) {
             for (var case_ : List.of(
                     Map.entry("rm -rf /", "/"),
                     Map.entry("rmdir /usr", "/usr"),

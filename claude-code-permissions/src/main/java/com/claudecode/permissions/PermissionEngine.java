@@ -115,18 +115,13 @@ public class PermissionEngine {
                                                      ToolPermissionContext context, PermissionDecision toolDecision) {
         return mergeToolAsk(
             evaluateDetailedInternal(toolName, input, context), toolDecision,
-            context.mode(), context.bypassPermissionsModeAvailable());
+            context.mode());
     }
 
     /** Core rules/mode decision chain, without the tool-level overlay. */
     private PermissionDecisionResult evaluateDetailedInternal(String toolName, JsonNode input, ToolPermissionContext context) {
         List<PermissionRule> rules = context.rules();
-        // The effective-mode predicate, not the raw mode: plan entered from a
-        // bypass-capable launch keeps auto-allowing. The original derives both the
-        // bypassed path safety and the swallowing of ordinary asks from one
-        // predicate (2.1.311 `fu`), so they can never disagree.
-        boolean bypassesOrdinaryPathSafety =
-            isBypassEffective(context.mode(), context.bypassPermissionsModeAvailable());
+        boolean bypassesOrdinaryPathSafety = isBypassEffective(context.mode());
 
         PermissionDecisionResult readSafety = readPathSafety(
             toolName, input, context, bypassesOrdinaryPathSafety);
@@ -139,7 +134,7 @@ public class PermissionEngine {
 
 
         // Checked after deny rules so an explicit deny still wins.
-        if (sandboxAutoAllows(toolName, input)) {
+        if (context.mode() != PermissionMode.PLAN && sandboxAutoAllows(toolName, input)) {
             return new PermissionDecisionResult(
                 PermissionDecision.allow(),
                 new DecisionReason.SandboxOverride("autoAllowBashIfSandboxed: command will run sandboxed"));
@@ -152,6 +147,10 @@ public class PermissionEngine {
         // breaker is consulted by the mode evaluation below, not as a rule.
         Optional<PermissionRule> askMatch = findMatchingRule(toolName, input, rules, PermissionBehavior.ASK, context);
         if (askMatch.isPresent() && !bypassesOrdinaryPathSafety) {
+            if (context.mode() == PermissionMode.PLAN && isWriteTool(toolName)) {
+                return new PermissionDecisionResult(
+                    PermissionDecision.deny(), new DecisionReason.Mode(PermissionMode.PLAN));
+            }
             return applyDontAskTransform(context.mode(), PermissionDecision.ask(), new DecisionReason.Rule(askMatch.get()));
         }
 
@@ -161,7 +160,7 @@ public class PermissionEngine {
         }
 
         PermissionDecisionResult pathResult = pathSafetyAndInternal(
-            toolName, input, bypassesOrdinaryPathSafety);
+            toolName, input, context.mode(), bypassesOrdinaryPathSafety);
         if (pathResult != null) {
             return pathResult;
         }
@@ -190,7 +189,7 @@ public class PermissionEngine {
 
         PermissionMode mode = context.mode();
         return applyDontAskTransform(mode,
-            evaluateByMode(toolName, mode, context.bypassPermissionsModeAvailable()),
+            evaluateByMode(toolName, mode),
             new DecisionReason.Mode(mode));
     }
 
@@ -271,8 +270,8 @@ public class PermissionEngine {
      */
     private PermissionDecisionResult mergeToolAsk(
             PermissionDecisionResult engineResult, PermissionDecision toolDecision,
-            PermissionMode mode, boolean bypassModeAvailable) {
-        if (!isBypassEffective(mode, bypassModeAvailable)) {
+            PermissionMode mode) {
+        if (!isBypassEffective(mode)) {
             return mergeToolDecision(engineResult, toolDecision);
         }
         if (toolDecision instanceof PermissionDecision.Ask ask && ask.isBypassImmune()) {
@@ -501,7 +500,8 @@ public class PermissionEngine {
      * rule/mode evaluation.
      */
     private PermissionDecisionResult pathSafetyAndInternal(
-            String toolName, JsonNode input, boolean bypassesOrdinaryPathSafety) {
+            String toolName, JsonNode input, PermissionMode mode,
+            boolean bypassesOrdinaryPathSafety) {
         String pathStr = extractPathField(input);
         if (StringUtils.isBlank(pathStr)) {
             return null;
@@ -521,6 +521,10 @@ public class PermissionEngine {
                 return new PermissionDecisionResult(
                     PermissionDecision.allow(),
                     new DecisionReason.Other("internal path allowed for writing"));
+            }
+            if (mode == PermissionMode.PLAN) {
+                return new PermissionDecisionResult(
+                    PermissionDecision.deny(), new DecisionReason.Mode(PermissionMode.PLAN));
             }
             PathSafety.SafetyResult safety = PathSafety.checkPathSafetyForAutoEdit(p);
             if (!safety.safe() && !bypassesOrdinaryPathSafety) {
@@ -700,29 +704,28 @@ public class PermissionEngine {
     /**
      * Mode-based fallback decision when no rules match.
      */
-    private PermissionDecision evaluateByMode(String toolName, PermissionMode mode,
-                                              boolean bypassModeAvailable) {
-        if (isBypassEffective(mode, bypassModeAvailable)) {
+    private PermissionDecision evaluateByMode(String toolName, PermissionMode mode) {
+        if (isBypassEffective(mode)) {
             return PermissionDecision.allow();
         }
         return switch (mode) {
             case BYPASS_PERMISSIONS -> PermissionDecision.allow();
             case AUTO -> AUTO_SAFE_TOOLS.contains(toolName)
                 ? PermissionDecision.allow() : PermissionDecision.ask();
-            case PLAN, ACCEPT_EDITS, DEFAULT, DONT_ASK -> PermissionDecision.ask();
+            case PLAN -> isWriteTool(toolName)
+                ? PermissionDecision.deny() : PermissionDecision.ask();
+            case ACCEPT_EDITS, DEFAULT, DONT_ASK -> PermissionDecision.ask();
         };
     }
 
     /**
-     * Whether bypass currently short-circuits ordinary asks: direct bypass, or a plan entered
-     * from a bypass-capable launch. Plan mode swaps the mode but must not cancel the capability,
-     * so the plan keeps auto-allowing. Mirrors the original's effective-mode predicate
-     * ({@code mode==="bypassPermissions" || mode==="plan" && isBypassPermissionsModeAvailable},
-     * named {@code pZa} in 2.1.236).
+     * Whether bypass currently short-circuits ordinary asks. Only active
+     * {@link PermissionMode#BYPASS_PERMISSIONS} may bypass permission checks;
+     * entering {@link PermissionMode#PLAN} must immediately revoke bypass
+     * privileges so mutating tools are never auto-allowed in plan mode.
      */
-    private static boolean isBypassEffective(PermissionMode mode, boolean bypassModeAvailable) {
-        return mode == PermissionMode.BYPASS_PERMISSIONS
-            || (mode == PermissionMode.PLAN && bypassModeAvailable);
+    private static boolean isBypassEffective(PermissionMode mode) {
+        return mode == PermissionMode.BYPASS_PERMISSIONS;
     }
 
 

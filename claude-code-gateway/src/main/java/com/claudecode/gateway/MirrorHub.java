@@ -805,6 +805,10 @@ public final class MirrorHub {
 
     private void onError(String sessionId, Throwable error, boolean userCancel) {
         drafts.remove(sessionId);
+        turnStartClocks.remove(sessionId);
+        turnFirstOutputClocks.remove(sessionId);
+        turnBaselines.remove(sessionId);
+        turnModels.remove(sessionId);
         if (userCancel) {
             publish(sessionId, "turn.cancelled", object());
             return;
@@ -1123,6 +1127,29 @@ public final class MirrorHub {
                         // Keep the original textual input when it is not a JSON object.
                     }
                 }
+            }
+        }
+        // Promote nested metadata.message_id to top-level message_id for OpenAPI MirrorFrame parity.
+        if (!copy.has("message_id") && copy.path("metadata").path("message_id").isTextual()) {
+            copy.put("message_id", copy.path("metadata").path("message_id").asText());
+        }
+        // Normalize remote TUI turn.completed payload to include turn_usage and elapsed_ms.
+        if (Strings.CS.equals("turn.completed", event)) {
+            if (!copy.has("turn_usage")
+                    && (copy.has("input_tokens") || copy.has("output_tokens"))) {
+                ObjectNode usage = copy.putObject("turn_usage");
+                usage.put("input_tokens", copy.path("input_tokens").asLong(0));
+                usage.put("output_tokens", copy.path("output_tokens").asLong(0));
+                usage.put("cache_creation_input_tokens",
+                    copy.path("cache_creation_input_tokens").asLong(0));
+                usage.put("cache_read_input_tokens",
+                    copy.path("cache_read_input_tokens").asLong(0));
+            }
+            if (!copy.has("elapsed_ms")) {
+                copy.put("elapsed_ms", copy.path("duration_ms").asLong(0));
+            }
+            if (!copy.has("stop_reason") && copy.path("metadata").path("stop_reason").isTextual()) {
+                copy.put("stop_reason", copy.path("metadata").path("stop_reason").asText());
             }
         }
         publish(sessionId, event, copy);

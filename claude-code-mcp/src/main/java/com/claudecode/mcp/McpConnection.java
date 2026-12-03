@@ -30,10 +30,20 @@ public class McpConnection implements AutoCloseable {
      * returns {@code "2024-11-05"}).
      */
     private volatile String protocolVersion;
+    private volatile boolean initialized;
 
     public McpConnection(McpServerConfig config, McpTransport transport) {
+        this(config, transport, true);
+    }
+
+    McpConnection(McpServerConfig config, McpTransport transport, boolean initialized) {
         this.config = config;
         this.transport = transport;
+        this.initialized = initialized;
+    }
+
+    void markInitialized() {
+        this.initialized = true;
     }
 
     public McpServerConfig getConfig() {
@@ -49,12 +59,9 @@ public class McpConnection implements AutoCloseable {
         return transport.sendRequest(method, params);
     }
 
-    /** Sends the manager-owned MCP tools/call request, including SDK abort propagation. */
+    /** Sends the manager-owned MCP tools/call request with abort propagation on all transports. */
     public JsonNode sendToolRequest(JsonNode params, AbortController abortController) {
-        if (transport instanceof SdkControlTransport sdk) {
-            return sdk.sendRequest("tools/call", params, abortController);
-        }
-        return transport.sendRequest("tools/call", params);
+        return transport.sendRequest("tools/call", params, abortController);
     }
 
     public String getServerId() {
@@ -125,7 +132,7 @@ public class McpConnection implements AutoCloseable {
     }
 
     public boolean isConnected() {
-        return transport.isConnected();
+        return initialized && transport.isConnected();
     }
 
     @Override

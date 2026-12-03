@@ -1,5 +1,7 @@
 package com.claudecode.mcp;
 
+import com.claudecode.core.engine.AbortController;
+import com.claudecode.core.engine.AbortException;
 import com.claudecode.core.platform.Platform;
 import com.claudecode.core.process.ExecutableFinder;
 import com.claudecode.core.process.SubprocessEnvironment;
@@ -12,7 +14,9 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -50,6 +54,11 @@ public class StdioTransport implements McpTransport {
 
     /** Set by {@link #close} so the reader loop's terminal IOException stays quiet. */
     private volatile boolean closed = false;
+
+    /** Recent stderr lines captured from the subprocess for crash diagnostics. */
+    private static final int MAX_STDERR_LINES = 20;
+    private static final int MAX_STDERR_CHARS = 2048;
+    private final Deque<String> recentStderr = new ArrayDeque<>();
 
     /** Test hook: overrides both request timeouts when > 0. */
     long requestTimeoutOverrideMs = 0;
@@ -159,21 +168,70 @@ public class StdioTransport implements McpTransport {
                 LOG.debug("MCP stdout read loop for '{}' ended: {}", config.name(), e.getMessage());
             }
         } finally {
-            failAllPending("MCP server '" + config.name() + "' closed connection");
+            failAllPending(closed
+                ? "MCP server '" + config.name() + "' connection closed"
+                : buildExitReason());
         }
     }
 
-    /** Keeps the server from blocking on a full stderr pipe; surfaces its logs at debug. */
+    /** Keeps the server from blocking on a full stderr pipe; surfaces its logs at debug and retains recent lines for crash errors. */
     private void drainStderr() {
         try (BufferedReader err = new BufferedReader(
                 new InputStreamReader(process.getErrorStream(), StandardCharsets.UTF_8))) {
             String line;
             while ((line = err.readLine()) != null) {
                 LOG.debug("[{} stderr] {}", config.name(), line);
+                String trimmed = line.strip();
+                if (!trimmed.isEmpty()) {
+                    synchronized (recentStderr) {
+                        if (recentStderr.size() >= MAX_STDERR_LINES) {
+                            recentStderr.removeFirst();
+                        }
+                        recentStderr.addLast(trimmed);
+                    }
+                }
             }
         } catch (IOException _) {
             // Process exit closes the pipe — normal shutdown path.
         }
+    }
+
+    private String buildExitReason() {
+        Process proc = process;
+        Integer exitCode = null;
+        if (proc != null) {
+            if (proc.isAlive()) {
+                try {
+                    proc.waitFor(100, TimeUnit.MILLISECONDS);
+                } catch (InterruptedException _) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            if (!proc.isAlive()) {
+                exitCode = proc.exitValue();
+            }
+        }
+        String stderrSummary;
+        synchronized (recentStderr) {
+            if (recentStderr.isEmpty()) {
+                stderrSummary = "";
+            } else {
+                String joined = String.join(" | ", recentStderr);
+                stderrSummary = joined.length() > MAX_STDERR_CHARS
+                    ? joined.substring(0, MAX_STDERR_CHARS) + "..."
+                    : joined;
+            }
+        }
+        StringBuilder sb = new StringBuilder("MCP server '").append(config.name()).append('\'');
+        if (exitCode != null) {
+            sb.append(" exited with code ").append(exitCode);
+        } else {
+            sb.append(" closed connection");
+        }
+        if (!stderrSummary.isEmpty()) {
+            sb.append(": ").append(stderrSummary);
+        }
+        return sb.toString();
     }
 
     private void failAllPending(String reason) {
@@ -207,7 +265,18 @@ public class StdioTransport implements McpTransport {
 
     @Override
     public JsonNode sendRequest(String method, JsonNode params) {
+        return sendRequest(method, params, null);
+    }
+
+    @Override
+    public JsonNode sendRequest(String method, JsonNode params, AbortController abortController) {
+        if (abortController != null && abortController.isAborted()) {
+            throw new AbortException("Operation was aborted");
+        }
         if (!isConnected()) {
+            if (process != null && !process.isAlive() && !closed) {
+                throw new McpException(buildExitReason());
+            }
             throw new McpException("Transport not connected for server '" + config.name() + "'");
         }
 
@@ -218,35 +287,66 @@ public class StdioTransport implements McpTransport {
 
         CompletableFuture<JsonNode> future = new CompletableFuture<>();
         pending.put(id, future);
+        AutoCloseable abortRegistration = abortController == null
+            ? null
+            : abortController.registerOnAbort(() -> {
+                pending.remove(id);
+                try {
+                    ObjectNode cancelParams = JsonUtils.getMapper().createObjectNode();
+                    cancelParams.put("requestId", id);
+                    cancelParams.put("reason", "Operation was aborted");
+                    sendNotification("notifications/cancelled", cancelParams);
+                } catch (RuntimeException _) {
+                    // Best-effort cancellation notification
+                }
+                future.completeExceptionally(new AbortException("Operation was aborted"));
+            });
         try {
-            writeLine(JsonUtils.getMapper().writeValueAsString(request));
-        } catch (IOException e) {
-            pending.remove(id);
-            throw new McpException("Communication error with MCP server '" + config.name() + "'", e);
-        }
+            try {
+                writeLine(JsonUtils.getMapper().writeValueAsString(request));
+            } catch (IOException e) {
+                pending.remove(id);
+                throw new McpException("Communication error with MCP server '" + config.name() + "'", e);
+            }
 
-        long timeoutMs = requestTimeoutMs(method);
-        try {
-            return future.get(timeoutMs, TimeUnit.MILLISECONDS);
-        } catch (ExecutionException e) {
-            if (e.getCause() instanceof McpException mcp) throw mcp;
-            throw new McpException("MCP request " + method + " to '" + config.name()
-                + "' failed: " + e.getCause(), e.getCause());
-        } catch (TimeoutException _) {
-            pending.remove(id);
-            throw new McpException("MCP request " + method + " to '" + config.name()
-                + "' timed out after " + timeoutMs + "ms");
-        } catch (InterruptedException _) {
-            Thread.currentThread().interrupt();
-            pending.remove(id);
-            throw new McpException("Interrupted waiting for MCP response from '"
-                + config.name() + "'");
+            long timeoutMs = requestTimeoutMs(method);
+            try {
+                return future.get(timeoutMs, TimeUnit.MILLISECONDS);
+            } catch (ExecutionException e) {
+                if (e.getCause() instanceof AbortException abort) throw abort;
+                if (e.getCause() instanceof McpException mcp) throw mcp;
+                throw new McpException("MCP request " + method + " to '" + config.name()
+                    + "' failed: " + e.getCause(), e.getCause());
+            } catch (TimeoutException _) {
+                pending.remove(id);
+                throw new McpException("MCP request " + method + " to '" + config.name()
+                    + "' timed out after " + timeoutMs + "ms");
+            } catch (InterruptedException _) {
+                pending.remove(id);
+                if (abortController != null && abortController.isAborted()) {
+                    throw new AbortException("Operation was aborted");
+                }
+                Thread.currentThread().interrupt();
+                throw new McpException("Interrupted waiting for MCP response from '"
+                    + config.name() + "'");
+            }
+        } finally {
+            if (abortRegistration != null) {
+                try {
+                    abortRegistration.close();
+                } catch (Exception _) {
+                    // Best-effort cleanup
+                }
+            }
         }
     }
 
     @Override
     public void sendNotification(String method, JsonNode params) {
         if (!isConnected()) {
+            if (process != null && !process.isAlive() && !closed) {
+                throw new McpException(buildExitReason());
+            }
             throw new McpException("Transport not connected for server '" + config.name() + "'");
         }
         try {
@@ -291,7 +391,7 @@ public class StdioTransport implements McpTransport {
         }
         if (process != null) {
             process.destroyForcibly();
-            process.waitFor();
+            process.waitFor(2, TimeUnit.SECONDS);
         }
         LOG.debug("Closed MCP server '{}'", config.name());
     }

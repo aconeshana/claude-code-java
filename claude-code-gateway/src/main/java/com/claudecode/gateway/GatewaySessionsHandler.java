@@ -11,7 +11,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
 import org.apache.commons.lang3.StringUtils;
 import com.sun.net.httpserver.HttpExchange;
@@ -41,7 +42,7 @@ final class GatewaySessionsHandler {
     private final GatewayHeadlessSessions headless;
     private final Lifecycle lifecycle;
     private final Function<String, Optional<RemoteOwner>> remoteOwnerLookup;
-    private final AtomicBoolean opening = new AtomicBoolean();
+    private final ConcurrentHashMap<String, ReentrantLock> openLocks = new ConcurrentHashMap<>();
 
     GatewaySessionsHandler(GatewayHeadlessSessions headless) {
         this(headless, new Lifecycle() {}, _ -> Optional.empty());
@@ -98,10 +99,12 @@ final class GatewaySessionsHandler {
                 return;
             }
         }
-        if (!opening.compareAndSet(false, true)) {
-            respondJson(exchange, 429, errorBody("api_error",
-                "another session open is in progress; retry shortly"));
-            return;
+        String lockKey = StringUtils.isNotBlank(sessionId) ? sessionId.strip() : null;
+        ReentrantLock sessionLock = lockKey != null
+            ? openLocks.computeIfAbsent(lockKey, _ -> new ReentrantLock())
+            : null;
+        if (sessionLock != null) {
+            sessionLock.lock();
         }
         GatewayHeadlessSessions.Opened opened;
         try {
@@ -115,7 +118,9 @@ final class GatewaySessionsHandler {
                 "failed to open session: " + failure.getMessage()));
             return;
         } finally {
-            opening.set(false);
+            if (sessionLock != null) {
+                sessionLock.unlock();
+            }
         }
         lifecycle.onOpened(opened.session());
         ObjectNode result = JsonUtils.getMapper().createObjectNode();

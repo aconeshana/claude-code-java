@@ -203,8 +203,11 @@ final class GatewaySessionContextHandler {
             .filter(StringUtils::isNotBlank).orElse("");
         GatewaySessionContextPort.ContextBreakdown breakdown =
             context.breakdown(sessionId).orElse(null);
+        Long configuredWindow = StringUtils.isNotBlank(model)
+            ? context.contextWindow(model).stream().boxed().findFirst().orElse(null)
+            : null;
         return context.messages(sessionId)
-            .flatMap(messages -> usageOver(model, messages, breakdown));
+            .flatMap(messages -> usageOver(model, messages, breakdown, configuredWindow));
     }
 
     /**
@@ -283,9 +286,18 @@ final class GatewaySessionContextHandler {
     static Optional<GatewaySessionContextPort.ContextUsage> usageOver(
             String modelId, List<Message> messages,
             GatewaySessionContextPort.ContextBreakdown breakdown) {
+        return usageOver(modelId, messages, breakdown, null);
+    }
+
+    static Optional<GatewaySessionContextPort.ContextUsage> usageOver(
+            String modelId, List<Message> messages,
+            GatewaySessionContextPort.ContextBreakdown breakdown,
+            Long configuredContextWindow) {
         if (messages == null) return Optional.empty();
         String model = StringUtils.defaultIfBlank(modelId, "");
-        long contextWindow = ModelContextWindows.defaultContextWindow(model);
+        long contextWindow = (configuredContextWindow != null && configuredContextWindow > 0)
+            ? configuredContextWindow
+            : ModelContextWindows.defaultContextWindow(model);
         if (contextWindow <= 0) return Optional.empty();
         TokenEstimator.UsageSnapshot snapshot =
             TokenEstimator.latestFinalizedUsageSnapshot(messages);

@@ -322,7 +322,7 @@ export function ModelSelect(
                   )}
                   <IconChevronRightOutline14 className={css.cellChevron} />
                 </button>
-                {supportedChoices.length > 1 && (
+                {supportedChoices.length > 0 && (
                   <div className={css.codexSliderWrap}>
                     <EffortSlider
                       choices={supportedChoices}

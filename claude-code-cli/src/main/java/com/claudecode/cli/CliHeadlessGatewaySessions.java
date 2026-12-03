@@ -53,6 +53,7 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
     private final GatewayLanProxyPort lanProxyPort;
     private final CliPluginRuntimeView pluginRuntime;
     private final CustomModelCatalog modelCatalog;
+    private final com.claudecode.runtime.tasks.TaskBoardPort taskBoard;
     private final ConcurrentMap<String, Entry> sessions = new ConcurrentHashMap<>();
 
     /**
@@ -64,6 +65,9 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
 
     private final TranscriptMessageCache transcripts =
         new TranscriptMessageCache(new SessionStorage(), TRANSCRIPT_CACHE_BYTES);
+
+    private record CachedRestore(long mtimeMs, long size, SessionStorage.RestoreSnapshot snapshot) {}
+    private final ConcurrentMap<Path, CachedRestore> restoreCache = new ConcurrentHashMap<>();
 
     private record Entry(
             SessionHostSession host,
@@ -98,12 +102,27 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
             GatewayLanProxyPort lanProxyPort,
             CliPluginRuntimeView pluginRuntime,
             CustomModelCatalog modelCatalog) {
+        this(factory, defaultProjectPath, lanProxyPort, pluginRuntime, modelCatalog, null);
+    }
+
+    CliHeadlessGatewaySessions(
+            CliHeadlessSessionFactory factory,
+            String defaultProjectPath,
+            GatewayLanProxyPort lanProxyPort,
+            CliPluginRuntimeView pluginRuntime,
+            CustomModelCatalog modelCatalog,
+            com.claudecode.runtime.tasks.TaskBoardPort taskBoard) {
         this.factory = factory;
         this.defaultProjectPath = defaultProjectPath;
         this.lanProxyPort = lanProxyPort != null
             ? lanProxyPort : CliLanProxyAdapter.catalogOnly(new CustomModelJsonStore());
         this.pluginRuntime = pluginRuntime;
         this.modelCatalog = modelCatalog != null ? modelCatalog : new CustomModelJsonStore();
+        this.taskBoard = taskBoard;
+    }
+
+    com.claudecode.runtime.tasks.TaskBoardPort taskBoard() {
+        return taskBoard;
     }
 
     CustomModelCatalog modelCatalog() {
@@ -234,10 +253,11 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
         if (sessions.containsKey(id)) {
             throw new IllegalArgumentException("session is already open: " + id);
         }
-        List<Message> priorMessages = resumeMessages(id, projectPath);
-        boolean resumed = !priorMessages.isEmpty();
-        CliHeadlessSessionFactory.Assembled assembled =
-            factory.assemble(id, projectPath, priorMessages);
+        SessionStorage.RestoreSnapshot restoreSnapshot = loadRestoreSnapshot(id, projectPath);
+        boolean resumed = restoreSnapshot != null && !restoreSnapshot.messages().isEmpty();
+        CliHeadlessSessionFactory.Assembled assembled = restoreSnapshot != null
+            ? factory.assemble(id, projectPath, restoreSnapshot)
+            : factory.assemble(id, projectPath, List.of());
         TaskState task = TaskRegistry.global().store()
             .create(TaskType.WEB_SESSION, webSessionLabel(projectPath));
         TaskRegistry.global().store().updateStatus(task.id(), TaskStatus.RUNNING);
@@ -336,13 +356,26 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
         }
     }
 
-    /** The persisted conversation for {@code sessionId}, or empty when none. */
-    private List<Message> resumeMessages(String sessionId, String projectPath) {
+    /** Single-pass transcript restore snapshot, cached by (path, mtime, size) for fast reopen. */
+    private SessionStorage.RestoreSnapshot loadRestoreSnapshot(String sessionId, String projectPath) {
         try {
-            return new SessionStorage().readMessages(
-                new SessionManager(ClaudePaths.currentClaudeHome(), projectPath).getSessionFile(sessionId));
-        } catch (RuntimeException _) {
-            return List.of();
+            Path file = new SessionManager(ClaudePaths.currentClaudeHome(), projectPath)
+                .getSessionFile(sessionId);
+            if (!Files.isRegularFile(file)) return null;
+            long mtimeMs = Files.getLastModifiedTime(file).toMillis();
+            long size = Files.size(file);
+            CachedRestore cached = restoreCache.get(file);
+            if (cached != null && cached.mtimeMs() == mtimeMs && cached.size() == size) {
+                return cached.snapshot();
+            }
+            SessionStorage.RestoreSnapshot loaded = new SessionStorage().readRestoreSnapshot(file);
+            if (restoreCache.size() >= 4) {
+                restoreCache.clear();
+            }
+            restoreCache.put(file, new CachedRestore(mtimeMs, size, loaded));
+            return loaded;
+        } catch (IOException | RuntimeException _) {
+            return null;
         }
     }
 

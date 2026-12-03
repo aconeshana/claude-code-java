@@ -1094,7 +1094,16 @@ final class CliInteractiveSessionRunner {
 
             @Override public Optional<ModelSelection> selection(String sessionId) {
                 return liveSession(sessionId)
-                    .map(found -> project(found.models().get(), null));
+                    .map(found -> project(found.models().get(), found.efforts().get()));
+            }
+
+            @Override public java.util.OptionalLong contextWindow(String model) {
+                if (StringUtils.isBlank(model)) return java.util.OptionalLong.empty();
+                Long configured = new com.claudecode.api.CustomModelJsonStore()
+                    .contextWindow(model);
+                return configured != null && configured > 0
+                    ? java.util.OptionalLong.of(configured)
+                    : java.util.OptionalLong.empty();
             }
 
             @Override public Optional<ContextBreakdown> breakdown(String sessionId) {
@@ -1253,7 +1262,7 @@ final class CliInteractiveSessionRunner {
                 }
                 try {
                     return SelectionResult.accepted(
-                        project(session.get().models().set(model), null));
+                        project(session.get().models().set(model), session.get().efforts().get()));
                 } catch (IllegalArgumentException | UnsupportedOperationException failure) {
                     return SelectionResult.rejected(StringUtils.defaultIfBlank(
                         failure.getMessage(), "model is not available for this session"));

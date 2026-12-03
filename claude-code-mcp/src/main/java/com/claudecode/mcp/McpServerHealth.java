@@ -23,6 +23,7 @@ public final class McpServerHealth {
 
     public static final String CONNECTED  = tickFor(Platform.IS_WINDOWS, PROCESS_ENVIRONMENT)
         + " Connected";
+    public static final String DISABLED   = "○ Disabled";
     public static final String NEEDS_AUTH = "! Needs authentication";
     public static final String TOOLS_FETCH_FAILED = "! Connected · tools fetch failed";
     public static final String FAILED     = crossFor(Platform.IS_WINDOWS, PROCESS_ENVIRONMENT)
@@ -42,10 +43,7 @@ public final class McpServerHealth {
 
     static HealthResult check(McpClientManager manager, McpServerConfig config) {
         if (config.disabled()) {
-
-            // Disabled servers are normally filtered from listings. Report the state rather than
-            // surfacing McpClientManager's "Cannot connect to disabled" throw.
-            return status(FAILED);
+            return status(DISABLED);
         }
         try {
             try {

@@ -147,6 +147,11 @@ final class TranscriptSessionCatalog implements GatewaySessionCatalogPort {
     }
 
     @Override
+    public boolean isConfigured() {
+        return true;
+    }
+
+    @Override
     public void invalidate() {
         cachedSnapshot.set(null);
         lastValidatedNanos.set(0L);
@@ -158,6 +163,14 @@ final class TranscriptSessionCatalog implements GatewaySessionCatalogPort {
         }
         List<ProjectInfo> snap = cachedSnapshot.get();
         if (snap == null) {
+            // If warm-up is still running on cold start and a persisted disk index already exists,
+            // serve the disk-cached view immediately (< 15ms) while warm-up finishes in background.
+            if (refreshInFlight.get()) {
+                List<ProjectInfo> diskCached = catalog.cachedProjects();
+                if (!diskCached.isEmpty()) {
+                    return diskCached;
+                }
+            }
             return refreshNow();
         }
         long ageNanos = nanoClock.getAsLong() - lastValidatedNanos.get();

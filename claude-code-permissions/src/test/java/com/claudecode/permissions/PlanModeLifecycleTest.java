@@ -51,38 +51,44 @@ class PlanModeLifecycleTest {
     }
 
     /**
-     * Plan mode suspends the edit-oriented modes but not bypass: a session launched with
-     * {@code --dangerously-skip-permissions} keeps auto-allowing inside the plan, so no prompt
-     * appears. Authority: 2.1.197 and 2.1.236 both compute the effective mode as
-     * {@code mode==="bypassPermissions" || mode==="auto" || mode==="plan" && isBypassPermissionsModeAvailable===!0}
-     * (236 names it {@code pZa}); the flag is still restored as the exit mode.
+     * Entering plan mode from bypassPermissions must immediately revoke bypass auto-allow so
+     * mutating tools (Write, Edit, NotebookEdit, Bash) are denied during planning, while
+     * finishPlanMode still restores bypassPermissions when exiting plan mode.
      */
     @Test
-    void enteringPlanFromBypassKeepsAutoAllowingUntilPlanEnds() {
+    void enteringPlanFromBypassRevokesBypassAndDeniesMutatingToolsUntilPlanEnds() {
         PermissionGate gate = new PermissionGate();
         gate.configureBypassPermissionsMode(true, false);
         gate.setMode(PermissionMode.BYPASS_PERMISSIONS);
         gate.setMode(PermissionMode.PLAN);
 
+        assertInstanceOf(PermissionDecision.Deny.class,
+            gate.checkDetailed("Bash",
+                JsonUtils.getMapper().createObjectNode().put("command", "rm -f target.txt"))
+                .decision());
+        assertInstanceOf(PermissionDecision.Deny.class,
+            gate.checkDetailed("Write",
+                JsonUtils.getMapper().createObjectNode().put("file_path", "/tmp/leak.txt"))
+                .decision());
+        assertInstanceOf(PermissionDecision.Deny.class,
+            gate.checkDetailed("Edit",
+                JsonUtils.getMapper().createObjectNode().put("file_path", "/tmp/leak.txt"))
+                .decision());
+
+        assertEquals(PermissionMode.BYPASS_PERMISSIONS, gate.finishPlanMode());
         assertInstanceOf(PermissionDecision.Allow.class,
             gate.checkDetailed("Bash",
                 JsonUtils.getMapper().createObjectNode().put("command", "touch changed"))
                 .decision());
-
-        assertEquals(PermissionMode.BYPASS_PERMISSIONS, gate.finishPlanMode());
     }
 
-    /**
-     * The carry-over into plan mode is gated on the launch capability, not assumed: a session
-     * that may not enter bypass must still be prompted from inside the plan.
-     */
     @Test
-    void planModeStillAsksWhenBypassWasNotAvailableAtLaunch() {
+    void planModeDeniesMutatingToolsWhenBypassWasNotAvailableAtLaunch() {
         PermissionGate gate = new PermissionGate();
         gate.setBypassPermissionsModeAvailable(false);
         gate.setMode(PermissionMode.PLAN);
 
-        assertInstanceOf(PermissionDecision.Ask.class,
+        assertInstanceOf(PermissionDecision.Deny.class,
             gate.checkDetailed("Bash",
                 JsonUtils.getMapper().createObjectNode().put("command", "touch changed"))
                 .decision());
@@ -104,7 +110,7 @@ class PlanModeLifecycleTest {
     }
 
     @Test
-    void planCarriedBypassAlsoSwallowsAToolLevelAsk() {
+    void planEnteredFromBypassDoesNotSwallowToolLevelAskOrAllowWrites() {
         PermissionGate gate = new PermissionGate();
         gate.configureBypassPermissionsMode(true, false);
         gate.setMode(PermissionMode.BYPASS_PERMISSIONS);
@@ -112,9 +118,13 @@ class PlanModeLifecycleTest {
 
         PermissionDecision toolAsk = PermissionDecision.ask();
 
-        assertInstanceOf(PermissionDecision.Allow.class,
+        assertInstanceOf(PermissionDecision.Deny.class,
             gate.checkDetailed("Bash",
                 JsonUtils.getMapper().createObjectNode().put("command", "true"), toolAsk)
+                .decision());
+        assertInstanceOf(PermissionDecision.Ask.class,
+            gate.checkDetailed("UnknownTool",
+                JsonUtils.getMapper().createObjectNode().put("arg", "x"), toolAsk)
                 .decision());
     }
 
@@ -193,7 +203,7 @@ class PlanModeLifecycleTest {
         gate.setMode(PermissionMode.PLAN);
 
         assertEquals(List.of(safeBash, deny), gate.currentContext().rules());
-        assertInstanceOf(PermissionDecision.Ask.class,
+        assertInstanceOf(PermissionDecision.Deny.class,
             gate.checkDetailed("Bash",
                 JsonUtils.getMapper().createObjectNode().put("command", "python -c 'print(1)'"))
                 .decision());

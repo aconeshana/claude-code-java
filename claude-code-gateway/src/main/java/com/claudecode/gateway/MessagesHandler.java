@@ -53,7 +53,14 @@ final class MessagesHandler implements ProtocolTurnRunner.TurnProjection {
 
     @Override
     public ProtocolTurnRunner.PerTurnProjection newTurn(JsonNode request) {
-        String model = request.path("model").asText("");
+        return newTurn(request, null);
+    }
+
+    @Override
+    public ProtocolTurnRunner.PerTurnProjection newTurn(JsonNode request, String activeModel) {
+        String model = StringUtils.isNotBlank(activeModel)
+            ? activeModel
+            : request.path("model").asText("");
         return new AnthropicProjection(model);
     }
 

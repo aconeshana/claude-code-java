@@ -309,11 +309,10 @@ class PermissionEngineParityTest {
                 bypass).decision());
     }
 
-    // The same swallowing applies to plan-entered-from-bypass, which is the other
-    // half of the effective-mode predicate. Plain plan (no bypass at launch) must
-    // still ask.
+    // Plan mode must never inherit bypass privileges even when the launch was
+    // bypass-capable; mutating tools like Write remain denied in plan mode.
     @Test
-    void planCarriedBypassAlsoSwallowsRuleSourcedAsk(@TempDir Path dir) throws Exception {
+    void planModeDoesNotInheritBypassAndDeniesWriteEvenWithAskRule(@TempDir Path dir) throws Exception {
         Path cwd = dir.toRealPath();
         ToolPermissionContext carried = new ToolPermissionContext(
             cwd, PermissionMode.PLAN,
@@ -321,7 +320,7 @@ class PermissionEngineParityTest {
                 RuleSource.PROJECT_SETTINGS, "scratch/**")),
             Map.of(), PermissionPathContext.defaults(cwd), true);
 
-        assertInstanceOf(PermissionDecision.Allow.class,
+        assertInstanceOf(PermissionDecision.Deny.class,
             engine.evaluateDetailed("Write",
                 input("file_path", cwd.resolve("scratch/inspect_head.py").toString()),
                 carried).decision());

@@ -109,6 +109,10 @@ public final class McpConfigWriter {
         }
         writeServer(servers.putObject(server.name()), server);
         writeAtomically(path, root);
+        if (server.disabled()) {
+            CapabilityConfigStore.setMcpServerDisabled(
+                projectDir, server.name(), scope, true, globalConfig);
+        }
         LOG.info("Added MCP server '{}' to {} scope ({})", server.name(),
             scope.name().toLowerCase(Locale.ROOT), path);
     }

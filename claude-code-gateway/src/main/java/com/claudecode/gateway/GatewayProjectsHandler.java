@@ -92,7 +92,24 @@ final class GatewayProjectsHandler {
 
     private void handleList(HttpExchange exchange) throws IOException {
         ObjectNode out = JsonUtils.getMapper().createObjectNode();
-        out.set("projects", toArray(projects.listProjects()));
+        List<GatewayProjectsPort.ProjectEntry> configured = projects.listProjects();
+        if (configured.isEmpty() && catalog != null) {
+            List<GatewaySessionCatalogPort.ProjectEntry> discovered = catalog.listProjects(1);
+            if (!discovered.isEmpty()) {
+                ArrayNode arr = out.putArray("projects");
+                for (GatewaySessionCatalogPort.ProjectEntry p : discovered) {
+                    ObjectNode node = arr.addObject();
+                    node.put("path", p.projectPath());
+                    node.put("name", p.projectName());
+                    node.put("tier", "discovered");
+                    node.put("exists", true);
+                    node.put("session_count", p.sessionCount());
+                }
+                respondJson(exchange, 200, out);
+                return;
+            }
+        }
+        out.set("projects", toArray(configured));
         respondJson(exchange, 200, out);
     }
 

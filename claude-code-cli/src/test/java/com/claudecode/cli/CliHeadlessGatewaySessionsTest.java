@@ -122,7 +122,8 @@ class CliHeadlessGatewaySessionsTest {
         var listing = sessions.list();
         assertThat(listing).hasSize(2);
         assertThat(listing.getFirst().sessionId()).isEqualTo("ws-1");
-        assertThat(listing.getFirst().projectPath()).isEqualTo(mainProject.toString());
+        assertThat(listing.getFirst().projectPath())
+            .isEqualTo(com.claudecode.session.SessionManager.canonicalizePath(mainProject.toString()));
 
         sessions.close("ws-1");
         assertThat(sessions.list()).singleElement()

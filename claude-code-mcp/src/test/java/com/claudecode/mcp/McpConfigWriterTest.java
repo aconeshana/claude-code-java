@@ -212,6 +212,28 @@ class McpConfigWriterTest {
         assertEquals("b", read(projectDir.resolve(".mcp.json")).path("mcpServers").path("fs").path("command").asText());
     }
 
+    @Test
+    void addServer_withDisabledTrue_persistsDisabledStateAcrossAllScopes() throws IOException {
+        McpServerConfig userSrv = new McpServerConfig("dis_user", "echo", List.of(), Map.of(), true, "stdio");
+        McpServerConfig projSrv = new McpServerConfig("dis_project", "echo", List.of(), Map.of(), true, "stdio");
+        McpServerConfig localSrv = new McpServerConfig("dis_local", "echo", List.of(), Map.of(), true, "stdio");
+
+        McpConfigWriter.addServer(McpServerScope.USER, projectDir, userSrv, globalConfig);
+        McpConfigWriter.addServer(McpServerScope.PROJECT, projectDir, projSrv, globalConfig);
+        McpConfigWriter.addServer(McpServerScope.LOCAL, projectDir, localSrv, globalConfig);
+
+        McpConfig loaded = McpConfigLoader.loadConfig(projectDir, globalConfig);
+        assertTrue(loaded.servers().get("dis_user").disabled());
+        assertTrue(loaded.servers().get("dis_project").disabled());
+        assertTrue(loaded.servers().get("dis_local").disabled());
+
+        CapabilityConfigStore.ProjectDefaults defaults =
+            CapabilityConfigStore.loadProjectDefaults(projectDir, globalConfig);
+        assertTrue(defaults.isMcpServerDisabled("dis_user", McpServerScope.USER));
+        assertTrue(defaults.isMcpServerDisabled("dis_project", McpServerScope.PROJECT));
+        assertTrue(defaults.isMcpServerDisabled("dis_local", McpServerScope.LOCAL));
+    }
+
     private static McpServerConfig stdio(String name, String command) {
         return new McpServerConfig(name, command, List.of(), Map.of(), false, "stdio");
     }

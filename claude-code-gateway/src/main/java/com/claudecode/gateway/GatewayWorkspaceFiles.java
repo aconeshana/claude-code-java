@@ -173,7 +173,17 @@ public final class GatewayWorkspaceFiles {
         }
         pb.redirectErrorStream(true);
         try {
-            pb.start();
+            Process proc = pb.start();
+            if (StringUtils.isNotBlank(application)) {
+                try {
+                    if (proc.waitFor(1500, java.util.concurrent.TimeUnit.MILLISECONDS)
+                            && proc.exitValue() != 0) {
+                        return GatewayWorkspaceFilePort.OpenOutcome.LAUNCH_FAILED;
+                    }
+                } catch (InterruptedException _) {
+                    Thread.currentThread().interrupt();
+                }
+            }
             return GatewayWorkspaceFilePort.OpenOutcome.OPENED;
         } catch (IOException _) {
             // The path is the host's to open; only the launcher itself failed.
@@ -181,30 +191,18 @@ public final class GatewayWorkspaceFiles {
         }
     }
 
-    /**
-     * Resolve the path a desktop gesture addresses, or null when it names no
-     * openable file.
-     *
-     * <p>An absolute path is taken as written; a relative one joins the session
-     * workspace, which is the only thing {@code root} is for here. Existence and
-     * regular-file-ness are checked — not workspace membership — because the
-     * launcher needs a real file and nothing else about the path matters.
-     *
-     * <p>The check is deliberately not a substitute for containment on the
-     * <em>content</em> endpoints: those stream bytes to a remote client and keep
-     * their own containment rule in {@link #read}/{@link #list}.
-     */
     private static Path resolveForOpen(Path root, String path) {
-        if (StringUtils.isBlank(path)) {
+        if (root == null || StringUtils.isBlank(path)) {
             return null;
         }
         try {
+            Path realRoot = root.toAbsolutePath().normalize().toRealPath();
             Path candidate = Path.of(path);
-            Path target = candidate.isAbsolute() ? candidate : root.resolve(candidate);
-            // toRealPath follows symlinks and fails on a missing file, which is
-            // exactly the "names no openable file" case; the launcher should see
-            // the resolved target so a symlink's own path is not what opens.
+            Path target = candidate.isAbsolute() ? candidate : realRoot.resolve(candidate);
             Path real = target.normalize().toRealPath();
+            if (!real.startsWith(realRoot)) {
+                return null;
+            }
             return Files.isRegularFile(real) ? real : null;
         } catch (IOException | InvalidPathException _) {
             return null;

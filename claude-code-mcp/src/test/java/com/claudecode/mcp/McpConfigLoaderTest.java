@@ -496,4 +496,38 @@ class McpConfigLoaderTest {
         assertTrue(Strings.CS.contains(McpConfigLoader.describeConfigPath(McpServerScope.LOCAL, tempDir), ".claude.json [project:"));
         assertTrue(Strings.CS.endsWith(McpConfigLoader.describeConfigPath(McpServerScope.USER, tempDir), ".claude.json"));
     }
+
+    @Test
+    void projectSettingsDisabledMcpjsonServersAndEnableAllFalseAreHonored() throws IOException {
+        Path claudeDir = tempDir.resolve(".claude");
+        Files.createDirectories(claudeDir);
+        Files.writeString(tempDir.resolve(".mcp.json"), """
+            {
+              "mcpServers": {
+                "proj_dis": {"command": "echo"},
+                "proj_other": {"command": "echo"},
+                "proj_allowed": {"command": "echo"}
+              }
+            }
+            """);
+        Files.writeString(claudeDir.resolve("settings.json"), """
+            {
+              "enableAllProjectMcpServers": false,
+              "disabledMcpjsonServers": ["proj_dis"],
+              "enabledMcpjsonServers": ["proj_allowed"]
+            }
+            """);
+
+        Path missingGlobal = tempDir.resolve("nonexistent-global.json");
+        McpConfig loaded = McpConfigLoader.loadConfig(tempDir, missingGlobal);
+        assertTrue(loaded.servers().get("proj_dis").disabled());
+        assertTrue(loaded.servers().get("proj_other").disabled());
+        assertFalse(loaded.servers().get("proj_allowed").disabled());
+
+        CapabilityConfigStore.ProjectDefaults defaults =
+            CapabilityConfigStore.loadProjectDefaults(tempDir, missingGlobal);
+        assertTrue(defaults.isMcpServerDisabled("proj_dis", McpServerScope.PROJECT));
+        assertTrue(defaults.isMcpServerDisabled("proj_other", McpServerScope.PROJECT));
+        assertFalse(defaults.isMcpServerDisabled("proj_allowed", McpServerScope.PROJECT));
+    }
 }

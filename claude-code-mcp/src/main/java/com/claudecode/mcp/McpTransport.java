@@ -1,5 +1,7 @@
 package com.claudecode.mcp;
 
+import com.claudecode.core.engine.AbortController;
+import com.claudecode.core.engine.AbortException;
 import com.fasterxml.jackson.databind.JsonNode;
 
 /**
@@ -17,6 +19,35 @@ public interface McpTransport extends AutoCloseable {
      * @throws McpException if the request fails or the server returns an error
      */
     JsonNode sendRequest(String method, JsonNode params);
+
+    /**
+     * Sends a JSON-RPC request observing {@code abortController}. Transports with an
+     * asynchronous pending-future table should override this to complete the in-flight
+     * request immediately on abort; the default interrupts the calling thread on abort.
+     */
+    default JsonNode sendRequest(String method, JsonNode params, AbortController abortController) {
+        if (abortController == null) {
+            return sendRequest(method, params);
+        }
+        abortController.throwIfAborted();
+        Thread caller = Thread.currentThread();
+        AutoCloseable registration = abortController.registerOnAbort(caller::interrupt);
+        try {
+            return sendRequest(method, params);
+        } catch (RuntimeException e) {
+            if (abortController.isAborted()) {
+                Thread.interrupted();
+                throw new AbortException("Operation was aborted");
+            }
+            throw e;
+        } finally {
+            try {
+                registration.close();
+            } catch (Exception _) {
+                // Best-effort cleanup
+            }
+        }
+    }
 
     /**
      * Sends a JSON-RPC <em>notification</em> — a fire-and-forget message with
