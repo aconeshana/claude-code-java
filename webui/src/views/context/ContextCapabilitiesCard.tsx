@@ -36,6 +36,25 @@ const LANE_PATH: Readonly<Record<MovableGroup, Readonly<Partial<Record<string, s
   mcp: { user: '~/.claude.json', project: '.mcp.json', local: '~/.claude.json · projects' },
 }
 
+function DragGripIcon({ visible }: { readonly visible: boolean }): ReactElement {
+  return (
+    <span
+      className={clsx(css.dragGrip, !visible && css.dragGripHidden)}
+      aria-hidden="true"
+      data-testid="caps-drag-grip"
+    >
+      <svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor">
+        <circle cx="2.5" cy="2.5" r="1.15" />
+        <circle cx="7.5" cy="2.5" r="1.15" />
+        <circle cx="2.5" cy="7" r="1.15" />
+        <circle cx="7.5" cy="7" r="1.15" />
+        <circle cx="2.5" cy="11.5" r="1.15" />
+        <circle cx="7.5" cy="11.5" r="1.15" />
+      </svg>
+    </span>
+  )
+}
+
 function intoLanes<T>(
   group: MovableGroup,
   items: readonly T[],
@@ -658,11 +677,12 @@ export function ContextCapabilitiesCard({
                   return (
                     <div
                       key={sk.name}
-                      className={clsx(css.itemRow, isSel && css.itemRowSelected,
+                      className={clsx(css.itemRow, css.itemRowCard, isSel && css.itemRowSelected,
                         sk.move_targets.length > 0 && css.itemRowMovable)}
                       data-testid={`caps-skill-row-${sk.name}`}
                       {...dragProps({ group: 'skill', kind: 'skill', name: sk.name, targets: sk.move_targets })}
                     >
+                      <DragGripIcon visible={sk.move_targets.length > 0} />
                       <button
                         type="button"
                         className={css.itemSelectBtn}
@@ -717,27 +737,29 @@ export function ContextCapabilitiesCard({
                   const srvChecked = srv.session_enabled
                   const srvOverridden = srv.session_enabled !== srv.default_enabled
                   const srvOpen = openMcpServers[srv.name] ?? true
+                  const hasTools = srv.tools.length > 0
+                  const activateServerRow = (): void => {
+                    setSelected({ kind: 'mcp_server', name: srv.name })
+                    if (hasTools) toggleMcpExpand(srv.name)
+                  }
                   return (
                     <div key={srv.name}>
                       <div
-                        className={clsx(css.itemRow, isSrvSel && css.itemRowSelected,
+                        className={clsx(css.itemRow, css.itemRowCard, isSrvSel && css.itemRowSelected,
                           srv.move_targets.length > 0 && css.itemRowMovable)}
                         data-testid={`caps-mcp-server-row-${srv.name}`}
+                        onClick={activateServerRow}
                         {...dragProps({ group: 'mcp', kind: 'mcp_server', name: srv.name, targets: srv.move_targets })}
                       >
-                        {srv.tools.length > 0 ? (
-                          <button
-                            type="button"
-                            className={clsx('lc-br-chev', srvOpen && 'lc-br-chev-on')}
-                            style={{ border: 0, background: 'transparent', padding: 0, cursor: 'pointer' }}
-                            aria-label={`Expand ${srv.name}`}
-                            onClick={() => { toggleMcpExpand(srv.name) }}
-                          />
-                        ) : null}
+                        <DragGripIcon visible={srv.move_targets.length > 0} />
                         <button
                           type="button"
                           className={css.itemSelectBtn}
-                          onClick={() => { setSelected({ kind: 'mcp_server', name: srv.name }) }}
+                          aria-expanded={hasTools ? srvOpen : undefined}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            activateServerRow()
+                          }}
                         >
                           <span className={clsx(css.itemName, !srvChecked && css.itemNameMuted)} title={srv.name}>
                             {srv.name}
@@ -754,17 +776,24 @@ export function ContextCapabilitiesCard({
                         </button>
                         <span className={css.itemMeta}>
                           <span className={css.tokensLabel}>
-                            {srv.tools.length > 0 ? `${srv.tools.length} · ` : ''}~{fmt(srv.tokens)}
+                            {hasTools ? `${srv.tools.length} · ` : ''}~{fmt(srv.tokens)}
                           </span>
-                          <Switch
-                            checked={srvChecked}
-                            disabled={!srv.manageable || isPending('mcp_server', srv.name)}
-                            label={`${srv.name}`}
-                            onChange={(next) => {
-                              setSelected({ kind: 'mcp_server', name: srv.name })
-                              void toggle({ sessionId, kind: 'mcp_server', name: srv.name, enabled: next })
-                            }}
-                          />
+                          {hasTools ? (
+                            <span className={css.itemExpandChev} aria-hidden="true">
+                              <span className={clsx('lc-br-chev', srvOpen && 'lc-br-chev-on')} />
+                            </span>
+                          ) : null}
+                          <span onClick={(event) => { event.stopPropagation() }}>
+                            <Switch
+                              checked={srvChecked}
+                              disabled={!srv.manageable || isPending('mcp_server', srv.name)}
+                              label={`${srv.name}`}
+                              onChange={(next) => {
+                                setSelected({ kind: 'mcp_server', name: srv.name })
+                                void toggle({ sessionId, kind: 'mcp_server', name: srv.name, enabled: next })
+                              }}
+                            />
+                          </span>
                         </span>
                       </div>
                       {srvOpen && srv.tools.length > 0 ? (

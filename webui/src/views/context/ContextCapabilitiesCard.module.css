@@ -73,7 +73,8 @@
   gap: 6px;
   padding: 4px 8px;
   border-radius: 6px;
-  transition: background-color var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, ease-in-out);
+  transition: background-color var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, ease-in-out),
+    border-color var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, ease-in-out);
 }
 
 .itemRow:hover {
@@ -82,6 +83,55 @@
 
 .itemRowSelected {
   background: var(--dsw-alias-interactive-bg-active);
+}
+
+/* Bordered card treatment for MCP server rows (and movable scope-lane items):
+   visually pairs the 6-dot drag handle with a self-contained hit area so users
+   immediately recognize both drag-to-move and click-anywhere-to-expand. */
+.itemRowCard {
+  margin: 4px 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.itemRowCard:hover {
+  border-color: var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.itemRowCard.itemRowSelected {
+  border-color: var(--dsw-alias-brand-primary);
+  background: var(--dsw-alias-interactive-bg-active);
+}
+
+.itemRowCard:has(.itemSelectBtn:focus-visible) {
+  border-color: var(--dsw-alias-brand-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, transparent);
+}
+
+.dragGrip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 16px;
+  flex: none;
+  color: var(--dsw-alias-label-secondary);
+  opacity: 0.45;
+  transition: opacity var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, ease-in-out),
+    color var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, ease-in-out);
+}
+
+.itemRowCard:hover .dragGrip,
+.itemRowCard.itemRowSelected .dragGrip {
+  opacity: 0.9;
+  color: var(--dsw-alias-label-primary);
+}
+
+.dragGripHidden {
+  visibility: hidden;
 }
 
 .itemSelectBtn {
@@ -98,6 +148,21 @@
   padding: 2px 0;
   cursor: pointer;
   text-align: left;
+  outline: none;
+}
+
+.itemRowCard .itemSelectBtn {
+  cursor: inherit;
+}
+
+.itemExpandChev {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  color: var(--dsw-alias-label-secondary);
+  flex: none;
 }
 
 .itemName {

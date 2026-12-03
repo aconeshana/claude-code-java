@@ -281,13 +281,56 @@ describe('ContextCapabilitiesCard', () => {
     // recorded by the provider and silently dropped, so the panel could only
     // ever say "failed" — which is exactly the thing this asserts against.
     act(() => { getByTestId('caps-group-mcp').click() })
-    // This server has tools, so the row leads with an expand chevron; the
-    // select affordance is the button after it, not `button:first`.
+    // Clicking anywhere on the server card selects it and toggles expansion.
     act(() => {
       getByTestId('caps-mcp-server-row-github')
-        .querySelectorAll<HTMLButtonElement>('button')[1]?.click()
+        .querySelector<HTMLButtonElement>('button')?.click()
     })
     expect(getByTestId('caps-mcp-error').textContent).toBe('MCP error -32000: Connection closed')
+  })
+
+  it('renders a 6-dot drag grip on MCP rows and toggles tool expansion by clicking the card row', async () => {
+    const base = buildSnapshot('sess-cap-expand', 'anthropic', 'claude-opus-5-5')
+    currentSnap = {
+      ...base,
+      mcp_servers: [
+        ...base.mcp_servers,
+        {
+          name: 'rea',
+          scope: 'user',
+          transport: 'stdio',
+          status: 'disabled',
+          error: '',
+          instructions: '',
+          tokens: 0,
+          session_enabled: false,
+          default_enabled: false,
+          manageable: true,
+          move_targets: ['project', 'local'],
+          tools: [],
+        },
+      ],
+    }
+
+    await act(async () => {
+      root.render(<Harness sessionId="sess-cap-expand" />)
+    })
+    await flushAsync()
+
+    act(() => { getByTestId('caps-group-mcp').click() })
+    const githubRow = getByTestId('caps-mcp-server-row-github')
+    const reaRow = getByTestId('caps-mcp-server-row-rea')
+
+    // Both N-tool and 0-tool MCP rows share the same 6-dot drag grip structure.
+    expect(githubRow.querySelector('[data-testid="caps-drag-grip"]')).not.toBeNull()
+    expect(reaRow.querySelector('[data-testid="caps-drag-grip"]')).not.toBeNull()
+
+    // Nested tool starts visible; clicking anywhere on the server row collapses, then re-expands it.
+    expect(container.querySelector('[data-testid="caps-mcp-tool-row-mcp__github__create_issue"]')).not.toBeNull()
+    act(() => { githubRow.click() })
+    expect(container.querySelector('[data-testid="caps-mcp-tool-row-mcp__github__create_issue"]')).toBeNull()
+    act(() => { githubRow.click() })
+    expect(container.querySelector('[data-testid="caps-mcp-tool-row-mcp__github__create_issue"]')).not.toBeNull()
   })
 
   it('drops a skill on another scope lane, shows the planned files, and moves only on confirm', async () => {
