@@ -27,7 +27,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -303,6 +302,57 @@ public class SessionManager {
     }
 
     /**
+     * Scans all project directories under {@code projectsRoot} for an existing
+     * transcript matching {@code sessionId} and returns the {@code cwd} stamped
+     * inside the most recently modified match.
+     *
+     * <p>Unlike {@link #findSessionFile(String)}, this does not bias toward this
+     * manager's own {@code projectDir} and always resolves the newest matching
+     * transcript across every project directory on disk, so a standalone web
+     * gateway can recover the true project directory of a historical session
+     * after a daemon restart.
+     */
+    public Optional<String> findSessionWorkDir(String sessionId) {
+        if (StringUtils.isBlank(sessionId) || Strings.CS.containsAny(sessionId, "/", "\\", "..")) {
+            return Optional.empty();
+        }
+        if (!Files.isDirectory(projectsRoot)) {
+            return Optional.empty();
+        }
+        String fileName = sessionId + ".jsonl";
+        List<Path> matches = new ArrayList<>();
+        try (DirectoryStream<Path> dirs = Files.newDirectoryStream(projectsRoot, Files::isDirectory)) {
+            for (Path dir : dirs) {
+                Path candidate = dir.resolve(fileName);
+                if (Files.isRegularFile(candidate)) {
+                    matches.add(candidate);
+                }
+            }
+        } catch (IOException _) {
+            return Optional.empty();
+        }
+        if (matches.isEmpty()) {
+            return Optional.empty();
+        }
+        matches.sort(Comparator.comparingLong(SessionManager::lastModifiedMillis).reversed());
+        for (Path match : matches) {
+            Optional<String> cwd = readSessionCwd(match);
+            if (cwd.isPresent()) {
+                return cwd;
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static long lastModifiedMillis(Path path) {
+        try {
+            return Files.getLastModifiedTime(path).toMillis();
+        } catch (IOException _) {
+            return 0L;
+        }
+    }
+
+    /**
      * Locates an existing sub-agent transcript file, checking this manager's
      * project directory first and falling back to sibling project directories
      * under {@code ~/.claude/projects} for cross-project sessions.
@@ -536,13 +586,20 @@ public class SessionManager {
      * metadata entries.
      */
     public Optional<String> readSessionCwd(String sessionId) {
-        Path file = getSessionFile(sessionId);
-        if (!Files.exists(file)) return Optional.empty();
+        return readSessionCwd(getSessionFile(sessionId));
+    }
+
+    /**
+     * Reads the {@code cwd} field stamped into the first non-metadata line of
+     * {@code file}, or {@link Optional#empty()} when unreadable or absent.
+     */
+    public static Optional<String> readSessionCwd(Path file) {
+        if (file == null || !Files.isRegularFile(file)) return Optional.empty();
         try (Stream<String> lines = Files.lines(file, UTF_8)) {
             return lines
                 .filter(l -> !StringUtils.isBlank(l) && !SessionStorage.isMetadataEntry(l))
                 .map(SessionManager::extractCwd)
-                .filter(Objects::nonNull)
+                .filter(StringUtils::isNotBlank)
                 .findFirst();
         } catch (IOException _) {
             return Optional.empty();
@@ -551,11 +608,23 @@ public class SessionManager {
 
     private static String extractCwd(String line) {
         int idx = line.indexOf("\"cwd\":\"");
-        if (idx < 0) return null;
-        int start = idx + 7;
-        int end = line.indexOf('"', start);
-        if (end < 0) return null;
-        return line.substring(start, end);
+        if (idx >= 0) {
+            int start = idx + 7;
+            int end = line.indexOf('"', start);
+            if (end > start) {
+                return line.substring(start, end);
+            }
+        }
+        if (!Strings.CS.contains(line, "\"cwd\"")) {
+            return null;
+        }
+        try {
+            JsonNode node = JsonUtils.getMapper().readTree(line);
+            String cwd = node.path("cwd").asText(null);
+            return StringUtils.isBlank(cwd) ? null : cwd;
+        } catch (IOException _) {
+            return null;
+        }
     }
 
 

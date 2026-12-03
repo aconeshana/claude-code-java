@@ -60,8 +60,13 @@ final class WebHeadlessSessions {
             toolchain.llmClient(),
             workspace.launch().model(),
             toolchain.modelAvailability().showBuiltInModelFamilies());
+        // Standalone `claude web` is a machine-wide daemon with no single "current
+        // project": a fresh session opened without an explicit project_path falls
+        // back to ~/.claude/default-workspace rather than the shell directory that
+        // happened to launch the daemon.
         return new CliHeadlessGatewaySessions(
-            factory, workspace.cwd(), lanProxy, pluginRuntime, toolchain.customModelCatalog());
+            factory, CliHeadlessGatewaySessions.DEFAULT_WORKSPACE_SENTINEL,
+            lanProxy, pluginRuntime, toolchain.customModelCatalog());
     }
 
     private static CliPluginRuntime createAndLoadPluginRuntime(

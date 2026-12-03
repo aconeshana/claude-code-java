@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.util.UUID;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -459,5 +460,46 @@ class SessionManagerTest {
         int start = idx + "\"parentSessionId\":\"".length();
         int end = content.indexOf('"', start);
         return content.substring(start, end);
+    }
+
+    @Test
+    void findSessionWorkDirScansSiblingProjectsAndRejectsTraversal() throws IOException {
+        Path projectA = Files.createDirectories(tempDir.resolve("workspace-a"));
+        Path projectB = Files.createDirectories(tempDir.resolve("workspace-b"));
+        SessionManager mgrA = new SessionManager(tempDir, projectA.toString());
+        SessionManager mgrB = new SessionManager(tempDir, projectB.toString());
+
+        String sid = "cross-project-123";
+        Path fileB = mgrB.getSessionFile(sid);
+        Files.createDirectories(fileB.getParent());
+        Files.writeString(fileB,
+            "{\"type\":\"user\",\"uuid\":\"u1\",\"cwd\":\"" + projectB + "\",\"sessionId\":\"" + sid + "\"}\n");
+
+        assertEquals(Optional.of(projectB.toString()), mgrA.findSessionWorkDir(sid));
+        assertEquals(Optional.empty(), mgrA.findSessionWorkDir("../escape"));
+        assertEquals(Optional.empty(), mgrA.findSessionWorkDir("does-not-exist"));
+    }
+
+    @Test
+    void findSessionWorkDirPrefersMostRecentlyModifiedDuplicate() throws IOException {
+        Path olderProject = Files.createDirectories(tempDir.resolve("older-proj"));
+        Path newerProject = Files.createDirectories(tempDir.resolve("newer-proj"));
+        SessionManager mgrOlder = new SessionManager(tempDir, olderProject.toString());
+        SessionManager mgrNewer = new SessionManager(tempDir, newerProject.toString());
+
+        String sid = "dup-session-456";
+        Path oldFile = mgrOlder.getSessionFile(sid);
+        Path newFile = mgrNewer.getSessionFile(sid);
+        Files.createDirectories(oldFile.getParent());
+        Files.createDirectories(newFile.getParent());
+        Files.writeString(oldFile,
+            "{\"type\":\"user\",\"uuid\":\"u1\",\"cwd\":\"" + olderProject + "\",\"sessionId\":\"" + sid + "\"}\n");
+        Files.writeString(newFile,
+            "{\"type\":\"user\",\"uuid\":\"u2\",\"cwd\":\"" + newerProject + "\",\"sessionId\":\"" + sid + "\"}\n");
+        Files.setLastModifiedTime(oldFile, java.nio.file.attribute.FileTime.fromMillis(1_700_000_000_000L));
+        Files.setLastModifiedTime(newFile, java.nio.file.attribute.FileTime.fromMillis(1_700_000_100_000L));
+
+        SessionManager scanner = new SessionManager(tempDir, null);
+        assertEquals(Optional.of(newerProject.toString()), scanner.findSessionWorkDir(sid));
     }
 }

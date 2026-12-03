@@ -405,4 +405,109 @@ class CliHeadlessGatewaySessionsTest {
             .isEqualTo(CliHeadlessGatewaySessions.DEFAULT_WORKSPACE_DIRECTORY);
         assertThat(opened.resumed()).isFalse();
     }
+
+    @Test
+    void standaloneWebDefaultFallbackUsesDefaultWorkspaceNotShellCwd() {
+        CliHeadlessSessionFactory factory = new CliHeadlessSessionFactory(
+            new EmptyStreamingClient(), new ToolRegistry(), new DefaultQuerySessionFactory(),
+            new PermissionGate(ToolPermissionContext.of(mainProject)),
+            "claude-sonnet-5", null, true);
+        CliHeadlessGatewaySessions standalone = new CliHeadlessGatewaySessions(
+            factory, CliHeadlessGatewaySessions.DEFAULT_WORKSPACE_SENTINEL);
+
+        GatewayHeadlessSessions.Opened opened = standalone.open(
+            new GatewayHeadlessSessions.OpenRequest(null, null));
+        Path resolved = Path.of(opened.projectPath());
+        assertThat(resolved).isDirectory();
+        assertThat(resolved.getFileName().toString())
+            .isEqualTo(CliHeadlessGatewaySessions.DEFAULT_WORKSPACE_DIRECTORY);
+        assertThat(resolved).isNotEqualTo(mainProject);
+    }
+
+    @Test
+    void openCrossProjectHistoricalSessionWithoutProjectPathRecoversTrueProject() throws IOException {
+        String sessionId = "ws-cross-recover-" + UUID.randomUUID();
+        SessionManager otherManager = new SessionManager(otherProject.toString());
+        Path transcript = otherManager.getSessionFile(sessionId);
+        Files.createDirectories(transcript.getParent());
+        try {
+            ObjectNode userRow = (ObjectNode) JsonUtils.getMapper().readTree(
+                JsonUtils.getMapper().writeValueAsString(
+                    new UserMessage("u-cross-1", new MessageContent("clone repos in gateway", null))));
+            userRow.put("cwd", otherProject.toString());
+            userRow.put("sessionId", sessionId);
+            Files.writeString(transcript, JsonUtils.getMapper().writeValueAsString(userRow) + "\n",
+                StandardCharsets.UTF_8);
+
+            CliHeadlessGatewaySessions sessions = sessions();
+            // Omitted project_path (e.g. rewind preview or post-restart resume) must
+            // recover otherProject from disk and NEVER fall back to mainProject.
+            GatewayHeadlessSessions.Opened opened = sessions.open(
+                new GatewayHeadlessSessions.OpenRequest(sessionId, null));
+
+            assertThat(opened.resumed()).isTrue();
+            assertThat(Path.of(opened.projectPath()).toRealPath())
+                .isEqualTo(otherProject.toRealPath());
+            assertThat(new SessionManager(mainProject.toString()).getSessionFile(sessionId))
+                .doesNotExist();
+        } finally {
+            Files.deleteIfExists(transcript);
+        }
+    }
+
+    @Test
+    void openCrossProjectHistoricalSessionWithMismatchedProjectPathDoesNotFork() throws IOException {
+        String sessionId = "ws-cross-nofork-" + UUID.randomUUID();
+        SessionManager otherManager = new SessionManager(otherProject.toString());
+        Path transcript = otherManager.getSessionFile(sessionId);
+        Files.createDirectories(transcript.getParent());
+        try {
+            ObjectNode userRow = (ObjectNode) JsonUtils.getMapper().readTree(
+                JsonUtils.getMapper().writeValueAsString(
+                    new UserMessage("u-cross-2", new MessageContent("original gateway turn", null))));
+            userRow.put("cwd", otherProject.toString());
+            userRow.put("sessionId", sessionId);
+            Files.writeString(transcript, JsonUtils.getMapper().writeValueAsString(userRow) + "\n",
+                StandardCharsets.UTF_8);
+
+            CliHeadlessGatewaySessions sessions = sessions();
+            // Even when a caller supplies a mismatched project_path (mainProject),
+            // opening an existing sessionId must bind to its real on-disk project
+            // rather than forking an empty duplicate under mainProject.
+            GatewayHeadlessSessions.Opened opened = sessions.open(
+                new GatewayHeadlessSessions.OpenRequest(sessionId, mainProject.toString()));
+
+            assertThat(opened.resumed()).isTrue();
+            assertThat(Path.of(opened.projectPath()).toRealPath())
+                .isEqualTo(otherProject.toRealPath());
+            assertThat(new SessionManager(mainProject.toString()).getSessionFile(sessionId))
+                .doesNotExist();
+        } finally {
+            Files.deleteIfExists(transcript);
+        }
+    }
+
+    @Test
+    void messagesPortReadsCrossProjectHistoricalSessionFromDisk() throws IOException {
+        String sessionId = "ws-cross-msg-" + UUID.randomUUID();
+        SessionManager otherManager = new SessionManager(otherProject.toString());
+        Path transcript = otherManager.getSessionFile(sessionId);
+        Files.createDirectories(transcript.getParent());
+        try {
+            ObjectNode userRow = (ObjectNode) JsonUtils.getMapper().readTree(
+                JsonUtils.getMapper().writeValueAsString(
+                    new UserMessage("u-cross-3", new MessageContent("hello from other project", null))));
+            userRow.put("cwd", otherProject.toString());
+            userRow.put("sessionId", sessionId);
+            Files.writeString(transcript, JsonUtils.getMapper().writeValueAsString(userRow) + "\n",
+                StandardCharsets.UTF_8);
+
+            CliHeadlessGatewaySessions sessions = sessions();
+            var messages = sessions.messagesPort(mainProject.toString()).messages(sessionId, null);
+            assertThat(messages).isPresent();
+            assertThat(messages.get()).hasSize(1);
+        } finally {
+            Files.deleteIfExists(transcript);
+        }
+    }
 }

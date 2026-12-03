@@ -49,7 +49,7 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
     private static final Logger log = LoggerFactory.getLogger(CliHeadlessGatewaySessions.class);
 
     private final CliHeadlessSessionFactory factory;
-    private final String mainCwd;
+    private final String defaultProjectPath;
     private final GatewayLanProxyPort lanProxyPort;
     private final CliPluginRuntimeView pluginRuntime;
     private final CustomModelCatalog modelCatalog;
@@ -73,33 +73,33 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
             boolean locallyOwned,
             HeadlessSessionLink link) {}
 
-    CliHeadlessGatewaySessions(CliHeadlessSessionFactory factory, String mainCwd) {
-        this(factory, mainCwd, CliLanProxyAdapter.catalogOnly(new CustomModelJsonStore()));
+    CliHeadlessGatewaySessions(CliHeadlessSessionFactory factory, String defaultProjectPath) {
+        this(factory, defaultProjectPath, CliLanProxyAdapter.catalogOnly(new CustomModelJsonStore()));
     }
 
     CliHeadlessGatewaySessions(
             CliHeadlessSessionFactory factory,
-            String mainCwd,
+            String defaultProjectPath,
             GatewayLanProxyPort lanProxyPort) {
-        this(factory, mainCwd, lanProxyPort, null);
+        this(factory, defaultProjectPath, lanProxyPort, null);
     }
 
     CliHeadlessGatewaySessions(
             CliHeadlessSessionFactory factory,
-            String mainCwd,
+            String defaultProjectPath,
             GatewayLanProxyPort lanProxyPort,
             CliPluginRuntimeView pluginRuntime) {
-        this(factory, mainCwd, lanProxyPort, pluginRuntime, new CustomModelJsonStore());
+        this(factory, defaultProjectPath, lanProxyPort, pluginRuntime, new CustomModelJsonStore());
     }
 
     CliHeadlessGatewaySessions(
             CliHeadlessSessionFactory factory,
-            String mainCwd,
+            String defaultProjectPath,
             GatewayLanProxyPort lanProxyPort,
             CliPluginRuntimeView pluginRuntime,
             CustomModelCatalog modelCatalog) {
         this.factory = factory;
-        this.mainCwd = mainCwd;
+        this.defaultProjectPath = defaultProjectPath;
         this.lanProxyPort = lanProxyPort != null
             ? lanProxyPort : CliLanProxyAdapter.catalogOnly(new CustomModelJsonStore());
         this.pluginRuntime = pluginRuntime;
@@ -193,20 +193,43 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
     @Override
     public Opened open(OpenRequest request) {
         String sessionId = StringUtils.defaultString(request.sessionId()).strip();
+        if (!sessionId.isEmpty()) {
+            Entry existing = sessions.get(sessionId);
+            if (existing != null) {
+                return new Opened(existing.host(), existing.assembled().projectPath(), false);
+            }
+        }
         // An existing session id may have a transcript under another project
-        // directory (e.g. a cross-project historical session). Resolve it there
-        // first so the handle resumes the real project. TUI-owned sessions are
-        // intercepted upstream by GatewaySessionsHandler (M1) and handed off by
+        // directory (e.g. a cross-project historical session after a daemon
+        // restart). Resolve its authoritative on-disk owner first so an omitted
+        // or mismatched project_path never forks a duplicate same-UUID session
+        // in another workspace. TUI-owned sessions are intercepted upstream by
+        // GatewaySessionsHandler (M1) and handed off by
         // RemoteWorkerPool.onSessionClaimed (M5), so any session reaching open()
         // here is legitimately owned by this Web daemon's headless pool (M2/M3/M4).
         String owner = owningWorkDir(sessionId);
-        String projectPath = resolveProjectPath(
-            StringUtils.defaultIfBlank(request.projectPath(), owner));
-
-        Entry existing = sessions.get(sessionId);
-        if (existing != null) {
-            return new Opened(existing.host(), existing.assembled().projectPath(), false);
+        String projectPath;
+        if (owner != null) {
+            String resolvedOwner = resolveProjectPath(owner);
+            if (StringUtils.isNotBlank(request.projectPath())) {
+                try {
+                    String requested = resolveProjectPath(request.projectPath());
+                    if (!Strings.CS.equals(
+                            SessionManager.canonicalizePath(requested),
+                            SessionManager.canonicalizePath(resolvedOwner))) {
+                        log.warn("Session {} already belongs to {}; ignoring mismatched project_path {}",
+                            sessionId, resolvedOwner, requested);
+                    }
+                } catch (IllegalArgumentException _) {
+                    log.warn("Session {} already belongs to {}; ignoring invalid project_path {}",
+                        sessionId, resolvedOwner, request.projectPath());
+                }
+            }
+            projectPath = resolvedOwner;
+        } else {
+            projectPath = resolveProjectPath(request.projectPath());
         }
+
         String id = sessionId.isEmpty() ? CliHeadlessSessionFactory.newSessionId() : sessionId;
         if (sessions.containsKey(id)) {
             throw new IllegalArgumentException("session is already open: " + id);
@@ -261,30 +284,53 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
     }
 
     /**
-     * The working directory of a process that holds this session's transcript,
-     * or null when the session is new here.
+     * The working directory of a project that holds this session's transcript,
+     * or null when no persisted transcript exists for {@code sessionId}.
      *
-     * <p>This process's own project is checked first; a miss falls back to the
-     * directories running workers report, which is where a session another TUI
-     * owns keeps its transcript.
+     * <p>Checks the default project directory (when it is a real project, not
+     * the default-workspace sentinel), then active {@code web-workers}, and
+     * finally scans all project directories under {@code ~/.claude/projects}
+     * so historical cross-project sessions survive daemon restarts without
+     * falling back to an unrelated directory.
      */
     private String owningWorkDir(String sessionId) {
         if (sessionId.isEmpty()) return null;
-        Optional<String> local = transcriptUnder(sessionId, mainCwd) ? Optional.of(mainCwd)
-            : Optional.empty();
-        return local.orElseGet(() -> new WebWorkerDirectory(ClaudePaths.WEB_WORKERS_DIR).scan().stream()
+        if (isRealProjectPath(defaultProjectPath) && transcriptUnder(sessionId, defaultProjectPath)) {
+            return defaultProjectPath;
+        }
+        Path workerDir = ClaudePaths.currentClaudeHome().resolve("web-workers");
+        Optional<String> fromWorker = new WebWorkerDirectory(workerDir).scan().stream()
             .map(WebWorkerRegistration::workDir)
             .filter(workDir -> workDir != null && transcriptUnder(sessionId, workDir))
-            .findFirst()
-            .orElse(null));
+            .findFirst();
+        if (fromWorker.isPresent()) {
+            return fromWorker.get();
+        }
+        return new SessionManager(ClaudePaths.currentClaudeHome(), null)
+            .findSessionWorkDir(sessionId)
+            .filter(CliHeadlessGatewaySessions::isExistingDirectory)
+            .orElse(null);
+    }
+
+    private static boolean isRealProjectPath(String path) {
+        return StringUtils.isNotBlank(path) && !DEFAULT_WORKSPACE_SENTINEL.equals(path.strip());
+    }
+
+    private static boolean isExistingDirectory(String path) {
+        if (StringUtils.isBlank(path)) return false;
+        try {
+            return Files.isDirectory(Path.of(path.strip()).toAbsolutePath().normalize());
+        } catch (RuntimeException _) {
+            return false;
+        }
     }
 
     /** Whether {@code workDir} holds a readable transcript for {@code sessionId}. */
     private static boolean transcriptUnder(String sessionId, String workDir) {
-        if (StringUtils.isBlank(workDir)) return false;
+        if (!isRealProjectPath(workDir)) return false;
         try {
             return Files.isRegularFile(
-                new SessionManager(workDir).getSessionFile(sessionId));
+                new SessionManager(ClaudePaths.currentClaudeHome(), workDir).getSessionFile(sessionId));
         } catch (RuntimeException _) {
             return false;
         }
@@ -294,7 +340,7 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
     private List<Message> resumeMessages(String sessionId, String projectPath) {
         try {
             return new SessionStorage().readMessages(
-                new SessionManager(projectPath).getSessionFile(sessionId));
+                new SessionManager(ClaudePaths.currentClaudeHome(), projectPath).getSessionFile(sessionId));
         } catch (RuntimeException _) {
             return List.of();
         }
@@ -387,10 +433,13 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
                     }
                 }
                 if (StringUtils.isBlank(sessionId)) return Optional.empty();
-                // Same-project transcripts resolve through the main cwd; a
-                // cross-project headless id was already served live above.
-                Path file = new SessionManager(mainCwd).getSessionFile(sessionId);
-                if (!Files.isRegularFile(file)) return Optional.empty();
+                // Check mainCwd first, then scan sibling project directories under
+                // ~/.claude/projects so cross-project historical sessions load cleanly
+                // even after a daemon restart.
+                Path file = new SessionManager(ClaudePaths.currentClaudeHome(), mainCwd)
+                    .findSessionFile(sessionId)
+                    .orElse(null);
+                if (file == null) return Optional.empty();
                 try {
                     return Optional.of(transcripts.read(file));
                 } catch (RuntimeException _) {
@@ -403,7 +452,8 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
                 if (StringUtils.isBlank(sessionId) || StringUtils.isBlank(workDir)) {
                     return Optional.empty();
                 }
-                Path file = new SessionManager(workDir).getSessionFile(sessionId);
+                Path file = new SessionManager(ClaudePaths.currentClaudeHome(), workDir)
+                    .getSessionFile(sessionId);
                 if (!Files.isRegularFile(file)) return Optional.empty();
                 try {
                     return Optional.of(transcripts.read(file));
@@ -432,7 +482,7 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
                     List<Message> live = liveHandle.displayTranscript();
                     if (!live.isEmpty()) return Optional.of(live);
                 }
-                Path transcript = new SessionManager(mainCwd)
+                Path transcript = new SessionManager(ClaudePaths.currentClaudeHome(), mainCwd)
                     .findAgentTranscriptPath(sessionId, agentId)
                     .orElse(null);
                 if (transcript == null) return Optional.empty();
@@ -457,7 +507,8 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
     static final String DEFAULT_WORKSPACE_DIRECTORY = "default-workspace";
 
     private String resolveProjectPath(String requested) {
-        if (requested != null && DEFAULT_WORKSPACE_SENTINEL.equals(requested.strip())) {
+        String raw = StringUtils.defaultIfBlank(requested, defaultProjectPath);
+        if (raw != null && DEFAULT_WORKSPACE_SENTINEL.equals(raw.strip())) {
             Path defaultDir = ClaudePaths.currentClaudeHome()
                 .resolve(DEFAULT_WORKSPACE_DIRECTORY)
                 .toAbsolutePath()
@@ -470,7 +521,10 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
             }
             return defaultDir.toString();
         }
-        String path = StringUtils.defaultIfBlank(requested, mainCwd).strip();
+        String path = StringUtils.defaultString(raw).strip();
+        if (path.isEmpty()) {
+            throw new IllegalArgumentException("project_path is required");
+        }
         Path resolved = Path.of(path).toAbsolutePath().normalize();
         if (!Files.isDirectory(resolved)) {
             throw new IllegalArgumentException("project_path is not a directory: " + resolved);
