@@ -28,9 +28,15 @@ import com.sun.net.httpserver.HttpExchange;
 final class GatewaySessionActionsHandler {
 
     private final GatewaySessionActionsPort actions;
+    private final Runnable onMutated;
 
     GatewaySessionActionsHandler(GatewaySessionActionsPort actions) {
+        this(actions, () -> {});
+    }
+
+    GatewaySessionActionsHandler(GatewaySessionActionsPort actions, Runnable onMutated) {
         this.actions = actions;
+        this.onMutated = onMutated != null ? onMutated : () -> {};
     }
 
     void handleRename(HttpExchange exchange, String sessionId) throws IOException {
@@ -54,6 +60,7 @@ final class GatewaySessionActionsHandler {
             respondFailed(exchange, "rename", sessionId, failure);
             return;
         }
+        onMutated.run();
         ObjectNode result = JsonUtils.getMapper().createObjectNode();
         result.put("session_id", sessionId);
         result.put("custom_title", title);
@@ -79,6 +86,7 @@ final class GatewaySessionActionsHandler {
             respondFailed(exchange, "fork", sessionId, failure);
             return;
         }
+        onMutated.run();
         ObjectNode result = JsonUtils.getMapper().createObjectNode();
         result.put("session_id", forked.sessionId());
         respondJson(exchange, 200, result);
@@ -98,6 +106,7 @@ final class GatewaySessionActionsHandler {
             respondFailed(exchange, "archive", sessionId, failure);
             return;
         }
+        onMutated.run();
         ObjectNode result = JsonUtils.getMapper().createObjectNode();
         result.put("session_id", sessionId);
         result.put("archived", true);
@@ -123,6 +132,7 @@ final class GatewaySessionActionsHandler {
             respondUnknown(exchange, sessionId);
             return;
         }
+        onMutated.run();
         ObjectNode result = JsonUtils.getMapper().createObjectNode();
         result.put("session_id", sessionId);
         result.put("deleted", true);

@@ -114,6 +114,31 @@ class TranscriptSessionCatalogTest {
             .isEqualTo(sourceId);
     }
 
+    @Test
+    void servesCachedSnapshotWithinTtlAndRevalidatesImmediatelyAfterInvalidate() throws IOException {
+        writeTranscript(sourceId, "-work");
+        var clock = new java.util.concurrent.atomic.AtomicLong(1_000_000_000L);
+        var projectCatalog = new com.claudecode.session.ProjectCatalog(
+            new com.claudecode.session.SessionManager(home, null),
+            new FileProjectIndexStore(home.resolve("cache").resolve("project-index.json")),
+            null,
+            Runnable::run);
+        TranscriptSessionCatalog swrCatalog =
+            new TranscriptSessionCatalog(projectCatalog, 2_000L, clock::get, false);
+
+        assertThat(ids(swrCatalog.listProjects())).containsExactly(sourceId);
+
+        // Write a second transcript while still inside the 2s TTL window: served from cache.
+        String secondId = UUID.randomUUID().toString();
+        writeTranscript(secondId, "-work");
+        clock.addAndGet(500_000_000L);
+        assertThat(ids(swrCatalog.listProjects())).containsExactly(sourceId);
+
+        // Explicit mutation invalidation forces synchronous revalidation on next read.
+        swrCatalog.invalidate();
+        assertThat(ids(swrCatalog.listProjects())).containsExactlyInAnyOrder(sourceId, secondId);
+    }
+
     // ------------------------------------------------------------- fixtures
 
     /** Distinct ids in listing order, flattened across projects. */

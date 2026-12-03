@@ -2,13 +2,19 @@ package com.claudecode.gateway;
 
 import com.claudecode.session.FileProjectIndexStore;
 import com.claudecode.session.ProjectCatalog;
+import com.claudecode.session.ProjectInfo;
 import com.claudecode.session.ProjectSessionRef;
 import com.claudecode.session.SessionInfo;
 import com.claudecode.session.SessionManager;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
+import java.util.function.LongSupplier;
 
 /**
  * Serves the session listing from the configuration home's transcripts when the
@@ -34,7 +40,19 @@ import java.util.function.Function;
  */
 final class TranscriptSessionCatalog implements GatewaySessionCatalogPort {
 
+    /**
+     * Short stale-while-revalidate window for production gateway listings: avoids re-statting
+     * thousands of transcript files on every {@code GET /api/sessions} while keeping the sidebar
+     * fresh in the background. Mutating actions call {@link #invalidate()} for immediate visibility.
+     */
+    static final long DEFAULT_REVALIDATE_TTL_MS = 2_000L;
+
     private final ProjectCatalog catalog;
+    private final long revalidateTtlNanos;
+    private final LongSupplier nanoClock;
+    private final AtomicReference<List<ProjectInfo>> cachedSnapshot = new AtomicReference<>();
+    private final AtomicLong lastValidatedNanos = new AtomicLong(0L);
+    private final AtomicBoolean refreshInFlight = new AtomicBoolean(false);
 
     /**
      * @param configurationHome the home whose {@code projects/} tree holds every
@@ -42,12 +60,15 @@ final class TranscriptSessionCatalog implements GatewaySessionCatalogPort {
      *                          process does not host
      */
     TranscriptSessionCatalog(Path configurationHome) {
-        this(configurationHome,
-            new FileProjectIndexStore(
-                configurationHome.resolve("cache").resolve("project-index.json")),
-            // Null takes the catalog's own default (a single background virtual
-            // thread), which is what the TUI's catalog uses too.
-            null);
+        this(new ProjectCatalog(
+                new SessionManager(configurationHome, null),
+                new FileProjectIndexStore(
+                    configurationHome.resolve("cache").resolve("project-index.json")),
+                null,
+                null),
+            DEFAULT_REVALIDATE_TTL_MS,
+            System::nanoTime,
+            true);
     }
 
     /**
@@ -65,12 +86,25 @@ final class TranscriptSessionCatalog implements GatewaySessionCatalogPort {
         this(new ProjectCatalog(
             // The manager only supplies the projects root the catalog enumerates;
             // its own project directory is never consulted by a full listing.
-            new SessionManager(configurationHome, null), store, null, persistOn));
+            new SessionManager(configurationHome, null), store, null, persistOn),
+            0L, System::nanoTime, false);
     }
 
     /** Package-private seam: build over an already-constructed catalog. */
     TranscriptSessionCatalog(ProjectCatalog catalog) {
+        this(catalog, 0L, System::nanoTime, false);
+    }
+
+    /** Testable seam with explicit SWR TTL, clock, and optional startup warm-up. */
+    TranscriptSessionCatalog(ProjectCatalog catalog, long revalidateTtlMs,
+                             LongSupplier nanoClock, boolean warmUpAsync) {
         this.catalog = catalog;
+        this.revalidateTtlNanos = revalidateTtlMs > 0
+            ? TimeUnit.MILLISECONDS.toNanos(revalidateTtlMs) : 0L;
+        this.nanoClock = nanoClock != null ? nanoClock : System::nanoTime;
+        if (warmUpAsync) {
+            triggerAsyncRefresh();
+        }
     }
 
     /**
@@ -105,11 +139,54 @@ final class TranscriptSessionCatalog implements GatewaySessionCatalogPort {
     @Override
     public List<ProjectEntry> listProjects(int perProjectLimit) {
         int limit = perProjectLimit <= 0 ? Integer.MAX_VALUE : perProjectLimit;
-        return catalog.listProjects().stream()
+        return currentProjects().stream()
             .map(project -> new ProjectEntry(project.projectPath(), project.projectName(),
                 project.sessionCount(), project.lastActivityMs(),
                 entries(project.sessions(), limit)))
             .toList();
+    }
+
+    @Override
+    public void invalidate() {
+        cachedSnapshot.set(null);
+        lastValidatedNanos.set(0L);
+    }
+
+    private List<ProjectInfo> currentProjects() {
+        if (revalidateTtlNanos <= 0L) {
+            return catalog.listProjects();
+        }
+        List<ProjectInfo> snap = cachedSnapshot.get();
+        if (snap == null) {
+            return refreshNow();
+        }
+        long ageNanos = nanoClock.getAsLong() - lastValidatedNanos.get();
+        if (ageNanos >= revalidateTtlNanos) {
+            triggerAsyncRefresh();
+        }
+        return snap;
+    }
+
+    private List<ProjectInfo> refreshNow() {
+        List<ProjectInfo> fresh = catalog.listProjects();
+        cachedSnapshot.set(fresh);
+        lastValidatedNanos.set(nanoClock.getAsLong());
+        return fresh;
+    }
+
+    private void triggerAsyncRefresh() {
+        if (!refreshInFlight.compareAndSet(false, true)) {
+            return;
+        }
+        Thread.ofVirtual().name("session-catalog-refresh").start(() -> {
+            try {
+                refreshNow();
+            } catch (RuntimeException _) {
+                // Keep serving the previous snapshot if a transient I/O error occurs.
+            } finally {
+                refreshInFlight.set(false);
+            }
+        });
     }
 
     @Override

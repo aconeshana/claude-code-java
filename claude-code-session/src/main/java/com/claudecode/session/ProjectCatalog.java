@@ -4,10 +4,13 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
@@ -79,6 +82,7 @@ public final class ProjectCatalog {
 
     private final Map<String, DirState> memory = new LinkedHashMap<>();
     private final AtomicReference<ProjectIndexSnapshot> pendingWrite = new AtomicReference<>();
+    private List<ProjectInfo> cachedAggregate;
     private List<String> pinned = List.of();
     private Map<String, Boolean> collapsed = Map.of();
     private boolean loaded;
@@ -147,47 +151,59 @@ public final class ProjectCatalog {
         revalidate();
     }
 
-    /** Drops memory/disk state whose directory fingerprint moved, then rescans it. */
+    /** Drops vanished directories and incrementally rescans only changed files. */
     private void revalidate() {
         Map<String, List<SessionCatalog.Candidate>> perDir =
             SessionCatalog.candidatesByDirectory(SessionCatalog.allProjectSources(manager));
         Map<String, DirFingerprint> live = new LinkedHashMap<>();
         perDir.forEach((dirName, candidates) -> live.put(dirName, fingerprint(candidates)));
 
-        // A vanished directory has no live fingerprint, so it is evicted too.
-        boolean evicted = memory.entrySet().removeIf(
-            entry -> !Objects.equals(live.get(entry.getKey()), entry.getValue().fingerprint()));
+        // Evict only directories that vanished from disk; directories whose fingerprint
+        // changed stay in memory so we can incrementally re-read only their moved files.
+        boolean evicted = memory.entrySet().removeIf(entry -> !live.containsKey(entry.getKey()));
         if (evicted) {
-            dirty = true;
-        }
-
-        for (Map.Entry<String, List<SessionCatalog.Candidate>> dir : perDir.entrySet()) {
-            DirState previous = memory.get(dir.getKey());
-            if (previous == null) continue;
-            // Same fingerprint but new DirectoryState identity: an append-only
-            // directory whose newest file moved. Re-enrich only the files whose
-            // (mtime, size) moved — the live project's transcript changes on
-            // every keystroke, but the directory's hundreds of other files did
-            // not, and re-reading them is the dominant listing cost.
-            List<SessionCatalog.Candidate> moved = dir.getValue().stream()
-                .filter(candidate -> previous.sessions().stream().noneMatch(ref ->
-                    ref.info().id().equals(candidate.sessionId())
-                        && ref.info().lastModified() == candidate.mtime()
-                        && ref.info().fileSize() == candidate.fileSize()))
-                .toList();
-            if (moved.isEmpty()) continue;
-            memory.put(dir.getKey(), new DirState(live.get(dir.getKey()),
-                incrementalScan(previous, moved)));
+            cachedAggregate = null;
             dirty = true;
         }
 
         List<String> staleDirs = new ArrayList<>();
         List<SessionCatalog.Candidate> stale = new ArrayList<>();
-        perDir.forEach((dirName, candidates) -> {
-            if (memory.containsKey(dirName)) return;
-            staleDirs.add(dirName);
-            stale.addAll(candidates);
-        });
+        for (Map.Entry<String, List<SessionCatalog.Candidate>> dir : perDir.entrySet()) {
+            String dirName = dir.getKey();
+            List<SessionCatalog.Candidate> candidates = dir.getValue();
+            DirFingerprint liveFp = live.get(dirName);
+            DirState previous = memory.get(dirName);
+            if (previous == null) {
+                staleDirs.add(dirName);
+                stale.addAll(candidates);
+                continue;
+            }
+            if (Objects.equals(liveFp, previous.fingerprint())) {
+                continue;
+            }
+            // Directory fingerprint moved (append, addition, or deletion). Re-enrich only
+            // the files whose (mtime, size) changed and drop vanished session ids, rather
+            // than re-reading hundreds of untouched transcripts in the same directory.
+            Map<String, ProjectSessionRef> prevById = new HashMap<>(previous.sessions().size() * 2);
+            for (ProjectSessionRef ref : previous.sessions()) {
+                prevById.put(ref.info().id(), ref);
+            }
+            Set<String> liveIds = new HashSet<>(candidates.size() * 2);
+            List<SessionCatalog.Candidate> moved = new ArrayList<>();
+            for (SessionCatalog.Candidate candidate : candidates) {
+                liveIds.add(candidate.sessionId());
+                ProjectSessionRef prev = prevById.get(candidate.sessionId());
+                if (prev == null
+                        || prev.info().lastModified() != candidate.mtime()
+                        || prev.info().fileSize() != candidate.fileSize()) {
+                    moved.add(candidate);
+                }
+            }
+            memory.put(dirName, new DirState(liveFp, incrementalScan(previous, liveIds, moved)));
+            cachedAggregate = null;
+            dirty = true;
+        }
+
         if (staleDirs.isEmpty()) {
             persistLater();
             return;
@@ -208,23 +224,34 @@ public final class ProjectCatalog {
             memory.put(dirName, new DirState(live.get(dirName),
                 List.copyOf(scanned.getOrDefault(dirName, List.of()))));
         }
+        cachedAggregate = null;
         dirty = true;
         persistLater();
     }
 
     /**
      * Re-enriches one directory's moved files and joins them with the carried
-     * rows: moved ids replace their previous rows (a rewritten transcript may
-     * change cwd and thus directory grouping), unmoved ids keep their cached
-     * rows, vanished ids drop out.
+     * rows: moved ids replace their previous rows (or drop out if newly filtered),
+     * unmoved ids keep their cached rows, and vanished ids drop out.
      */
     private List<ProjectSessionRef> incrementalScan(
-            DirState previous, List<SessionCatalog.Candidate> moved) {
+            DirState previous, Set<String> liveIds, List<SessionCatalog.Candidate> moved) {
+        Set<String> movedIds = new HashSet<>(moved.size() * 2);
+        for (SessionCatalog.Candidate candidate : moved) {
+            movedIds.add(candidate.sessionId());
+        }
         Map<String, ProjectSessionRef> joined = new LinkedHashMap<>();
-        for (ProjectSessionRef ref : previous.sessions()) joined.put(ref.info().id(), ref);
-        for (SessionCatalog.Entry entry
-                : SessionCatalog.enrichBatch(moved, builtInCommand, SessionCatalog.Visibility.PICKER)) {
-            joined.put(entry.info().id(), new ProjectSessionRef(entry.info(), entry.transcript()));
+        for (ProjectSessionRef ref : previous.sessions()) {
+            String id = ref.info().id();
+            if (liveIds.contains(id) && !movedIds.contains(id)) {
+                joined.put(id, ref);
+            }
+        }
+        if (!moved.isEmpty()) {
+            for (SessionCatalog.Entry entry
+                    : SessionCatalog.enrichBatch(moved, builtInCommand, SessionCatalog.Visibility.PICKER)) {
+                joined.put(entry.info().id(), new ProjectSessionRef(entry.info(), entry.transcript()));
+            }
         }
         return joined.values().stream()
             .sorted(Comparator.comparingLong(
@@ -232,8 +259,9 @@ public final class ProjectCatalog {
             .toList();
     }
 
-    /** Cross-dir merge then cwd grouping; pure in-memory, no I/O. */
+    /** Cross-dir merge then cwd grouping; cached until memory changes. */
     private List<ProjectInfo> aggregate() {
+        if (cachedAggregate != null) return cachedAggregate;
         // A session id may appear in several directories (aliases/copies) — keep
         // the newest — before grouping by content cwd.
         Map<String, ProjectSessionRef> deduped = new LinkedHashMap<>();
@@ -244,12 +272,17 @@ public final class ProjectCatalog {
                 (ProjectSessionRef ref) -> ref.info().lastModified()).reversed())
             .forEach(ref -> deduped.putIfAbsent(ref.info().id(), ref));
 
+        // Deduplicate canonicalizePath per unique cwd so thousands of sessions across a
+        // few dozen projects perform ~30 toRealPath() syscalls instead of thousands.
+        Map<String, String> canonicalByRawCwd = new HashMap<>();
         Map<String, List<ProjectSessionRef>> byProject = new LinkedHashMap<>();
         for (ProjectSessionRef ref : deduped.values()) {
-            String key = SessionManager.canonicalizePath(ref.info().cwd());
+            String rawCwd = ref.info().cwd();
+            String key = canonicalByRawCwd.computeIfAbsent(
+                rawCwd, SessionManager::canonicalizePath);
             byProject.computeIfAbsent(key, _ -> new ArrayList<>()).add(ref);
         }
-        return byProject.entrySet().stream()
+        cachedAggregate = byProject.entrySet().stream()
             .map(e -> {
                 List<ProjectSessionRef> sessions = e.getValue().stream()
                     .sorted(Comparator.comparingLong(
@@ -260,6 +293,7 @@ public final class ProjectCatalog {
             })
             .sorted(Comparator.comparingLong(ProjectInfo::lastActivityMs).reversed())
             .toList();
+        return cachedAggregate;
     }
 
     private void ensureLoaded() {

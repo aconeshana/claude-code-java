@@ -62,4 +62,12 @@ public interface GatewaySessionCatalogPort {
     default String canonicalizeProjectPath(String workDir) {
         return workDir;
     }
+
+    /**
+     * Signals that an on-disk session mutation (rename, fork, archive, delete) just completed so
+     * any short-lived listing cache revalidates before the next read.
+     */
+    default void invalidate() {
+        // Default no-op for uncached or test implementations.
+    }
 }

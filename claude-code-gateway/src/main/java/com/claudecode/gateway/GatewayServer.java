@@ -574,7 +574,7 @@ public final class GatewayServer implements AutoCloseable {
         this.ccConnectApi = new GatewayCcConnectHandler(bindCcConnectPort(builder.ccConnect));
         this.ccConnectPort = ccConnectApi.port();
         this.pluginsApi = new GatewayPluginsHandler(builder.plugins);
-        this.sessionActionsApi = new GatewaySessionActionsHandler(actions);
+        this.sessionActionsApi = new GatewaySessionActionsHandler(actions, catalog::invalidate);
         // The turn-completion delta folds read the same durable metrics the
         // session-context endpoint serves — one projection, two consumers.
         mirror.metricsReader(sessionContext::metrics);
