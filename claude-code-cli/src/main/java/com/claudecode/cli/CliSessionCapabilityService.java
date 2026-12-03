@@ -173,8 +173,10 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
     }
 
     /**
-     * Connects any MCP server that is enabled in the given session (e.g. if another session
-     * only connected a subset or if defaults changed before this session started).
+     * Triggers background connection for any MCP server that is enabled in the given session
+     * (e.g. when a session opens in a project whose enabled MCP servers were disabled in the
+     * daemon's own startup project). Runs asynchronously so {@code POST /api/sessions/open}
+     * never blocks on cold-starting stdio or remote MCP servers.
      */
     void ensureSessionMcpConnected(String sessionId) {
         if (mcpRuntime == null) return;
@@ -183,7 +185,14 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
         for (String serverName : config.servers().keySet()) {
             if (isMcpServerEnabled(sessionId, serverName)) {
                 try {
-                    mcpRuntime.ensureServerConnected(serverName);
+                    mcpRuntime.ensureServerConnectedAsync(serverName).whenComplete((_, error) -> {
+                        if (error != null) {
+                            LOG.debug("Deferred MCP connect failed for '{}': {}",
+                                serverName, error.getMessage());
+                        } else {
+                            syncServerPromptsIfNeeded();
+                        }
+                    });
                 } catch (RuntimeException e) {
                     LOG.debug("Deferred MCP connect failed for '{}': {}", serverName, e.getMessage());
                 }

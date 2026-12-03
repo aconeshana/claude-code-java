@@ -443,6 +443,40 @@ public class McpToolProvider implements ManagedMcpRuntime, WaitForMcpServersTool
     }
 
     @Override public synchronized void ensureServerConnected(String serverName) {
+        McpServerConfig current = resolveServerConfigForConnect(serverName);
+        if (current == null) {
+            throw new IllegalArgumentException("Server not found: " + serverName);
+        }
+        if (clientManager.getConnectedServerIds().contains(serverName)) {
+            return;
+        }
+        McpServerConfig connectable = withDisabled(current, false);
+        serverConfigs.put(serverName, connectable);
+        disabledNames.remove(serverName);
+        reconnectServer(serverName);
+    }
+
+    @Override public synchronized CompletableFuture<Void> ensureServerConnectedAsync(String serverName) {
+        McpServerConfig current = resolveServerConfigForConnect(serverName);
+        if (current == null) {
+            return CompletableFuture.failedFuture(
+                new IllegalArgumentException("Server not found: " + serverName));
+        }
+        if (clientManager.getConnectedServerIds().contains(serverName)) {
+            return CompletableFuture.completedFuture(null);
+        }
+        CompletableFuture<ServerState> inflight = attempts.get(serverName);
+        if (inflight != null && !inflight.isDone()) {
+            return inflight.thenApply(_ -> null);
+        }
+        McpServerConfig connectable = withDisabled(current, false);
+        serverConfigs.put(serverName, connectable);
+        disabledNames.remove(serverName);
+        serverErrors.remove(serverName);
+        return startDynamicConnect(connectable).thenApply(_ -> null);
+    }
+
+    private McpServerConfig resolveServerConfigForConnect(String serverName) {
         McpServerConfig current = serverConfigs.get(serverName);
         if (current == null && projectDir != null) {
             McpConfig reloaded = McpConfigLoader.loadConfig(projectDir);
@@ -454,16 +488,7 @@ public class McpToolProvider implements ManagedMcpRuntime, WaitForMcpServersTool
                 serverScopes.put(serverName, reloaded.scopeOf(serverName));
             }
         }
-        if (current == null) {
-            throw new IllegalArgumentException("Server not found: " + serverName);
-        }
-        if (clientManager.getConnectedServerIds().contains(serverName)) {
-            return;
-        }
-        McpServerConfig connectable = withDisabled(current, false);
-        serverConfigs.put(serverName, connectable);
-        disabledNames.remove(serverName);
-        reconnectServer(serverName);
+        return current;
     }
 
     /** Clears stored OAuth/DCR credentials and reconnects in the background. */

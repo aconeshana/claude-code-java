@@ -225,7 +225,6 @@ final class CliHeadlessSessionFactory {
 
         if (capabilityService != null) {
             capabilityService.bindSessionProject(sessionId, projectPath);
-            capabilityService.ensureSessionMcpConnected(sessionId);
         }
 
         AtomicReference<QuerySession> engineRef = new AtomicReference<>();

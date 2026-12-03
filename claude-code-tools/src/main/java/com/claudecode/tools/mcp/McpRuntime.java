@@ -50,6 +50,15 @@ public interface McpRuntime {
         reconnectServer(serverName);
     }
 
+    /**
+     * Non-blocking variant of {@link #ensureServerConnected(String)} used on session-open paths
+     * so cold-starting stdio/remote MCP servers never stalls {@code POST /api/sessions/open}.
+     */
+    default CompletableFuture<Void> ensureServerConnectedAsync(String serverName) {
+        return CompletableFuture.runAsync(() -> ensureServerConnected(serverName),
+            command -> Thread.ofVirtual().name("mcp-ensure-" + serverName).start(command));
+    }
+
     void clearServerAuth(String serverName);
 
     McpToolProvider.AuthStart authenticateServer(String serverName);

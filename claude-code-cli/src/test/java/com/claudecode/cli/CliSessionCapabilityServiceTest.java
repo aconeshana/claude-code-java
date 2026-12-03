@@ -10,12 +10,17 @@ import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.runtime.capabilities.SessionCapabilityPort;
 import com.claudecode.services.config.SettingsPaths;
 import com.claudecode.tools.ToolRegistry;
+import com.claudecode.tools.mcp.McpRuntime;
 import com.claudecode.tools.skills.Skill;
 import com.claudecode.tools.skills.SkillLoader;
 import java.io.IOException;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.commons.lang3.Strings;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -140,6 +145,50 @@ class CliSessionCapabilityServiceTest {
     void toolsHaveNoScopeToMoveTo() {
         assertThrows(IllegalArgumentException.class, () -> service.move(new SessionCapabilityPort.MoveRequest(
             "s", SessionCapabilityPort.Kind.TOOL, "Bash", "user", true)));
+    }
+
+    @Test
+    void bindSessionProjectConnectsEnabledMcpServersAsynchronously() throws IOException {
+        Files.writeString(project.resolve(".mcp.json"), """
+            {
+              "mcpServers": {
+                "slow-mcp": {
+                  "type": "stdio",
+                  "command": "echo",
+                  "args": ["hi"]
+                }
+              }
+            }
+            """);
+        AtomicInteger syncCalls = new AtomicInteger();
+        List<String> asyncCalls = new CopyOnWriteArrayList<>();
+        CompletableFuture<Void> pending = new CompletableFuture<>();
+        McpRuntime runtime = (McpRuntime) Proxy.newProxyInstance(
+            McpRuntime.class.getClassLoader(),
+            new Class<?>[]{McpRuntime.class},
+            (_, method, args) -> switch (method.getName()) {
+                case "ensureServerConnected" -> {
+                    syncCalls.incrementAndGet();
+                    yield null;
+                }
+                case "ensureServerConnectedAsync" -> {
+                    asyncCalls.add((String) args[0]);
+                    yield pending;
+                }
+                default -> null;
+            });
+        CliSessionCapabilityService withMcp = new CliSessionCapabilityService(
+            new ToolRegistry(), skills, runtime, null, null,
+            () -> "", () -> project, () -> "claude-opus-5-5",
+            new CapabilityScopeMover(userSkills, tempDir.resolve("home/.claude.json")));
+
+        // Must return immediately even while the async MCP connect future stays incomplete.
+        withMcp.bindSessionProject("new-session", project.toString());
+
+        assertEquals(0, syncCalls.get(), "bindSessionProject must not block on sync ensureServerConnected");
+        assertTrue(asyncCalls.contains("slow-mcp"), "expected slow-mcp in asyncCalls: " + asyncCalls);
+        assertFalse(pending.isDone());
+        pending.complete(null);
     }
 
     private SessionCapabilityPort.SkillItem skillItem(String name) {
