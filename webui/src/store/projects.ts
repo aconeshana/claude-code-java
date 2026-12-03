@@ -23,10 +23,31 @@ export interface ProjectsStore {
   setProjects(projects: readonly WebProjectEntry[]): void
 }
 
+/** Language-neutral leaf directory name for the default workspace (matches upstream dsh). */
+export const DEFAULT_WORKSPACE_DIRECTORY = 'default-workspace'
+export const DEFAULT_WORKSPACE_LABEL = '默认工作区'
+export const DEFAULT_WORKSPACE_ID = '__default_workspace__'
+
 export function basenameOf(path: string): string {
   const cleaned = path.replace(/[\\/]+$/, '')
   const segments = cleaned.split(/[\\/]/).filter(Boolean)
   return segments[segments.length - 1] ?? path
+}
+
+/**
+ * Matches upstream dsh's `workspaceDisplayTitle`: an automatic `default-workspace`
+ * leaf name renders as the localized default label while custom names stay verbatim.
+ */
+export function workspaceDisplayTitle(
+  title: string,
+  localizedDefault: string = DEFAULT_WORKSPACE_LABEL,
+): string {
+  return title === DEFAULT_WORKSPACE_DIRECTORY ? localizedDefault : title
+}
+
+export function isDefaultWorkspacePath(path: string | null | undefined): boolean {
+  if (path == null || path.trim() === '') return false
+  return path === DEFAULT_WORKSPACE_ID || basenameOf(path) === DEFAULT_WORKSPACE_DIRECTORY
 }
 
 export function projectDisplayName(
@@ -34,8 +55,10 @@ export function projectDisplayName(
   projects: readonly WebProjectEntry[],
 ): string {
   const found = projects.find((entry) => entry.path === path)
-  if (found != null && found.name.trim() !== '') return found.name.trim()
-  return basenameOf(path)
+  if (found != null && found.name.trim() !== '') {
+    return workspaceDisplayTitle(found.name.trim())
+  }
+  return workspaceDisplayTitle(basenameOf(path))
 }
 
 export const useProjects = create<ProjectsStore>((set) => ({

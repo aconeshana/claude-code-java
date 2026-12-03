@@ -28,6 +28,12 @@ import { useTranslate } from '../i18n/useTranslate'
 import { useAuth } from '../store/auth'
 import { useModels } from '../store/models'
 import { usePlugins } from '../store/plugins'
+import {
+  DEFAULT_WORKSPACE_ID,
+  DEFAULT_WORKSPACE_LABEL,
+  isDefaultWorkspacePath,
+  workspaceDisplayTitle,
+} from '../store/projects'
 import { useSessions } from '../store/sessions'
 import { useWorkspacePrefs } from '../store/workspacePrefs'
 import { toast } from '../store/toast'
@@ -36,7 +42,8 @@ import { InputBar } from './InputBar'
 import { stripScheduledSessions } from './scheduledSessions'
 
 const ADD_WORKSPACE_ID = '__add_workspace__'
-const DEFAULT_WORKSPACE_ID = '__default_workspace__'
+/** Matches upstream dsh `WorkspacePicker.tsx` (`VISIBLE_WORKSPACE_ROWS = 6`). */
+const VISIBLE_WORKSPACE_ROWS = 6
 const HERO_MODEL_STORAGE_KEY = 'poco.hero.draftModel'
 
 function readSavedHeroModel(): string {
@@ -89,6 +96,7 @@ export function HeroHome({ onClientCommand }: HeroHomeProps) {
   )
 
   const [menuOpen, setMenuOpen] = useState(false)
+  const [workspaceQuery, setWorkspaceQuery] = useState('')
   const [pickerOpen, setPickerOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const token = useAuth((state) => state.token)
@@ -158,51 +166,76 @@ export function HeroHome({ onClientCommand }: HeroHomeProps) {
     return null
   }, [])
 
-  const effectiveWorkspace = activeHeroWorkspace
-    ?? addedWorkspaces[0]
-    ?? regularProjects[0]?.project_path
-    ?? null
+  const existingDefaultProject = useMemo(
+    () => regularProjects.find((p) => isDefaultWorkspacePath(p.project_path)) ?? null,
+    [regularProjects],
+  )
+  const defaultWorkspaceTarget = existingDefaultProject?.project_path ?? DEFAULT_WORKSPACE_ID
+
+  const effectiveWorkspace = activeHeroWorkspace === DEFAULT_WORKSPACE_ID
+    ? defaultWorkspaceTarget
+    : (activeHeroWorkspace
+      ?? addedWorkspaces[0]
+      ?? regularProjects[0]?.project_path
+      ?? defaultWorkspaceTarget)
 
   const workspaceLabel = useMemo(() => {
-    if (effectiveWorkspace == null) return '默认工作区'
+    if (isDefaultWorkspacePath(effectiveWorkspace)) return DEFAULT_WORKSPACE_LABEL
     const matched = regularProjects.find((p) => p.project_path === effectiveWorkspace)
-    return matched?.project_name || basenameOf(effectiveWorkspace)
+    return workspaceDisplayTitle(matched?.project_name || basenameOf(effectiveWorkspace))
   }, [effectiveWorkspace, regularProjects])
 
-  const menuItems = useMemo<readonly MenuEntry[]>(() => {
+  const workspaceRows = useMemo(() => {
     const seen = new Set<string>()
-    const items: MenuEntry[] = []
+    const rows: { id: string; label: string; path: string }[] = []
+
+    // Always surface the default workspace first (matches upstream dsh's
+    // `default-workspace` so users can start a session outside any project).
+    seen.add(defaultWorkspaceTarget)
+    rows.push({
+      id: defaultWorkspaceTarget,
+      label: DEFAULT_WORKSPACE_LABEL,
+      path: existingDefaultProject?.project_path ?? '',
+    })
 
     for (const path of addedWorkspaces) {
-      if (seen.has(path)) continue
+      if (seen.has(path) || isDefaultWorkspacePath(path)) continue
       seen.add(path)
       const matched = regularProjects.find((p) => p.project_path === path)
-      items.push({
+      rows.push({
         id: path,
-        label: matched?.project_name || basenameOf(path),
-        icon: <IconFolderOpenOutline16 size={14} />,
+        label: workspaceDisplayTitle(matched?.project_name || basenameOf(path)),
+        path,
       })
     }
 
     for (const project of regularProjects) {
-      if (seen.has(project.project_path)) continue
+      if (seen.has(project.project_path) || isDefaultWorkspacePath(project.project_path)) continue
       seen.add(project.project_path)
-      items.push({
+      rows.push({
         id: project.project_path,
-        label: project.project_name || basenameOf(project.project_path),
-        icon: <IconFolderOpenOutline16 size={14} />,
+        label: workspaceDisplayTitle(project.project_name || basenameOf(project.project_path)),
+        path: project.project_path,
       })
     }
 
-    if (items.length === 0) {
-      items.push({
-        id: DEFAULT_WORKSPACE_ID,
-        label: '默认工作区',
-        icon: <IconFolderOpenOutline16 size={14} />,
-      })
-    }
-    return items
-  }, [regularProjects, addedWorkspaces])
+    return rows
+  }, [regularProjects, addedWorkspaces, defaultWorkspaceTarget, existingDefaultProject])
+
+  const showWorkspaceSearch = workspaceRows.length > 1
+  const normalizedQuery = workspaceQuery.trim().toLowerCase()
+  const menuItems = useMemo<readonly MenuEntry[]>(() => {
+    const filtered = normalizedQuery === ''
+      ? workspaceRows
+      : workspaceRows.filter((row) =>
+        row.label.toLowerCase().includes(normalizedQuery)
+        || row.path.toLowerCase().includes(normalizedQuery))
+    return filtered.map((row) => ({
+      id: row.id,
+      label: row.label,
+      icon: <IconFolderOpenOutline16 size={14} />,
+    }))
+  }, [workspaceRows, normalizedQuery])
 
   const menuFooter = useMemo<readonly MenuEntry[]>(() => ([
     {
@@ -212,18 +245,19 @@ export function HeroHome({ onClientCommand }: HeroHomeProps) {
     },
   ]), [])
 
-  const handleSelectWorkspace = useCallback((id: string) => {
+  const closeMenu = useCallback(() => {
     setMenuOpen(false)
+    setWorkspaceQuery('')
+  }, [])
+
+  const handleSelectWorkspace = useCallback((id: string) => {
+    closeMenu()
     if (id === ADD_WORKSPACE_ID) {
       setPickerOpen(true)
       return
     }
-    if (id === DEFAULT_WORKSPACE_ID) {
-      setActiveHeroWorkspace(null)
-      return
-    }
     setActiveHeroWorkspace(id)
-  }, [setActiveHeroWorkspace])
+  }, [closeMenu, setActiveHeroWorkspace])
 
   const handlePickedDirectory = useCallback((pickedPath: string) => {
     addWorkspace(pickedPath)
@@ -236,18 +270,25 @@ export function HeroHome({ onClientCommand }: HeroHomeProps) {
     setSubmitting(true)
     const run = async () => {
       const opened = await openHeadlessSession(null, effectiveWorkspace)
+      const sessions = useSessions.getState()
+      // Refresh the sidebar catalog in the background so switching out of HeroHome
+      // and submitting the first turn never stall behind GET /api/sessions.
+      void sessions.refresh()
+      // selectByUser latches selectedSessionId synchronously before awaiting the
+      // empty snapshot, so the UI transitions into the conversation view immediately.
+      const preflight: Array<Promise<unknown>> = [
+        sessions.selectByUser(opened.session_id),
+      ]
       if (effectiveDraftModel !== '') {
-        await selectSessionContext({ session_id: opened.session_id, model: effectiveDraftModel })
+        preflight.push(selectSessionContext({ session_id: opened.session_id, model: effectiveDraftModel }))
       }
       if (draftEffort !== '' && draftEffort !== 'auto') {
-        await selectSessionContext({ session_id: opened.session_id, effort: draftEffort })
+        preflight.push(selectSessionContext({ session_id: opened.session_id, effort: draftEffort }))
       }
       if (draftPermissionMode !== '' && draftPermissionMode !== 'default') {
-        await selectPermissionMode({ session_id: opened.session_id, mode: draftPermissionMode })
+        preflight.push(selectPermissionMode({ session_id: opened.session_id, mode: draftPermissionMode }))
       }
-      const sessions = useSessions.getState()
-      await sessions.refresh()
-      await sessions.selectByUser(opened.session_id)
+      await Promise.all(preflight)
       if (effectiveDraftModel !== '') {
         await submitTurn(opened.session_id, content, { model: effectiveDraftModel })
       } else {
@@ -279,11 +320,19 @@ export function HeroHome({ onClientCommand }: HeroHomeProps) {
           <div className={css.workspaceRow}>
             <Menu
               open={menuOpen}
-              onClose={() => { setMenuOpen(false) }}
+              onClose={closeMenu}
               onSelect={handleSelectWorkspace}
-              selectedId={effectiveWorkspace ?? DEFAULT_WORKSPACE_ID}
+              selectedId={effectiveWorkspace}
               items={menuItems}
               footer={menuFooter}
+              portal
+              maxVisibleRows={VISIBLE_WORKSPACE_ROWS}
+              search={showWorkspaceSearch ? {
+                label: '搜索工作区',
+                value: workspaceQuery,
+                onChange: setWorkspaceQuery,
+                emptyMessage: '未找到匹配的工作区',
+              } : undefined}
               anchor={(
                 <button
                   type="button"
@@ -291,8 +340,15 @@ export function HeroHome({ onClientCommand }: HeroHomeProps) {
                   aria-expanded={menuOpen}
                   aria-label="选择工作区"
                   data-testid="hero-workspace-button"
-                  title={effectiveWorkspace ?? '默认工作区'}
-                  onClick={() => { setMenuOpen((prev) => !prev) }}
+                  title={isDefaultWorkspacePath(effectiveWorkspace)
+                    ? (existingDefaultProject?.project_path ?? DEFAULT_WORKSPACE_LABEL)
+                    : effectiveWorkspace}
+                  onClick={() => {
+                    setMenuOpen((prev) => {
+                      if (prev) setWorkspaceQuery('')
+                      return !prev
+                    })
+                  }}
                 >
                   <IconFolderOpenOutline16 size={16} className={css.folder} />
                   <span className={css.workspaceLabel}>{workspaceLabel}</span>

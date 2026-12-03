@@ -6,6 +6,8 @@ import { HeroHome } from './HeroHome'
 import { ProjectRowItem, SessionNodeItem } from './SessionRows'
 import { useSessions } from '../store/sessions'
 import { useCcConnect } from '../store/ccConnect'
+import { useWorkspacePrefs } from '../store/workspacePrefs'
+import { DEFAULT_WORKSPACE_ID, projectDisplayName } from '../store/projects'
 import type { CatalogProject, CatalogSession } from '../api/types'
 
 declare global {
@@ -101,6 +103,7 @@ beforeEach(() => {
   root = createRoot(container)
   openHeadlessSessionMock.mockReset()
   submitTurnMock.mockReset()
+  useWorkspacePrefs.getState().reset()
   useSessions.setState({
     projects: sampleProjects,
     selectedSessionId: null,
@@ -153,6 +156,37 @@ describe('HeroHome', () => {
     selectSpy.mockRestore()
   })
 
+  it('transitions to the conversation and submits without blocking on a slow catalog refresh', async () => {
+    openHeadlessSessionMock.mockResolvedValue({
+      session_id: 'hl-fast-1',
+      project_path: '/work/alpha',
+      resumed: false,
+      headless: true,
+      owner: 'headless',
+    })
+    submitTurnMock.mockResolvedValue(undefined)
+    let resolveRefresh: (() => void) | undefined
+    const refreshSpy = vi.spyOn(useSessions.getState(), 'refresh').mockImplementation(
+      () => new Promise<void>((resolve) => { resolveRefresh = resolve }),
+    )
+    const selectSpy = vi.spyOn(useSessions.getState(), 'selectByUser').mockResolvedValue()
+
+    act(() => { root.render(<HeroHome />) })
+
+    const submitBtn = container.querySelector('[data-testid="mock-hero-submit"]') as HTMLButtonElement
+    act(() => { submitBtn.click() })
+    await flushPromises()
+
+    expect(refreshSpy).toHaveBeenCalled()
+    expect(selectSpy).toHaveBeenCalledWith('hl-fast-1')
+    expect(submitTurnMock).toHaveBeenCalledWith('hl-fast-1', 'hello from hero')
+
+    resolveRefresh?.()
+    await flushPromises()
+    refreshSpy.mockRestore()
+    selectSpy.mockRestore()
+  })
+
   it('switches workspace via the vendored Menu before creating the headless session', async () => {
     openHeadlessSessionMock.mockResolvedValue({
       session_id: 'hl-beta-1',
@@ -181,6 +215,54 @@ describe('HeroHome', () => {
     await flushPromises()
 
     expect(openHeadlessSessionMock).toHaveBeenCalledWith(null, '/work/beta')
+
+    refreshSpy.mockRestore()
+    selectSpy.mockRestore()
+  })
+
+  it('portals the workspace menu with 6-row cap, search filter, and always offers 默认工作区', async () => {
+    openHeadlessSessionMock.mockResolvedValue({
+      session_id: 'hl-default-1',
+      project_path: '/Users/test/.claude/default-workspace',
+      resumed: false,
+      headless: true,
+      owner: 'headless',
+    })
+    submitTurnMock.mockResolvedValue(undefined)
+    const refreshSpy = vi.spyOn(useSessions.getState(), 'refresh').mockResolvedValue()
+    const selectSpy = vi.spyOn(useSessions.getState(), 'selectByUser').mockResolvedValue()
+
+    act(() => { root.render(<HeroHome />) })
+
+    const workspaceBtn = container.querySelector('[data-testid="hero-workspace-button"]') as HTMLButtonElement
+    act(() => { workspaceBtn.click() })
+
+    // Menu must portal to document.body with --dsh-menu-visible-rows: 6
+    const menuEl = document.querySelector('[role="menu"]') as HTMLElement | null
+    expect(menuEl).not.toBeNull()
+    expect(menuEl?.parentElement).toBe(document.body)
+    expect(menuEl?.style.getPropertyValue('--dsh-menu-visible-rows')).toBe('6')
+
+    // Search box filters workspace rows while keeping pinned footer visible
+    const searchInput = menuEl?.querySelector('input[role="searchbox"]') as HTMLInputElement | null
+    expect(searchInput).not.toBeNull()
+
+    // Default workspace is always offered even when regular projects exist
+    const menuItems = Array.from(document.querySelectorAll('[role="menu"] button[role="menuitem"]'))
+    const defaultItem = menuItems.find((el) => el.textContent?.includes('默认工作区')) as HTMLElement | undefined
+    const addItem = menuItems.find((el) => el.textContent?.includes('添加工作区')) as HTMLElement | undefined
+    expect(defaultItem).toBeDefined()
+    expect(addItem).toBeDefined()
+
+    act(() => { defaultItem?.click() })
+    expect(workspaceBtn.textContent).toContain('默认工作区')
+
+    const submitBtn = container.querySelector('[data-testid="mock-hero-submit"]') as HTMLButtonElement
+    act(() => { submitBtn.click() })
+    await flushPromises()
+
+    expect(openHeadlessSessionMock).toHaveBeenCalledWith(null, DEFAULT_WORKSPACE_ID)
+    expect(projectDisplayName('/Users/test/.claude/default-workspace', [])).toBe('默认工作区')
 
     refreshSpy.mockRestore()
     selectSpy.mockRestore()

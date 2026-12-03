@@ -446,7 +446,30 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
         };
     }
 
+    /**
+     * Sentinel {@code project_path} value sent by the Web UI when the user starts a
+     * session in the default workspace (outside any user project directory), matching
+     * upstream dsh's {@code default-workspace} concept.
+     */
+    static final String DEFAULT_WORKSPACE_SENTINEL = "__default_workspace__";
+
+    /** Language-neutral leaf directory name for the default workspace (matches upstream dsh). */
+    static final String DEFAULT_WORKSPACE_DIRECTORY = "default-workspace";
+
     private String resolveProjectPath(String requested) {
+        if (requested != null && DEFAULT_WORKSPACE_SENTINEL.equals(requested.strip())) {
+            Path defaultDir = ClaudePaths.currentClaudeHome()
+                .resolve(DEFAULT_WORKSPACE_DIRECTORY)
+                .toAbsolutePath()
+                .normalize();
+            try {
+                Files.createDirectories(defaultDir);
+            } catch (IOException failure) {
+                throw new IllegalStateException(
+                    "failed to create default workspace directory: " + defaultDir, failure);
+            }
+            return defaultDir.toString();
+        }
         String path = StringUtils.defaultIfBlank(requested, mainCwd).strip();
         Path resolved = Path.of(path).toAbsolutePath().normalize();
         if (!Files.isDirectory(resolved)) {

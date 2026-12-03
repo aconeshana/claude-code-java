@@ -35,6 +35,15 @@ export interface MenuLabel {
 /** One primary-menu entry: a row, a separator, or a heading label. */
 export type MenuEntry = MenuItem | MenuSeparator | MenuLabel
 
+/** Optional inline search filter rendered at the top of the menu card (upstream ui-primitives Menu). */
+export interface MenuSearchProps {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  emptyMessage?: string | undefined
+  clearLabel?: string | undefined
+}
+
 function isSeparator(entry: MenuEntry): entry is MenuSeparator {
   return 'type' in entry && entry.type === 'separator'
 }
@@ -81,7 +90,7 @@ const MEASURE_STYLE: CSSProperties = { visibility: 'hidden', left: 0, top: 0 }
  * crowds the cell).
  * @returns anchor wrapper with the conditional list.
  */
-export function Menu({ open, anchor, items, selectedId, selectedIds, onSelect, onClose, align = 'start', side = 'bottom', portal = false, closeOnPointerLeave = false, dense = false, compact = false, selection = 'check', getAnchorRect, footer, className }: {
+export function Menu({ open, anchor, items, selectedId, selectedIds, onSelect, onClose, align = 'start', side = 'bottom', portal = false, closeOnPointerLeave = false, dense = false, compact = false, selection = 'check', getAnchorRect, footer, maxVisibleRows, search, className }: {
   open: boolean
   anchor: ReactNode
   items: readonly MenuEntry[]
@@ -98,10 +107,13 @@ export function Menu({ open, anchor, items, selectedId, selectedIds, onSelect, o
   compact?: boolean
   selection?: 'check' | 'fill'
   getAnchorRect?: () => DOMRect | null
+  maxVisibleRows?: number | undefined
+  search?: MenuSearchProps | undefined
   className?: string | undefined
 }) {
   const rootRef = useRef<HTMLSpanElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const viewportRef = useRef<HTMLDivElement>(null)
   const [openSubmenuId, setOpenSubmenuId] = useState<string | null>(null)
   const [fixedPos, setFixedPos] = useState<CSSProperties | null>(null)
   const { arm: armClose, cancel: cancelClose } = usePointerGrace(onClose)
@@ -111,6 +123,8 @@ export function Menu({ open, anchor, items, selectedId, selectedIds, onSelect, o
   // getAnchorRect trumps measuring the wrapper span: a child layout effect
   // runs before the parent's, so a wrapper the host positions in its own
   // effect measures stale here — the host callback owns the truth instead.
+  const itemCount = items.length
+  const footerCount = footer?.length ?? 0
   useLayoutEffect(() => {
     if (!open || !portal) { setFixedPos(null); return }
     const place = () => {
@@ -134,16 +148,23 @@ export function Menu({ open, anchor, items, selectedId, selectedIds, onSelect, o
       if (side === 'right') {
         x = r.right + 4
         y = r.top
-      } else if (align === 'start') {
-        x = r.left
-        y = side === 'bottom' ? r.bottom + 4 : r.top - lh - 4
       } else {
-        x = r.right - lw
-        y = side === 'bottom' ? r.bottom + 4 : r.top - lh - 4
+        x = align === 'start' ? r.left : r.right - lw
+        if (side === 'bottom') {
+          const belowY = r.bottom + 4
+          const fitsBelow = lh === 0 || belowY + lh <= vh - MARGIN
+          const fitsAbove = lh > 0 && r.top - lh - 4 >= MARGIN
+          y = !fitsBelow && fitsAbove ? r.top - lh - 4 : belowY
+        } else {
+          const aboveY = r.top - lh - 4
+          const fitsAbove = lh === 0 || aboveY >= MARGIN
+          const fitsBelow = lh > 0 && r.bottom + 4 + lh <= vh - MARGIN
+          y = !fitsAbove && fitsBelow ? r.bottom + 4 : aboveY
+        }
       }
 
-      if (lw > 0) x = Math.min(Math.max(x, MARGIN), vw - lw - MARGIN)
-      if (lh > 0) y = Math.min(Math.max(y, MARGIN), vh - lh - MARGIN)
+      if (lw > 0) x = Math.min(Math.max(x, MARGIN), Math.max(MARGIN, vw - lw - MARGIN))
+      if (lh > 0) y = Math.min(Math.max(y, MARGIN), Math.max(MARGIN, vh - lh - MARGIN))
 
       setFixedPos({ left: x, top: y })
     }
@@ -157,7 +178,7 @@ export function Menu({ open, anchor, items, selectedId, selectedIds, onSelect, o
       window.removeEventListener('scroll', place, true)
       window.removeEventListener('resize', place)
     }
-  }, [open, portal, align, side, getAnchorRect])
+  }, [open, portal, align, side, getAnchorRect, itemCount, footerCount, maxVisibleRows])
 
   useEffect(() => {
     if (!open) {
@@ -253,6 +274,14 @@ export function Menu({ open, anchor, items, selectedId, selectedIds, onSelect, o
     )
   }
 
+  const cardStyle: (CSSProperties & { '--dsh-menu-visible-rows'?: number }) | undefined =
+    portal || maxVisibleRows !== undefined
+      ? {
+          ...(portal ? (fixedPos ?? MEASURE_STYLE) : {}),
+          ...(maxVisibleRows !== undefined ? { '--dsh-menu-visible-rows': maxVisibleRows } : {}),
+        }
+      : undefined
+
   // Portal lists render hidden until placed: the placement effect measures
   // this pre-render in the same commit, so the first painted frame is
   // already at the final position (with getAnchorRect returning null the
@@ -261,16 +290,36 @@ export function Menu({ open, anchor, items, selectedId, selectedIds, onSelect, o
     <div
       ref={listRef}
       className={clsx(css.list, dense && css.denseList, compact && css.compactList, scrollable && css.scrollable, portal && css.portal, side === 'top' && !portal && css.sideTop, align === 'end' && !portal && css.alignEnd)}
-      style={portal ? fixedPos ?? MEASURE_STYLE : undefined}
+      style={cardStyle}
       role="menu"
       // React portals bubble synthetic events through the REACT tree: without
       // this stop, an item click re-fires the anchor row's own onClick
       // (open/toggle) after onSelect.
       onClick={(e) => { e.stopPropagation() }}
     >
-      <div className={css.viewport} role="presentation">
-        {items.map(renderEntry)}
-      </div>
+      {search !== undefined && (
+        <div className={css.search}>
+          <input
+            type="search"
+            role="searchbox"
+            className={css.searchInput}
+            aria-label={search.label}
+            placeholder={search.label}
+            value={search.value}
+            onChange={(e) => {
+              if (viewportRef.current !== null) viewportRef.current.scrollTop = 0
+              search.onChange(e.target.value)
+            }}
+          />
+        </div>
+      )}
+      {search?.emptyMessage !== undefined && items.length === 0 ? (
+        <div role="status" className={css.searchStatus}>{search.emptyMessage}</div>
+      ) : (
+        <div ref={viewportRef} className={css.viewport} role="presentation">
+          {items.map(renderEntry)}
+        </div>
+      )}
       {footer !== undefined && footer.length > 0 && (
         <div className={css.footer} role="presentation">
           {footer.map(renderEntry)}

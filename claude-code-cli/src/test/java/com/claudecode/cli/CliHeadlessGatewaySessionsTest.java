@@ -391,4 +391,18 @@ class CliHeadlessGatewaySessionsTest {
         assertThat(crossGate.currentContext().workingDirectory().toRealPath())
             .isEqualTo(otherProject.toRealPath());
     }
+
+    @Test
+    void openWithDefaultWorkspaceSentinelCreatesAndUsesDefaultWorkspaceDir() {
+        CliHeadlessGatewaySessions sessions = sessions();
+        GatewayHeadlessSessions.Opened opened = sessions.open(
+            new GatewayHeadlessSessions.OpenRequest(
+                "ws-default-workspace",
+                CliHeadlessGatewaySessions.DEFAULT_WORKSPACE_SENTINEL));
+        Path resolved = Path.of(opened.projectPath());
+        assertThat(resolved).isDirectory();
+        assertThat(resolved.getFileName().toString())
+            .isEqualTo(CliHeadlessGatewaySessions.DEFAULT_WORKSPACE_DIRECTORY);
+        assertThat(opened.resumed()).isFalse();
+    }
 }
