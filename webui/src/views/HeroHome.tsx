@@ -12,7 +12,10 @@ import {
   DIRECTORY_BROWSER_NS,
   directoryBrowserDicts,
 } from '@vendor/ui-directory-picker-browse/locales'
-import { buildStaticPermissionModeState } from '../../vendor/dsh-permission-select/PermissionModeSelect'
+import {
+  buildStaticPermissionModeState,
+  normalizePermissionMode,
+} from '../../vendor/dsh-permission-select/PermissionModeSelect'
 import type { ModelSeatSelection } from '../../vendor/dsh-model-select/ModelSelect'
 import {
   createDirectory,
@@ -35,6 +38,7 @@ import {
   workspaceDisplayTitle,
 } from '../store/projects'
 import { useSessions } from '../store/sessions'
+import { useSettings } from '../store/settings'
 import { useWorkspacePrefs } from '../store/workspacePrefs'
 import { toast } from '../store/toast'
 import { CodeOrbMark } from './brand/CodeOrbMark'
@@ -102,6 +106,8 @@ export function HeroHome({ onClientCommand }: HeroHomeProps) {
   const token = useAuth((state) => state.token)
   const catalogModels = useModels((state) => state.models)
   const refreshModels = useModels((state) => state.refresh)
+  const settingsEffective = useSettings((state) => state.effective)
+  const refreshSettings = useSettings((state) => state.refresh)
   const pluginPanels = usePlugins((state) => state.snapshot?.ui_panels ?? [])
   const runningPanelKey = useMemo(
     () => pluginPanels.map((p) => `${p.plugin_id}:${p.status}`).join(','),
@@ -109,12 +115,23 @@ export function HeroHome({ onClientCommand }: HeroHomeProps) {
   )
   const [draftModel, setDraftModel] = useState<string>(() => readSavedHeroModel())
   const [draftEffort, setDraftEffort] = useState<string>('auto')
-  const [draftPermissionMode, setDraftPermissionMode] = useState<string>('default')
+  const [draftPermissionOverride, setDraftPermissionOverride] = useState<string | null>(null)
 
   useEffect(() => {
     if (token == null) return
     void refreshModels()
-  }, [token, runningPanelKey, refreshModels])
+    void refreshSettings()
+  }, [token, runningPanelKey, refreshModels, refreshSettings])
+
+  const persistedDefaultPermissionMode = useMemo(() => {
+    const perms = settingsEffective?.permissions
+    const raw = perms != null && typeof perms === 'object' && !Array.isArray(perms)
+      ? (perms as Record<string, unknown>).defaultMode
+      : undefined
+    return normalizePermissionMode(typeof raw === 'string' ? raw : '')
+  }, [settingsEffective])
+
+  const effectiveDraftPermissionMode = draftPermissionOverride ?? persistedDefaultPermissionMode
 
   const effectiveDraftModel = useMemo(() => {
     if (catalogModels.length === 0) return draftModel
@@ -146,8 +163,8 @@ export function HeroHome({ onClientCommand }: HeroHomeProps) {
   }), [catalogModels, draftEffort, effectiveDraftModel])
 
   const draftPermissionState = useMemo(
-    () => buildStaticPermissionModeState(draftPermissionMode),
-    [draftPermissionMode],
+    () => buildStaticPermissionModeState(effectiveDraftPermissionMode),
+    [effectiveDraftPermissionMode],
   )
 
   const handleDraftSelectModel = useCallback(async (model: string) => {
@@ -162,7 +179,7 @@ export function HeroHome({ onClientCommand }: HeroHomeProps) {
   }, [])
 
   const handleDraftSelectPermission = useCallback(async (mode: string) => {
-    setDraftPermissionMode(mode)
+    setDraftPermissionOverride(mode)
     return null
   }, [])
 
@@ -285,8 +302,8 @@ export function HeroHome({ onClientCommand }: HeroHomeProps) {
       if (draftEffort !== '' && draftEffort !== 'auto') {
         preflight.push(selectSessionContext({ session_id: opened.session_id, effort: draftEffort }))
       }
-      if (draftPermissionMode !== '' && draftPermissionMode !== 'default') {
-        preflight.push(selectPermissionMode({ session_id: opened.session_id, mode: draftPermissionMode }))
+      if (effectiveDraftPermissionMode !== '' && (draftPermissionOverride != null || effectiveDraftPermissionMode !== 'default')) {
+        preflight.push(selectPermissionMode({ session_id: opened.session_id, mode: effectiveDraftPermissionMode }))
       }
       await Promise.all(preflight)
       if (effectiveDraftModel !== '') {
@@ -303,7 +320,7 @@ export function HeroHome({ onClientCommand }: HeroHomeProps) {
       .finally(() => {
         setSubmitting(false)
       })
-  }, [draftEffort, draftPermissionMode, effectiveDraftModel, effectiveWorkspace, submitting])
+  }, [draftEffort, draftPermissionOverride, effectiveDraftModel, effectiveDraftPermissionMode, effectiveWorkspace, submitting])
 
   return (
     <div className={css.root} data-testid="hero-home">

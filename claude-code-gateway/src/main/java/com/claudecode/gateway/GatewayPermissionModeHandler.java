@@ -33,11 +33,18 @@ final class GatewayPermissionModeHandler {
 
     private final GatewayPermissionModePort permissionMode;
     private final RemoteWorkerPool remoteWorkers;
+    private final MirrorHub mirror;
 
     GatewayPermissionModeHandler(GatewayPermissionModePort permissionMode,
             RemoteWorkerPool remoteWorkers) {
+        this(permissionMode, remoteWorkers, null);
+    }
+
+    GatewayPermissionModeHandler(GatewayPermissionModePort permissionMode,
+            RemoteWorkerPool remoteWorkers, MirrorHub mirror) {
         this.permissionMode = permissionMode;
         this.remoteWorkers = remoteWorkers;
+        this.mirror = mirror;
     }
 
     /** Handles one {@code GET} exchange: the addressed session's current state. */
@@ -70,6 +77,9 @@ final class GatewayPermissionModeHandler {
             respondJson(exchange, 400, errorBody("invalid_request",
                 StringUtils.defaultIfBlank(result.error(), "permission mode was rejected")));
             return;
+        }
+        if (sessionId != null && mirror != null) {
+            mirror.publishPermissionMode(sessionId, result.state());
         }
         ObjectNode response = JsonUtils.getMapper().createObjectNode();
         stateBody(response.putObject("permission_mode"), result.state());

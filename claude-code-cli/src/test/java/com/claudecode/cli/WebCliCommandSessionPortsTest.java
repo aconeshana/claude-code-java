@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.claudecode.core.engine.StreamingClient;
 import com.claudecode.core.model.CustomModelCatalog;
 import com.claudecode.core.model.CustomModelConfig;
+import com.claudecode.core.model.PermissionModeKind;
 import com.claudecode.gateway.GatewayHeadlessSessions;
 import com.claudecode.gateway.GatewayPermissionModePort;
 import com.claudecode.gateway.GatewaySessionContextPort;
@@ -16,6 +17,7 @@ import com.claudecode.tools.ToolRegistry;
 import com.claudecode.tools.tasks.TaskRegistry;
 import com.claudecode.tools.tasks.TaskStore;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Iterator;
 import java.util.List;
@@ -98,6 +100,37 @@ class WebCliCommandSessionPortsTest {
 
         assertThat(picked.accepted()).isTrue();
         assertThat(permissions.state(SESSION).orElseThrow().current()).isEqualTo("plan");
+        assertThat(headless.liveEngine(SESSION).orElseThrow()
+            .configuration().getConfig().permissionModeSupplier().get())
+            .isEqualTo(PermissionModeKind.PLAN);
+
+        GatewayPermissionModePort.SelectionResult bypassed =
+            permissions.selectMode(SESSION, "bypassPermissions");
+        assertThat(bypassed.accepted()).isTrue();
+        assertThat(permissions.state(SESSION).orElseThrow().current())
+            .isEqualTo("bypassPermissions");
+        assertThat(headless.liveEngine(SESSION).orElseThrow()
+            .configuration().getConfig().permissionModeSupplier().get())
+            .isEqualTo(PermissionModeKind.BYPASS_PERMISSIONS);
+    }
+
+    @Test
+    void aNewWebSessionLoadsPersistedDefaultPermissionModeFromProjectSettings() throws Exception {
+        Path projectWithBypass = project.resolve("bypass-project");
+        Files.createDirectories(projectWithBypass.resolve(".claude"));
+        Files.writeString(
+            projectWithBypass.resolve(".claude").resolve("settings.json"),
+            "{\"permissions\":{\"defaultMode\":\"bypassPermissions\"}}");
+
+        String sid = "web-session-persisted-bypass";
+        headless.open(new GatewayHeadlessSessions.OpenRequest(sid, projectWithBypass.toString()));
+
+        GatewayPermissionModePort permissions = WebCliCommand.permissionMode(headless);
+        assertThat(permissions.state(sid)).isPresent();
+        assertThat(permissions.state(sid).orElseThrow().current()).isEqualTo("bypassPermissions");
+        assertThat(headless.liveEngine(sid).orElseThrow()
+            .configuration().getConfig().permissionModeSupplier().get())
+            .isEqualTo(PermissionModeKind.BYPASS_PERMISSIONS);
     }
 
     @Test

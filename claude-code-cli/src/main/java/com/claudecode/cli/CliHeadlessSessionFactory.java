@@ -51,6 +51,7 @@ import com.claudecode.runtime.turn.UserInput;
 import com.claudecode.services.claudemd.MemoryFileScanner;
 import com.claudecode.services.claudemd.MemoryPromptBuilder;
 import com.claudecode.services.claudemd.MemoryType;
+import com.claudecode.services.config.PermissionSettings;
 import com.claudecode.services.config.WorkspaceSettings;
 import com.claudecode.services.session.SessionFileHistorySink;
 import com.claudecode.session.SessionManager;
@@ -331,6 +332,7 @@ final class CliHeadlessSessionFactory {
         }
 
         PermissionGate gate = gateFor(projectPath);
+        engine.configuration().getConfig().setPermissionModeSupplier(() -> gate.currentMode().kind());
         toolRegistry.setSessionPermissionGate(sessionId, gate);
         if (interactions != null) {
             engine.execution().setPermissionAskCallback(context -> {
@@ -484,11 +486,34 @@ final class CliHeadlessSessionFactory {
                 .pathContext(CliToolchainAssembler.newPermissionPathContext(
                     cwdPath, settingsRootFor(cwdPath)))
                 .build());
-        if (sharedGate != null) {
-            gate.setMode(sharedGate.currentMode());
-            gate.setBypassPermissionsModeAvailable(sharedGate.isBypassPermissionsModeAvailable());
-        }
+        String normalizedProject = cwdPath.toString();
+        boolean bypassDisabledByPolicy =
+            PermissionSettings.isBypassPermissionsModeDisabled(normalizedProject);
+        PermissionMode initialMode =
+            resolveDefaultPermissionMode(normalizedProject, bypassDisabledByPolicy);
+        boolean bypassLaunchAllowed = initialMode == PermissionMode.BYPASS_PERMISSIONS
+            || (sharedGate != null && sharedGate.isBypassPermissionsModeAvailable());
+        gate.configureBypassPermissionsMode(bypassLaunchAllowed, bypassDisabledByPolicy);
+        gate.setMode(initialMode);
         return gate;
+    }
+
+    private PermissionMode resolveDefaultPermissionMode(
+            String projectRoot, boolean bypassDisabledByPolicy) {
+        String persisted = PermissionSettings.loadDefaultPermissionMode(projectRoot);
+        if (StringUtils.isNotBlank(persisted)) {
+            PermissionMode parsed = PermissionMode.fromString(persisted);
+            if (parsed != PermissionMode.BYPASS_PERMISSIONS || !bypassDisabledByPolicy) {
+                return parsed;
+            }
+        }
+        if (sharedGate != null) {
+            PermissionMode inherited = sharedGate.currentMode();
+            if (inherited != PermissionMode.BYPASS_PERMISSIONS || !bypassDisabledByPolicy) {
+                return inherited;
+            }
+        }
+        return PermissionMode.DEFAULT;
     }
 
     private static Path settingsRootFor(Path cwdPath) {

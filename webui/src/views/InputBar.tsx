@@ -942,7 +942,7 @@ export function InputBar({
             {interactive && (
               <PermissionModeSelect
                 state={permissionMode ?? draftPermissionState ?? null}
-                busy={busy}
+                busy={disabled}
                 select={permissionMode != null ? selectPermissionMode : (onDraftSelectPermissionMode ?? selectPermissionMode)}
               />
             )}

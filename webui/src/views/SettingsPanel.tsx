@@ -177,7 +177,7 @@ export function SettingsPanel({ open, onClose }: {
     clearRequestedPluginPanel()
   }, [open, requestedPluginPanelId, clearRequestedPluginPanel])
 
-  const [modeTier, setModeTier] = useState<SettingsTier>('project')
+  const [modeTier, setModeTier] = useState<SettingsTier>('user')
   const [rulesTier, setRulesTier] = useState<SettingsTier>('project')
   const [newRule, setNewRule] = useState<Record<PermissionBehaviorKind, string>>({
     allow: '', deny: '', ask: '',
@@ -415,6 +415,28 @@ export function SettingsPanel({ open, onClose }: {
                     checked={effective?.alwaysThinkingEnabled === true}
                     onChange={(next) => { void writeUserValue('alwaysThinkingEnabled', next) }}
                     label="alwaysThinkingEnabled"
+                  />
+                </SettingsRow>
+                <SettingsRow
+                  title={t('defaultPermission.title')}
+                  description={defaultMode
+                    ? `${t('permissions.effective')}${permT(`mode.${normalizedDefaultMode}.title`)} · ${t('defaultPermission.desc')}`
+                    : `${t('permissions.effective')}${permT('mode.default.title')}（${t('defaultPermission.unset')}）· ${t('defaultPermission.desc')}`}
+                >
+                  <PermissionModeSelect
+                    state={settingsPermissionState}
+                    busy={loading}
+                    side="bottom"
+                    align="end"
+                    isUnset={defaultMode === ''}
+                    onUnset={defaultMode !== '' ? async () => {
+                      await writePermissionMode(null, 'user')
+                      return useSettings.getState().error
+                    } : undefined}
+                    select={async (mode) => {
+                      await writePermissionMode(mode, 'user')
+                      return useSettings.getState().error
+                    }}
                   />
                 </SettingsRow>
                 <KeepaliveRow />

@@ -100,16 +100,32 @@ public final class PermissionSettings {
 
     /** Returns the effective persisted permission mode, or {@code null} when it is unset. */
     public static String loadDefaultPermissionMode() {
+        return loadDefaultPermissionMode(SettingsPaths.currentSessionProjectRoot());
+    }
+
+    /**
+     * Returns the effective persisted permission mode for {@code projectRoot}, or {@code null}
+     * when it is unset.
+     */
+    public static String loadDefaultPermissionMode(String projectRoot) {
         return SettingsTreeReader.nestedStringValue(
-            SettingsSnapshots.effective(SettingsPaths.currentSessionProjectRoot()), "permissions", "defaultMode");
+            SettingsSnapshots.effective(projectRoot), "permissions", "defaultMode");
     }
 
     /**
      * Returns whether the effective settings prohibit bypass-permissions mode.
      */
     public static boolean isBypassPermissionsModeDisabled() {
-        return Strings.CS.equals( "disable", SettingsTreeReader.nestedStringValue(
-            SettingsSnapshots.effective(SettingsPaths.currentSessionProjectRoot()), "permissions",
+        return isBypassPermissionsModeDisabled(SettingsPaths.currentSessionProjectRoot());
+    }
+
+    /**
+     * Returns whether the effective settings for {@code projectRoot} prohibit bypass-permissions
+     * mode.
+     */
+    public static boolean isBypassPermissionsModeDisabled(String projectRoot) {
+        return Strings.CS.equals("disable", SettingsTreeReader.nestedStringValue(
+            SettingsSnapshots.effective(projectRoot), "permissions",
             "disableBypassPermissionsMode"));
     }
 

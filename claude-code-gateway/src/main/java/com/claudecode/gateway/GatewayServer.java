@@ -551,7 +551,7 @@ public final class GatewayServer implements AutoCloseable {
             ? builder.capabilities : headless.capabilities();
         this.capabilitiesApi = new GatewayCapabilitiesHandler(
             effectiveCapabilities, sessionContext, headless, remoteWorkers);
-        this.permissionModeApi = new GatewayPermissionModeHandler(permissionMode, remoteWorkers);
+        this.permissionModeApi = new GatewayPermissionModeHandler(permissionMode, remoteWorkers, mirror);
         this.sessionCancelApi = new GatewaySessionCancelHandler(cancel, remoteWorkers);
         this.taskBoardApi = new GatewayTaskBoardHandler(taskBoard);
         this.changesApi = new GatewayChangesHandler(fileDiff);
