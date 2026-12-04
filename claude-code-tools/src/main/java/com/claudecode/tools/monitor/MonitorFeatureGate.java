@@ -11,7 +11,6 @@ import java.nio.file.Files;
 import java.util.Map;
 import java.util.function.Supplier;
 
-
 public final class MonitorFeatureGate {
 
     private static final String FEATURE = "tengu_amber_sentinel";

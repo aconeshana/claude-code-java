@@ -6,10 +6,12 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Session-scoped registry mapping agent type names to their assigned color names.
  * Stores plain strings (e.g. "red", "blue") with no UI dependency.
+ *
  * <ul>
  *   <li>module-level {@code agentColorMap}</li>
  * </ul>
- * UI layer ({@code LanternaTheme#agentColor}) converts color names to {@code TextColor} on read.
+ *
+ * <p>UI layer ({@code LanternaTheme#agentColor}) converts color names to {@code TextColor} on read.
  * {@code AgentTool} writes here when it resolves an agent definition's {@code color} field.
  */
 public final class AgentColorStore {
@@ -17,7 +19,6 @@ public final class AgentColorStore {
     private static final Map<String, String> map = new ConcurrentHashMap<>();
 
     private AgentColorStore() {}
-
 
     public static void set(String agentType, String colorName) {
         if (agentType == null) return;

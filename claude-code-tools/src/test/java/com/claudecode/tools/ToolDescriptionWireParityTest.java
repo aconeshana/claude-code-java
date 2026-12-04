@@ -24,11 +24,8 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Anti-ambiguity guard for the tool-description dual source.
- */
+/** Anti-ambiguity guard for the tool-description dual source. */
 class ToolDescriptionWireParityTest {
-
 
     private static final Set<String> BASELINE_TOOLS = Set.of(
         "Agent", "AskUserQuestion", "Bash", "Edit", "EnterPlanMode",
@@ -36,16 +33,9 @@ class ToolDescriptionWireParityTest {
         "TaskCreate", "TaskGet", "TaskList", "TaskUpdate", "WebFetch",
         "WebSearch", "Workflow", "Write");
 
-    /**
-     * Tools fully exempt from the single-source assertions.
-     */
     private static final Set<String> INTENTIONAL_DIVERGENCES =
         Set.of("Agent", "EnterPlanMode", "TaskCreate", "TaskGet", "TaskList", "TaskUpdate");
 
-    /**
- * Tools whose {@code description} is rendered (Bash injects current-model attribution; WebSearch
- * injects the current month), so it equals the frozen.
-     */
     private static final Set<String> DYNAMIC_RENDER = Set.of("Bash", "WebSearch");
 
     private static ToolRegistry buildRegistry() {
@@ -91,16 +81,10 @@ class ToolDescriptionWireParityTest {
             String name = tool.name();
             if (!BASELINE_TOOLS.contains(name)) continue;
 
-            // Wire (prompt(null)) and permission UI (description) must agree:
-            // the registry builds the model tool catalogue from prompt(null), so
-            // any divergence is exactly the ambiguity we removed. Agent is exempt
-            // (its short description intentionally differs from its full
-            // prompt).
             if (!INTENTIONAL_DIVERGENCES.contains(name)) {
                 assertEquals(tool.description(), tool.prompt(null),
                     name + ": wire prompt() must equal permission description()");
             }
-
 
             if (!INTENTIONAL_DIVERGENCES.contains(name)
                     && !DYNAMIC_RENDER.contains(name)) {
@@ -110,10 +94,6 @@ class ToolDescriptionWireParityTest {
             }
         }
 
-        // Every baseline tool reachable in a unit test must be registered
-        // (catches accidental drops from the converged set). Workflow is excluded
-        // here only because its registration needs a workflow runtime/catalog;
-        // it is still covered by the end-to-end wire contract test.
         Set<String> expectedRegistered = new HashSet<>(BASELINE_TOOLS);
         expectedRegistered.remove("Workflow");
         Map<String, Tool<?, ?>> byName = new HashMap<>();

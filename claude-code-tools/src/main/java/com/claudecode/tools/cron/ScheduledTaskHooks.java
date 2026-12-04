@@ -5,9 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Collections;
 
-/**
- * Read-only projection of active cron jobs for lifecycle hook payloads.
- */
+/** Read-only projection of active cron jobs for lifecycle hook payloads. */
 public final class ScheduledTaskHooks {
 
     private static final int MAX_PROMPT_CHARS = 1_000;

@@ -3,9 +3,7 @@ package com.claudecode.services.hooks;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Optional;
 
-/**
- * SDK-provided hook callback executed over the stdio control channel.
- */
+/** SDK-provided hook callback executed over the stdio control channel. */
 public record CallbackHook(
     String callbackId,
     Callback callback,

@@ -20,7 +20,6 @@ public final class MarketplaceInput {
     /** Recognized shape but invalid (e.g. path does not exist). */
     public record Invalid(String error) implements Result {}
 
-
     public record Unrecognized() implements Result {}
 
     private static final Pattern SSH_URL = Pattern.compile(
@@ -67,7 +66,6 @@ public final class MarketplaceInput {
             String ref = shorthand.matches() ? shorthand.group(2) : null;
             return new Parsed(new MarketplaceSource.Github(repo, ref));
         }
-
 
         return new Unrecognized();
     }

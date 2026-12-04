@@ -17,9 +17,7 @@ import org.slf4j.LoggerFactory;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Validated settings readers for workspace-scoped paths and worktree behavior.
- */
+/** Validated settings readers for workspace-scoped paths and worktree behavior. */
 public final class WorkspaceSettings {
 
     private static final Logger LOG = LoggerFactory.getLogger(WorkspaceSettings.class);

@@ -1,6 +1,5 @@
 package com.claudecode.commands.metadata;
 
-
 import org.apache.commons.lang3.Strings;
 
 import org.junit.jupiter.api.Nested;
@@ -8,9 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Unit tests for {@link CommandMetadataEncoder}.
- */
+/** Unit tests for {@link CommandMetadataEncoder}. */
 class CommandMetadataEncoderTest {
 
     // ── encodeCommandInputTags ─────────────────────────────────────────────
@@ -110,9 +107,6 @@ class CommandMetadataEncoderTest {
         @Test
         void emptyStringArgsIsIncluded() {
 
-            // so empty string SHOULD be excluded (same as null).
-            // However the Java contract uses null to signal "omit".
-            // When the caller passes "" it is included (explicit empty args).
             String result = CommandMetadataEncoder.encodeSlashCommandLoading("review", "");
             assertTrue(Strings.CS.contains(result, "<command-args></command-args>"));
         }

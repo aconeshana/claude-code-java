@@ -2,9 +2,7 @@ package com.claudecode.services.plugins.marketplace;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
-/**
- * Plugin / marketplace author information.
- */
+/** Plugin / marketplace author information. */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record PluginAuthor(String name, String email, String url) {
 

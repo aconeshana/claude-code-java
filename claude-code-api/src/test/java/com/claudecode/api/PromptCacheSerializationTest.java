@@ -20,16 +20,6 @@ import org.junit.jupiter.api.Test;
 /**
  * Verifies that {@link AnthropicSdkClient#serializeWithCacheControl} emits the
  * Anthropic prompt-cache markers on both the system prompt and the final tool.
- *
- * <p>Prompt caching is the single biggest cost reducer for multi-turn conversations
- * — the system prompt (often 10–50k tokens of tool docs, CLAUDE.md, env context)
- * is identical across turns. Without cache_control, every turn pays full price.
- * With the {@code ephemeral} marker on a stable prefix, follow-up turns within
- * 5 minutes pay only ~10% of the original cost on the cached portion.
- *
- * <p>This is also what makes {@code /btw} side questions essentially free: they
- * fork with the exact same system bytes, so the sub-engine's request reads from
- * the parent's still-warm cache instead of repaying for the prefix.
  */
 class PromptCacheSerializationTest {
 
@@ -350,7 +340,7 @@ class PromptCacheSerializationTest {
 
     @Test
     void nestedObjectSchemasAlsoGetAdditionalPropertiesFalse() throws Exception {
-        // Regression: the normalization used to only patch the top-level schema.
+
         var mapper = JsonUtils.getMapper();
         ObjectNode optionsItems = mapper.createObjectNode();
         optionsItems.put("type", "object");
@@ -441,7 +431,6 @@ class PromptCacheSerializationTest {
     @Test
     void existingAdditionalPropertiesValueIsNotClobbered() throws Exception {
 
-        // semantics) — the global normalization must not overwrite it to false.
         JsonNode schema = JsonUtils.getMapper().createObjectNode()
             .put("type", "object")
             .put("additionalProperties", true);

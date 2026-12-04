@@ -1,8 +1,6 @@
 package com.claudecode.ui.vim;
 
-/**
- * Vim motions for cursor movement.
- */
+/** Vim motions for cursor movement. */
 public enum VimMotion {
     LEFT('h'),
     DOWN('j'),

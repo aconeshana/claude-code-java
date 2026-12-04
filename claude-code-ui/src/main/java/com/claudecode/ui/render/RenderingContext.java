@@ -9,9 +9,7 @@ public record RenderingContext(boolean isInQueuedPreview, boolean isFirstInQueue
     /** Normal (non-queued) rendering — no padding adjustment needed. */
     public static final RenderingContext NORMAL = new RenderingContext(false, false, 0);
 
-    /**
-     * Creates a context for a queued-preview item.
-     */
+    /** Creates a context for a queued-preview item. */
     public static RenderingContext queuedPreview(boolean isFirst, int padding) {
         return new RenderingContext(true, isFirst, padding);
     }

@@ -29,21 +29,18 @@ import java.util.concurrent.atomic.AtomicLong;
 import com.claudecode.ui.lanterna.overlay.InlineOverlay;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 
-/**
- * Inline diagnostic report dialog for {@code /doctor}.
- */
+/** Inline diagnostic report dialog for {@code /doctor}. */
 public final class DoctorDialog extends Panel implements InlineOverlay {
 
     private static final int LEFT_PAD = 2;
     private static final int WIDTH = 78;
 
     private static final String WARN = "⚠ ";
-    /** Max visible report rows before scrolling kicks in — leaves room for spinner/input below. */
+
     private static final int MAX_VISIBLE_ROWS = 18;
 
     private enum State { HIDDEN, LOADING, REPORT }
 
-    /** One pre-rendered report line: text + theme color tag + section-header emphasis. */
     private record ReportLine(String text, TextColor color, boolean bold) {
         static ReportLine of(String text) { return new ReportLine(text, LanternaTheme.welcomeDim(), false); }
         static ReportLine bold(String text) { return new ReportLine(text, LanternaTheme.statusCost(), true); }
@@ -62,11 +59,6 @@ public final class DoctorDialog extends Panel implements InlineOverlay {
     private volatile List<ReportLine> lines = List.of();
     private volatile int scrollOffset = 0;
 
-    /**
-     * Identifies the scan a result belongs to. Bumped by every {@link #show}, so a
-     * scan that was still running when the user closed or reopened the dialog can
-     * recognise itself as stale and drop its result.
-     */
     private final AtomicLong scanGeneration = new AtomicLong();
 
     private Runnable onDismiss;
@@ -113,12 +105,6 @@ public final class DoctorDialog extends Panel implements InlineOverlay {
         publish(generation, rendered);
     }
 
-    /**
-     * Hand a finished scan to the UI, unless the dialog has moved on without it.
-     * Diagnostics can take seconds, and publishing unconditionally meant an Esc
-     * during the scan only appeared to close the dialog: the in-flight scan
-     * reopened it later with no user action behind it.
-     */
     private synchronized void publish(long generation, List<ReportLine> rendered) {
         if (generation != scanGeneration.get() || state != State.LOADING) return;
         this.lines = rendered;
@@ -183,7 +169,6 @@ public final class DoctorDialog extends Panel implements InlineOverlay {
             out.add(ReportLine.of(""));
         }
 
-
         if (!report.agentParseErrors().isEmpty()) {
             out.add(ReportLine.boldError("Agent Parse Errors"));
             out.add(ReportLine.error("└ Failed to parse " + report.agentParseErrors().size()
@@ -193,7 +178,6 @@ public final class DoctorDialog extends Panel implements InlineOverlay {
             }
             out.add(ReportLine.of(""));
         }
-
 
         // "└ N plugin error(s) detected:" then dim "  └ source [plugin]: message" rows.
         if (!report.pluginErrors().isEmpty()) {

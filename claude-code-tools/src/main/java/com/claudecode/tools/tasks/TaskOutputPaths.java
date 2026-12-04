@@ -16,9 +16,7 @@ import java.util.Objects;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
-/**
- * Resolves the session-isolated files used by background task output.
- */
+/** Resolves the session-isolated files used by background task output. */
 public final class TaskOutputPaths {
 
     private static final Pattern TASK_ID = Pattern.compile("[a-zA-Z0-9_-]{1,20}");
@@ -80,7 +78,6 @@ public final class TaskOutputPaths {
         }
     }
 
-
     public static String agentOutputTaskId(String filePath) {
         if (StringUtils.isBlank(filePath)) return null;
         try {
@@ -95,7 +92,6 @@ public final class TaskOutputPaths {
             return null;
         }
     }
-
 
     public static Path claudeTempDir() {
         Path override = claudeTempDirOverride;

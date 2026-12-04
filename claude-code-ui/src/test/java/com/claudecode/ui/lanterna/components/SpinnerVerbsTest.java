@@ -10,7 +10,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
-
 class SpinnerVerbsTest {
 
     @Test
@@ -124,8 +123,6 @@ class SpinnerVerbsTest {
         assertTrue(SpinnerVerbs.activeVerbs().contains(v),
             "null tool name must fall back to an active-verb random pick");
     }
-
-
 
     @Test
     void spliceUserOverride_nullOverrideReturnsBuiltIn() {

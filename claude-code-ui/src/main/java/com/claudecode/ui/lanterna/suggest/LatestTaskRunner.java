@@ -12,9 +12,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
-/**
- * Single-flight, latest-value-wins runner for input-side background work.
- */
+/** Single-flight, latest-value-wins runner for input-side background work. */
 final class LatestTaskRunner implements AutoCloseable {
 
     @FunctionalInterface

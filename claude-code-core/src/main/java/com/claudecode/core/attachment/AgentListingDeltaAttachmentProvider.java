@@ -89,14 +89,10 @@ public final class AgentListingDeltaAttachmentProvider implements AttachmentProv
             true));
     }
 
-
     private static String formatAgentLine(AgentDefinition agent) {
         return agent.toPromptLine(true);
     }
 
-    /**
-     * Parses {@code mcp__<server>__<tool>}-prefixed tool names into their declaring server ids.
-     */
     private static Set<String> availableMcpServers(AttachmentContext ctx) {
         if (ctx.toolNames() == null) return Set.of();
         Set<String> servers = new HashSet<>();
@@ -109,9 +105,6 @@ public final class AgentListingDeltaAttachmentProvider implements AttachmentProv
         return servers;
     }
 
-    /**
-     * Case-insensitive substring match.
-     */
     private static boolean hasRequiredMcpServers(AgentDefinition agent, Set<String> available) {
         if (agent.mcpServers() == null || agent.mcpServers().isEmpty()) return true;
         return agent.mcpServers().stream().allMatch(required ->

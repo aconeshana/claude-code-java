@@ -2,9 +2,7 @@ package com.claudecode.api;
 
 import com.claudecode.core.message.FriendlyApiError;
 
-/**
- * Exception thrown by API client operations.
- */
+/** Exception thrown by API client operations. */
 public class ApiException extends RuntimeException implements FriendlyApiError {
 
     private final int statusCode;

@@ -29,7 +29,6 @@ class TranscriptMessageCacheTest {
     private CountingStorage storage;
     private TranscriptMessageCache cache;
 
-    /** Counts the lines handed to the parser, i.e. the work each read did. */
     private static final class CountingStorage extends SessionStorage {
         final AtomicLong parsedLines = new AtomicLong();
 
@@ -64,7 +63,6 @@ class TranscriptMessageCacheTest {
         return messages.stream().map(Message::uuid).toList();
     }
 
-    /** The cache must always agree with a whole-file read of the file as it is now. */
     private void assertMatchesWholeFileRead(Path file) {
         List<String> expected = uuids(new SessionStorage().readMessages(file));
         assertEquals(expected, uuids(cache.read(file)));

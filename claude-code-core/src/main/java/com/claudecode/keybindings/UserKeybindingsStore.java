@@ -25,14 +25,9 @@ public final class UserKeybindingsStore {
     /** Legacy preview flag retained for callers that still reference the old setting name. */
     public static final String FEATURE_ENV = "CLAUDE_CODE_ENABLE_KEYBINDINGS";
 
-    /**
-     * File-stability threshold (ms) before a reload fires.
-     */
     private static final long STABILITY_MS = 500;
 
-    /**
-     * The merged result handed to subscribers.
-     */
+    /** The merged result handed to subscribers. */
     public record KeybindingsLoadResult(
         List<KeybindingResolver.ParsedBinding> bindings,
         List<KeybindingValidator.KeybindingWarning> warnings
@@ -46,9 +41,8 @@ public final class UserKeybindingsStore {
     private final Path file;
     private final boolean enabled;
 
-    /** Current merged resolver — swapped atomically on reload. */
     private volatile KeybindingResolver current;
-    /** Validation warnings from the last load/reload. */
+
     private volatile List<KeybindingValidator.KeybindingWarning> warnings;
 
     private final List<Consumer<KeybindingsLoadResult>> listeners = new CopyOnWriteArrayList<>();
@@ -92,7 +86,9 @@ public final class UserKeybindingsStore {
 
     // ── accessors ──────────────────────────────────────────────────────────────
 
-    /** The currently-resolved keybindings (merged defaults + user). Read atomically on each keypress. */
+    /**
+ * The currently-resolved keybindings (merged defaults + user). Read atomically on each keypress.
+ */
     public KeybindingResolver currentResolver() {
         return current;
     }
@@ -107,7 +103,9 @@ public final class UserKeybindingsStore {
         return enabled;
     }
 
-    /** Subscribe to keybinding changes. Returns a handle whose {@link #close} unsubscribes. */
+    /**
+ * Subscribe to keybinding changes. Returns a handle whose {@link Subscription#close} unsubscribes.
+ */
     public Subscription subscribe(Consumer<KeybindingsLoadResult> listener) {
         listeners.add(listener);
         return () -> listeners.remove(listener);
@@ -155,7 +153,6 @@ public final class UserKeybindingsStore {
         notifyListeners();
     }
 
-    /** Extract the user bindings array from a parsed file — supports both bare array and {@code {bindings:[...]}} wrapper. */
     private static JsonNode extractUserBlocks(JsonNode root) {
         if (root.isArray()) return root;
         if (root.isObject() && root.has("bindings") && root.get("bindings").isArray()) {
@@ -171,7 +168,6 @@ public final class UserKeybindingsStore {
             KeybindingValidator.Severity.ERROR,
             message, null, null, null, null);
     }
-
 
     private void handleDelete() {
         synchronized (reloadLock) {
@@ -265,9 +261,7 @@ public final class UserKeybindingsStore {
 
     // ── disposal / testing ──────────────────────────────────────────────────────
 
-    /**
-     * Dispose the watcher and clear listeners.
-     */
+    /** Dispose the watcher and clear listeners. */
     public void dispose() {
         closed = true;
         WatchService ws = this.watcher;

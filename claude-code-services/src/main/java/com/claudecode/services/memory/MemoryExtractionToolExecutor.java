@@ -15,9 +15,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/**
- * Tool restriction for the background memory-extraction sub-agent.
- */
+/** Tool restriction for the background memory-extraction sub-agent. */
 public final class MemoryExtractionToolExecutor implements ToolExecutor {
 
     private static final Set<String> ALLOWED_UNRESTRICTED = Set.of("Read", "Grep", "Glob");
@@ -59,14 +57,9 @@ public final class MemoryExtractionToolExecutor implements ToolExecutor {
             + memoryDir + " are allowed");
     }
 
-
     static boolean isReadOnlyCommand(String command) {
         if (StringUtils.isBlank(command)) return false;
-        // Output/append redirection writes to the filesystem regardless of which
-        // command precedes it (e.g. "echo x > foo.md") — reject unconditionally
-        // rather than trying to parse quoting to tell a real redirect from a
-        // literal '>' in a string argument (conservative: false denials are safe,
-        // false allows are not).
+
         if (Strings.CS.contains(command, ">")) return false;
         for (String segment : COMPOUND_SPLIT.split(command)) {
             String cli = MessageExtractor.extractCliName(segment);
@@ -92,10 +85,6 @@ public final class MemoryExtractionToolExecutor implements ToolExecutor {
     @Override
     public List<StreamingClient.StreamRequest.ToolDef> getToolDefinitions() {
 
-        // fork must retain the parent's complete tool catalog so its prompt
-        // cache key remains identical; unsupported calls are denied when the
-        // model actually attempts them. Filtering here caused Java Dream to
-        // advertise only four tools and produced a different cache prefix.
         return delegate.getToolDefinitions();
     }
 

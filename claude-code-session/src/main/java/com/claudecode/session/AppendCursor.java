@@ -18,17 +18,6 @@ import java.util.Objects;
  * How far an append-only transcript has been read, and the evidence needed to
  * tell whether the file it was read from has since only grown.
  *
- * <p>A reader that keeps what it derived from a transcript holds one of these
- * and asks it for the lines written since. Transcripts are append-only, so the
- * rows already read stay valid as long as the bytes they came from are still
- * there; a file replaced by an atomic move, truncated, or rewritten in place
- * is reported as {@linkplain Appended#restarted() restarted} and read again
- * from its first byte.
- *
- * <p>Only complete lines advance the cursor. A last line still being written
- * is returned separately on every read, exactly as a whole-file read would
- * see it, and is never mistaken for settled bytes.
- *
  * @param fileKey the identity of the file version read
  * @param size its size when read
  * @param modified its modification time when read
@@ -83,7 +72,6 @@ record AppendCursor(Object fileKey, long size, FileTime modified,
             && Objects.equals(modified, attributes.lastModifiedTime());
     }
 
-    /** Whether the file is this one with lines appended. */
     private boolean continuesInto(BasicFileAttributes attributes, FileChannel channel)
             throws IOException {
         if (fileKey == null || !fileKey.equals(attributes.fileKey())) return false;
@@ -123,12 +111,6 @@ record AppendCursor(Object fileKey, long size, FileTime modified,
         return tail;
     }
 
-    /**
-     * The lines of a byte range, split as {@code Files.readAllLines} splits
-     * them and failing on malformed UTF-8 as it does. A range only ever ends
-     * at a newline or at the end of the file, and a newline byte is never part
-     * of a multi-byte character, so no character is cut.
-     */
     private static List<String> lines(byte[] raw, int from, int to) throws IOException {
         if (from == to) return List.of();
         String text = StandardCharsets.UTF_8.newDecoder()

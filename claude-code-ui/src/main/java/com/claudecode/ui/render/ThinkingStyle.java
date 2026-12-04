@@ -1,8 +1,6 @@
 package com.claudecode.ui.render;
 
-/**
- * Immutable style descriptor for a thinking-block label and its token text.
- */
+/** Immutable style descriptor for a thinking-block label and its token text. */
 public record ThinkingStyle(String labelStyle, String tokenStyle) {
 
     /** Style used when the thinking block is shown in normal (non-queued) context. */

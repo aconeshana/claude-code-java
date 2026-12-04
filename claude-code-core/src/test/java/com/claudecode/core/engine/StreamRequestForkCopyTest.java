@@ -25,7 +25,6 @@ class StreamRequestForkCopyTest {
     private static final Runnable ON_STREAMING_FALLBACK = () -> { };
     private static final BiConsumer<Integer, Long> ON_FAST_MODE_FAILURE = (_, _) -> { };
 
-    /** A request with every one of the 22 components set to a distinctive value. */
     private static StreamingClient.StreamRequest fullyPopulated() {
         return new StreamingClient.StreamRequest(
             "claude-sonnet-5",
@@ -53,11 +52,6 @@ class StreamRequestForkCopyTest {
             ON_FAST_MODE_FAILURE);
     }
 
-    /**
-     * The record carries 22 components, the last two being the Fast Mode pair.
-     * If this fails, a component was added and the copy helpers below must be
-     * extended to carry it — which is the whole point of having them.
-     */
     @Test
     void streamRequestStillHas22Components() {
         assertEquals(22, StreamingClient.StreamRequest.class.getRecordComponents().length,
@@ -162,10 +156,6 @@ class StreamRequestForkCopyTest {
         assertEquals(parent.agentId(), fast.agentId());
     }
 
-    /**
-     * The trap this whole change removes: a positional call one component short
-     * of the canonical shape still compiles, binding to a lossy overload.
-     */
     @Test
     @SuppressWarnings("deprecation") // deliberately exercising the lossy overload
     void theLegacy20ArgConstructorStillDropsTheFastModePair() {

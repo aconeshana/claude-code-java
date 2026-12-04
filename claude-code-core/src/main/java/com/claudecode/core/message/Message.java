@@ -6,9 +6,7 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import java.time.Instant;
 import java.util.Optional;
 
-/**
- * Sealed interface for all message types in the conversation.
- */
+/** Sealed interface for all message types in the conversation. */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
     @JsonSubTypes.Type(value = UserMessage.class, name = "user"),
@@ -34,11 +32,8 @@ public sealed interface Message permits
 
     Optional<Instant> timestamp();
 
-
     default Optional<String> sessionId() { return Optional.empty(); }
 
-    /**
-     * Display-only message that must never reach the model.
-     */
+    /** Display-only message that must never reach the model. */
     default Boolean isVirtual() { return null; }
 }

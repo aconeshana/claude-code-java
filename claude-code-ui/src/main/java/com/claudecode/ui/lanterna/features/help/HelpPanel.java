@@ -40,7 +40,6 @@ public final class HelpPanel extends Panel implements InlineOverlay {
     /** One row of a commands tab. The caller filters hidden commands and sorts. */
     public record CommandEntry(String name, String description) {}
 
-
     public record ShortcutLabels(
         List<String> column1,
         List<String> column2,
@@ -134,7 +133,6 @@ public final class HelpPanel extends Panel implements InlineOverlay {
     }
 
     enum Tab { GENERAL, COMMANDS, CUSTOM_COMMANDS }
-
 
     private static final int LEFT_PAD = 2;
 
@@ -306,7 +304,6 @@ public final class HelpPanel extends Panel implements InlineOverlay {
         };
     }
 
-
     private void handleHeaderKey(KeyStroke key, KeyType t) {
         if (t == KeyType.ARROW_LEFT || t == KeyType.REVERSE_TAB
                 || (t == KeyType.TAB && key.isShiftDown())) {
@@ -327,7 +324,6 @@ public final class HelpPanel extends Panel implements InlineOverlay {
             invalidate();
         }
     }
-
 
     private void handleListKey(KeyStroke key, KeyType t, Character ch) {
         boolean up = t == KeyType.ARROW_UP;
@@ -391,7 +387,6 @@ public final class HelpPanel extends Panel implements InlineOverlay {
         invalidate();
     }
 
-    /** Keep the focused command inside the visibleCount scroll window. */
     private void adjustWindow() {
         int count = visibleCount();
         if (selectedIdx < visibleFrom) {
@@ -418,7 +413,6 @@ public final class HelpPanel extends Panel implements InlineOverlay {
         };
     }
 
-
     int visibleCount() {
         return Math.max(1, (termRows - 10) / 2);
     }
@@ -437,11 +431,6 @@ public final class HelpPanel extends Panel implements InlineOverlay {
         return Math.min(currentList().size(), visibleFrom + visibleCount());
     }
 
-    /**
-     * Row layout. Chrome: blank (Pane paddingTop) · divider · title+tabs ·
-     * blank (Tabs content marginTop). Then the selected tab's content, then
-     * the shared footer: blank · docs link · blank · "esc to cancel".
-     */
     private int totalRows(int columns) {
         return 4 + tabContentRows(columns) + 4;
     }
@@ -606,10 +595,6 @@ public final class HelpPanel extends Panel implements InlineOverlay {
                 return;
             }
 
-            // Row 0: blank — Pane paddingTop.
-            // Row 1: divider — <Pane color="professionalBlue"> forwards color
-            // to <Divider>, so this line is professionalBlue, not the generic
-            // dim divider.
             g.setForegroundColor(LanternaTheme.professionalBlue());
             g.putString(0, 1, "─".repeat(Math.max(0, cols)));
 
@@ -628,7 +613,6 @@ public final class HelpPanel extends Panel implements InlineOverlay {
             drawFooter(g, row, cols);
         }
 
-        /** Footer: blank · docs link · blank · dim italic "esc to cancel". */
         private void drawFooter(TextGUIGraphics g, int row, int cols) {
             g.setForegroundColor(LanternaTheme.inputText());
             putClipped(g, LEFT_PAD, row + 1, cols - LEFT_PAD, DOCS_LINE);
@@ -669,7 +653,6 @@ public final class HelpPanel extends Panel implements InlineOverlay {
             g.setBackgroundColor(TextColor.ANSI.DEFAULT);
         }
 
-        /** General tab: wrapped intro · bold "Shortcuts" · three independently wrapped columns. */
         private int drawGeneral(TextGUIGraphics g, int row) {
             int cols = g.getSize().getColumns();
             g.setForegroundColor(LanternaTheme.inputText());
@@ -707,10 +690,6 @@ public final class HelpPanel extends Panel implements InlineOverlay {
             return row;
         }
 
-        /**
-         * Commands tab: paddingY blank · title · gap · options (each: pointer + /name row, then indented
-         * dim description row) · paddingY blank.
-         */
         private int drawCommands(TextGUIGraphics g, int row, int cols,
                                  String title, String emptyMessage) {
             List<CommandEntry> list = currentList();

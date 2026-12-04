@@ -2,7 +2,7 @@ package com.claudecode.sdk;
 
 /**
  * Union-like request wrapper for string or structured streaming prompts.
-overloaded {@code query} parameter.</li></ul>
+ * overloaded {@code query} parameter.</li></ul>
  */
 public record QueryRequest(String prompt, Iterable<SDKUserMessage> messages,
                            QueryOptions options) {

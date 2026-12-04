@@ -70,12 +70,6 @@ class CostCalculatorPricingTest {
             calculator.calculateCost(ONE_M_CACHE_WRITE_AND_READ), 0.000_001);
     }
 
-    /**
-     * The aliases resolve through {@link com.claudecode.core.model.ModelCatalog},
-     * so their prices track whatever the catalogue currently points at rather
-     * than a pinned generation. Asserting the alias equals its resolved model
-     * keeps this meaningful across model bumps.
-     */
     @ParameterizedTest
     @ValueSource(strings = {"opus", "best", "sonnet", "opusplan", "haiku"})
     void unversionedAliases_priceAsTheirResolvedDefaultModel(String alias) {
@@ -136,11 +130,6 @@ class CostCalculatorPricingTest {
             cost(model, LocalDate.of(2026, 10, 13)), 0.000_001);
     }
 
-    /**
-     * "opus-5" is a substring of "opus-5-5", and the same holds for sonnet.
-     * Without explicit 5.5 branches these would silently price at the
-     * generation-5 tier ($5/$25 and $3/$15 respectively).
-     */
     @ParameterizedTest
     @CsvSource({
         "claude-opus-5-5, 24.0",
@@ -206,11 +195,6 @@ class CostCalculatorPricingTest {
             0.000_001);
     }
 
-    /**
-     * Anthropic: "A request's prompt length counts all of its input tokens,
-     * including cache reads and cache writes." A request whose uncached input
-     * is tiny but whose cached prefix is large is still over the threshold.
-     */
     @Test
     void haikuFiveFive_countsCacheTokensTowardTheThreshold() {
         Usage cacheDominated = new Usage(1_000, 0, 0, 120_000);
@@ -233,10 +217,7 @@ class CostCalculatorPricingTest {
 
     @Test
     void haikuFiveFive_shortTierIsAnOrderOfMagnitudeCheaperThanHaikuFourFive() {
-        // The headline of the 5.5 launch: $0.10/$0.50 against Haiku 4.5's
-        // $1/$5, i.e. one tenth on the same usage. Kept under the 100k
-        // threshold on purpose -- above it Haiku 5.5 moves to a tier that is
-        // only 2x cheaper, not 10x.
+
         Usage usage = new Usage(50_000, 50_000, 0, 0);
         double haiku55 = CostCalculator.forModel("claude-haiku-5-5")
             .calculateCost(usage);

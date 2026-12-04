@@ -1,6 +1,7 @@
 package com.claudecode.services.hooks;
 
 import com.claudecode.api.CreateMessageRequest;
+import com.claudecode.core.annotation.CacheTier;
 import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.services.model.SideQuery;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -16,14 +17,6 @@ import org.slf4j.LoggerFactory;
  * evaluation as the fallback for {@code type:"agent"} hooks when no sub-agent
  * runtime is installed. Stop-family prompt hooks are routed to
  * {@link StopConditionEvaluator}.
- *
- * <ul>
- *   <li>{@code src/utils/hooks/execPromptHook.ts} — {@code $ARGUMENTS}
- *       substitution, evaluator system prompt, json_schema output format,
- *       decision parsing, non-blocking error attachment on invalid output.</li>
- *   <li>{@code src/utils/hooks/execAgentHook.ts} — LLM-only verification
- *       fallback when the agent runtime is unavailable.</li>
- * </ul>
  */
 final class PromptHookExecutor {
 
@@ -133,6 +126,7 @@ final class PromptHookExecutor {
             Math.max(0L, System.currentTimeMillis() - startedAt));
     }
 
+    @CacheTier(CacheTier.Tier.ONE_SHOT)
     private String callStructuredHookLlm(String prompt, String model, long timeoutMillis) {
         SideQuery sideQuery = llm.sideQuery();
         if (sideQuery == null) return null;
@@ -144,7 +138,6 @@ final class PromptHookExecutor {
             .timeoutMillis(timeoutMillis)
             .thinking(CreateMessageRequest.ThinkingConfig.disabled())
             .outputConfig(new CreateMessageRequest.OutputConfig(null, outputFormat()))
-            // tier: ONE_SHOT — per-hook one-shot prompt; no stable prefix to cache.
             .promptCachingEnabled(false)
             .querySource("hook_prompt"));
     }

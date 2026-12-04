@@ -1,6 +1,5 @@
 package com.claudecode.tools.cron;
 
-
 import com.claudecode.core.state.CwdState;
 
 import com.claudecode.core.git.GitUtils;
@@ -21,16 +20,6 @@ import java.util.function.Predicate;
 
 /**
  * In-memory (+ optional durable) cron job store shared by CronCreateTool / CronDeleteTool / CronListTool.
- *
- * <ul>
- *   <li>{@code addCronTask}, {@code listAllCronTasks},
- *       {@code removeCronTasks}, {@code getCronFilePath}, {@code readCronTasks} and
- *       {@code writeCronTasks}; ID = 8-char hex UUID slice, durable file is
- *        with a
- *       {@code {"tasks": [...]}} envelope. Session-only teammate jobs carry
- *       their runtime {@code agentId}; durable jobs never persist it and instead
- *       persist creator session/PID/start-token affinity metadata.</li>
- * </ul>
  */
 public final class CronStore {
 
@@ -41,11 +30,6 @@ public final class CronStore {
     private static volatile Path projectRootOverride;
     private static volatile boolean scheduledTasksEnabled;
 
-    /**
-     * Whether a test harness is on the stack, detected from the call stack rather
-     * than an opt-in flag: a test that forgets to declare itself is exactly the
-     * case this guard must catch. Production never sees a test runner frame.
-     */
     private static boolean isTestRuntime() {
         for (StackTraceElement frame : Thread.currentThread().getStackTrace()) {
             String name = frame.getClassName();
@@ -61,7 +45,6 @@ public final class CronStore {
 
     private CronStore() {}
 
-
     public static synchronized String add(String cron, String prompt, boolean recurring, boolean durable) {
         return add(cron, prompt, recurring, durable, null);
     }
@@ -76,7 +59,7 @@ public final class CronStore {
 
     /**
      * Application-facing model-carrying form: {@code model} is the optional
-     * per-task model override the gateway schedule port threads through.
+     * per-task model override the gateway schedule port threads.
      */
     public static synchronized String addWithModel(String cron, String prompt,
                                    boolean recurring, boolean durable, String model) {
@@ -188,9 +171,7 @@ public final class CronStore {
         return null;
     }
 
-    /**
-     * Durable creation form carrying.
-     */
+    /** Durable creation form carrying. */
     public static synchronized String add(String cron, String prompt, boolean recurring,
                                    boolean durable, String agentId,
                                    String createdBySessionId) {
@@ -254,7 +235,6 @@ public final class CronStore {
         return id;
     }
 
-
     static synchronized boolean remove(String id) {
         boolean durableRemoved = JOBS.stream().anyMatch(j -> j.id().equals(id) && j.durable());
         boolean removed = JOBS.removeIf(j -> j.id().equals(id));
@@ -277,16 +257,13 @@ public final class CronStore {
         return removed;
     }
 
-
     public static List<CronJob> list() {
         return List.copyOf(JOBS);
     }
 
-
     static boolean scheduledTasksEnabled() {
         return scheduledTasksEnabled;
     }
-
 
     static boolean hasDurableTasksSync() {
         Path path = durablePath();
@@ -299,7 +276,6 @@ public final class CronStore {
             return false;
         }
     }
-
 
     static Path durablePath() {
         return projectRoot().resolve(".claude").resolve("scheduled_tasks.json");
@@ -409,10 +385,7 @@ public final class CronStore {
 
     private static void persistAllowEmpty() {
         if (projectRootOverride == null && isTestRuntime()) {
-            // A durable task reaching persist() without an injected root would be
-            // written into the real checkout's .claude/scheduled_tasks.json and then
-            // executed by every later session. Fail loudly instead: the writing test
-            // forgot configureProjectRootForTest(...).
+
             throw new IllegalStateException(
                 "refusing to persist durable cron tasks into the real project root; "
                     + "call CronStore.configureProjectRootForTest(tempDir) first");

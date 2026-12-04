@@ -34,9 +34,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Verifies {@link PermissionRulesTab}'s list/search/add/delete state machine.
- */
+/** Verifies {@link PermissionRulesTab}'s list/search/add/delete state machine. */
 class PermissionRulesTabTest {
 
     private static void awaitSave(PermissionRulesTab tab) {
@@ -68,7 +66,6 @@ class PermissionRulesTabTest {
         System.setProperty("user.home", originalHome);
     }
 
-    /** UI-layer test double: verifies delegation without depending on services. */
     private final class TestSettingsBackend implements UiSettings.Backend {
         @Override public boolean globalBoolean(String key, boolean defaultValue) { return defaultValue; }
         @Override public String globalString(String key, String defaultValue) { return defaultValue; }
@@ -169,7 +166,6 @@ class PermissionRulesTabTest {
                 PermissionBehavior.ALLOW, RuleSource.USER_SETTINGS));
         }
         PermissionRulesTab t = tabWithGate(gateWith(rules.toArray(PermissionRule[]::new)));
-
 
         assertEquals(17, t.getPreferredSize().getRows());
     }
@@ -415,8 +411,6 @@ class PermissionRulesTabTest {
             store.dispose();
         }
     }
-
-
 
     private record Recorded(String text, TextColor color) {}
 

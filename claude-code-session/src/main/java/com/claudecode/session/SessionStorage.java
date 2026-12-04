@@ -50,9 +50,7 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * JSONL-based session storage for messages.
- */
+/** JSONL-based session storage for messages. */
 public class SessionStorage {
 
     private static final Logger log = LoggerFactory.getLogger(SessionStorage.class);
@@ -79,9 +77,7 @@ public class SessionStorage {
         appendListener = listener != null ? listener : (_, _) -> { };
     }
 
-    /**
-     * Writes the sibling used by local-agent resume.
-     */
+    /** Writes the sibling used by local-agent resume. */
     public void writeAgentMetadata(Path transcriptFile, AgentMetadata metadata) {
         Path metadataFile = agentMetadataPath(transcriptFile);
         ObjectNode json = mapper.createObjectNode();
@@ -101,9 +97,7 @@ public class SessionStorage {
         }
     }
 
-    /**
-     * Reads the local-agent resume sidecar.
-     */
+    /** Reads the local-agent resume sidecar. */
     public Optional<AgentMetadata> readAgentMetadata(Path transcriptFile) {
         Path metadataFile = agentMetadataPath(transcriptFile);
         String raw;
@@ -142,9 +136,7 @@ public class SessionStorage {
 
     // ── Write path ──────────────────────────────────────────────────────────
 
-    /**
-     * Appends a message with session-level metadata to the session JSONL file.
-     */
+    /** Appends a message with session-level metadata to the session JSONL file. */
     public void appendMessage(Path sessionFile, Message message,
                               String sessionId, String cwd,
                               boolean isSidechain, String gitBranch) {
@@ -179,7 +171,6 @@ public class SessionStorage {
             agentId, gitBranch, null, logicalParentUuid, parentUuid);
     }
 
-
     public void appendMessageWithParent(Path sessionFile, Message message,
                                          String sessionId, String cwd,
                                          boolean isSidechain, String agentId, String gitBranch,
@@ -189,7 +180,6 @@ public class SessionStorage {
             agentId, gitBranch, slug, logicalParentUuid, parentUuid, null);
     }
 
-
     public void appendMessageWithParent(Path sessionFile, Message message,
                                          String sessionId, String cwd,
                                          boolean isSidechain, String agentId, String gitBranch,
@@ -198,7 +188,6 @@ public class SessionStorage {
         appendMessageWithParent(sessionFile, message, sessionId, cwd, isSidechain,
             agentId, gitBranch, slug, logicalParentUuid, parentUuid, promptId, "sdk");
     }
-
 
     public void appendMessageWithParent(Path sessionFile, Message message,
                                          String sessionId, String cwd,
@@ -211,7 +200,6 @@ public class SessionStorage {
             promptSource, null);
     }
 
-
     public void appendMessageWithParent(Path sessionFile, Message message,
                                          String sessionId, String cwd,
                                          boolean isSidechain, String agentId, String gitBranch,
@@ -222,7 +210,6 @@ public class SessionStorage {
             agentId, gitBranch, slug, logicalParentUuid, parentUuid, promptId,
             promptSource, attributionAgent, TeamInfo.EMPTY);
     }
-
 
     public void appendMessageWithParent(Path sessionFile, Message message,
                                          String sessionId, String cwd,
@@ -248,10 +235,6 @@ public class SessionStorage {
         }
     }
 
-    /**
-     * Builds an {@link ObjectNode} from {@code message} with all session-level metadata stamped — the
-     * shared stamping logic used by both {@link #appendMessage} and {@link #appendMessageWithParent}.
-     */
     private ObjectNode stampMessage(Message message, String sessionId, String cwd,
                                      boolean isSidechain, String agentId, String gitBranch,
                                      String slug, String promptId, String promptSource,
@@ -267,10 +250,7 @@ public class SessionStorage {
             } else if (user.message().isText()) {
                 envelope.put("content", user.message().text());
             } else {
-                // Reuse the already-serialized MessageContent.blocks node. A
-                // fresh valueToTree(List) loses the declared ContentBlock
-                // element type and therefore omits Jackson's polymorphic
-                // `type` discriminator from tool_result/image blocks.
+
                 envelope.set("content", node.path("message").path("blocks").deepCopy());
                 normalizeSingleTextToolResults(
                     envelope.path("content"), user.toolUseResult(),
@@ -336,12 +316,7 @@ public class SessionStorage {
                 node.remove("promptSource");
                 node.remove("origin");
             } else if (user.origin() == MessageOrigin.SYSTEM) {
-                // System-injected rows — currently the mid-turn queue drain
-                // (QueryHelpers.drainQueuedCommands) materializing a queued
-                // prompt as an in-turn attachment. They participate in an
-                // already-measured turn and never open their own metrics turn,
-                // so claiming prompt provenance would poison the metrics
-                // restore coverage check (measuredTurnIds ⊇ transcriptTurnIds).
+
                 node.remove("promptSource");
                 node.remove("origin");
             } else if (!isLocalCommandTranscriptMessage(user)
@@ -528,7 +503,6 @@ public class SessionStorage {
             || Strings.CS.equals(MessageConstants.INTERRUPT_MESSAGE_FOR_TOOL_USE, text1);
     }
 
-
     private static void normalizeSingleTextToolResults(JsonNode content,
                                                         Object toolUseResult,
                                                         boolean preserveContentBlocks) {
@@ -551,9 +525,6 @@ public class SessionStorage {
         }
     }
 
-    /** MCP protocol result arrays contain typed content blocks; structured tool
-     * outputs such as ListMcpResourcesTool are ordinary JSON arrays and the
-     * established tool mapping serializes those to a scalar JSON string. */
     private static boolean isContentBlockArrayToolUseResult(Object toolUseResult) {
         JsonNode node = toolUseResult instanceof JsonNode json
             ? json : JsonUtils.getMapper().valueToTree(toolUseResult);
@@ -576,7 +547,6 @@ public class SessionStorage {
         return user.message() != null && user.message().isText()
             && Strings.CS.startsWith(user.message().text(), "<command-message>");
     }
-
 
     private ObjectNode officialUsage(Usage usage) {
         ObjectNode result = mapper.valueToTree(usage != null ? usage : Usage.EMPTY);
@@ -658,9 +628,7 @@ public class SessionStorage {
         return Optional.ofNullable(slug);
     }
 
-    /**
-     * Backward-compatible overload: appends with default cwd and isSidechain=false.
-     */
+    /** Backward-compatible overload: appends with default cwd and isSidechain=false. */
     public void appendMessage(Path sessionFile, Message message) {
         appendMessage(sessionFile, message,
             /* sessionId */ sessionFile.getFileName().toString().replace(".jsonl", ""),
@@ -689,9 +657,7 @@ public class SessionStorage {
         appendCustomEntry(sessionFile, entry);
     }
 
-    /**
-     * Appends a {@code file-history-snapshot} entry.
-     */
+    /** Appends a {@code file-history-snapshot} entry. */
     public void insertFileHistorySnapshot(Path sessionFile, String messageId, JsonNode snapshotJson, boolean isSnapshotUpdate) {
         ObjectNode entry = mapper.createObjectNode();
         entry.put("type", "file-history-snapshot");
@@ -703,7 +669,6 @@ public class SessionStorage {
 
     /** One {@code file-history-snapshot} JSONL entry, as read back for resume. */
     public record FileHistorySnapshotEntry(String messageId, JsonNode snapshotJson, boolean isSnapshotUpdate) {}
-
 
     public List<FileHistorySnapshotEntry> scanFileHistorySnapshots(Path sessionFile) {
         if (!Files.exists(sessionFile)) return List.of();
@@ -734,14 +699,10 @@ public class SessionStorage {
         return entries;
     }
 
-    /**
-     * One {@code worktree-state} JSONL entry, as read back on {@code /resume}.
-     */
+    /** One {@code worktree-state} JSONL entry, as read back on {@code /resume}. */
     public record WorktreeStateEntry(String sessionId, JsonNode worktreeSessionJson) {}
 
-    /**
-     * Appends a {@code worktree-state} entry.
-     */
+    /** Appends a {@code worktree-state} entry. */
     public void appendWorktreeState(Path sessionFile, String sessionId, ObjectNode worktreeSessionJson) {
         ObjectNode entry = mapper.createObjectNode();
         entry.put("type", "worktree-state");
@@ -805,10 +766,8 @@ public class SessionStorage {
         }
     }
 
-
     private static final Set<PosixFilePermission> FILE_PERMS = EnumSet.of(
         PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE);
-
 
     private static final Set<PosixFilePermission> DIR_PERMS = EnumSet.of(
         PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE);
@@ -846,11 +805,6 @@ public class SessionStorage {
         }
     }
 
-    /**
-     * One pass over the file scooping the latest metadata entry of each type.
-     * Entries near the tail win — the writer appends every mutation and never
-     * rewrites, so last-seen is authoritative.
-     */
     private static boolean mayContainMetadata(String line) {
         return Strings.CS.containsAny(line,
             "\"mode\"", "\"permission-mode\"", "\"permissionMode\"",
@@ -978,9 +932,7 @@ public class SessionStorage {
 
     // ── Assistant usage aggregate (for cost restore) ─────────────────────
 
-    /**
-     * Sum {@code assistant.message.usage} across every assistant row in the file.
-     */
+    /** Sum {@code assistant.message.usage} across every assistant row in the file. */
     public Usage sumAssistantUsage(Path sessionFile) {
         if (!Files.exists(sessionFile)) return Usage.EMPTY;
         TranscriptReadCounter.record(sessionFile);
@@ -1020,14 +972,6 @@ public class SessionStorage {
      * read-and-parse sweeps (messages, content replacements, metric events,
      * metric turn ids) — each costing a full-file read plus a per-line parse —
      * with one, measured at roughly a quarter of the wall time on an 80 MB log.
-     *
-     * <p>Row classification matches the individual readers exactly: message rows
-     * carry the same metadata-entry filter as {@link #readMessages}, metric rows
-     * the same projection and sidecar precedence as {@link #readSessionMetrics},
-     * and turn ids the same parent-shape rule as {@link #readMetricTurnIds}
-     * (including the structural mid-turn-injection self-heal, which needs the
-     * full uuid→row map and is therefore resolved after the pass). An unreadable
-     * file fails like {@link #readMessages} rather than silently resuming empty.
      *
      * @return the parsed parts; an all-empty snapshot if the file does not exist
      */
@@ -1194,15 +1138,6 @@ public class SessionStorage {
             turnIndex.turnIds(), extras);
     }
 
-    /**
-     * The row's {@code type} field, or {@code null} for a row nothing consumes.
-     *
-     * <p>The first-match sniff is only trusted when it lands on a type this pass
-     * consumes; any other value — including a metadata-looking string quoted
-     * inside a message body that precedes the row's real {@code type} field —
-     * falls back to one authoritative parse of the actual field, so a hostile
-     * or externally written line can never be misrouted.
-     */
     private String rowType(String line) {
         String sniffed = sniffedType(line);
         if (sniffed == null) return null;
@@ -1221,7 +1156,6 @@ public class SessionStorage {
         }
     }
 
-    /** The first {@code "type":"…"} occurrence in the line, or {@code null}. */
     private static String sniffedType(String line) {
         int key = line.indexOf("\"type\":\"");
         int offset = 8;
@@ -1237,17 +1171,11 @@ public class SessionStorage {
         return type.isEmpty() ? null : type;
     }
 
-    /** Row {@code type} values this pass consumes without confirmation. */
     private static final Set<String> ROW_TYPES_CONSUMED = Set.of(
         "user", "assistant", "system", "attachment", "progress",
         "hook_result", "tool_use_summary", "tombstone", "grouped_tool_use",
         "content-replacement", "java-session-metrics");
 
-    /**
-     * Links a row into the uuid→row map used by the turn-id parent check.
-     * Parsed lazily — the cheap key check first — because most metadata rows
-     * carry no uuid and a full parse per row would double the pass cost.
-     */
     private void indexRowUuid(String line, MetricTurnIndex turnIndex) {
         if (!Strings.CS.contains(line, "\"uuid\"")) return;
         try {
@@ -1257,7 +1185,6 @@ public class SessionStorage {
         }
     }
 
-    /** Metadata rows that never carry a uuid link for the turn-id parent check. */
     private static final Set<String> METADATA_TYPES_NOT_LINKED = Set.of(
         "custom-title", "ai-title", "last-prompt", "summary", "tag", "task-summary",
         "agent-name", "agent-color", "agent-setting", "pr-link", "mode",
@@ -1266,7 +1193,6 @@ public class SessionStorage {
         "marble-origami-commit", "marble-origami-snapshot", "queue-operation",
         "parent-session", "archived", "java-llm-request");
 
-    /** Reusable metadata-row projection shared by both read paths. */
     private void collectContentReplacements(
             String line, List<ToolResultBudget.Replacement> result) {
         JsonNode root;
@@ -1430,7 +1356,6 @@ public class SessionStorage {
         }
     }
 
-
     public TranscriptLoader.LoadedTranscript loadTranscriptFromFile(Path sessionFile) {
         return new TranscriptLoader(mapper).loadTranscriptFromFile(sessionFile);
     }
@@ -1439,15 +1364,12 @@ public class SessionStorage {
         return new TranscriptLoader(mapper).loadForStartupRestore(sessionFile);
     }
 
-
     public Optional<TranscriptLoader.AgentTranscript> getAgentTranscript(
             Path agentFile, String agentId) {
         return new TranscriptLoader(mapper).getAgentTranscript(agentFile, agentId);
     }
 
-    /**
-     * Removes one persisted transcript message by its envelope {@code uuid}.
-     */
+    /** Removes one persisted transcript message by its envelope {@code uuid}. */
     public void removeTranscriptMessage(Path sessionFile, String targetUuid) {
         if (sessionFile == null || StringUtils.isBlank(targetUuid)
                 || !Files.isRegularFile(sessionFile)) return;
@@ -1598,9 +1520,6 @@ public class SessionStorage {
         }
         return List.copyOf(result);
     }
-
-    
-
 
     private Message readTranscriptMessage(String line) throws JsonProcessingException {
         if (!Strings.CS.contains(line, "\"origin\":{")) {

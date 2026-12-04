@@ -26,7 +26,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-
 class GlobToolTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -139,10 +138,7 @@ class GlobToolTest {
 
     @Test
     void denyReadRuleExcludedInJavaFallbackWhenRgUnavailable(@TempDir Path dir) throws Exception {
-        // Fix C regression: when ripgrep is unavailable and GlobTool.call falls back to the
-        // java.nio Files.walkFileTree path, the read/deny exclusion mask must STILL be applied
-        // (a denied file must not be leaked). This exercises the denyMatchers wiring inside
-        // walkFileTreeGlob, which the rg-path deny tests above do not cover.
+
         forceRipgrepUnavailable();
         try {
             Files.writeString(dir.resolve("a.txt"), "a");
@@ -157,7 +153,6 @@ class GlobToolTest {
         }
     }
 
-    /** Forces {@link RipGrepUtil#isAvailable} to return false so {@code call} uses the Java fallback. */
     private static void forceRipgrepUnavailable() throws Exception {
         var field = RipGrepUtil.class.getDeclaredField("availableCache");
         field.setAccessible(true);

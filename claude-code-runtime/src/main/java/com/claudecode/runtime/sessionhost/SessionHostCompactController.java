@@ -4,9 +4,7 @@ import com.claudecode.core.annotation.Explanation;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
-/**
- * Runs manual conversation compaction against one application-owned session.
- */
+/** Runs manual conversation compaction against one application-owned session. */
 @Explanation("Session-scoped compact operation exposed to semantic endpoints")
 public interface SessionHostCompactController {
 

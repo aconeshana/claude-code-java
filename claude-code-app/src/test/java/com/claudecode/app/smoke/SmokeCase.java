@@ -2,9 +2,7 @@ package com.claudecode.app.smoke;
 
 import java.util.List;
 
-/**
- * One flag, the exact process invocation it becomes, and what that process must do.
- */
+/** One flag, the exact process invocation it becomes, and what that process must do. */
 record SmokeCase(
         String entryId,
         List<String> argv,

@@ -1,5 +1,6 @@
 package com.claudecode.tools.mcp;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -422,9 +423,9 @@ class McpToolProviderTest {
         assertEquals("failed", provider.snapshotServerStatuses().get("crasher"));
         assertEquals(1, manager.connectCount);
         var detailsBefore = provider.snapshotServerDetails().stream()
-            .filter(d -> d.name().equals("crasher")).findFirst().orElseThrow();
+            .filter(d -> Strings.CS.equals("crasher", d.name())).findFirst().orElseThrow();
         assertNotNull(detailsBefore.error());
-        assertFalse(detailsBefore.error().isBlank());
+        assertFalse(StringUtils.isBlank(detailsBefore.error()));
 
         // Passive reconnect polls must not respawn the failed server or clear its error.
         provider.ensureServerConnectedAsync("crasher").get(1, TimeUnit.SECONDS);
@@ -433,7 +434,7 @@ class McpToolProviderTest {
         assertEquals(1, manager.connectCount, "must not respawn failed server on passive ensure");
         assertEquals("failed", provider.snapshotServerStatuses().get("crasher"));
         var detailsAfter = provider.snapshotServerDetails().stream()
-            .filter(d -> d.name().equals("crasher")).findFirst().orElseThrow();
+            .filter(d -> Strings.CS.equals("crasher", d.name())).findFirst().orElseThrow();
         assertEquals(detailsBefore.error(), detailsAfter.error());
         provider.close();
     }

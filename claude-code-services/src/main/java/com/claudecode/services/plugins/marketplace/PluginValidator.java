@@ -18,7 +18,6 @@ import org.apache.commons.lang3.Strings;
  */
 public final class PluginValidator {
 
-
     static final Set<String> MARKETPLACE_ONLY_MANIFEST_FIELDS =
         Set.of("category", "source", "tags", "strict", "id");
 
@@ -285,10 +284,6 @@ public final class PluginValidator {
         }
     }
 
-    /**
-     * Path-traversal + relative-shape checks on the raw JSON (pre-deserialization,
-     * so security issues surface even if typed parsing would fail).
-     */
     private static void checkComponentPathShapes(JsonNode parsed, List<ValidationError> errors) {
         for (String field : List.of("commands", "agents", "skills")) {
             JsonNode node = parsed.get(field);

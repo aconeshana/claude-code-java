@@ -38,10 +38,8 @@ import org.commonmark.parser.Parser;
 )
 public class CopyCommand implements AnnotatedCommand {
 
-
     private static final int MAX_LOOKBACK = 20;
     private static final Parser MARKDOWN_PARSER = Parser.builder().build();
-
 
     public static final String RESPONSE_FILENAME = "response.md";
 
@@ -52,8 +50,6 @@ public class CopyCommand implements AnnotatedCommand {
      */
     static Predicate<String> clipboardDelivery = CopyCommand::setClipboard;
 
-    /** Reads {@code copyFullResponse} — injectable so tests don't depend on
-     *  the developer's real. */
     private final BooleanSupplier copyFullResponseOverride;
 
     public CopyCommand() { this(null); }
@@ -62,9 +58,7 @@ public class CopyCommand implements AnnotatedCommand {
         this.copyFullResponseOverride = copyFullResponse;
     }
 
-    /**
-     * One extracted markdown code block.
-     */
+    /** One extracted markdown code block. */
     public record CodeBlock(String code, String lang) {}
 
     @Override
@@ -75,7 +69,6 @@ public class CopyCommand implements AnnotatedCommand {
         if (texts.isEmpty()) {
             return CommandResult.of("No assistant message to copy");
         }
-
 
         int age = 0;
         String arg = args != null ? args.trim() : "";
@@ -116,7 +109,7 @@ public class CopyCommand implements AnnotatedCommand {
 
     /**
      * Executes a copy decision — shared by the headless path and the UI's picker/skip-picker result
-     * handler ({@link CommandPresentationPorts#copyApplyFromDialog}).
+     * handler ({@link com.claudecode.commands.CommandPresentationPorts#copyApplyFromDialog}).
      */
     public static String applyCopy(String text, String filename,
                                    boolean saveAlwaysPreference, boolean writeOnly) {
@@ -149,7 +142,6 @@ public class CopyCommand implements AnnotatedCommand {
         return result;
     }
 
-
     static String copyOrWriteToFile(String text, String filename) {
         clipboardDelivery.test(text);
         int lineCount = countLines(text);
@@ -164,7 +156,6 @@ public class CopyCommand implements AnnotatedCommand {
                 "Copied to clipboard (%d characters, %d lines)", charCount, lineCount);
         }
     }
-
 
     public static List<CodeBlock> extractCodeBlocks(String markdown) {
         List<CodeBlock> blocks = new ArrayList<>();
@@ -184,7 +175,6 @@ public class CopyCommand implements AnnotatedCommand {
         return blocks;
     }
 
-
     public static String fileExtension(String lang) {
         if (lang != null) {
             String sanitized = lang.replaceAll("[^a-zA-Z0-9]", "");
@@ -195,9 +185,7 @@ public class CopyCommand implements AnnotatedCommand {
         return ".txt";
     }
 
-    /**
-     * Walk messages newest-first and collect text from non-error assistant turns.
-     */
+    /** Walk messages newest-first and collect text from non-error assistant turns. */
     static List<String> collectRecentAssistantTexts(List<Message> messages) {
         List<String> texts = new ArrayList<>();
         for (int i = messages.size() - 1; i >= 0 && texts.size() < MAX_LOOKBACK; i--) {
@@ -221,7 +209,6 @@ public class CopyCommand implements AnnotatedCommand {
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
-
 
     private static Integer parseStrictInt(String arg) {
         try {
@@ -254,9 +241,7 @@ public class CopyCommand implements AnnotatedCommand {
         return count;
     }
 
-    /**
-     * Write text to {@code $TMPDIR/claude/<filename>}.
-     */
+    /** Write text to {@code $TMPDIR/claude/<filename>}. */
     static Path writeToFile(String text, String filename) throws IOException {
         Path dir = FileUtils.createTempDir("claude");
         Files.createDirectories(dir);
@@ -265,9 +250,6 @@ public class CopyCommand implements AnnotatedCommand {
         return file;
     }
 
-    /**
-     * Platform clipboard tool; best-effort.
-     */
     private static boolean setClipboard(String text) {
         String[] cmd;
         if (Platform.IS_DARWIN) {

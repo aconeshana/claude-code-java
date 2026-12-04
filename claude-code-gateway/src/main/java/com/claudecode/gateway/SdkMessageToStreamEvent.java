@@ -23,18 +23,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Synthesizes Anthropic {@link StreamEvent} sequences from block-level
  * {@link SDKMessage}s.
- *
- * <p>This is the Messages-protocol projection of the same semantic events
- * {@code SessionLinkEventSink} projects for the IM link: one in-order
- * {@link #translate} call per hub event, stateless across turns except for
- * tool-name correlation. The projection is provider-agnostic — it reads the
- * domain blocks, not any provider's raw stream — so the same translation
- * serves Anthropic, OpenAI-compatible, and custom endpoints.
- *
- * <p>Block-index assignment follows the protocol's rules: text and thinking
- * blocks emit start+delta+stop inline, tool_use blocks emit start at the
- * assistant message and stop after their tool_result arrives, keeping the
- * interleaved order the wire format expects.
  */
 public final class SdkMessageToStreamEvent {
 

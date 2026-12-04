@@ -7,9 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Plugin manifest file.
- */
+/** Plugin manifest file. */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record PluginManifest(
     String name,
@@ -126,9 +124,7 @@ public record PluginManifest(
         }
     }
 
-    /**
-     * Extra command sources declared in the manifest, as path strings.
-     */
+    /** Extra command sources declared in the manifest, as path strings. */
     public List<String> commandPaths() {
         List<String> paths = stringOrArray(commands);
         if (commands != null && commands.isObject()) {
@@ -162,9 +158,7 @@ public record PluginManifest(
         return List.copyOf(stringOrArray(outputStyles));
     }
 
-    /**
-     * Hook file paths declared in the manifest.
-     */
+    /** Hook file paths declared in the manifest. */
     public List<String> hookPaths() {
         List<String> paths = new ArrayList<>();
         if (hooks == null || hooks.isNull()) {

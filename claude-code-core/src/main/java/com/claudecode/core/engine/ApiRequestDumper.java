@@ -20,7 +20,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-
 public final class ApiRequestDumper {
 
     private static final Logger log = LoggerFactory.getLogger(ApiRequestDumper.class);
@@ -32,7 +31,6 @@ public final class ApiRequestDumper {
     public static ApiRequestDumper instance() {
         return INSTANCE;
     }
-
 
     private static final class State {
         boolean initialized;
@@ -104,7 +102,6 @@ public final class ApiRequestDumper {
                 }
             }
 
-
             JsonNode messages = body.get("messages");
             if (messages != null && messages.isArray()) {
                 for (int i = state.messageCountSeen; i < messages.size(); i++) {
@@ -128,7 +125,6 @@ public final class ApiRequestDumper {
         }
     }
 
-    /** One JSONL line: {@code {"type":…,"timestamp":…,"data":…}}. */
     private static String entry(String type, String timestamp, String dataJson) {
         return "{\"type\":\"" + type + "\",\"timestamp\":\"" + timestamp
             + "\",\"data\":" + dataJson + "}\n";
@@ -140,7 +136,6 @@ public final class ApiRequestDumper {
             + "\",\"sequence\":" + sequence + ",\"sha256\":\"" + sha256
             + "\",\"data\":" + dataJson + "}\n";
     }
-
 
     private static String initFingerprint(JsonNode body) {
         StringBuilder toolNames = new StringBuilder();

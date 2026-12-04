@@ -24,7 +24,6 @@ import okhttp3.Response;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-
 @BuiltInTool(
     name = "WebBrowser",
     readOnly = true
@@ -171,7 +170,6 @@ public class WebBrowserTool extends AnnotatedTool<JsonNode, String> {
             .contains(domain.toLowerCase(Locale.ROOT));
     }
 
-
     private static JsonNode buildSchema() {
         ObjectNode schema = mapper().createObjectNode();
         schema.put("type", "object");
@@ -207,9 +205,7 @@ public class WebBrowserTool extends AnnotatedTool<JsonNode, String> {
         return schema;
     }
 
-    /**
-     * Interface for browser execution implementations.
-     */
+    /** Interface for browser execution implementations. */
     public interface BrowserExecutor {
         String browse(String url, int timeoutSeconds, List<String> selectors);
     }

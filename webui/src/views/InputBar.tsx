@@ -89,30 +89,6 @@ import css from '@chat-styles/InputBar.module.css'
  * Shift+Enter breaks a line, and IME composition is protected on the keydown
  * edge. The send control reuses the vendored .primary circle (34px,
  * info-fill blue, white glyph) matching figma 34:10465.
- *
- * Attachments: image pastes onto the composer and drops onto the card land
- * in the same pending strip; the file picker itself lives in the "+" menu's
- * Add section (dsh's composer registers File through the same command-menu
- * API, so the + button and a typed / open one menu). On submit the draft
- * text and attachments become one Anthropic content-block array (text +
- * image/document base64 blocks).
- *
- * The "+" menu (vendored dsh ComposerMenu): opens over the card's overlay
- * anchor with the Add section (file picker) and a Commands section fed by
- * GET /api/commands — the gateway's slash-command registry with skills
- * included. A command pick inserts "/name " into the draft (dsh's claim
- * flow simplified: this composer has no argument-claim machine, so the
- * token lands as plain text and Enter submits it through the turn pipeline,
- * which dispatches slash commands server-side).
- *
- * Busy-Enter behavior (mirrors dsh ui-conversation's queue/steer preference):
- * while a turn is running and the preference is 'queue', submitting holds
- * the built content client-side and flushes it via onSubmit once `busy`
- * flips back to false. The queue is per-session and persisted (see
- * ./composerQueue): a switch to another session never flushes the parked
- * text — only the session it was queued under can, on its own busy→idle
- * edge. 'steer' has no backend turn-injection route in this gateway, so it
- * falls through to today's immediate-send behavior.
  */
 /**
  * The composer's primary control is a two-form button: Stop while a turn is
@@ -187,12 +163,6 @@ export function InputBar({
   // key before the command menu sees it, and opening one closes the other.
   const [atToken, setAtToken] = useState<AtToken | null>(null)
   const [fileMenu, setFileMenu] = useState<MenuState>(MENU_CLOSED)
-  // Selectors, not the whole-store subscription: zustand hands a new state
-  // object to whole-store subscribers on every set (even no-op writes), and
-  // the refresh effect below keys on these handles — a whole-store handle
-  // would re-run the effect on every refresh, and each refresh writes state,
-  // closing a render loop that storms the gateway with GETs and freezes the
-  // page. The store's action functions are stable references.
   const sessionContextSelection = useSessionContext((state) => state.selection)
   const sessionContextUsage = useSessionContext((state) => state.usage)
   const sessionContextMetrics = useSessionContext((state) => state.metrics)
@@ -382,12 +352,6 @@ export function InputBar({
   const hitCommandMenu = useCallback((): void => {
     setMenu((current) => {
       const hit = menuReduce(current, { type: 'hit' })
-      // The vendored reducer only ever UPDATES already-registered groups —
-      // source-settled/source-failed with an unknown source are dropped — and
-      // upstream seeded its groups from the multi-source roster, which this
-      // app cut. The single 'command' group must therefore be registered
-      // here, or every settlement is discarded and the menu opens empty. A
-      // refinement with the group already present keeps its stale rows.
       if (hit.groups.some((group) => group.source === 'command')) return hit
       return {
         ...hit,

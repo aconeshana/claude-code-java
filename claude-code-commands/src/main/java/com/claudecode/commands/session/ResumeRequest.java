@@ -2,9 +2,7 @@ package com.claudecode.commands.session;
 
 import java.nio.file.Path;
 
-/**
- * Handoff from {@code /resume <arg>} resolution to the host-owned session switch pipeline.
- */
+/** Handoff from {@code /resume <arg>} resolution to the host-owned session switch pipeline. */
 public record ResumeRequest(
     String sessionId,
     Path sessionFile,

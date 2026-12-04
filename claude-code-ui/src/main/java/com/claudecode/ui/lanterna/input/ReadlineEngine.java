@@ -18,21 +18,14 @@ final class ReadlineEngine {
     private static final char CTRL_W = 23;
     private static final char CTRL_Y = 25;
 
-    /** The edited text box (owns the actual text + caret). */
     private final TextBox textBox;
-    /**
-     * The anonymous subclass's {@code super.handleKeyStroke}. Used to move the
-     * caret via synthetic HOME/END/ARROW keystrokes — the parent Lanterna
-     * TextBox handles the real cross-row motion. Bypassing the overridden
-     * {@code handleKeyStroke} avoids the chip-hop re-entrancy that would recurse.
-     */
+
     private final Function<KeyStroke, Result> superKey;
 
     private final Runnable onChange;
 
-    /** Start position of the last yank, for Alt+Y yank-pop. */
     private int lastYankStart = -1;
-    /** Length of the last yanked text, for Alt+Y yank-pop. */
+
     private int lastYankLength = 0;
 
     ReadlineEngine(TextBox textBox, Function<KeyStroke, Result> superKey, Runnable onChange) {
@@ -48,16 +41,10 @@ final class ReadlineEngine {
         catch (Exception _) { return textBox.getText().length(); }
     }
 
-    /** Move the Lanterna caret to an absolute prompt offset. */
     private void moveCaret(int target) {
         TextBoxOffsetAdapter.setOffset(textBox, target);
     }
 
-    /**
-     * Replace the whole text and place the caret at absolute offset
-     * {@code newCaret}, then fire the change notification. Every text-mutating edit routes through here so the
-     * "set text → reposition caret → notify" sequence lives in exactly one place.
-     */
     private Result replace(String newText, int newCaret) {
         textBox.setText(newText);
         TextBoxOffsetAdapter.setOffset(textBox, newCaret);
@@ -158,7 +145,6 @@ final class ReadlineEngine {
 
     // ── Key predicates (kill/yank accumulation gates) ───────────────────────
 
-
     static boolean isKillKey(KeyStroke key) {
         if (key.getKeyType() == KeyType.CHARACTER && key.getCharacter() != null
                 && !key.isAltDown()) {
@@ -168,7 +154,6 @@ final class ReadlineEngine {
         return (key.getKeyType() == KeyType.BACKSPACE || key.getKeyType() == KeyType.DELETE)
                 && key.isAltDown();
     }
-
 
     static boolean isYankKey(KeyStroke key) {
         if (key.getKeyType() != KeyType.CHARACTER || key.getCharacter() == null) return false;

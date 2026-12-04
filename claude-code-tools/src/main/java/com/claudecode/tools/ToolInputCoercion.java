@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-
 final class ToolInputCoercion {
     private static final String TASK_CREATE_COLLECTION_STEER =
         "TaskCreate creates ONE task per call and has no `tasks` or `todos` parameter. "

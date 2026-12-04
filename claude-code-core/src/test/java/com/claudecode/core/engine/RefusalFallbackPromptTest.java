@@ -11,12 +11,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 /**
  * The question a refused turn puts to the user, and what happens to it when
  * nobody answers.
- *
- * <ul>
- *   <li>the
- *       {@code refusal_fallback_prompt} dialog payload and its
- *       {@code default: "cancelled"} declaration.</li>
- * </ul>
  */
 class RefusalFallbackPromptTest {
 

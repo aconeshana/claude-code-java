@@ -38,25 +38,6 @@ import org.slf4j.LoggerFactory;
  * background-work suffixes, {@link SDKMessage.Error}, API retries, compact boundaries,
  * attachments (hooks, goal status) and the fixed API status texts an assistant turn can
  * carry instead of prose.
- *
- * <ul>
- *   <li>{@code src/components/messages/SystemTextMessage.tsx} — level filter
- *       ({@code info} only in verbose), {@code ●} gutter for notice/warning rows.</li>
- *   <li>{@code src/components/messages/SystemMemorySavedMessage.tsx},
- *       {@code StopHookSummaryMessage.tsx}, {@code SystemApiErrorMessage.tsx},
- *       {@code AwaySummaryMessage.tsx}, {@code ScheduledTaskFireMessage.tsx} — the
- *       per-subtype rows.</li>
- *   <li>{@code src/components/messages/ModelRefusalFallbackMessage.tsx} — bold banner with
- *       the {@code learn more} hyperlink and the {@code /config} tip.</li>
- *   <li>{@code src/components/TurnDuration.tsx} — {@code ✻ Worked for …} / {@code Waiting
- *       for N background agents…}, token budget usage, hidden-message count.</li>
- *   <li>{@code src/components/messages/AssistantAPIErrorMessage.tsx},
- *       {@code AssistantRateLimitMessage.tsx} — the fixed error strings (prompt too long,
- *       credit balance, invalid key, org disabled, timed out, aborted) and rate-limit
- *       detection.</li>
- *   <li>{@code src/components/messages/HookSystemMessage.tsx}, {@code GoalStatus.tsx} —
- *       attachment bodies; {@code CompactBoundary.tsx} — the compacted marker.</li>
- * </ul>
  */
 final class SystemMessageRenderer {
 
@@ -93,11 +74,6 @@ final class SystemMessageRenderer {
         this.backgroundTaskSummarySupplier = summarySupplier;
     }
 
-    /**
-     * Terminal hyperlink capability. Production reads the process environment;
-     * tests inject a constant so neither the environment nor {@code Ansi}'s
-     * package-private overload has to be widened.
-     */
     private BooleanSupplier hyperlinkSupport = Ansi::supportsHyperlinks;
 
     void renderSystem(SDKMessage.System msg, MessagePanel panel) {
@@ -141,7 +117,6 @@ final class SystemMessageRenderer {
         // if (!isStopHookSummary && !host.verbose() && message.level === "info") return null;
         // Exception: local_command carries user-visible command echo + result tags
 
-        //  bypassing SystemTextMessage's level filter entirely).
         if (!Strings.CS.equals("stop_hook_summary", subtype) && !Strings.CS.equals("turn_duration", subtype)
                 && !Strings.CS.equals("memory_saved", subtype) && !Strings.CS.equals("api_error", subtype)
                 && !Strings.CS.equals("compact_boundary", subtype) && !Strings.CS.equals("local_command", subtype)
@@ -162,7 +137,6 @@ final class SystemMessageRenderer {
                     new MessagePanel.Segment(BLACK_CIRCLE, LanternaTheme.welcomeDim()),
                     new MessagePanel.Segment("Saved " + content, LanternaTheme.inputText())
                 ));
-
 
             case "permission_retry" ->
                 panel.appendMixed(List.of(
@@ -237,10 +211,6 @@ final class SystemMessageRenderer {
             // local_command system messages carry one of: (1) <command-name>...
             case "local_command" -> host.renderLocalCommand(content, panel);
 
-            // The announcement that a refused turn was retried on a fallback
-            // model. Two rows: a bold warning banner and a dim tip pointing at
-            // /config. The banner survives the retraction filter that drops the
-            // messages it took back (see RetractedMessages).
             case "model_refusal_fallback" -> {
                 if (RefusalFallbackFeature.enabled()) {
                     List<MessagePanel.Segment> banner = new ArrayList<>();
@@ -287,13 +257,6 @@ final class SystemMessageRenderer {
         }
     }
 
-    /**
-     * Splits the trailing {@code learn more: <url>} run out of a refusal
-     * announcement body into an underlined hyperlink whose visible label is just
-     * {@code learn more}. Falls back to a single bold run when the terminal has
-     * no hyperlink support or the marker is absent — see
-     * {@link RefusalLearnMoreLink}, which the pause dialog shares.
-     */
     private List<MessagePanel.Segment> refusalBodySegments(String content) {
         RefusalLearnMoreLink.Split split =
             RefusalLearnMoreLink.split(content, hyperlinkSupport.getAsBoolean());
@@ -322,7 +285,6 @@ final class SystemMessageRenderer {
 
     void renderError(SDKMessage.Error msg, MessagePanel panel) {
 
-
         // it never produces an Error message, it just resets loading state.
         if (msg.exception() instanceof AbortException) {
             return;
@@ -336,9 +298,7 @@ final class SystemMessageRenderer {
         panel.appendLine(text, LanternaTheme.toolError());
     }
 
-    /**
-     * Turn-summary line that also reports what the turn is still waiting on.
-     */
+    /** Turn-summary line that also reports what the turn is still waiting on. */
     void renderTurnSummary(MessagePanel panel, long elapsedMs,
                                   Integer pendingAgentCount, Integer pendingWorkflowCount,
                                   String backgroundTaskSummary) {
@@ -539,9 +499,7 @@ final class SystemMessageRenderer {
             + " · " + FormatUtils.formatTokens(tokens) + " tokens)";
     }
 
-    /**
-     * Handle special assistant error/status text.
-     */
+    /** Handle special assistant error/status text. */
     boolean renderSpecialAssistantText(String text, MessagePanel panel) {
 
         if (Strings.CS.equals("No response requested.", text)) return true;

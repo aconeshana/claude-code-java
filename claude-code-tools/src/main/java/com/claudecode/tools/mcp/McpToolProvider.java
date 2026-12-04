@@ -45,13 +45,10 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Discovers and registers MCP tools into the tool registry.
- */
+/** Discovers and registers MCP tools into the tool registry. */
 public class McpToolProvider implements ManagedMcpRuntime, WaitForMcpServersTool.Controller {
 
     private static final Logger LOG = LoggerFactory.getLogger(McpToolProvider.class);
-
 
     private static final long DEFAULT_WAIT_TIMEOUT_MS = 5_000;
     private static final Set<String> RESOURCE_HELPER_TOOL_NAMES = Set.of(
@@ -71,9 +68,7 @@ public class McpToolProvider implements ManagedMcpRuntime, WaitForMcpServersTool
     private final Map<String, McpServerConfig> serverConfigs = new ConcurrentHashMap<>();
     private final Map<String, McpServerScope> serverScopes = new ConcurrentHashMap<>();
     private final Map<String, String> serverErrors = new ConcurrentHashMap<>();
-    /**
-     * OAuth is cold on ordinary launches.
-     */
+
     private volatile McpOAuthProvider oauthProvider;
     private final Map<String, OAuthFlow> oauthFlows = new ConcurrentHashMap<>();
     private volatile boolean mcpSkillsEnabled;
@@ -85,12 +80,6 @@ public class McpToolProvider implements ManagedMcpRuntime, WaitForMcpServersTool
 
     private enum ServerState { CONNECTED, FAILED, NEEDS_AUTH }
 
-    /**
-     * Completes once every configured server has either connected or
-     * conclusively failed/timed out. Callers that need the full tool/prompt
-     * set (e.g. the CLI's prompt→slash-command sync) chain on this instead
-     * of assuming connections exist when {@link #initialize} returns.
-     */
     private final CompletableFuture<Void> ready = new CompletableFuture<>();
 
     /** See {@link #ready}. Already-completed future when no servers are configured. */
@@ -126,9 +115,7 @@ public class McpToolProvider implements ManagedMcpRuntime, WaitForMcpServersTool
         return Collections.unmodifiableMap(result);
     }
 
-    /**
-     * Returns the names of servers whose initial connection is still pending.
-     */
+    /** Returns the names of servers whose initial connection is still pending. */
     @Override public List<String> pendingServerNames() {
         return snapshotServerStatuses().entrySet().stream()
             .filter(entry -> Strings.CS.equals("pending", entry.getValue()))
@@ -136,7 +123,6 @@ public class McpToolProvider implements ManagedMcpRuntime, WaitForMcpServersTool
             .sorted()
             .toList();
     }
-
 
     @Override public List<ServerStatusSnapshot> snapshotServerDetails() {
         List<ServerStatusSnapshot> result = new ArrayList<>();
@@ -296,7 +282,6 @@ public class McpToolProvider implements ManagedMcpRuntime, WaitForMcpServersTool
         this.clientManager = clientManager;
         this.waitTimeoutMs = waitTimeoutMs;
     }
-
 
     @Override public void configureMcpSkills(boolean enabled, SkillLoader loader, Path claudeHome) {
         if (initialized) throw new IllegalStateException("MCP provider already initialized");
@@ -562,12 +547,7 @@ public class McpToolProvider implements ManagedMcpRuntime, WaitForMcpServersTool
         OAuthFlow flow = new OAuthFlow(pending);
         oauthFlows.put(serverName, flow);
         pending.completion().whenComplete((_, error) -> {
-            // Both the browser loopback callback and the SDK/pasted callback
-            // complete the same PendingAuth future.  Once either path has
-            // exchanged the code, clear the pseudo-tool and reconnect so the
-            // discovered MCP tools replace it on the next turn.  The old
-            // `manual` guard skipped this branch for pasted callbacks, leaving
-            // a successfully authenticated server stuck behind its auth tool.
+
             if (oauthFlows.remove(serverName, flow) && error == null
                     && !disabledNames.contains(serverName)) {
                 startDynamicConnect(config);
@@ -669,9 +649,7 @@ public class McpToolProvider implements ManagedMcpRuntime, WaitForMcpServersTool
         }
     }
 
-    /**
-     * Replaces only process-transport dynamic servers, preserving SDK/file/plugin configuration.
-     */
+    /** Replaces only process-transport dynamic servers, preserving SDK/file/plugin configuration. */
     @Override public DynamicServerUpdate setDynamicServers(Map<String, McpServerConfig> requested) {
         Map<String, McpServerConfig> desired = requested != null ? requested : Map.of();
         List<String> removed = new ArrayList<>();
@@ -769,11 +747,6 @@ public class McpToolProvider implements ManagedMcpRuntime, WaitForMcpServersTool
             disabled, config.transportType(), config.url(), config.headers());
     }
 
-    /**
-     * Failure tail of one async connect. On timeout the server is disconnected
-     * so its transport closes — that unblocks the connect thread still parked
-     * on the handshake read (stdio {@code readLine} has no timeout of its own).
-     */
     private ServerState onConnectFailure(McpServerConfig config, Throwable e, long timeoutMs) {
         Throwable cause = e instanceof CompletionException && e.getCause() != null
             ? e.getCause() : e;
@@ -796,7 +769,6 @@ public class McpToolProvider implements ManagedMcpRuntime, WaitForMcpServersTool
         }
         return ServerState.FAILED;
     }
-
 
     private void registerAuthenticationTool(McpServerConfig config) {
         if (toolRegistry == null || config == null) return;
@@ -943,9 +915,6 @@ public class McpToolProvider implements ManagedMcpRuntime, WaitForMcpServersTool
         }
     }
 
-    /**
-     * Keeps the process-wide MCP resource helpers in lockstep with live server capabilities.
-     */
     private synchronized void refreshResourceHelperTools() {
         if (toolRegistry == null) return;
         boolean supportsResources = clientManager.getConnectedServerIds().stream()
@@ -990,9 +959,7 @@ public class McpToolProvider implements ManagedMcpRuntime, WaitForMcpServersTool
             .toList();
     }
 
-    /**
-     * Shuts down all MCP connections.
-     */
+    /** Shuts down all MCP connections. */
     public void shutdown() {
         close();
     }

@@ -30,7 +30,6 @@ class HooksConfigMenuDialogRefreshTest {
     private static final HookEvent EV_PRE  = HookEvent.PRE_TOOL_USE;
     private static final HookEvent EV_POST = HookEvent.POST_TOOL_USE;
 
-    /** Matcher-supporting metadata used by both events in the fixture. */
     private static final Map<HookEvent, HookEventMetadata> METADATA_WITH_MATCHERS =
         buildMetadata();
 
@@ -156,7 +155,6 @@ class HooksConfigMenuDialogRefreshTest {
         List<HookEntry> hooks = List.of(bashHook(EV_PRE, "Bash", "echo pre"));
         d.show(snapshot(hooks), false, false, () -> {});
         d.enterHookStateForTest(EV_PRE, "Bash");
-
 
         d.refresh(snapshot(hooks), true, false);
 

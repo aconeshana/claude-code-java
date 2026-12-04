@@ -405,9 +405,7 @@ class McpClientManagerTest {
         assertEquals("1 connected, 2 total", testManager.connectionSummary());
     }
 
-    /**
-     * Testable subclass that uses a fake transport instead of real subprocesses.
-     */
+    /** Testable subclass that uses a fake transport instead of real subprocesses. */
     static class TestableClientManager extends McpClientManager {
         @Override
         public void connect(McpServerConfig config) {
@@ -515,9 +513,7 @@ class McpClientManagerTest {
         }
     }
 
-    /**
-     * Fake transport that returns canned responses.
-     */
+    /** Fake transport that returns canned responses. */
     static class FakeTransport implements McpTransport {
         private boolean connected = true;
 

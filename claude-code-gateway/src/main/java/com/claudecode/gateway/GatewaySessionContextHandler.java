@@ -27,21 +27,6 @@ import com.sun.net.httpserver.HttpExchange;
  * context usage, and durable session metrics, feeding the webui composer's
  * model seat, context meter, and stats pills (mirroring dsh's remote
  * session model/context surface).
- *
- * <p>The addressed session arrives as {@code ?session_id=} (GET) or a
- * {@code session_id} body field (POST); a blank id keeps the legacy
- * target — the active TUI session. The selection and mutation halves
- * ride {@link GatewaySessionContextPort}, which the CLI composition root
- * implements against the same /model catalogue and configuration the TUI
- * serves. The usage half is computed here from the port's message list
- * with the exact claude-hud status-line accounting — {@code
- * TokenEstimator.latestFinalizedUsageSnapshot} +
- * {@code contextInputTokens} over {@code ModelContextWindows} — so the
- * meter and the status line can never drift into two computations. The
- * metrics half projects the engine's durable {@code SessionMetricsSnapshot}
- * fold verbatim (raw integers; the client owns display formatting), and
- * both GET and POST attach it — a selection change must not blank the
- * stats pills.
  */
 final class GatewaySessionContextHandler {
 
@@ -108,12 +93,6 @@ final class GatewaySessionContextHandler {
         respondJson(exchange, 200, response);
     }
 
-    /**
-     * One forwarded selection. The worker answers with the state it now
-     * reports, so the caller sees the same projection a local selection
-     * returns rather than an optimistic echo; a rejection (an unknown model,
-     * an unsupported effort level) becomes the caller's 400.
-     */
     private void selectRemote(HttpExchange exchange, String sessionId,
             String model, String effort) throws IOException {
         if (remoteWorkers == null) {
@@ -166,21 +145,11 @@ final class GatewaySessionContextHandler {
         respondJson(exchange, 200, response);
     }
 
-    /**
-     * No live owner answered: the session stopped routing here between the
-     * ownership check and the forward. The change did not happen, so this is
-     * reported the way the pre-forwarding gateway reported a remote target.
-     */
     private static void unsupported(HttpExchange exchange) throws IOException {
         respondJson(exchange, 501, errorBody("unsupported",
             "model and effort can only be changed from the TUI that hosts this session"));
     }
 
-    /**
-     * A remote model answer plus the effort state that rode with it; the
-     * host's model and effort are one selection, so both halves of the wire
-     * body come from the same projection.
-     */
     private static GatewaySessionContextPort.ModelSelection fromRemote(
             SessionHostModelState state, GatewaySessionContextPort.EffortSelection effort) {
         return RemoteSelections.modelSelection(state, effort);
@@ -190,12 +159,6 @@ final class GatewaySessionContextHandler {
         return RemoteSelections.remoteEffort(state);
     }
 
-    /**
-     * The addressed session's usage: the gateway computes it here from the
-     * port's message list with the exact claude-hud status-line
-     * accounting, so the port implementation never re-implements token
-     * counting.
-     */
     private Optional<GatewaySessionContextPort.ContextUsage> usage(String sessionId) {
         Optional<GatewaySessionContextPort.ModelSelection> selection =
             selectionOf(sessionId);
@@ -210,12 +173,6 @@ final class GatewaySessionContextHandler {
             .flatMap(messages -> usageOver(model, messages, breakdown, configuredWindow));
     }
 
-    /**
-     * The addressed session's selection: forwarded from its owning TUI when
-     * another process hosts it, otherwise this gateway's own port. A remote
-     * session's seat used to render blank, which read as "no model" rather
-     * than "not this process's session".
-     */
     private Optional<GatewaySessionContextPort.ModelSelection> selectionOf(String sessionId) {
         if (sessionId == null || remoteWorkers == null || !remoteWorkers.owns(sessionId)) {
             return context.selection(sessionId);
@@ -242,11 +199,6 @@ final class GatewaySessionContextHandler {
         return response;
     }
 
-    /**
-     * Attaches the session's durable metrics: null when unavailable or
-     * incomplete — a partial fold must never be served as a session total
-     * ({@code docs/hud-metrics-specification.md} §6).
-     */
     private void attachMetrics(ObjectNode response, String sessionId) {
         Optional<SessionMetricsSnapshot> metrics = context.metrics(sessionId)
             .filter(SessionMetricsSnapshot::complete);
@@ -257,11 +209,6 @@ final class GatewaySessionContextHandler {
         metricsBody(response.putObject("metrics"), metrics.get());
     }
 
-    /**
-     * The durable whole-log fold, snake_case on the wire. Raw integers
-     * only — the client owns display formatting (§4), so the gateway
-     * stays formula-free.
-     */
     private static void metricsBody(ObjectNode node, SessionMetricsSnapshot metrics) {
         node.put("turns", metrics.turns());
         node.put("steps", metrics.steps());

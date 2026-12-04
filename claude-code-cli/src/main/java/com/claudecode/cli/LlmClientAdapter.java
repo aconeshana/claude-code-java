@@ -55,15 +55,12 @@ public class LlmClientAdapter implements StreamingClient {
 
     private static final Logger log = LoggerFactory.getLogger(LlmClientAdapter.class);
 
-
-    // anything not a subagent land under this tracked prefix).
     private static final String PROMPT_CACHE_SOURCE = "repl_main_thread";
 
     // Wall-clock time (ms) when the most recent assistant turn finished, keyed by cache-detection
     // source.
     static final Map<String, Long> lastAssistantTurnMsBySource = new ConcurrentHashMap<>();
 
-    /** Opt-out env var for first-party-only experimental beta headers (context management). */
     private static final String DISABLE_EXPERIMENTAL_BETAS_ENV = "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS";
     private static final String DISABLE_THINKING_ENV = "CLAUDE_CODE_DISABLE_THINKING";
     private static final String DISABLE_ADAPTIVE_THINKING_ENV = "CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING";
@@ -75,7 +72,9 @@ public class LlmClientAdapter implements StreamingClient {
         this(llmClient, null);
     }
 
-    /** Bounds how long each streaming request waits for response headers; null keeps the global API timeout. */
+    /**
+ * Bounds how long each streaming request waits for response headers; null keeps the global API timeout.
+ */
     public LlmClientAdapter(LlmClient llmClient, Duration streamConnectTimeout) {
         this.llmClient = llmClient;
         this.streamConnectTimeout = streamConnectTimeout;
@@ -126,22 +125,21 @@ public class LlmClientAdapter implements StreamingClient {
         return client.countTokensFallback(model, apiMessages, apiTools, userId);
     }
 
-
     static boolean firstPartyExperimentalBetasEnabled() {
         return experimentalBetasEnabledFor(
             SubprocessEnvironment.get(DISABLE_EXPERIMENTAL_BETAS_ENV));
     }
 
-    /** Pure gate logic, split out so tests can exercise it without mutating the process env
+    /**
+     * Pure gate logic, split out so tests can exercise it without mutating the process env
      *  (Java {@code System.getenv} is read-only). {@code disableEnvValue} is the raw
-     *  {@code CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS} value; betas stay enabled unless it's truthy. */
+     *  {@code CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS} value; betas stay enabled unless it's truthy.
+     */
     static boolean experimentalBetasEnabledFor(String disableEnvValue) {
         return !isEnvTruthy(disableEnvValue);
     }
 
-
     record ThinkingSelection(CreateMessageRequest.ThinkingConfig config, boolean hasThinking) {}
-
 
     static ThinkingSelection selectThinking(StreamingClient.StreamRequest request,
                                              String disableThinkingEnv,
@@ -152,7 +150,6 @@ public class LlmClientAdapter implements StreamingClient {
             effectiveMaxTokens);
     }
 
-    /** Selects thinking using the request's effective (possibly escalated) max_tokens. */
     private static ThinkingSelection selectThinking(StreamingClient.StreamRequest request,
                                                     String disableThinkingEnv,
                                                     String disableAdaptiveThinkingEnv,
@@ -231,19 +228,6 @@ public class LlmClientAdapter implements StreamingClient {
         // CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS. Gating the attachment here (not
         // just the header push in AnthropicSdkClient) suppresses both body + header
 
-        // a one-way latch (ThinkingClearLatch, core module — see its Javadoc for
-        // why it isn't a field on this class) that flips to "keep only the last
-        // thinking turn" once an agentic query happens more than
-        // CACHE_TTL_1HOUR_MS after the last completed turn — past that gap the
-        // prompt cache has already expired, so paying to resend every historical
-        // thinking block buys no cache hit; keeping just the last turn trims real
-        // input tokens off every request from then on. Reset on /clear
-        // (SessionController.clearConversation) and after a completed compaction
-
-        // classifiers/compaction); every LlmClientAdapter.createStream call is
-        // the main agentic loop in Java's architecture (compaction goes through
-        // LlmCompactSummarizer directly, not this adapter), so that condition is
-        // always true here too.
         if (hasThinking && CreateMessageRequest.supportsContextManagement(request.model())
                 && firstPartyExperimentalBetasEnabled()) {
             if (!ThinkingClearLatch.isLatched()) {
@@ -266,12 +250,6 @@ public class LlmClientAdapter implements StreamingClient {
 
         // Pass the main-loop tool array even when it is explicitly empty.
 
-        // omitting the field, which is significant for lossless request replay.
-        // Side queries bypass this adapter and retain their field-omission
-        // contract. td.type() non-null marks an
-        // Anthropic server-side tool (e.g. web_search_20250305) — no input_schema.
-        // deferLoading threads straight through — see AnthropicSdkClient's
-        // TOOL_SEARCH_BETA header, added whenever any tool carries it true.
         if (request.tools() != null) {
             List<CreateMessageRequest.ToolDefinition> apiTools = request.tools().stream()
                 .map(td -> td.type() != null
@@ -360,14 +338,11 @@ public class LlmClientAdapter implements StreamingClient {
             apiEvents, request, timeSinceLastAssistantMs, llmClient, apiRequest);
     }
 
-
     static boolean nonStreamingFallbackEnabledFor(String disableEnvValue) {
         return !isEnvTruthy(disableEnvValue);
     }
 
-
     static final int MAX_NON_STREAMING_TOKENS = 64_000;
-
 
     static CreateMessageRequest nonStreamingRequest(CreateMessageRequest request) {
         int cappedMaxTokens = Math.min(request.maxTokens(), MAX_NON_STREAMING_TOKENS);
@@ -387,9 +362,6 @@ public class LlmClientAdapter implements StreamingClient {
             request.cancellationRegistrar(), request.subagent(), request.streamConnectTimeout());
     }
 
-    /**
-     * Persistent anonymous device id.
-     */
     private static volatile String cachedDeviceId;
 
     /**
@@ -439,10 +411,6 @@ public class LlmClientAdapter implements StreamingClient {
         }
     }
 
-    /**
-     * Maps an overloaded-API failure to {@link FallbackTriggeredError} when the request carries a
-     * fallback model; otherwise rethrows the original exception.
-     */
     private static RuntimeException asFallbackIfOverloaded(ApiException e, StreamRequest request) {
         boolean overloaded = e.statusCode() == 529
             || Strings.CS.equals("overloaded_error", e.errorType())
@@ -453,13 +421,6 @@ public class LlmClientAdapter implements StreamingClient {
         return e;
     }
 
-    /**
-     * Builds the cache-break-detection snapshot from a {@link CreateMessageRequest}.
-     * <p>
-     * Derives the beta list exactly as {@code AnthropicSdkClient.buildRequest} does
-     * (effort-2025-11-24 / interleaved-thinking-2025-05-14 / context-management-2025-06-27)
-     * so the {@code betasChanged} branch fires for the same changes the server sees.
-     */
     private static CreateMessageRequest withoutFastSpeed(CreateMessageRequest request) {
         return CreateMessageRequest.builder()
             .model(request.model())
@@ -533,13 +494,6 @@ public class LlmClientAdapter implements StreamingClient {
         // getTrackingKey(querySource, agentId) returning agentId for any tracked
         // agent prefix. This is what makes cleanupAgentTracking(agentId) remove
         // the right entry when the sub-agent finishes.
-        // Main REPL requests carry no agentId → tracked under PROMPT_CACHE_SOURCE
-        // ("repl_main_thread"). Sub-agent requests carry the per-invocation
-        // agentId (threaded from QuerySessionSpec via StreamRequest) → tracked
-
-        // getTrackingKey(querySource, agentId) returning agentId for any tracked
-        // agent prefix. This is what makes cleanupAgentTracking(agentId) remove
-        // the right entry when the sub-agent finishes.
         String querySource = (agentId != null) ? "agent:default" : PROMPT_CACHE_SOURCE;
 
         return new PromptCacheBreakDetection.PromptStateSnapshot(
@@ -573,9 +527,7 @@ public class LlmClientAdapter implements StreamingClient {
         return Strings.CS.contains( type, "openai") ? "openai" : "firstParty";
     }
 
-    /**
-     * Adapts api module's StreamEvent iterator to core module's StreamingEvent iterator.
-     */
+    /** Adapts api module's StreamEvent iterator to core module's StreamingEvent iterator. */
     static class StreamingEventAdapter implements StreamingClient.TimedStreamingIterator {
 
         private Iterator<StreamEvent> apiEvents;
@@ -710,7 +662,6 @@ public class LlmClientAdapter implements StreamingClient {
             return lastAttemptStartMs;
         }
 
-
         private boolean beginNonStreamingFallback() {
             return beginNonStreamingFallback(0);
         }
@@ -801,13 +752,6 @@ public class LlmClientAdapter implements StreamingClient {
             fallbackEvents = Collections.emptyIterator();
         }
 
-        /**
-         * Mirrors 236's tengu_streaming_partial_finalized mid-response text, which
-         * distinguishes watchdog / server_error / connection_lost (236 also has a
-         * "computer went to sleep" variant keyed off a StreamSuspended connection-error
-         * code; the JVM has no equivalent OS-sleep signal, so that variant is unreachable
-         * here and falls back to connection_lost).
-         */
         private static String partialFinalizeCauseText(ApiException failure) {
             if (failure instanceof ApiStreamException streamFailure) {
                 return switch (streamFailure.reason()) {
@@ -820,7 +764,6 @@ public class LlmClientAdapter implements StreamingClient {
             return "Server error mid-response. The response above may be incomplete.";
         }
 
-        /** Convert one normal Messages response into the stream event contract consumed by QueryLoop. */
         private static List<StreamEvent> syntheticEvents(ApiMessage message) {
             if (message == null) {
                 throw new ApiException("Non-streaming fallback returned no message", 0);

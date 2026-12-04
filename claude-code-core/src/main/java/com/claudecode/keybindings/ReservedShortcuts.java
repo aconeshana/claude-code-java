@@ -9,14 +9,6 @@ import java.util.Set;
  * Shortcuts that are typically intercepted by the OS, terminal, or shell and
  * will likely never reach the application. Ports
  *  1:1.
- * <p>
- * Three classes with severity levels:
- * <ul>
- *   <li>{@link #NON_REBINDABLE} — hardcoded in Claude Code (ctrl+c / ctrl+d / ctrl+m).
- *       {@code error} severity.</li>
- *   <li>{@link #TERMINAL_RESERVED} — intercepted by the terminal/OS (ctrl+z / ctrl+\\).</li>
- *   <li>{@link #MACOS_RESERVED} — added only when running on macOS.</li>
- * </ul>
  */
 public final class ReservedShortcuts {
 
@@ -58,7 +50,6 @@ public final class ReservedShortcuts {
             Severity.ERROR)
     );
 
-    /** macOS-specific shortcuts intercepted by the system. */
     public static final List<ReservedShortcut> MACOS_RESERVED = List.of(
         new ReservedShortcut("cmd+c",     "macOS system copy",       Severity.ERROR),
         new ReservedShortcut("cmd+v",     "macOS system paste",      Severity.ERROR),
@@ -87,8 +78,8 @@ public final class ReservedShortcuts {
      * Normalize a key string for comparison: lowercase parts, canonical
      * modifier names (control→ctrl, option/opt→alt, command/cmd→cmd), modifiers
      * sorted alphabetically.
-     * <p>
-     * Chord strings (space-separated multi-step like {@code "ctrl+x ctrl+b"})
+     *
+     * <p>Chord strings (space-separated multi-step like {@code "ctrl+x ctrl+b"})
      * are normalized per-step — splitting on {@code +} first would mangle the
      * chord into {@code "x ctrl"} where {@code mainKey} gets overwritten.
      */

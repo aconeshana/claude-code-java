@@ -24,7 +24,6 @@ import java.util.Objects;
  * The {@code /plugin} settings panel: marketplace browsing, install/uninstall, and the
  * post-close change log that triggers a plugin runtime refresh.
  *
- * <p>TS coverage (paths relative to the claude-code repo root):
  * <ul>
  *   <li>{@code commands/plugin/} — the {@code /plugin} route parsing and settings panel
  *       (Discover / Installed / Marketplaces / Errors tabs).</li>

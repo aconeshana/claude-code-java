@@ -2,7 +2,6 @@ package com.claudecode.tools.tasks.teammate;
 
 import java.util.concurrent.Executor;
 
-
 public final class TeammateContextHolder {
 
     private static final InheritableThreadLocal<TeammateContext> CURRENT = new InheritableThreadLocal<>();

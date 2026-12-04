@@ -54,30 +54,21 @@ public final class RequestMessageNormalizer {
 
     private RequestMessageNormalizer() {}
 
-
     public static final int API_MAX_MEDIA_PER_REQUEST = 100;
 
-    /** {@code Tfp}: media items preserved ahead of the count limit before eviction starts. */
     private static final int API_MEDIA_KEEP_RECENT = 20;
-    /** {@code wfp}: default byte ceiling for inlined base64 media on a non-first-party provider. */
+
     private static final long API_MEDIA_BYTE_CAP = 78_643_200L;
-    /** {@code Cfp}: bytes of the most recent media preserved ahead of the byte ceiling. */
+
     private static final long API_MEDIA_KEEP_RECENT_BYTES = 10_485_760L;
-    /** {@code Efp = T$r - 8388608}: first-party byte ceiling. */
+
     private static final long API_MEDIA_BYTE_CAP_FIRST_PARTY = 25_165_824L;
-    /** {@code vfp}/{@code Sfp}: count limit used when the long-context beta is active. */
+
     private static final int API_MAX_MEDIA_LONG_CONTEXT = 600;
     private static final String MEDIA_REMOVED_PLACEHOLDER = "[media removed: request limit]";
-    /** {@code tengu_media_byte_cap}: remote override for the byte ceiling, in bytes. */
+
     private static final String MEDIA_BYTE_CAP_FEATURE = "tengu_media_byte_cap";
 
-    /**
-     * Per-model baseUrl lookup (installed by the composition root from the
-     * model.json catalogue) so {@link #mediaByteCap(String)} judges "first-party"
-     * against the endpoint the current request is actually routed to, not a
-     * single process-wide {@code ANTHROPIC_BASE_URL} that may be unset once every
-     * model is self-contained in model.json.
-     */
     private static volatile Function<String, String> baseUrlResolver = _ -> null;
 
     public static void configureBaseUrlResolver(Function<String, String> resolver) {
@@ -133,9 +124,6 @@ public final class RequestMessageNormalizer {
             String model, Set<String> availableToolNames,
             Map<String, String> toolNameAliases) {
 
-        // before any other processing ( These are
-        // display-only envelopes that must never reach the model. Applied first
-        // so later reorder/merge passes never observe them.
         messages = messages.stream()
             .filter(m -> !Boolean.TRUE.equals(m.isVirtual()))
             .toList();
@@ -175,20 +163,16 @@ public final class RequestMessageNormalizer {
         wire = sanitizeErrorToolResultContent(wire);
         wire = ensureToolResultPairing(wire);
 
-        // and is a no-op below the limits, so it never alters a well-formed
-        // request's wire bytes.
         wire = stripExcessMediaItems(wire,
             isLongContextModel(model) ? API_MAX_MEDIA_LONG_CONTEXT : API_MAX_MEDIA_PER_REQUEST,
             API_MEDIA_KEEP_RECENT, mediaByteCap(model), API_MEDIA_KEEP_RECENT_BYTES);
         return wire;
     }
 
-    /** {@code jw}: the {@code [1m]} long-context tag, which raises the media limits. */
     private static boolean isLongContextModel(String model) {
         return model != null && Strings.CI.contains(model, "[1m]");
     }
 
-    /** {@code EOT()}: remote-config override, else 24 MiB first-party and 75 MiB otherwise. */
     private static long mediaByteCap(String model) {
         Long override = CachedFeatureValues.number(MEDIA_BYTE_CAP_FEATURE);
         if (override != null && override > 0) return override;
@@ -203,7 +187,6 @@ public final class RequestMessageNormalizer {
         return AnthropicProviderUrls.isFirstPartyBaseUrl(baseUrl)
             ? API_MEDIA_BYTE_CAP_FIRST_PARTY : API_MEDIA_BYTE_CAP;
     }
-
 
     public static List<Message> reorderAttachmentsForApi(List<Message> messages) {
         List<Message> reordered = new ArrayList<>(messages.size());
@@ -225,10 +208,6 @@ public final class RequestMessageNormalizer {
         return reordered;
     }
 
-    /**
-     * Claude families that reject interleaved raw {@code role:system} keep attachments as user {@code
-     * system-reminder} blocks.
-     */
     private static List<Message> reorderReminderAttachmentsBeforeUsers(List<Message> messages) {
         List<Message> reordered = new ArrayList<>(messages.size());
         for (int i = 0; i < messages.size(); i++) {
@@ -270,7 +249,6 @@ public final class RequestMessageNormalizer {
     // Gap 2: strip image/document from the meta user message that preceded a
     // too-large synthetic error (message-level, before wire mapping).
     // ------------------------------------------------------------------------
-
 
     public static List<Message> stripMetaBlocksForTooLargeErrors(List<Message> messages) {
         Map<String, Set<String>> errorToTypes = ApiErrorMessages.errorToBlockTypes();
@@ -349,7 +327,6 @@ public final class RequestMessageNormalizer {
     // Gap 1: strip tool_reference blocks (wire-level, after mapping).
     // ------------------------------------------------------------------------
 
-
     public static List<StreamingClient.StreamRequest.RequestMessage> stripToolReferences(
             List<StreamingClient.StreamRequest.RequestMessage> messages) {
         List<StreamingClient.StreamRequest.RequestMessage> out = new ArrayList<>();
@@ -379,8 +356,6 @@ public final class RequestMessageNormalizer {
                             if (!hasBlockType(ib, "tool_reference")) filtered.add(ib);
                         }
 
-                        // when a tool_result held only tool_reference blocks, refill with a
-                        // placeholder text so the wire request never carries an empty tool_result.
                         Map<String, Object> copy = new LinkedHashMap<>(block);
                         if (filtered.isEmpty()) {
                             Map<String, Object> placeholder = new LinkedHashMap<>();
@@ -401,7 +376,6 @@ public final class RequestMessageNormalizer {
         }
         return out;
     }
-
 
     public static List<StreamingClient.StreamRequest.RequestMessage>
             stripUnavailableToolReferences(
@@ -476,7 +450,6 @@ public final class RequestMessageNormalizer {
         return out;
     }
 
-
     private static List<StreamingClient.StreamRequest.RequestMessage>
             normalizeAssistantToolUses(
                 List<StreamingClient.StreamRequest.RequestMessage> messages,
@@ -521,7 +494,6 @@ public final class RequestMessageNormalizer {
         return out;
     }
 
-
     private static Object normalizeToolInputForApi(String toolName, Object input) {
         if (!(input instanceof JsonNode node) || !node.isObject()) return input;
         ObjectNode copy = node.deepCopy();
@@ -538,7 +510,6 @@ public final class RequestMessageNormalizer {
         return copy;
     }
 
-    /** Canonical name mapping used by both tool references and tool_use blocks. */
     private static String canonicalToolName(String rawName, Map<String, String> aliases) {
         if (rawName == null) return null;
         String mapped = aliases.getOrDefault(rawName, rawName);
@@ -556,13 +527,11 @@ public final class RequestMessageNormalizer {
     // Merge consecutive user turns (wire-level).
     // ------------------------------------------------------------------------
 
-
     public static List<StreamingClient.StreamRequest.RequestMessage> mergeConsecutiveRequestMessages(
             List<StreamingClient.StreamRequest.RequestMessage> messages) {
         return smooshSystemReminderSiblings(
             mergeNormalizedRequestMessages(messages, List.of()));
     }
-
 
     private static List<StreamingClient.StreamRequest.RequestMessage>
             mergeNormalizedRequestMessages(
@@ -641,7 +610,6 @@ public final class RequestMessageNormalizer {
         return merged.stream().map(IdentifiedRequestMessage::request).toList();
     }
 
-    /** Assistant API IDs in exactly the order formatter-emitted assistant turns. */
     private static List<String> renderedAssistantMessageIds(
             List<Message> messages, boolean includeThinking) {
         List<String> ids = new ArrayList<>();
@@ -665,7 +633,6 @@ public final class RequestMessageNormalizer {
         List<Map<String, Object>> blocks = asStringKeyedMapList(content);
         return blocks != null && blocks.stream().anyMatch(block -> hasBlockType(block, "tool_result"));
     }
-
 
     private static List<StreamingClient.StreamRequest.RequestMessage>
             relocateToolReferenceSiblings(
@@ -725,7 +692,6 @@ public final class RequestMessageNormalizer {
                     .anyMatch(innerBlock -> hasBlockType(innerBlock, "tool_reference")));
     }
 
-
     private static List<StreamingClient.StreamRequest.RequestMessage>
             sanitizeErrorToolResultContent(
                 List<StreamingClient.StreamRequest.RequestMessage> messages) {
@@ -779,7 +745,6 @@ public final class RequestMessageNormalizer {
     }
 
     private static final Logger LOG = LoggerFactory.getLogger(RequestMessageNormalizer.class);
-
 
     static List<StreamingClient.StreamRequest.RequestMessage> ensureToolResultPairing(
             List<StreamingClient.StreamRequest.RequestMessage> messages) {
@@ -965,7 +930,6 @@ public final class RequestMessageNormalizer {
         return hasBlockType(block, "thinking") || hasBlockType(block, "redacted_thinking");
     }
 
-
     private static List<StreamingClient.StreamRequest.RequestMessage>
             smooshSystemReminderSiblings(
                 List<StreamingClient.StreamRequest.RequestMessage> messages) {
@@ -1026,10 +990,6 @@ public final class RequestMessageNormalizer {
             || Strings.CS.startsWith(text, "<system-reminder>\n## Exited Plan Mode");
     }
 
-    /**
-     * Returns {@code null} when the tool-reference API constraint or an
-     * unsupported wire-content shape forbids folding.
-     */
     private static Map<String, Object> smooshIntoToolResult(
             Map<String, Object> toolResult, List<Map<String, Object>> reminders) {
         if (reminders.isEmpty()) return new LinkedHashMap<>(toolResult);
@@ -1089,7 +1049,6 @@ public final class RequestMessageNormalizer {
         return copy;
     }
 
-
     private static void appendToolResultContent(
             List<Map<String, Object>> merged, Map<String, Object> block) {
         if (!hasBlockType(block, "text") || !(block.get("text") instanceof String text)) {
@@ -1109,7 +1068,6 @@ public final class RequestMessageNormalizer {
         }
     }
 
-
     private static List<Map<String, Object>> asBlockList(Object content) {
         if (content instanceof String s) {
             Map<String, Object> block = new LinkedHashMap<>();
@@ -1122,10 +1080,7 @@ public final class RequestMessageNormalizer {
         return asStringKeyedMapList(content);
     }
 
-
-    /**
-     * Count-only overload kept for the pure limit tests.
-     */
+    /** Count-only overload kept for the pure limit tests. */
     public static List<StreamingClient.StreamRequest.RequestMessage> stripExcessMediaItems(
             List<StreamingClient.StreamRequest.RequestMessage> messages, int limit) {
         return stripExcessMediaItems(messages, limit, 0, 0L, 0L);
@@ -1247,10 +1202,6 @@ public final class RequestMessageNormalizer {
         return block;
     }
 
-    /**
-     * {@code XTl}: an inlined media block's payload length, counted only for
-     * {@code base64} sources — a {@code url} source carries no inline bytes.
-     */
     private static long mediaByteLength(Map<String, Object> block) {
         if (!(block.get("source") instanceof Map<?, ?> source)) return 0;
         if (!(source.get("type") instanceof String sourceType)
@@ -1260,7 +1211,6 @@ public final class RequestMessageNormalizer {
         return source.get("data") instanceof String data ? data.length() : 0;
     }
 
-    /** Mutable eviction budget shared across the whole request walk. */
     private static final class Budget {
         private int remainingCount;
         private long remainingBytes;
@@ -1329,7 +1279,6 @@ public final class RequestMessageNormalizer {
         return blocks;
     }
 
-
     private static List<Map<String, Object>> joinTextAtSeam(
             List<Map<String, Object>> a, List<Map<String, Object>> b) {
         List<Map<String, Object>> result = new ArrayList<>(a);
@@ -1355,7 +1304,6 @@ public final class RequestMessageNormalizer {
         return result;
     }
 
-
     private static List<Map<String, Object>> hoistToolResults(List<Map<String, Object>> content) {
         List<Map<String, Object>> toolResults = new ArrayList<>();
         List<Map<String, Object>> others = new ArrayList<>();
@@ -1370,7 +1318,6 @@ public final class RequestMessageNormalizer {
         return toolResults;
     }
 
-    /** Preserve String.equals semantics across the generic JSON map boundary. */
     private static boolean hasBlockType(Map<String, Object> block, String expectedType) {
         return block != null
                 && block.get("type") instanceof String actualType

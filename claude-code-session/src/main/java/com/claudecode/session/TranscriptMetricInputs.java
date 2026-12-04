@@ -23,27 +23,9 @@ import java.util.stream.Stream;
  * {@link SessionStorage#readMetricTurnIds} for a reader that replays the same
  * session's metrics over and over while another process keeps writing it: the
  * webui gateway refreshing a remote session's stats pills.
- *
- * <p>Those two reads parse the whole transcript into trees, twice, and a
- * session that is being worked on changes between every refresh, so a cache
- * keyed on an unchanged file never hits. Here each file is read once and
- * afterwards only by the lines appended to it ({@link AppendCursor}): the
- * metric rows already read are kept as events, and the rows the turn rule
- * reads as the few facts it needs ({@link MetricTurnIndex}). A file that was
- * replaced, truncated or rewritten is read again from its start.
- *
- * <p>The answer is the one the two whole-file reads give, with one
- * difference: the whole-file reader only reads the last 100 MB of a larger
- * file, which drops the head of the metric sequence and the turns it
- * measured, whereas this reads every line.
- *
- * <p>Concurrent reads of one session share a single read. Each session keeps
- * its events and a small index; a reader left up for weeks forgets them all
- * once it has seen more sessions than it keeps.
  */
 public final class TranscriptMetricInputs {
 
-    /** Each kept session is its events and row facts, not its transcript. */
     private static final int MAX_KEPT_SESSIONS = 64;
 
     /**
@@ -92,7 +74,6 @@ public final class TranscriptMetricInputs {
         }
     }
 
-    /** One session's read state, guarded so concurrent reads share one. */
     private static final class Slot {
         private final ReentrantLock lock = new ReentrantLock();
         private Transcript transcript;
@@ -134,10 +115,6 @@ public final class TranscriptMetricInputs {
         }
     }
 
-    /**
-     * The transcript's metric rows and turn-rule facts read so far. The index
-     * only ever holds settled lines; an unfinished last line is laid over it.
-     */
     private record Transcript(AppendCursor cursor, List<SessionMetricsEvent> settledEvents,
             MetricTurnIndex index, List<JsonNode> unfinished) {
 
@@ -166,7 +143,6 @@ public final class TranscriptMetricInputs {
         }
     }
 
-    /** The sidecar's metric events read so far. */
     private record Sidecar(AppendCursor cursor, List<SessionMetricsEvent> settledEvents,
             List<SessionMetricsEvent> unfinishedEvents) {
 
@@ -203,11 +179,6 @@ public final class TranscriptMetricInputs {
         }
     }
 
-    /**
-     * The rows of some lines, parsed as the whole-file reader parses them:
-     * blank and malformed lines are skipped, and a byte-order mark only ever
-     * opens a file's first line.
-     */
     private static List<JsonNode> rows(List<String> lines, long firstLineNumber) {
         List<JsonNode> rows = new ArrayList<>(lines.size());
         for (int i = 0; i < lines.size(); i++) {

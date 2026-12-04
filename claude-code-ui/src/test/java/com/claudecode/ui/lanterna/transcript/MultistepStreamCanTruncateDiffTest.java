@@ -21,18 +21,6 @@ import org.apache.commons.lang3.Strings;
  * Reproduces the reported regression: after an Edit tool result renders a full
  * structured diff (while streaming), NEW streamed content from the model in a
  * multistep agentic loop must NOT fold / erase that diff.
- *
- * <p>Suspected mechanism: the dispatcher's {@code streamedThisTurn} flag stays
- * {@code true} across the tool-result user message, and {@code streamStartSnapshot}
- * still points BELOW the diff (taken at the first text delta, which preceded the
- * tool). When a follow-up {@code content_block_delta} then arrives with text whose
- * stable prefix no longer matches, {@code renderStreamingMarkdown} calls
- * {@code panel.truncateLinesTo(streamStartSnapshot)}, rolling the transcript back
- * to before the diff — erasing it on screen.
- *
- * <p>2.1.197 never folds Edit diffs (see {@code renderToolResultMessage:jkl}/{@code b7n}),
- * and its text streaming rolls back only the current text block, never a previously
- * committed tool result.
  */
 class MultistepStreamCanTruncateDiffTest {
 
@@ -78,10 +66,6 @@ class MultistepStreamCanTruncateDiffTest {
         dispatcher.dispatch(new SDKMessage.StreamEvent(
             "tool_result_success", "Edit|The file was updated successfully."), panel);
 
-        // ── The tool result arrives as a USER message carrying the structured diff. ──
-        // NOTE: we deliberately do NOT send an Assistant envelope between the text
-        // stream and this diff — mirroring a multistep agentic loop where the tool
-        // result lands while streamedThisTurn is still true.
         String toolUseId = "toolu_edit";
         dispatcher.dispatch(new SDKMessage.User(new UserMessage("u1",
             MessageContent.ofToolResult(toolUseId,
@@ -101,8 +85,6 @@ class MultistepStreamCanTruncateDiffTest {
         assertDiffPresent(rowsOf(panel), "after NEW streamed text refreshes output");
     }
 
-    /** Same loop, but with an explicit Assistant envelope committing the first text
-     * block before the tool — the streaming window closes, so this must pass trivially. */
     @Test
     void committedTextBlockThenDiffThenMoreStreamingKeepsDiff() {
         LanternaMessageDispatcher dispatcher = new LanternaMessageDispatcher();
@@ -141,8 +123,6 @@ class MultistepStreamCanTruncateDiffTest {
         assertDiffPresent(rowsOf(panel), "after new streamed text (window was closed)");
     }
 
-    /** The tool result arrives as a {@code tool_result_success} StreamEvent alone (no User
-     * envelope): its rendered rows must still survive a later streamed text block. */
     @Test
     void streamCommittedToolResultThenNewTextKeepsResultRows() {
         LanternaMessageDispatcher dispatcher = new LanternaMessageDispatcher();

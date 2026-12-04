@@ -21,18 +21,6 @@ import org.apache.commons.lang3.Strings;
 /**
  * Decides which project-scoped settings tiers may contribute
  * {@code permissions.additionalDirectories} before the workspace is trusted.
- *
- * <ul>
- *   <li>2.1.236 bundle {@code fFr} / {@code oLn}: an untrusted workspace drops
- *       {@code .claude/settings.json} entries (unless it is the user settings file) and
- *       {@code .claude/settings.local.json} entries when that file is, or may be, repository
- *       content.</li>
- *   <li>2.1.236 bundle {@code A_e} / {@code vTb} / {@code TTb}: the local-settings gate, including
- *       the {@code git ls-files --error-unmatch} probe that treats a tracked, symlinked or
- *       nested-repo {@code settings.local.json} as untrusted content.</li>
- * </ul>
- *
- * The user tier, flag settings and managed policy are never gated.
  */
 final class AdditionalDirectoriesTrustGate {
 
@@ -125,7 +113,6 @@ final class AdditionalDirectoriesTrustGate {
         return gitTracking(dir);
     }
 
-    /** True when {@code path} is a symlink (if {@code linkOnly}), exists at all, or cannot be inspected. */
     private static boolean existsAsLinkOrUnreadable(Path path, boolean linkOnly) {
         try {
             BasicFileAttributes attrs =

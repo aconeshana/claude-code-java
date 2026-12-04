@@ -15,7 +15,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 class DiffHunksTest {
 
-    /** Joins lines l{from}..l{to} ("l1", "l2", …) with '\n'. */
     private static String numberedLines(int from, int to) {
         return IntStream.rangeClosed(from, to)
             .mapToObj(i -> "l" + i)

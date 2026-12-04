@@ -123,10 +123,7 @@ class AutoMemoryPromptResolveTest {
 
     @Test
     void validateMemoryOverride_acceptsAndStripsTrailingSep() {
-        // POSIX hosts accept /tmp/mem. On Windows an override is valid only as a
-        // drive-qualified forward-slash path — backslash forms are rejected by
-        // contract (see rejectsUnc / rejectsWindowsDriveRoot) — and /tmp/mem
-        // alone would be drive-relative, hence not absolute.
+
         boolean windows = Strings.CS.contains(
             System.getProperty("os.name", "").toLowerCase(Locale.ROOT), "win");
         String base = windows ? "C:/tmp/mem" : "/tmp/mem";
@@ -166,14 +163,10 @@ class AutoMemoryPromptResolveTest {
         }
     }
 
-    /** Strips trailing path separators so assertions can compare the directory
-     *  body without the trailing '/' the resolver appends. */
     private static String stripTrailingSep(String s) {
         return s.replaceAll("[/\\\\]+$", "");
     }
 
-    /** Best-effort env-var setter via ProcessEnvironment reflection. Returns
-     *  false (so the test can be skipped) if the JDK doesn't expose it. */
     private static boolean trySetEnv(String key, String value) {
         try {
             Class<?> pe = Class.forName("java.lang.ProcessEnvironment");

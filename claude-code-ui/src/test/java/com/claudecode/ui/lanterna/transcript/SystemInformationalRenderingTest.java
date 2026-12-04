@@ -14,14 +14,8 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import com.claudecode.ui.lanterna.features.settings.AutoModeEntryWarningController;
 
-
 class SystemInformationalRenderingTest {
 
-    /**
-     * The row gutter is {@link Figures#BLACK_CIRCLE}, which is platform-dispatched (⏺ on
-     * macOS, ● elsewhere). Spelling the glyph out would pin these assertions to whichever
-     * host captured them and fail on every other one.
-     */
     private static final String DOT = Figures.BLACK_CIRCLE + " ";
 
     @Test

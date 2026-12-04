@@ -19,7 +19,6 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 import com.claudecode.tools.ValidationResult;
 
-
 class AskUserQuestionToolTest {
 
     private static final ObjectMapper M = new ObjectMapper();
@@ -31,7 +30,6 @@ class AskUserQuestionToolTest {
         AskUserQuestionTool.setPreviewFormat(null);
     }
 
-    /** Two questions (header "H", 2 options each) with caller-supplied texts/labels. */
     private static ObjectNode twoQuestionInput(String q1, String q2,
                                                String l1a, String l1b, String l2a, String l2b) {
         ObjectNode input = M.createObjectNode();
@@ -52,7 +50,6 @@ class AskUserQuestionToolTest {
         return input;
     }
 
-    /** Single-question input (from {@link #questionsInput}) with the first option's preview set. */
     private static ObjectNode inputWithPreview(String preview) {
         ObjectNode input = questionsInput();
         ObjectNode q = (ObjectNode) input.withArray("questions").get(0);
@@ -159,8 +156,7 @@ class AskUserQuestionToolTest {
         JsonNode rewritten = AskUserQuestionTool.buildAnswerInput(original, answers);
 
         assertEquals("197", rewritten.at("/answers/Which base?").asText());
-        // zys (and 2.1.197's yCf) spread `annotations` unconditionally — only its entries are
-        // conditional, so an answer with neither preview nor notes still leaves an empty object.
+
         assertTrue(rewritten.get("annotations").isObject());
         assertEquals(0, rewritten.get("annotations").size());
     }

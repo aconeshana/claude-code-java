@@ -1,6 +1,5 @@
 package com.claudecode.ui.lanterna.components;
 
-
 public final class ShimmerAnimation {
 
     private ShimmerAnimation() {}

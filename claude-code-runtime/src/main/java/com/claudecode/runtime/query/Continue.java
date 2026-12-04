@@ -1,16 +1,15 @@
 package com.claudecode.runtime.query;
 
-
-/**
- * Records why the previous loop iteration triggered another iteration.
- */
+/** Records why the previous loop iteration triggered another iteration. */
 sealed interface Continue permits
     Continue.ToolUse,
     Continue.Compact,
     Continue.MaxOutputTokensEscalate,
     Continue.MaxOutputTokensRecovery,
     Continue.PromptTooLongRecovery,
-    Continue.StopHookReentry {
+    Continue.StopHookReentry,
+    Continue.ModelFallback,
+    Continue.RefusalFallback {
 
     /** Loop continued because the model emitted tool_use blocks. */
     record ToolUse(int toolCount) implements Continue {}
@@ -28,16 +27,17 @@ sealed interface Continue permits
      */
     record MaxOutputTokensEscalate() implements Continue {}
 
-
     record MaxOutputTokensRecovery(int recoveryAttempt) implements Continue {}
 
-    /**
-     * Loop continued after a prompt_too_long recovery (context collapse or reactive compact).
-     */
+    /** Loop continued after a prompt_too_long recovery (context collapse or reactive compact). */
     record PromptTooLongRecovery() implements Continue {}
 
-    /**
-     * Loop re-entered after stop hooks requested continuation.
-     */
+    /** Loop re-entered after stop hooks requested continuation. */
     record StopHookReentry() implements Continue {}
+
+    /** Loop re-entered once on the configured overload fallback model. */
+    record ModelFallback() implements Continue {}
+
+    /** Loop re-entered once on the refusal fallback model after retracting the refused turn. */
+    record RefusalFallback() implements Continue {}
 }

@@ -10,9 +10,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Supplier;
 
-/**
- * Bounded process-lifetime idempotency ledger for remote user submissions.
- */
+/** Bounded process-lifetime idempotency ledger for remote user submissions. */
 @Explanation("Deduplicates retried IM turns before they reach the native UI")
 public final class SessionHostSubmissionLedger {
 

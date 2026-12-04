@@ -18,7 +18,6 @@ public final class ToolErrors {
     private static final int MAX_ERROR_LENGTH = 10_000;
     private static final int HALF_LENGTH = 5_000;
 
-
     public static String formatError(Throwable error) {
         String fullMessage = ErrorUtils.message(error).trim();
         if (fullMessage.isEmpty()) {

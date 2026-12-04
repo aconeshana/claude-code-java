@@ -81,7 +81,6 @@ class GracefulShutdownTest {
         assertTrue(GracefulShutdown.isShuttingDown());
     }
 
-    /** Base test double — all methods no-op unless overridden. */
     private static class StubHookDispatcher implements HookDispatcher {
         @Override public boolean dispatchPreToolUse(String toolName, JsonNode input, String toolUseId) { return true; }
         @Override public void dispatchPostToolUse(String toolName, JsonNode input, JsonNode output, String toolUseId) {}

@@ -53,7 +53,6 @@ public final class SdkControlBroker implements RefusalFallbackPrompt {
     private static final ObjectMapper MAPPER = JsonUtils.getMapper();
     private static final long DEFAULT_USER_DIALOG_TIMEOUT_MS = 300_000L;
 
-    /** A pending permission ask awaiting its matching control_response. */
     private record PendingAsk(String requestId, CompletableFuture<JsonNode> future,
                               String toolUseId, String toolName, boolean permission) {}
 
@@ -220,13 +219,8 @@ public final class SdkControlBroker implements RefusalFallbackPrompt {
         if (description != null) request.put("description", description);
         if (toolUseId != null) request.put("tool_use_id", toolUseId);
 
-
-        // and omits the field. The raw decision TYPE is never sent, and there is NO
-        // permission_mode field on the can_use_tool request (that is a separate
-        // control_request subtype), so we must not emit it here.
         String decisionReason = serializeDecisionReason(ctx);
         if (decisionReason != null) request.put("decision_reason", decisionReason);
-
 
         String agentId = engine.configuration().getConfig().agentId();
         if (agentId != null) request.put("agent_id", agentId);
@@ -248,9 +242,7 @@ public final class SdkControlBroker implements RefusalFallbackPrompt {
         return toResult(result);
     }
 
-    /**
-     * Forwards an MCP elicitation over the same.
-     */
+    /** Forwards an MCP elicitation over the same. */
     public JsonNode askElicitation(String serverName, JsonNode params) {
         return askElicitation(serverName, params, Set.of());
     }
@@ -315,9 +307,7 @@ public final class SdkControlBroker implements RefusalFallbackPrompt {
             .thenApply(response -> response.path("mcp_response"));
     }
 
-    /**
-     * Publishes an SDK MCP notification without retaining a pending control request.
-     */
+    /** Publishes an SDK MCP notification without retaining a pending control request. */
     public void sendMcpMessage(String serverName, JsonNode message) {
         ObjectNode root = MAPPER.createObjectNode();
         root.put("type", "control_request");
@@ -625,7 +615,6 @@ public final class SdkControlBroker implements RefusalFallbackPrompt {
         }
     }
 
-
     private void handleOrphanedPermissionResponse(JsonNode permissionResult) {
         if (permissionResult == null || permissionResult.isMissingNode()) return;
         String toolUseId = permissionResult.path("toolUseID").asText(null);
@@ -639,12 +628,7 @@ public final class SdkControlBroker implements RefusalFallbackPrompt {
         engine.conversation().getMessageQueue().enqueue(
             QueuedCommand.orphanedPermission(new OrphanedPermission(toolUseId, permissionResult)));
 
-
-        // abortController.abort while converting the decision during tool re-use),
-        // so the rejection tool_result is emitted first. The interrupt is honored in
-        // OrphanedPermissionExecutor after the replay step completes.
     }
-
 
     public void close() {
         IllegalStateException closed = new IllegalStateException("SDK control channel closed");
@@ -670,7 +654,6 @@ public final class SdkControlBroker implements RefusalFallbackPrompt {
         pendingByRequestId.clear();
     }
 
-    /** Maps a control_response inner payload (or synthetic deny) to a PermissionAskCallback.Result. */
     private PermissionAskCallback.Result toResult(JsonNode permissionResult) {
         if (permissionResult == null || permissionResult.isMissingNode()) return deniedByController(null);
         String behavior = permissionResult.path("behavior").asText(null);
@@ -711,9 +694,6 @@ public final class SdkControlBroker implements RefusalFallbackPrompt {
         return deniedByController(reason);
     }
 
-    /**
-     * Applies {@code updatedPermissions} from an allow control_response.
-     */
     private void applyUpdatedPermissions(JsonNode updates) {
         if (updates == null || !updates.isArray()) return;
 
@@ -896,7 +876,6 @@ public final class SdkControlBroker implements RefusalFallbackPrompt {
         };
     }
 
-    /** Builds a {@link PermissionRule} from a {@code PermissionRuleValueSchema} node (object or bare string). */
     private static PermissionRule toPermissionRule(JsonNode r, PermissionBehavior behavior, RuleSource source) {
         if (r.isTextual()) {
             return PermissionEngine.permissionRuleFromString(r.asText(), behavior, source);
@@ -907,7 +886,6 @@ public final class SdkControlBroker implements RefusalFallbackPrompt {
             ? PermissionRule.withPattern(toolName, behavior, source, ruleContent)
             : PermissionRule.of(toolName, behavior, source);
     }
-
 
     private void persistUpdatedPermissions(JsonNode updates) {
         if (updates == null || !updates.isArray()) return;
@@ -1000,13 +978,11 @@ public final class SdkControlBroker implements RefusalFallbackPrompt {
         }
     }
 
-    /** Deny delivered by the controller — keeps the query alive (SDK controller already answered). */
     private static PermissionAskCallback.Result deniedByController(String reason) {
         if (StringUtils.isBlank(reason)) reason = "Permission denied by controller";
         return PermissionAskCallback.Result.denyWithDirectMessage(reason);
     }
 
-    /** Synthetic deny payload for an error response or shutdown cancellation. */
     private static JsonNode errorDenyNode() {
         ObjectNode n = MAPPER.createObjectNode();
         n.put("behavior", "deny");
@@ -1014,13 +990,11 @@ public final class SdkControlBroker implements RefusalFallbackPrompt {
         return n;
     }
 
-
     private static String serializeDecisionReason(PermissionAskContext ctx) {
         String type = ctx.decisionReasonType();
         if (type == null) return null;
         return switch (type) {
-            // outside the BASH_CLASSIFIER/TRANSCRIPT_CLASSIFIER feature gate)
-            // yields `undefined`, so we omit the field rather than sending detail.
+
             case "hook", "asyncAgent", "sandboxOverride", "workingDir", "safetyCheck", "other" ->
                 ctx.decisionReasonDetail();
             // rule / mode / subcommandResults / permissionPromptTool are deliberately omitted,

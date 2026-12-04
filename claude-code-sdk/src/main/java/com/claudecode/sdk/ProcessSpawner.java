@@ -2,7 +2,7 @@ package com.claudecode.sdk;
 
 /**
  * Testable/customizable child-process creation boundary.
-custom process spawner option.</li></ul>
+ * custom process spawner option.</li></ul>
  */
 @FunctionalInterface
 public interface ProcessSpawner {

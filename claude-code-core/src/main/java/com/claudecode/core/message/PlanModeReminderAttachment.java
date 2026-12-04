@@ -7,9 +7,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * Reminds the model that plan mode is active.
- */
+/** Reminds the model that plan mode is active. */
 public record PlanModeReminderAttachment(
     @JsonProperty("reminderType") String reminderType,
     @JsonProperty("isSubAgent") boolean isSubAgent,

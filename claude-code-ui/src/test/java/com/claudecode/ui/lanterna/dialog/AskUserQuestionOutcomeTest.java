@@ -25,9 +25,6 @@ import org.apache.commons.lang3.Strings;
 /**
  * The three ways an {@code AskUserQuestion} card resolves, driven end to end through the design
  * card: {@code zys}'s answer set, {@code k2g}'s clarification body, and {@code awo}'s bare denial.
- *
- * <p>The design-card geometry itself is covered by {@code DesignQuestionViewTest}; this suite is
- * about what leaves the dialog.
  */
 class AskUserQuestionOutcomeTest {
 
@@ -39,7 +36,6 @@ class AskUserQuestionOutcomeTest {
             new QuestionPresenter.Option("Drawer", "hides state", null)), false);
     }
 
-    /** Mounts the dialog headlessly and feeds it keys, like {@code AskUserQuestionDialogTest}. */
     private static final class Harness {
         final AskUserQuestionDialog dialog = new AskUserQuestionDialog();
         final MultiWindowTextGUI gui;

@@ -6,9 +6,7 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
-/**
- * Mutable, shared-by-reference holder for a single session's id.
- */
+/** Mutable, shared-by-reference holder for a single session's id. */
 public final class SessionIdentity {
 
     private volatile String sessionId;

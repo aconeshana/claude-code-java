@@ -5,14 +5,6 @@ import java.util.Set;
 /**
  * Per-request retry context carried as an OkHttp request tag.
  *
- * <ul>
- *   <li>retries 529 only
- *       for query sources whose result blocks the user.</li>
- *   <li>{@code src/utils/model/validateModel.ts}: the {@code /model <name>} probe passes
- *       {@code maxRetries:0}, so a failing endpoint reports at once instead of after the full
- *       backoff ladder.</li>
- * </ul>
- *
  * @param maxRetries per-request retry budget; {@link #CLIENT_DEFAULT} keeps the client's budget
  */
 public record RetryRequestPolicy(boolean retryOverload, int maxRetries) {

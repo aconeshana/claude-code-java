@@ -13,9 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * The smoke plan as read from, joined to the flag matrix.
- */
+/** The smoke plan as read from, joined to the flag matrix. */
 final class SmokePlan {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -110,7 +108,7 @@ final class SmokePlan {
         return List.copyOf(argv);
     }
 
-    /** Every matrix entry carrying an argv, which is the population a smoke plan may draw from. */
+    /** Every matrix entry carrying an argv, which is the population a smoke plan may draw. */
     static Map<String, List<String>> matrixArgv(JsonNode matrix) {
         Map<String, List<String>> byId = new LinkedHashMap<>();
         for (JsonNode entry : matrix.path("entries")) {

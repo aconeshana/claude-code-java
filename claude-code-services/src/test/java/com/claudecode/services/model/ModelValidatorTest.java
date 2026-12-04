@@ -18,10 +18,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-
 class ModelValidatorTest {
 
-    /** Minimal fake — throws {@code toThrow} on createMessage, else returns null. */
     private static final class FakeLlmClient implements LlmClient {
         private final RuntimeException toThrow;
         private final ApiMessage response;

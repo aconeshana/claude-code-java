@@ -37,11 +37,8 @@ import com.claudecode.ui.lanterna.components.LanternaDraw;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.claudecode.ui.lanterna.features.settings.MCPController;
 
-/**
- * Inline read/write browser for MCP server configuration.
- */
+/** Inline read/write browser for MCP server configuration. */
 public final class MCPSettingsDialog extends Panel implements InlineOverlay {
 
     private static final Logger log = LoggerFactory.getLogger(MCPSettingsDialog.class);
@@ -59,9 +56,7 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
         keybindings.setStore(store);
     }
 
-    /**
-     * A user-selectable action inside SERVER_MENU / AGENT_MENU.
-     */
+    /** A user-selectable action inside SERVER_MENU / AGENT_MENU. */
     public enum MenuAction {
         VIEW_TOOLS,       // → TOOLS state (M1.5)
         RECONNECT,        // → reconnect flow (M1.3)
@@ -75,71 +70,38 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
     private boolean  active   = false;
     private NavState navState = NavState.LIST;
 
-    /** Full server catalog snapshot passed in via {@link #show}. */
     private Snapshot snapshot = new Snapshot(List.of(), List.of());
 
-    /**
-     * Servers rendered in LIST order (built from {@link #config} on each show).
-     */
     private final List<Server> servers = new ArrayList<>();
-    /**
-     * Row index of each {@link #servers} entry in the LIST rendering (used to
-     * hit-test cursor selection and skip over section headers). Populated by
-     * {@link #buildGroupedListView()}.
-     */
+
     private final List<GroupRow> listRows = new ArrayList<>();
-    /** Index into {@link #servers} for cursor position in LIST. */
+
     private int serverIdx = 0;
-    /** Server the user drilled into (SERVER_MENU / TOOLS / TOOL_DETAIL). */
+
     private Server selectedServer;
 
-    /**
-     * Menu item cursor for SERVER_MENU / AGENT_MENU. Concrete items are drawn
-     * by the state's {@code draw*} method — M1.0 skeleton just tracks the
-     * cursor.
-     */
     private int menuIdx = 0;
-    /**
-     * Menu items available for the current selected server, rebuilt on every
-     * transition into SERVER_MENU. Ordered top-to-bottom as drawn. Used both
-     * by handleServerMenu (for cursor clamping + Enter dispatch) and the
-     * draw method (for cursor highlight).
-     */
+
     private List<MenuAction> serverMenuItems = List.of();
-    /**
-     * Optional callback fired when a menu item is activated with Enter.
-     * Wired by {@code LanternaReplScreen.openMcpDialog(...)} in M1.8; the
-     * skeleton just records the activation on {@link #lastActionForTest}.
-     */
+
     private BiConsumer<MenuAction, Server> onAction;
 
-    /** Test-only sink for the last Enter-activated menu item + server. */
     private MenuAction lastActionForTest;
 
-    /**
-     * Reconnect UI sub-state layered on top of SERVER_MENU.
-     */
+    /** Reconnect UI sub-state layered on top of SERVER_MENU. */
     enum ReconnectSubstate { NONE, IN_PROGRESS }
     private volatile ReconnectSubstate reconnectSubstate = ReconnectSubstate.NONE;
-    /** Human-readable message drawn during RESULT — success or failure detail. */
+
     private volatile String reconnectMessage = "";
-    /** Which server the current reconnect run is for; used in the spinner label. */
+
     private volatile String reconnectServerName = "";
-    /** Whether the current RESULT is a success (green) or failure (red/warning). */
+
     private volatile boolean reconnectSuccess = false;
-    /** Cursor for TOOLS state. Tool list populated by M1.5. */
+
     private int toolIdx = 0;
-    /**
-     * Tool snapshot for the currently-selected server. Populated when
-     * transitioning into TOOLS via {@link #onEnterTools} — no lazy fetch
-     * happens during render. Cleared when leaving TOOLS.
-     */
+
     private List<Tool> currentTools = List.of();
-    /**
-     * Optional supplier that returns the already-discovered tool snapshot for
-     * a server. It must not issue {@code tools/list}; discovery is owned by the
-     * MCP connection lifecycle. Null → the TOOLS state shows an empty list.
-     */
+
     private Function<String, List<Tool>> toolsProvider;
     private final AtomicLong toolsLoadGeneration = new AtomicLong();
     private volatile boolean toolsLoading;
@@ -206,11 +168,7 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
                 serverMenuItems = List.of();
             } else {
                 selectedServer = fresh;
-                // Rebuild the menu — disabled/connected transitions change
-                // which actions are available (e.g. Disable → Enable, drop
-                // View tools when the server goes disconnected). Without
-                // this rebuild the SERVER_MENU shows stale items after the
-                // host applies the toggle.
+
                 if (navState == NavState.SERVER_MENU) {
                     serverMenuItems = buildServerMenuItems(selectedServer);
                 } else if (navState == NavState.AGENT_MENU) {
@@ -298,9 +256,7 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
         contentArea.invalidate();
     }
 
-    /**
-     * Transitions IN_PROGRESS → NONE (success).
-     */
+    /** Transitions IN_PROGRESS → NONE (success). */
     public void endReconnectSuccess(String message) {
         this.reconnectMessage  = message != null ? message : "Successfully reconnected";
         this.reconnectSuccess  = true;
@@ -344,21 +300,10 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
     /**
      * Routes a key stroke to the current state handler. The host
      * {@code WindowListener.onInput} must call this while {@link #isActive}.
-     *
-     * <p>The parameter name is legacy: the host contract is
-     * <b>{@code deliver.set(false)} means "I ate the key, do not forward
-     * downstream"</b>. This dialog consumes every keystroke while active
-     * (menu navigation, Esc-to-close, Enter-to-select), so we unconditionally
-     * clear the flag. Setting it to {@code true} would let arrow keys / Enter
-     * fall through to the InputPanel — reproducer: ↑ pulled a prior message
-     * from history and Enter submitted it while the dialog was open.
      */
     @Override public void handleKey(KeyStroke key, AtomicBoolean deliver) {
         if (!active) return;
-        // Ctrl+C must reach the outer handler (double-press-to-exit /
-        // interrupt in-flight API turn). Do NOT consume — leave deliver as
-        // whatever the caller set and return early. Everything else is
-        // menu/nav input and gets swallowed below.
+
         if (isCtrlC(key)) return;
         deliver.set(false);
         List<String> contexts = switch (navState) {
@@ -406,11 +351,6 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
         return true;
     }
 
-    /**
-     * True for a Ctrl+C keystroke — CHARACTER 'c' or the literal ETX (\003)
-     * with Ctrl held and no Shift/Alt. matches the detection used by the
-     * outer REPL onInput switch so the dialog and the host agree.
-     */
     private static boolean isCtrlC(KeyStroke key) {
         if (key == null || key.getKeyType() != KeyType.CHARACTER) return false;
         Character ch = key.getCharacter();
@@ -464,9 +404,6 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
         handleMenuNavigation(t, c);
     }
 
-    /**
-     * Shared list navigation for SERVER_MENU / AGENT_MENU.
-     */
     private void handleMenuNavigation(KeyType t, Character c) {
         boolean down = t == KeyType.ARROW_DOWN || (c != null && c == 'j');
         boolean up   = t == KeyType.ARROW_UP   || (c != null && c == 'k');
@@ -502,11 +439,6 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
         else if (t == KeyType.ESCAPE) navState = NavState.SERVER_MENU;
     }
 
-    /**
-     * Pulls the cached tool snapshot from the host-supplied provider off the
-     * GUI thread. Called on the VIEW_TOOLS transition; host callbacks that
-     * mutate connections should invalidate by re-entering VIEW_TOOLS.
-     */
     private void onEnterTools() {
         currentTools = List.of();
         if (toolsProvider == null || selectedServer == null) return;
@@ -541,12 +473,6 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
         else action.run();
     }
 
-    /**
-     * Handles Enter on a menu item. BACK is short-circuited (pops back to
-     * LIST); every other action is delegated to the host callback and
-     * recorded for tests. Other side-effects (reconnect, enable/disable,
-     * open tool list, OAuth) land in M1.3–M1.6.
-     */
     private void dispatchAction(MenuAction action) {
         lastActionForTest = action;
         if (action == MenuAction.BACK) {
@@ -574,9 +500,7 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
         }
     }
 
-    /**
-     * Menu items for a stdio / remote (non-agent) server.
-     */
+    /** Menu items for a stdio / remote (non-agent) server. */
     List<MenuAction> buildServerMenuItems(Server s) {
         if (s == null) return List.of();
         List<MenuAction> items = new ArrayList<>();
@@ -595,11 +519,6 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
         return List.copyOf(items);
     }
 
-    /**
-     * True when the server uses a network-based transport that supports
-     * OAuth (sse / http / claudeai-proxy). Java's MCP layer currently only
-     * recognises "sse" — anything non-stdio is treated as remote here.
-     */
     private static boolean isRemoteTransport(Server s) {
         return s != null && s.remote();
     }
@@ -664,12 +583,6 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
             };
         }
     }
-
-    // ── Draw methods ─────────────────────────────────────────────────────────
-    // M1.0 skeleton: every state renders a title + placeholder body so the
-    // state machine + key routing can be verified against a running app.
-    // Real layouts land in M1.1 (LIST), M1.2 (SERVER_MENU/stdio), M1.5
-    // (TOOLS + TOOL_DETAIL), M1.6 (SERVER_MENU/remote), M1.7 (AGENT_MENU).
 
     private void drawList(TextGUIGraphics g, int cols) {
         LanternaDraw.divider(g, cols, 0);
@@ -747,7 +660,6 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
             g.putString(LEFT_PAD, y, pointer + name);
             int x = LEFT_PAD + pointer.length() + name.length();
 
-
             TextColor iconColour = statusColour(s);
             g.setForegroundColor(iconColour);
             String iconStr = " · " + icon;
@@ -765,9 +677,6 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
             : "↑↓ navigate · Enter select · Esc back");
     }
 
-    /**
-     * Rebuilds {@link #listRows} from the current {@link #snapshot}.
-     */
     private void buildGroupedListView() {
         servers.clear();
         listRows.clear();
@@ -800,14 +709,10 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
         return label + " (" + count + ")";
     }
 
-
     private static String describeConfigPath(Server s) {
         return s.configLocation();
     }
 
-    /**
-     * Status icon for a server row.
-     */
     private String statusIcon(Server s) {
         if (s.disabled())        return "○";
         if (s.connected())       return "✓";
@@ -836,13 +741,6 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
         return LanternaTheme.welcomeDim();
     }
 
-    /**
-     * True when a remote (http/sse) server has no route to authenticate:
-     * {@link #authStatusProvider} reports the OAuth store is empty AND the
-     * server config has no static Authorization header. Detected by the
-     * {@code ✗} sigil we emit from {@link MCPController#describeAuthStatus}.
-     * Stdio servers never need auth by definition.
-     */
     private int findRowIndexOfServer(int serverIndex) {
         for (int i = 0; i < listRows.size(); i++) {
             GroupRow r = listRows.get(i);
@@ -903,12 +801,6 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
         g.setForegroundColor(LanternaTheme.welcomeDim());
         int row = 2;
 
-
-        //   1. Status (own line, no transport prefix)
-        //   2. Auth (remote only)
-        //   3. URL / Command (transport-specific)
-        //   4. Args / Headers (transport-specific)
-
         //   6. Used by (agents that reference this server)
         //
 
@@ -945,7 +837,6 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
             }
         }
 
-
         g.putString(LEFT_PAD, row++,
             "config: " + selectedServer.scope()
                 + " (" + describeConfigPath(selectedServer) + ")");
@@ -963,13 +854,6 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
             : "↑↓ navigate · Enter select · Esc back");
     }
 
-    /**
-     * Renders the reconnect spinner overlay (rows 2..FOOTER_ROW-1) while a
-     * connect call is in flight. Success / failure never render here —
-     * once the async call resolves the substate flips to NONE and the
-     * regular SERVER_MENU takes over; the outcome message reaches the user
-     * through {@code postSystemMessage}.
-     */
     private void drawReconnectOverlay(TextGUIGraphics g) {
         g.setForegroundColor(LanternaTheme.claude());
         String spinnerFrame = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏".substring(
@@ -1007,14 +891,6 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
             : "↑↓ navigate · Enter select · Esc back");
     }
 
-    /**
-     * Returns the {@code "used by: agent-a, agent-b"} row for a server, or
-     * {@code null} when no custom agent references it. Consulted from both
-     * {@link #drawServerMenu} (stdio / remote detail page) and
-     * {@link #drawAgentMenu} (inline agent-sourced servers). Reads live via
-     * {@link AgentMcpServerIndex} so hot-reloaded agent frontmatter takes
-     * effect on the next repaint.
-     */
     private String usedByLine(Server server) {
         try {
             String cwd = System.getProperty("user.dir");
@@ -1123,7 +999,6 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
         // Blank gap before parameters.
         if (row < FOOTER_ROW - 1) row++;
 
-
         // walking inputSchema.properties and printing one row per parameter:
         //   `{name}{* if required}  {type}  — {description}`.
         // Way more scannable than pretty-printing the raw JSON schema.
@@ -1172,12 +1047,10 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
         drawFooter(g, "Esc back");
     }
 
-    /** Extracts the first non-empty line from a possibly multi-line description. */
     private static String firstLine(String s) {
         return s == null ? "" : com.claudecode.core.text.StringUtils.firstLineOf(s);
     }
 
-    /** Simple word-boundary wrapping for description paragraphs. */
     private static List<String> wrapLines(String s, int width) {
         if (StringUtils.isBlank(s) || width <= 0) return List.of();
         List<String> out = new ArrayList<>();
@@ -1206,10 +1079,6 @@ public final class MCPSettingsDialog extends Panel implements InlineOverlay {
 
     // ── Predicates ───────────────────────────────────────────────────────────
 
-    /**
-     * True when this server should route to {@link NavState#AGENT_MENU} instead of {@link
-     * NavState#SERVER_MENU}.
-     */
     private static boolean isAgentTransport(Server s) {
         return s != null && s.agentProvided();
     }

@@ -19,14 +19,6 @@ import java.util.Set;
 /**
  * Cross-platform owner-only permission helper for local IPC sockets, worker discovery files,
  * and authentication records.
- *
- * <ul>
- *   <li>On POSIX filesystems (macOS / Linux): applies {@code 0600} on files/sockets and
- *       {@code 0700} on directories via {@link PosixFileAttributeView}.</li>
- *   <li>On Windows NTFS: applies an explicit single-ACE DACL granting access exclusively to
- *       {@link AclFileAttributeView#getOwner()}, stripping inherited {@code Users} /
- *       {@code Everyone} / {@code Authenticated Users} entries even under shared temp roots.</li>
- * </ul>
  */
 @Explanation("Cross-platform POSIX 0600/0700 and Windows NTFS owner-only ACL enforcement")
 public final class OwnerOnlyPermissions {
@@ -44,7 +36,9 @@ public final class OwnerOnlyPermissions {
 
     private OwnerOnlyPermissions() {}
 
-    /** Restricts a regular file or Unix domain socket to the current OS user ({@code 0600} / NTFS owner DACL). */
+    /**
+ * Restricts a regular file or Unix domain socket to the current OS user ({@code 0600} / NTFS owner DACL).
+ */
     public static void restrictFile(Path path) {
         apply(path, POSIX_FILE_0600, false);
     }

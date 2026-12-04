@@ -38,9 +38,7 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Full transcript projection shared by resume, sidechain continuation and insights.
- */
+/** Full transcript projection shared by resume, sidechain continuation and insights. */
 public final class TranscriptLoader {
 
     private static final Logger LOG = LoggerFactory.getLogger(TranscriptLoader.class);
@@ -59,14 +57,11 @@ public final class TranscriptLoader {
         this.mapper = Objects.requireNonNull(mapper, "mapper");
     }
 
-
     public TranscriptFile loadTranscriptFile(Path file) {
         return loadTranscriptFile(file, false);
     }
 
-    /**
-     * Loads a complete transcript.
-     */
+    /** Loads a complete transcript. */
     public TranscriptFile loadTranscriptFile(Path file, boolean keepAllLeaves) {
         MutableTranscript data = new MutableTranscript(null);
         if (file == null || !Files.exists(file)) return data.freeze(keepAllLeaves, null);
@@ -162,7 +157,6 @@ public final class TranscriptLoader {
         applySnipRemovals(data.messages, data.parents);
         return data.freeze(false, preservedTail);
     }
-
 
     public LoadedTranscript loadTranscriptFromFile(Path file) {
         if (file == null) throw new IllegalArgumentException("file");

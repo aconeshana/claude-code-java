@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.claudecode.tools.messaging.SendMessageTool;
 
-
 class ToolGateParityTest {
 
     private static final String NON_INTERACTIVE = "claude.code.nonInteractive";

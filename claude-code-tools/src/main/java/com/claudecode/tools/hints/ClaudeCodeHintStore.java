@@ -7,7 +7,6 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
-
 public final class ClaudeCodeHintStore {
 
     private static final ClaudeCodeHintStore INSTANCE = new ClaudeCodeHintStore();
@@ -27,9 +26,7 @@ public final class ClaudeCodeHintStore {
         this.listener = listener;
     }
 
-    /**
-     * Gate + record a plugin hint.
-     */
+    /** Gate + record a plugin hint. */
     public boolean recordPluginHint(ClaudeCodeHint hint) {
         if (hint == null || !Strings.CS.equals("plugin", hint.type())) {
             return false;

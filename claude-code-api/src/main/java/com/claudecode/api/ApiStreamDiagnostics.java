@@ -25,11 +25,6 @@ import java.util.function.LongSupplier;
  * {@code ANTHROPIC_DEBUG=1} / {@code -Danthropic.debug=true}. The safe request
  * and response-header milestones remain at INFO, and terminal failures at
  * WARN, so first-pass diagnosis needs no flag.
- *
- * <ul>
- *   <li>request-sent, response-header,
- *       first-chunk, streaming-stall, and stream-completion checkpoints.</li>
- * </ul>
  */
 final class ApiStreamDiagnostics {
 

@@ -5,24 +5,7 @@ import { TODOS_NS, todosDicts } from '../../i18n/dictionaries/todos'
 import { useTranslate } from '../../i18n/useTranslate'
 import css from './TodoPanel.module.css'
 
-/**
- * The to-do dock: the session's current plan, rendered above the composer.
- *
- * Vendored from upstream dsh
- * `packages/client/ui-conversation/src/client/skeleton/TodoPanel.tsx` (pinned
- * commit). The render, the collapse behaviour, the progress summary and the
- * status-dot mapping are upstream's; what is subtracted is upstream's slot
- * machinery — the cordis `ctx.slots.inject/register` entry, the
- * `useProjection('todos')` dock adapter and the `PropsLocale` seat. This
- * project has no slot registry, so the panel is mounted directly by `App.tsx`
- * (see `webui/UPSTREAM.md` for the recorded mount-point deviation) and takes
- * the list as a plain prop, and translations come from this project's own
- * `useTranslate` over the vendored `todo.*` keys.
- *
- * Upstream's `TodoItem.content` is the board entry's `subject` here: the
- * runtime port models the visible task title separately from its long-form
- * `description`, and the panel shows only the title.
- */
+/** The to-do dock: the session's current plan, rendered above the composer. */
 
 export interface TodoPanelProps {
   /** The session's current plan (empty renders nothing). */

@@ -5,9 +5,7 @@ import com.claudecode.commands.metadata.SlashCommand;
 import com.claudecode.commands.CommandContext;
 import com.claudecode.commands.CommandResult;
 
-/**
- * /dream — manually trigger a memory-consolidation pass over your auto-memory files.
- */
+/** /dream — manually trigger a memory-consolidation pass over your auto-memory files. */
 @SlashCommand(
     name = "dream",
     description = "Consolidate and improve your memory files"

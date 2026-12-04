@@ -131,9 +131,6 @@ public final class MemoryFeature implements ReplCommandUiBridge.Memory, ReplFeat
         }
     }
 
-    /**
-     * Build the list of "Open X agent memory" folder rows for {@link MemorySelectorDialog}.
-     */
     private static List<MemorySelectorDialog.AgentMemoryFolder> agentMemoryFolders(
             MemoryCatalog memoryCatalog) {
         List<MemorySelectorDialog.AgentMemoryFolder> out = new ArrayList<>();
@@ -156,7 +153,6 @@ public final class MemoryFeature implements ReplCommandUiBridge.Memory, ReplFeat
         }
         return out;
     }
-
 
     private static String[] folderOpenCommand(String path) {
         if (Platform.IS_DARWIN) return new String[] {"open", path};

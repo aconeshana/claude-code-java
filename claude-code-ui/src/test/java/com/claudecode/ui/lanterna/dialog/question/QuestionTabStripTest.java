@@ -16,7 +16,9 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.apache.commons.lang3.Strings;
 
-/** The {@code d0t} strip: label budgets, checkbox state, and which chip wears the current colour. */
+/**
+ * The {@code d0t} strip: label budgets, checkbox state, and which chip wears the current colour.
+ */
 class QuestionTabStripTest {
 
     private static List<DisplayQuestion> questions(String... headers) {

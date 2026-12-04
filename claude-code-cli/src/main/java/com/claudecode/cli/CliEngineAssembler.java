@@ -119,9 +119,7 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Builds the query engine configuration, prompt runtime, attachments, and hook bridge.
- */
+/** Builds the query engine configuration, prompt runtime, attachments, and hook bridge. */
 final class CliEngineAssembler {
 
     private static final Logger log = LoggerFactory.getLogger(CliEngineAssembler.class);
@@ -192,7 +190,6 @@ final class CliEngineAssembler {
             // pipeline (discovery + @include recursion + HTML strip + glob
             // filter) each turn so frontmatter-gated files react to cwd
 
-            // so external edits take effect without restart.
             String cwd = System.getProperty("user.dir");
             Path workingDirPath = Path.of(cwd);
             OutputStyleService outputStyleService = OutputStyleService.standard(() -> {
@@ -202,10 +199,7 @@ final class CliEngineAssembler {
             // --setting-sources is parsed before initialization. Absent flag =
             // all scopes; an explicit empty value is SDK isolation mode.
             Set<MemoryType> enabledScopes = settingSources.memoryScopes();
-            // HookDispatcher isn't constructed until later; use an
-            // AtomicReference so the supplier lambda picks up the real
-            // engine once it's wired. Null until then — MemoryPromptBuilder
-            // treats null as "skip hook fire".
+
             AtomicReference<HookDispatcher> hookDispatcherRef = new AtomicReference<>();
             // The same late-bound handle also lets eager memory loading seed
             // the session's read-state cache once the engine exists.
@@ -331,24 +325,13 @@ final class CliEngineAssembler {
                 ? new ExtractMemoriesService(client, toolRegistry, querySessionFactory) : null;
 
             // @Explanation teamMemoryEnabled (default false) — local
-            // team-memory secret-write guard, see RuntimeSettings#loadTeamMemoryEnabled.
-            // Held in a local so the config builder below can capture it (the
-            // guard is session-stable, read once at engine build, matching
-            // memoryExtractor above).
+
             boolean teamMemoryEnabled = RuntimeSettings.loadTeamMemoryEnabled();
 
-
-
-            // by WorkspaceSettings#loadAutoMemoryDirectory (security).
             AutoMemoryPrompt.setAutoMemoryDirectory(WorkspaceSettings.loadAutoMemoryDirectory());
 
             // Attachment system — per-turn maybe(name, fn) dispatch matching
 
-
-            // nested_memory scanner deliberately uses a null HookDispatcher:
-            // NestedMemoryAttachmentProvider.add fires INSTRUCTIONS_LOADED
-            // itself via the late-bound supplier below, so the scanner must
-            // not double-fire on its own cache-miss path.
             MemoryFileScanner nestedScanner = MemoryFileScanner.forConfigHome(
                 ClaudePaths.CLAUDE_HOME, WorkspaceSettings.loadClaudeMdExcludes(cwd), null);
             // Late-bound engine handle for the per-turn usage suppliers (token/
@@ -365,8 +348,6 @@ final class CliEngineAssembler {
                 new ChangedFilesProvider(),
                 new CriticalSystemReminderProvider(),
 
-                // so they emit nothing in prod. When a flag is enabled the
-                // per-turn suppliers below feed them live state.
                 new DeferredToolsDeltaAttachmentProvider(),
                 new AgentListingDeltaAttachmentProvider(),
                 new McpInstructionsDeltaAttachmentProvider(),
@@ -481,11 +462,7 @@ final class CliEngineAssembler {
                     ? autoDreamEngineOverride
                     : new AutoDreamEngineImpl(client, toolRegistry, querySessionFactory))
                 .attachmentService(attachmentService)
-                // Per-turn suppliers feeding the Phase-2 delta attachments.
-                // Re-evaluated every turn (matches claudeMdContentSupplier) so
-                // /agents edits and MCP connect/disconnect show up without a
-                // restart. Both delta providers are feature-gated OFF by
-                // default, so an empty pool/map simply yields no attachment.
+
                 .activeAgentsSupplier(() -> {
                     try {
                         return AgentDefinitionLoader.getActive(cwd).stream()
@@ -607,19 +584,11 @@ final class CliEngineAssembler {
                     () -> resolveDynamicModelPreference(cwdPath.toString()));
             }
             QuerySessionSpec config = configBuilder.build();
-            // Surface (or refuse to start on) a misconfigured sandbox at launch —
-            // matches  (#34044): an explicitly enabled sandbox whose
-            // backend is missing must warn (or hard-fail) once, not reject each
-            // command later.
+
             CliHeadlessOutput.validateSandboxAtStartup(errorOutput);
             // --fallback-model: overloaded primary → FallbackTriggeredError →
 
             config.setFallbackModel(fallbackModel);
-
-            // Permission gate: install before constructing the engine so tool
-            // execution paths consult it. Already created above so Plan-mode
-            // tools could capture it; we keep the variable for the rest of the
-            // wiring (UI + memory + remote, below).
 
             // Compact service: implements MessageCompactor — drives microcompact (every turn),
             // shouldAutoCompact (at 93% context window), and manual /compact.
@@ -636,10 +605,7 @@ final class CliEngineAssembler {
 
             // the per-request model resolver.
             config.setPermissionModeSupplier(() -> permissionGate.currentMode().kind());
-            // Explicit CLI permission intent has higher precedence than the
-            // restored transcript's cached mode. In particular,
-            // --dangerously-skip-permissions must remain bypassPermissions when
-            // resuming a transcript whose previous invocation ended in default.
+
             boolean permissionModePinned = request.permissions().dangerouslySkipPermissions()
                 || (StringUtils.isNotBlank(request.permissions().permissionMode()));
             if (!permissionModePinned) {
@@ -667,10 +633,7 @@ final class CliEngineAssembler {
                         .apiProvider(client.provider())
                         .simpleSystemPromptModelPatterns(simpleSystemPromptModelPatterns)
                         .build()) == SystemPromptProfileResolver.Profile.HARNESS));
-            // Post-compact file re-attachment needs the live FileStateCache, which
-            // only exists once QuerySession is built — compactService is constructed
-            // above, so wire it in with a late-bound supplier instead of a
-            // constructor argument (matches setPermissionModeSupplier above).
+
             compactService.setFileStateCacheSupplier(engine.forks()::getFileStateCache);
             compactService.setSessionIdentity(sessionIdentity);
             compactService.setTranscriptPathSupplier(() ->
@@ -688,10 +651,7 @@ final class CliEngineAssembler {
             });
             compactService.setToolNamesSupplier(
                 () -> engine.configuration().getConfig().tools());
-            // ToolSearch's schema-not-sent hint needs live conversation history to
-            // tell a deferred-and-undiscovered tool apart from a genuinely broken
-            // one — same late-bound-supplier pattern as compactService above (engine
-            // doesn't exist yet when toolRegistry is built).
+
             toolRegistry.setMessagesSupplier(() -> engine.conversation().getMessages());
             // Install side-query services before any headless early return:
 
@@ -721,27 +681,15 @@ final class CliEngineAssembler {
             // A refused turn only asks the user first when this is turned off.
             engine.configuration().getConfig().setSwitchModelsOnFlag(
                 RuntimeSettings.loadSwitchModelsOnFlagEnabled());
-            // Seed the session effort before the first request. Previously the
-            // setting only became live after /effort was used interactively,
-            // so headless gateway comparisons silently omitted output_config.
+
             engine.configuration().getConfig().setEffortValue(
                 effort != null ? effort : RuntimeSettings.loadEffortLevel());
-            // Observe the persisted value after seeding the session/CLI effort.
-            // Without this, the first request's live settings refresh would
-            // mistake the initial settings value for a post-start change and
-            // overwrite an explicit --effort flag.
+
             engine.configuration().getConfig().initializeDynamicEffortObservation();
 
-            // /context usage analyzer — same data sources the query path uses:
-            // live tool registry, base system prompt (no CLAUDE.md — memory
-            // files are counted per-file), the claudeMdSupplier's scan
-            // pipeline, skill loader, agent loader, microcompact.
             var contextAnalyzer = new ContextUsageAnalyzer(
                 new ContextUsageAnalyzer.Sources(
-                    // The defer tag must match what this model would actually
-                    // receive: the tool-search gate is judged per model off its
-                    // resolved protocol and base URL, so a /model switch changes
-                    // whether MCP schemas are withheld or sent in full.
+
                     () -> toolRegistry.getContextAnalysisToolDefinitions(
                         engineRef.get() != null
                             ? engineRef.get().configuration().getConfig().model()
@@ -799,10 +747,7 @@ final class CliEngineAssembler {
             // Stop and StopFailure hooks read the final assistant text from the
             // live conversation instead of reopening the transcript.
             hookEngine.context().bindMessages(() -> engine.conversation().getMessages());
-            // Headless sessions do not construct LanternaReplScreen, so wire the
-            // same background-task queue bridge here. Interactive sessions keep
-            // their existing UI composition-root registration to avoid duplicate
-            // completion listeners.
+
             if (sdkCliSession) {
                 TaskRegistry.global().setMessageQueue(engine.conversation().getMessageQueue());
                 new TaskNotificationBridge(engine.conversation().getMessageQueue()).register();
@@ -810,11 +755,6 @@ final class CliEngineAssembler {
             // Publish the hook dispatcher to the memory content supplier so
             // InstructionsLoaded hooks fire on every per-turn memory scan.
             hookDispatcherRef.set(hookEngine);
-            // hookEngine shares `sessionIdentity` with `engine` (both built
-            // above from the same instance) — session_id in hook JSON input
-            // stays correct across /resume, /branch etc. with no separate
-            // sync call needed here.
-            // Live conversation view — lets Stop/StopFailure hook inputs carry
 
         return new EngineRuntime(
             engine, config, compactService, sideQuery, querySessionFactory, contextDataCollector,
@@ -852,7 +792,6 @@ final class CliEngineAssembler {
             .toList();
     }
 
-
     static boolean effectiveAgentListingDeltaEnabled(String value) {
         if (isEnvTruthy(value)) return true;
         return !isEnvDefinedFalsy(value);
@@ -861,7 +800,6 @@ final class CliEngineAssembler {
     static boolean effectiveMcpInstructionsDeltaEnabled(String value) {
         return effectiveMcpInstructionsDeltaEnabled(value, null, null);
     }
-
 
     static boolean effectiveMcpInstructionsDeltaEnabled(
             String value, String disableNonessentialTraffic, String userType) {

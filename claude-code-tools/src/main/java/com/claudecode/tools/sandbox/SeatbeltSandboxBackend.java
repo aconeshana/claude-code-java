@@ -6,10 +6,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * macOS sandbox backend — wraps a command with {@code sandbox-exec} and a dynamically generated
- * seatbelt profile.
- */
 public class SeatbeltSandboxBackend extends SandboxManager {
 
     @Override
@@ -36,7 +32,6 @@ public class SeatbeltSandboxBackend extends SandboxManager {
         return argv;
     }
 
-    /** Build the seatbelt profile (last-match-wins: denies placed after allows override). */
     private String buildProfile(Path cwd, SandboxConfig cfg) {
         SandboxConfig.SandboxFilesystemConfig fs =
             cfg.filesystem() != null ? cfg.filesystem() : SandboxConfig.SandboxFilesystemConfig.DEFAULT;

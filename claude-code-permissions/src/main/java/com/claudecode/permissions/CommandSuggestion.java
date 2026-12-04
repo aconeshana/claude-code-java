@@ -3,9 +3,7 @@ package com.claudecode.permissions;
 import org.apache.commons.lang3.StringUtils;
 import java.util.Optional;
 
-/**
- * A suggested "always allow" permission rule derived from a tool invocation.
- */
+/** A suggested "always allow" permission rule derived from a tool invocation. */
 public record CommandSuggestion(
     String toolName,
     String ruleContent,  // e.g. "git:*" or "npm run:*" (prefix) or "git status" (exact)

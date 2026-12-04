@@ -6,11 +6,8 @@ import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Resolves which model a refused turn may be retried on.
- */
+/** Resolves which model a refused turn may be retried on. */
 public final class RefusalFallbackTarget {
-
 
     private static final Pattern EARLY_ACCESS = Pattern.compile("-eap($|\\[)",
         Pattern.CASE_INSENSITIVE);
@@ -20,9 +17,7 @@ public final class RefusalFallbackTarget {
     private static final String MYTHOS_ID_PREFIX = "claude-mythos-";
     private static final String LONG_CONTEXT_TAG = "[1m]";
 
-    /**
-     * The deployment facts the resolution reads.
-     */
+    /** The deployment facts the resolution reads. */
     public record Inputs(
         boolean firstPartyLikeProvider,
         Function<String, String> envLookup,
@@ -50,13 +45,10 @@ public final class RefusalFallbackTarget {
         return inputs.callable().test(catalogueOpus) ? catalogueOpus : null;
     }
 
-    /**
-     * Whether a target exists for {@code currentModel}, which.
-     */
+    /** Whether a target exists for {@code currentModel}. */
     public static boolean exists(String currentModel, Inputs inputs) {
         return candidate(currentModel, inputs) != null;
     }
-
 
     private static String candidate(String currentModel, Inputs inputs) {
         if (StringUtils.isBlank(currentModel)) return null;
@@ -76,10 +68,6 @@ public final class RefusalFallbackTarget {
         return untagged;
     }
 
-    /**
-     * Whether this model's own safeguards are the ones that flag, which is what makes retrying on
-     * another model worth doing.
-     */
     private static boolean isFlaggingSource(String currentModel, String resolved, Inputs inputs) {
         if (Strings.CI.startsWith(resolved, FABLE_ID_PREFIX)) return true;
         if (EARLY_ACCESS.matcher(currentModel).find()) return true;
@@ -89,12 +77,10 @@ public final class RefusalFallbackTarget {
                 stripTrailingLongContextTag(fablePin));
     }
 
-
     private static String opusDefault(Inputs inputs) {
         String pin = inputs.envLookup().apply(ModelCatalog.OPUS.environmentVariable());
         return StringUtils.isNotBlank(pin) ? pin.trim() : ModelCatalog.OPUS.modelId();
     }
-
 
     private static String validatedOpusPin(Inputs inputs) {
         String pin = inputs.envLookup().apply(ModelCatalog.OPUS.environmentVariable());
@@ -105,22 +91,18 @@ public final class RefusalFallbackTarget {
         return claudeModel && !isOpusFamily(resolved) ? null : pin.trim();
     }
 
-
     private static boolean isOpusFamily(String resolvedModel) {
         return Strings.CI.startsWith(resolvedModel, OPUS_ID_PREFIX);
     }
-
 
     private static boolean shrinksContextWindow(String currentModel, String target) {
         return ModelContextWindows.defaultContextWindow(target)
             < ModelContextWindows.defaultContextWindow(currentModel);
     }
 
-
     private static String stripLongContextTag(String model) {
         return Strings.CI.replace(model, LONG_CONTEXT_TAG, "");
     }
-
 
     private static String stripTrailingLongContextTag(String model) {
         return Strings.CI.endsWith(model, LONG_CONTEXT_TAG)

@@ -30,9 +30,7 @@ public final class ImagePaste {
     private static final String SCREENSHOT_PREFIX = "claude_cli_screenshot_";
     private static final Duration CLIPBOARD_PROCESS_TIMEOUT = Duration.ofSeconds(5);
 
-    /**
-     * Regex for image file extensions.
-     */
+    /** Regex for image file extensions. */
     public static final String IMAGE_EXTENSION_REGEX = "(?i)\\.(png|jpe?g|gif|webp)$";
     private static final Pattern IMAGE_EXT_PATTERN = Pattern.compile(IMAGE_EXTENSION_REGEX);
     private static final ClipboardImageService CLIPBOARD_IMAGES = clipboardImageService();
@@ -44,9 +42,7 @@ public final class ImagePaste {
         PastedContent.ImageDimensions dimensions
     ) {}
 
-    /**
-     * Read the clipboard as plain text.
-     */
+    /** Read the clipboard as plain text. */
     public static String getClipboardText() {
         String text = switch (PLATFORM) {
             case DARWIN -> runAndCapture("pbpaste");
@@ -61,9 +57,7 @@ public final class ImagePaste {
 
     // ── getImageFromClipboard ──────────────────────────────────────────────
 
-    /**
-     * Read an image from the clipboard and return its base64-encoded bytes.
-     */
+    /** Read an image from the clipboard and return its base64-encoded bytes. */
     public static ImageWithDimensions getImageFromClipboard() {
         ClipboardReadResult result = CLIPBOARD_IMAGES.read();
         return result instanceof ClipboardReadResult.Image(ImageWithDimensions image1) ? image1 : null;
@@ -80,7 +74,6 @@ public final class ImagePaste {
         };
         return new ClipboardImageService(backends);
     }
-
 
     /**
      * Read the clipboard as text and return it if it's a path — used to detect drag-dropped file paths.
@@ -100,9 +93,7 @@ public final class ImagePaste {
         return text.isEmpty() ? null : text;
     }
 
-    /**
-     * Try to find and read an image file from a pasted text path.
-     */
+    /** Try to find and read an image file from a pasted text path. */
     public static ImageWithDimensions tryReadImageFromPath(String text) {
         String cleaned = asImageFilePath(text);
         if (cleaned == null) return null;
@@ -143,9 +134,7 @@ public final class ImagePaste {
         return IMAGE_EXT_PATTERN.matcher(unescaped).find() ? unescaped : null;
     }
 
-    /**
-     * Remove outer single/double quotes.
-     */
+    /** Remove outer single/double quotes. */
     static String removeOuterQuotes(String text) {
         if (text.length() >= 2 &&
             ((text.charAt(0) == '"' && text.charAt(text.length() - 1) == '"') ||
@@ -155,9 +144,7 @@ public final class ImagePaste {
         return text;
     }
 
-    /**
-     * Remove shell escape backslashes on macOS/Linux/WSL.
-     */
+    /** Remove shell escape backslashes on macOS/Linux/WSL. */
     static String stripBackslashEscapes(String path) {
         if (PLATFORM == Platform.WIN32) return path;
         // Replace \\ first with a placeholder, strip single-backslash escapes,
@@ -168,9 +155,6 @@ public final class ImagePaste {
         return stripSingleBackslashEscapes(withPlaceholder).replace(placeholder, "\\");
     }
 
-    /**
-     * Strip single-backslash escapes: {@code \X} → {@code X}. A trailing lone backslash is kept.
-     */
     private static String stripSingleBackslashEscapes(String text) {
         StringBuilder sb = new StringBuilder(text.length());
         for (int i = 0; i < text.length(); i++) {
@@ -196,9 +180,6 @@ public final class ImagePaste {
         return src;
     }
 
-    /**
-     * Detect image media type from magic bytes.
-     */
     private static String detectSupportedMediaType(byte[] bytes) {
         if (bytes.length >= 8 && bytes[0] == (byte) 0x89 && bytes[1] == 0x50
                 && bytes[2] == 0x4E && bytes[3] == 0x47) return "image/png";
@@ -234,7 +215,6 @@ public final class ImagePaste {
         return Path.of(base, SCREENSHOT_PREFIX + UUID.randomUUID() + ".png");
     }
 
-    /** Run a command and capture stdout as a UTF-8 string. Returns null on failure. */
     private static String runAndCapture(String... cmd) {
         try {
             Process process = new ProcessBuilder(cmd).redirectErrorStream(true).start();

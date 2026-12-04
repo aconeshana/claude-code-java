@@ -6,9 +6,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
 import java.util.Optional;
 
-/**
- * A message carrying the result of a hook execution.
- */
+/** A message carrying the result of a hook execution. */
 public record HookResultMessage(
     @JsonProperty("uuid") String uuid,
     @JsonProperty("hookName") String hookName,

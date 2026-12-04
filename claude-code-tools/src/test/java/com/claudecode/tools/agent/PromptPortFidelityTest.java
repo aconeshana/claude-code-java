@@ -121,7 +121,6 @@ class PromptPortFidelityTest {
         input.put("new_string", "FOO");
         String r1 = (String) tool.call(input, ctx);
 
-        // but replace_all is false..."
         assertTrue(Strings.CS.contains(r1, "Found 2 matches of the string to replace"),
             "expected uniqueness error; got: " + r1);
 
@@ -182,14 +181,14 @@ class PromptPortFidelityTest {
     void bashToolCommitAttributionTracksTheCurrentPublicModel() {
         BashTool sonnet45 = new BashTool();
         sonnet45.setModelSupplier(() -> "claude-sonnet-4-5-20250929");
-        assertTrue(Strings.CS.contains(sonnet45.description(), 
+        assertTrue(Strings.CS.contains(sonnet45.description(),
             "Co-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>"));
-        assertFalse(Strings.CS.contains(sonnet45.description(), 
+        assertFalse(Strings.CS.contains(sonnet45.description(),
             "Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>"));
 
         BashTool haiku45 = new BashTool();
         haiku45.setModelSupplier(() -> "claude-haiku-4-5-20251001");
-        assertTrue(Strings.CS.contains(haiku45.description(), 
+        assertTrue(Strings.CS.contains(haiku45.description(),
             "Co-Authored-By: Claude Haiku 4.5 <noreply@anthropic.com>"));
     }
 

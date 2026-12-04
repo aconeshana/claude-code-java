@@ -4,13 +4,11 @@ import org.apache.commons.lang3.Strings;
 
 import java.util.Optional;
 
-
 public final class PermissionRuleDescription {
 
     private static final String BASH_TOOL_NAME = "Bash";
 
     private PermissionRuleDescription() {}
-
 
     public static Optional<String> describe(PermissionRule rule) {
         if (BASH_TOOL_NAME.equals(rule.toolName())) {

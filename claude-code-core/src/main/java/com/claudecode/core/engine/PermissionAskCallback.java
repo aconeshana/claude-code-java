@@ -16,9 +16,7 @@ public interface PermissionAskCallback {
      */
     Result ask(PermissionAskContext context);
 
-    /**
-     * User response to a permission prompt.
-     */
+    /** User response to a permission prompt. */
     record Result(boolean allowed, String feedback, JsonNode updatedInput,
                   boolean directDenial, List<PermissionUpdate> updatedPermissions,
                   List<ContentBlock> feedbackContentBlocks) {
@@ -62,9 +60,7 @@ public interface PermissionAskCallback {
             return new Result(true, null, updatedInput, false, updates);
         }
 
-    /**
-     * Allow + rewritten input + extra instruction injected as text content block.
-     */
+    /** Allow + rewritten input + extra instruction injected as text content block. */
     public static Result allowWithInputAndFeedback(JsonNode updatedInput, String feedback) {
         return new Result(true, feedback, updatedInput);
     }
@@ -73,9 +69,7 @@ public interface PermissionAskCallback {
         /** Deny + feedback — model sees REJECT_MESSAGE_WITH_REASON_PREFIX+feedback, no abort. */
         public static Result denyWithFeedback(String feedback) { return new Result(false, feedback, null); }
 
-        /**
-         * Deny + feedback/images — used by ExitPlanMode's.
-         */
+        /** Deny + feedback/images — used by ExitPlanMode's. */
         public static Result denyWithFeedback(String feedback, List<ContentBlock> contentBlocks) {
             return new Result(false, feedback, null, false, List.of(), contentBlocks);
         }

@@ -16,7 +16,6 @@ public final class ChipSegments {
 
     private ChipSegments() {}
 
-
     private static final Pattern CHIP_PATTERN = Pattern.compile(
         "\\[(Pasted text|Image|\\.\\.\\.Truncated text) #(\\d+)(?: \\+\\d+ lines)?(\\.)*]");
 

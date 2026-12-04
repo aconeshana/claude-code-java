@@ -20,14 +20,12 @@ import java.util.List;
 import java.util.Set;
 import org.apache.commons.lang3.StringUtils;
 
-
 public final class TranscriptMessageCleaner {
 
     static final String REPL_TOOL_NAME = "REPL";
 
     private TranscriptMessageCleaner() {
     }
-
 
     public static boolean isLoggableMessage(Message message) {
         if (message == null || message instanceof ProgressMessage) return false;
@@ -45,10 +43,6 @@ public final class TranscriptMessageCleaner {
     public static List<Message> cleanMessagesForLogging(List<? extends Message> messages) {
         return cleanMessagesForLogging(messages, messages, SessionStorage.USER_TYPE);
     }
-
-    
-
-
 
     public static List<Message> cleanMessagesForLogging(
             List<? extends Message> messages,

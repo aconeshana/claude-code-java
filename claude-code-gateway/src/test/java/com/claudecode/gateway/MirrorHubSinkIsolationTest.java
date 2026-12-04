@@ -12,16 +12,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 
-/**
- * A subscriber that has gone away must cost the hub only that subscriber.
- *
- * <p>The fan-out runs on whichever thread published the frame. For a session
- * hosted by another process that thread is the Session Link's reader, so a sink
- * that throws would otherwise end the read loop and close the link — every later
- * forward to that TUI then fails with {@code session-link connection closed}
- * until the pool happens to rediscover the worker, and the TUI's frames stop
- * reaching the webui in the meantime.
- */
+/** A subscriber that has gone away must cost the hub only that subscriber. */
 class MirrorHubSinkIsolationTest {
 
     private static MirrorHub hub() {

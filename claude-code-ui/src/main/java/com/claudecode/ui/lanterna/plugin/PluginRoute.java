@@ -18,7 +18,6 @@ public record PluginRoute(Type type, String plugin, String marketplace, String a
         return new PluginRoute(Type.MENU, null, null, null, null);
     }
 
-
     public static PluginRoute parse(String args) {
         if (StringUtils.isBlank(args)) {
             return menu();

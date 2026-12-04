@@ -47,13 +47,10 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Background memory consolidation ("auto-dream").
- */
+/** Background memory consolidation ("auto-dream"). */
 public final class AutoDreamEngineImpl implements AutoDreamEngine {
 
     private static final Logger log = LoggerFactory.getLogger(AutoDreamEngineImpl.class);
-
 
     static final double MIN_HOURS = 24;
 
@@ -66,15 +63,8 @@ public final class AutoDreamEngineImpl implements AutoDreamEngine {
     private final QuerySessionFactory querySessionFactory;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
-    /**
-     * Per-process scan-throttle timestamp.
-     */
     private volatile long lastSessionScanAt = 0;
 
-    /**
-     * Live handle for each in-flight dream, keyed by task id, so the {@code /tasks} dialog's kill path
-     * (via {@link TaskRegistry#killDream}) can abort the forked sub-engine and roll back the lock.
-     */
     private final Map<String, DreamRun> running = new ConcurrentHashMap<>();
 
     public AutoDreamEngineImpl(StreamingClient llmClient, ToolExecutor realToolExecutor) {
@@ -180,7 +170,6 @@ public final class AutoDreamEngineImpl implements AutoDreamEngine {
             if (run.aborted.get()) {
                 // Killed mid-run: killDream already set KILLED + rolled back
 
-                // runAutoDream catch on abortController.signal.aborted).
                 return;
             }
 
@@ -192,7 +181,6 @@ public final class AutoDreamEngineImpl implements AutoDreamEngine {
                 .distinct()
                 .toList();
             if (!memoryPaths.isEmpty()) {
-
 
                 SystemMessage msg = MessageFactory.createMemorySavedMessage(memoryPaths, "Improved");
                 engine.conversation().queueNotification(msg);
@@ -230,10 +218,6 @@ public final class AutoDreamEngineImpl implements AutoDreamEngine {
         }
         run.aborted.set(true);
 
-        // the thread interrupt below then breaks any blocking I/O the loop is
-        // parked on. Interrupt alone was best-effort — the loop only observes
-        // it at blocking points, so an in-flight API stream may run to
-        // completion before dying (matches LocalAgentTask.kill).
         run.controller.abort("killed via /tasks");
         Thread thread = run.runnerThread;
         if (thread != null && thread.isAlive()) {
@@ -305,11 +289,6 @@ public final class AutoDreamEngineImpl implements AutoDreamEngine {
 
         subEngine.execution().setTranscriptSink(null);
 
-
-        // each assistant turn's text + tool-use count is pushed to the task's
-        // progress summary (the UI's live "what it did"), Edit/Write paths are
-        // collected as touched memory files, and abort is checked cooperatively
-        // each iteration so /tasks kill stops the loop promptly.
         List<String> touched = new ArrayList<>();
         Iterator<SDKMessage> iterator = subEngine.submission().submitMessage(prompt, SubmitOptions.DEFAULT);
         while (iterator.hasNext()) {
@@ -362,7 +341,6 @@ public final class AutoDreamEngineImpl implements AutoDreamEngine {
         return (fp == null || fp.isNull()) ? null : fp.asText();
     }
 
-    /** Live state for one in-flight dream, captured at fork time. */
     private static final class DreamRun {
         final AbortController controller;
         final DreamLock lock;

@@ -12,23 +12,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
-/**
- * Reads a cache-sharing fork as a plain assistant-text stream.
- *
- * <p>Deliberately free of any caller-specific error vocabulary: it reports the
- * assembled text, the cumulative usage and the responding model, and nothing
- * else. The compaction reader ({@code LlmCompactSummarizer.consumeTextStream})
- * and the side-question reader ({@code CliInteractiveSessionLauncher}) stay
- * separate because they own contracts this one must not inherit —
- * prompt-too-long markers and {@code CompactException} for the former,
- * api-error surfacing and fallback-model retry accounting for the latter.
- *
- * <p>Consuming the fork as a text stream is also what makes 236's deny-all
- * {@code canUseTool} unnecessary here: with no execution loop, a tool call the
- * model emits anyway cannot run. It is recorded in {@link Result#requestedTools}
- * so the caller can tell "spent the turn on tools" apart from "returned
- * nothing".
- */
+/** Reads a cache-sharing fork as a plain assistant-text stream. */
 final class ForkedTextStream {
 
     private ForkedTextStream() {}
@@ -57,10 +41,7 @@ final class ForkedTextStream {
             StreamingClient.StreamingEvent event = stream.next();
             switch (event) {
                 case StreamingClient.StreamingEvent.MessageStartEvent start -> {
-                    // Anthropic stream usage fields are cumulative snapshots, not
-                    // deltas — message_delta repeats the final output token count,
-                    // so adding start + delta would double-count this request in
-                    // billing.
+
                     if (start.usage() != null) usage = usage.updateCumulative(start.usage());
                     if (start.model() != null) model = start.model();
                     if (start.content() != null) {

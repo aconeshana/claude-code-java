@@ -41,55 +41,6 @@ import org.apache.commons.lang3.StringUtils;
 /**
  * Inline dialog for the {@code AskUserQuestion} tool — 1-4 multiple-choice questions rendered as
  * one of three screens, with an answer model shared between them.
- *
- * <p>This class is the host ({@code H$c}): it owns mounting, the per-question {@link QuestionState},
- * the recorded answers, the tab index, and the routing between screens. Painting and key semantics
- * live in the {@code dialog.question} package.
- *
- * <ul>
- *   <li>Covers: {@code H$c}'s render routing ({@code D$c}) — a question index below the question
- *       count paints {@link DesignQuestionView} or {@link ListQuestionView} depending on
- *       {@code A2g}; an index equal to it paints {@link ReviewScreen}. See {@link Body}.</li>
- *   <li>Covers: {@code d2g}/{@code S4E} — an answer is recorded as the sanitized
- *       {@code displayLabel}, and the whole request auto-submits only when it holds exactly one
- *       single-select question. See {@link #recordAnswer(DisplayQuestion, String)}.</li>
- *   <li>Covers: {@code p2g} and the {@code jjE} reducer's tab cases — the tab index clamps to
- *       {@code [0, questions.size()]} (one less when the {@code Submit} tab is hidden) and never
- *       wraps. See {@link #switchTab(int)}.</li>
- *   <li>Covers: {@code jys} — {@code submit} sends every recorded answer, {@code cancel} denies.
- *       See {@link QuestionOutcome}.</li>
- *   <li>Covers: {@code onRespondToClaude} — the {@code Chat about this} row resolves the prompt
- *       into a {@code deny}-with-feedback rather than an abort, with the body built by
- *       {@link ClarifyFeedback}. See {@link #clarify()}.</li>
- *   <li>Covers: {@code C51} — the list card's container keys: Enter on the chat row, or its digit
- *       {@code options.length + 2} pressed from anywhere on the card, clarifies; Escape cancels.
- *       See {@link #listChatKey}.</li>
- *   <li>Covers: {@code YjT} together with {@code Nys}'s {@code onDownFromLastItem} — the list
- *       card's focus walk. Upward wraps from the first item to the last of {@code AjE} (the Other
- *       row) because {@code Nys} passes no {@code onUpFromFirstItem}; downward never wraps, it
- *       falls out of the selector into the Submit row (multi-select only) and then the chat row.
- *       See {@link #moveFocusUp} and {@link #moveFocusDown}.</li>
- *   <li>src/components/permissions/AskUserQuestionPermissionRequest/use-multiple-choice-state.ts —
- *       which question is current and how a choice advances to the next one.</li>
- *   <li>src/components/CustomSelect/select.tsx — the plain list card's single-select keyboard:
- *       Enter selects and submits; digits 1-9 address options by their visible index (a preset
- *       digit submits immediately, the Other option's own digit focuses the input — or submits it
- *       when pre-filled); typing on a preset option is a no-op.</li>
- *   <li>src/components/CustomSelect/use-multi-select-state.ts — multi-select interaction:
- *       Enter/Space toggle the focused option, digits toggle by index, a "Submit"/"Next" row
- *       records the question (also Ctrl+Enter inside the Other input).</li>
- *   <li>src/components/CustomSelect/select-input-option.tsx — Enter on an EMPTY Other input
- *       cancels the whole dialog ({@code onSubmit} → {@code onCancel} parity).</li>
- * </ul>
- *
- * <p>Not covered: the screen-reader projection ({@code hl()}), AFK timeouts ({@code C2g}), image
- * attachments ({@code R2g}), and actually launching {@code $EDITOR} on {@code ctrl+g} — the design
- * card advertises the chord, but no editor is spawned yet (TODO). The list card therefore leaves
- * {@code ctrl+g to edit in X} out of its footer rather than advertising a chord that does nothing.
- *
- * <p>Deviation: on the list card {@code Tab}/{@code Shift+Tab} are plain synonyms for
- * {@code Down}/{@code Up}. The bundle gives them a third meaning there — {@code onInputModeToggle}
- * in single select, focus-to-Submit in multi — which this port does not model.
  */
 public final class AskUserQuestionDialog extends Panel implements InlineOverlay {
 
@@ -143,10 +94,6 @@ public final class AskUserQuestionDialog extends Panel implements InlineOverlay 
         return Math.max(1, terminalRowsSupplier.getAsInt());
     }
 
-    /**
-     * {@code z1(cne())} — the display name of the configured external editor. Approximated from
-     * {@code $VISUAL}/{@code $EDITOR}: the command's basename, capitalized.
-     */
     private static String environmentEditorName() {
         String editor = StringUtils.firstNonBlank(System.getenv("VISUAL"), System.getenv("EDITOR"));
         if (StringUtils.isBlank(editor)) return null;
@@ -198,7 +145,6 @@ public final class AskUserQuestionDialog extends Panel implements InlineOverlay 
         }
     }
 
-    /** GUI-thread entry: activate and render. */
     private void show(List<QuestionPresenter.Question> qs,
                       Consumer<QuestionOutcome> consumer,
                       Runnable onCloseCb) {
@@ -225,19 +171,11 @@ public final class AskUserQuestionDialog extends Panel implements InlineOverlay 
         return current >= questions.size();
     }
 
-    /**
-     * {@code Nys} — the design card, unless the terminal is too narrow for its preview column.
-     *
-     * <p>Deviation: the width fallback is ours. {@code Nys} branches on the question alone and keeps
-     * the design card at any width, so a narrow terminal here swaps in the list card and the option
-     * previews go with it — {@code Nys}'s list branch renders no preview at all.
-     */
     private boolean useDesignCard() {
         return QuestionSanitizer.isDesignVariant(displayQuestions.get(current))
             && DesignQuestionView.fitsTerminal(terminalColumns());
     }
 
-    /** {@code p2g} — the highest reachable tab index. */
     private int maxTabIndex() {
         return hideSubmitTab ? questions.size() - 1 : questions.size();
     }
@@ -346,11 +284,6 @@ public final class AskUserQuestionDialog extends Panel implements InlineOverlay 
         }
     }
 
-    /**
-     * {@code C51} while the {@code Chat about this} row holds the focus: Enter (like its own digit)
-     * turns the request into a clarification, Escape still cancels, and Up hands the focus back to
-     * the selector without moving it.
-     */
     private void listChatKey(KeyStroke key, QuestionState st, QuestionPresenter.Question q) {
         switch (key.getKeyType()) {
             case ARROW_UP -> st.setChatFocused(false);
@@ -372,11 +305,6 @@ public final class AskUserQuestionDialog extends Panel implements InlineOverlay 
         }
     }
 
-    /**
-     * {@code YjT}'s {@code focus-next-option} together with {@code Nys}'s
-     * {@code onDownFromLastItem}: the selector runs out at the Other row and hands the focus
-     * downward — multi-select by way of its Submit row — to the chat row. Downward never wraps.
-     */
     private void moveFocusDown(QuestionState st, QuestionPresenter.Question q) {
         int optionCount = q.options().size();
         if (q.multiSelect() && st.focus() == ListQuestionView.submitFocus(q)) {
@@ -390,20 +318,11 @@ public final class AskUserQuestionDialog extends Panel implements InlineOverlay 
         syncWindow(st, q);
     }
 
-    /**
-     * {@code YjT}'s {@code focus-previous-option}: {@code Nys} passes no
-     * {@code onUpFromFirstItem}, so the first item wraps to the last of {@code AjE} — the Other
-     * row, since the Submit row sits outside the select.
-     */
     private void moveFocusUp(QuestionState st, QuestionPresenter.Question q) {
         st.setFocus(st.focus() == 0 ? q.options().size() : st.focus() - 1);
         syncWindow(st, q);
     }
 
-    /**
-     * Keeps {@code visibleFromIndex} in step with the focus. The Submit row is not a window item,
-     * so it pins the window to the Other row at the bottom instead of scrolling past it.
-     */
     private void syncWindow(QuestionState st, QuestionPresenter.Question q) {
         int items = ListQuestionView.itemCount(q);
         st.setWindowStart(ListQuestionView.windowStart(st.windowStart(), items,
@@ -422,10 +341,7 @@ public final class AskUserQuestionDialog extends Panel implements InlineOverlay 
         } else if (plainChar && c >= '1' && c <= '9' && st.focus() < optionCount) {
             selectByDigit(c - '1', st, q, optionCount);
         } else if (st.focus() >= optionCount) {
-            // Text editing lives on the Other row only — in multi-select the Submit row keeps the
-            // input's key focus (197 isInInput parity: focusedValue stays on the input while the
-            // submit row is highlighted). Typing on a preset option is a no-op; there is no
-            // per-preset notes editor on this card.
+
             if (key.getKeyType() == KeyType.CHARACTER && key.isCtrlDown()) {
                 // readline-style jumps inside the free-text buffer (TextInput parity)
                 if (c == 'a' || c == 'A') st.cursorToStart();
@@ -436,12 +352,6 @@ public final class AskUserQuestionDialog extends Panel implements InlineOverlay 
         }
     }
 
-    /**
-     * 197 use-select-input digits branch: keys 1-9 address options by their visible index while
-     * the focus is NOT inside the input. A preset digit submits (single) / toggles (multi)
-     * immediately; the input option's own digit focuses it, or submits it when it already holds
-     * text. {@code C51} adds one more: the chat row's digit clarifies from anywhere on the card.
-     */
     private void selectByDigit(int index, QuestionState st, QuestionPresenter.Question q,
                                int optionCount) {
         if (index < optionCount) {
@@ -482,11 +392,6 @@ public final class AskUserQuestionDialog extends Panel implements InlineOverlay 
         }
     }
 
-    /**
-     * Submit-row Enter (or Ctrl+Enter inside the Other input) in multi-select mode:
-     * Other's selection mirrors its text live (197 updateInputValue parity), then the
-     * question is recorded — unless nothing is selected at all.
-     */
     private void confirmMulti(QuestionState st) {
         st.setOtherSelected(!st.textEmpty());
         if (!st.hasSelection() && !st.otherSelected()) {
@@ -495,7 +400,6 @@ public final class AskUserQuestionDialog extends Panel implements InlineOverlay 
         recordListAnswer(st);
     }
 
-    /** Single-select Enter on the list card: record the focused choice, then advance. */
     private void confirmCurrent(QuestionState st, QuestionPresenter.Question q) {
         int optionCount = q.options().size();
         if (st.focus() == optionCount) {
@@ -539,7 +443,6 @@ public final class AskUserQuestionDialog extends Panel implements InlineOverlay 
         onTabEntered();
     }
 
-    /** {@code jjE}'s tab cases — clamped at both ends, never wrapping. */
     private void switchTab(int delta) {
         int target = Math.clamp(current + delta, 0, maxTabIndex());
         if (target == current) return;
@@ -547,7 +450,6 @@ public final class AskUserQuestionDialog extends Panel implements InlineOverlay 
         onTabEntered();
     }
 
-    /** {@code d$c}'s question-change effect, which only the design card wires. */
     private void onTabEntered() {
         if (onReviewScreen()) {
             confirmFocus = ReviewScreen.SUBMIT_FOCUS;

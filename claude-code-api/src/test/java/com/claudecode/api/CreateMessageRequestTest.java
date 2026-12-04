@@ -10,9 +10,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Tests for CreateMessageRequest serialization and builder.
- */
+/** Tests for CreateMessageRequest serialization and builder. */
 class CreateMessageRequestTest {
 
     @Test
@@ -267,10 +265,7 @@ class CreateMessageRequestTest {
 
     @Test
     void supportsAdaptiveThinking_datedModelIdsDontMistakeDateForVersion() {
-        // Regression: a trailing 8-digit release date (as in every other test
-        // fixture in this file, e.g. "claude-sonnet-4-20250514") must not be
-        // parsed as a minor-version number — 20250514 >= 6 would otherwise
-        // false-positive every dated Sonnet 4 model id in this test suite.
+
         assertFalse(CreateMessageRequest.supportsAdaptiveThinking("claude-sonnet-4-20250514"));
         assertFalse(CreateMessageRequest.supportsAdaptiveThinking("claude-haiku-4-5-20251001"));
     }

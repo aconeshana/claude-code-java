@@ -73,7 +73,6 @@ class MagpieGeminiUpstreamGatewayTest {
         http.connectionPool().evictAll();
     }
 
-    /** Ported from {@code gemini_upstream_test.go:TestCustomGeminiUpstream}. */
     @Test
     @Timeout(20)
     void customGeminiUpstreamUnderRelayPrefixServesAllFourDownstreamProtocolsAndToolRoundTrips()

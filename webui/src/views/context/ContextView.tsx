@@ -5,14 +5,14 @@
  * Events → File activity → Agent network); every card is the vendored
  * pure-props component. What differs is the data plane:
  * - the slim head and the detail collections come from
- *   `store/contextTimeline.ts` (REST + mirror-frame-triggered refresh)
- *   instead of the harness projection seat;
+ * `store/contextTimeline.ts` (REST + mirror-frame-triggered refresh)
+ * instead of the harness projection seat;
  * - the meter figures (pressure / breakdown / usage) come from the existing
- *   `/api/session/context` answer through `adapters.ts`;
+ * `/api/session/context` answer through `adapters.ts`;
  * - the subagent cost and the Agent network read the detail payload's
- *   `agents` extension (our subagents are in-session tool runs);
+ * `agents` extension (our subagents are in-session tool runs);
  * - there is no workspace opener, sidebar preview, image loader, plugin
- *   card, or upgrade gate.
+ * card, or upgrade gate.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'

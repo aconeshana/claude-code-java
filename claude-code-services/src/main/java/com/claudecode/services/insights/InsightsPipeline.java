@@ -25,7 +25,6 @@ import java.util.concurrent.Future;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
-
 public final class InsightsPipeline {
 
     private static final Logger LOG = LoggerFactory.getLogger(InsightsPipeline.class);
@@ -66,7 +65,6 @@ public final class InsightsPipeline {
 
     /** The pipeline's product: insights JSON per section + report path + aggregate. */
     public record Report(Map<String, JsonNode> insights, Path htmlPath, AggregatedData data) {}
-
 
     public Report generate() throws IOException {
         // Phase 1: lite scan — filesystem metadata only.
@@ -160,7 +158,6 @@ public final class InsightsPipeline {
             }
         }
 
-
         List<SessionMeta> substantiveSessions = substantiveMetas.stream()
             .filter(m -> !isMinimalSession(facets.get(m.sessionId())))
             .toList();
@@ -191,7 +188,6 @@ public final class InsightsPipeline {
         return new Report(insights, htmlPath, aggregated);
     }
 
-
     static boolean isMetaSession(SessionLog log) {
         List<JsonNode> messages = log.messages();
         for (int i = 0; i < Math.min(5, messages.size()); i++) {
@@ -208,7 +204,6 @@ public final class InsightsPipeline {
         }
         return false;
     }
-
 
     static boolean isMinimalSession(SessionFacets facets) {
         if (facets == null || facets.goalCategories() == null) return false;

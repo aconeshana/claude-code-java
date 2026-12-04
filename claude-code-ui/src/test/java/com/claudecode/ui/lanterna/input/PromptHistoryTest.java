@@ -25,7 +25,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-
 class PromptHistoryTest {
 
     private static final String SID = "session-1";
@@ -101,7 +100,6 @@ class PromptHistoryTest {
         histories.forEach(PromptHistory::close);
     }
 
-    /** addEntry is async-flushed; wait for the entry to land on disk. */
     private static void awaitFlushed(Path tmp, String needle) throws Exception {
         Path f = tmp.resolve("history.jsonl");
         long deadline = System.currentTimeMillis() + 5_000;
@@ -111,8 +109,6 @@ class PromptHistoryTest {
         }
         throw new AssertionError("entry never flushed to disk: " + needle);
     }
-
-
 
     @Test
     void successfulFlushCyclesPreserveEveryEntry(@TempDir Path tmp) {

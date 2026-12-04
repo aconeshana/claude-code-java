@@ -6,9 +6,7 @@ import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Session policy for advertising and resolving sub-agent model overrides.
- */
+/** Session policy for advertising and resolving sub-agent model overrides. */
 public interface SubAgentModelPolicy {
 
     enum Outcome { USE_REQUESTED, INHERIT_PARENT, REJECT }

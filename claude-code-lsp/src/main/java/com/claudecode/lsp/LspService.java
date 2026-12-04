@@ -16,9 +16,7 @@ import java.util.concurrent.TimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Manages LSP server instances and maintains a diagnostic registry.
- */
+/** Manages LSP server instances and maintains a diagnostic registry. */
 public class LspService {
 
     private static final Logger LOG = LoggerFactory.getLogger(LspService.class);
@@ -30,7 +28,6 @@ public class LspService {
     public LspService() {
         this(Map.of());
     }
-
 
     public LspService(Map<String, String> extensionToLanguageId) {
         this.servers = new ConcurrentHashMap<>();
@@ -48,9 +45,7 @@ public class LspService {
         LOG.info("Registered LSP server for language: {}", server.languageId());
     }
 
-    /**
-     * Register a single server instance under an explicit language id.
-     */
+    /** Register a single server instance under an explicit language id. */
     public void registerServer(LspServerInstance server, String languageId) {
         servers.put(languageId, server);
         LOG.info("Registered LSP server (native language: {}) under language id: {}",
@@ -74,9 +69,7 @@ public class LspService {
         return Optional.ofNullable(servers.get(languageId));
     }
 
-    /**
-     * Whether at least one registered server is still usable (not in a terminal failure state).
-     */
+    /** Whether at least one registered server is still usable (not in a terminal failure state). */
     public boolean hasHealthyServer() {
         if (servers.isEmpty()) {
             return false;
@@ -116,9 +109,7 @@ public class LspService {
         return allDiagnostics;
     }
 
-    /**
-     * Update diagnostics in the registry (called by server push notifications).
-     */
+    /** Update diagnostics in the registry (called by server push notifications). */
     public void updateDiagnostics(String filePath, List<Diagnostic> diagnostics) {
         diagnosticRegistry.put(filePath, List.copyOf(diagnostics));
     }
@@ -130,10 +121,6 @@ public class LspService {
 
     // ── 9 navigation operations — route by file extension ──────────────────.
 
-    /**
-     * How long a navigation call waits for a server that is still initializing before giving up with a
-     * "no server" message.
-     */
     private static final Duration INIT_WAIT = Duration.ofSeconds(5);
 
     /**
@@ -149,9 +136,6 @@ public class LspService {
         return Optional.ofNullable(servers.get(languageId));
     }
 
-    /**
-     * Awaits the server's initialization completion signal for up to {@link #INIT_WAIT}.
-     */
     private static boolean awaitReady(LspServerInstance server) {
         // Give a crashed/slow server a chance to (re)start lazily before we decide it's
         // unavailable.
@@ -229,23 +213,17 @@ public class LspService {
             .orElseGet(() -> noServerList(filePath));
     }
 
-    /**
-     * Clear all cached diagnostics.
-     */
+    /** Clear all cached diagnostics. */
     public void clearAllDiagnostics() {
         diagnosticRegistry.clear();
     }
 
-    /**
-     * Get all registered server language IDs.
-     */
+    /** Get all registered server language IDs. */
     public Set<String> getRegisteredLanguages() {
         return Set.copyOf(servers.keySet());
     }
 
-    /**
-     * Shut down all servers.
-     */
+    /** Shut down all servers. */
     public void shutdownAll() {
         for (LspServerInstance server : servers.values()) {
             try {

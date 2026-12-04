@@ -25,9 +25,7 @@ public final class ShellOutputFormatter {
 
     private ShellOutputFormatter() {}
 
-    /**
-     * Best-effort pretty-print a line if it parses as JSON without integer precision loss.
-     */
+    /** Best-effort pretty-print a line if it parses as JSON without integer precision loss. */
     public static String tryFormatJson(String line) {
         if (StringUtils.isBlank(line)) return line;
         String trimmed = line.stripLeading();
@@ -69,9 +67,7 @@ public final class ShellOutputFormatter {
         return out.toString();
     }
 
-    /**
-     * Wrap URLs in {@code content} with OSC 8 terminal hyperlink escape sequences.
-     */
+    /** Wrap URLs in {@code content} with OSC 8 terminal hyperlink escape sequences. */
     public static String linkifyUrls(String content) {
         if (StringUtils.isEmpty(content)) return content;
         Matcher m = URL_PATTERN.matcher(content);
@@ -91,9 +87,7 @@ public final class ShellOutputFormatter {
         return out.toString();
     }
 
-    /**
-     * Convenience: apply {@link #tryJsonFormatContent} then {@link #linkifyUrls}.
-     */
+    /** Convenience: apply {@link #tryJsonFormatContent} then {@link #linkifyUrls}. */
     public static String format(String content) {
         return linkifyUrls(tryJsonFormatContent(content));
     }

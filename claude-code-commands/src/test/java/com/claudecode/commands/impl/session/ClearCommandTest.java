@@ -1,6 +1,5 @@
 package com.claudecode.commands.impl.session;
 
-
 import com.claudecode.commands.CommandContext;
 import com.claudecode.commands.CommandResult;
 import com.claudecode.commands.CommandResultDisplay;
@@ -20,7 +19,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 class ClearCommandTest {
 
-    /** Builds a CommandContext wiring only {@code clearMessages}. */
     private static CommandContext ctx(Runnable clearMessages) {
         return CommandContext.builder(
                 "claude-sonnet-4-6", List::of, clearMessages, _ -> {},
@@ -56,7 +54,6 @@ class ClearCommandTest {
             "TS /clear is a local command, so its input is echoed after the reset");
     }
 
-    /** SessionEnd / SessionStart hooks run inside execute, so the REPL shows it as working. */
     @Test
     void isLongRunning() {
         assertTrue(new ClearCommand().isLongRunning());

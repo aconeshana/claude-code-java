@@ -1,8 +1,6 @@
 package com.claudecode.tools.tasks;
 
-/**
- * Task lifecycle status.
- */
+/** Task lifecycle status. */
 public enum TaskStatus {
     PENDING,
     RUNNING,
@@ -19,9 +17,7 @@ public enum TaskStatus {
         return this == PAUSED || this == COMPLETED || this == FAILED || this == KILLED;
     }
 
-    /**
-     * Whether the task produced an outcome worth announcing to the model and may then be evicted.
-     */
+    /** Whether the task produced an outcome worth announcing to the model and may then be evicted. */
     public boolean hasResult() {
         return this == COMPLETED || this == FAILED || this == KILLED;
     }

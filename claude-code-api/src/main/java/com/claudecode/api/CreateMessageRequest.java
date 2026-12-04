@@ -47,28 +47,18 @@ public record CreateMessageRequest(
         @JsonProperty("top_p") Double topP,
         @JsonProperty("top_k") Integer topK,
         @JsonProperty("thinking") ThinkingConfig thinking,
-        /**
-         * Optional reasoning effort level — {@code "low" | "medium" | "high" | "max"}.
-         */
+        /** Optional reasoning effort level — {@code "low" | "medium" | "high" | "max"}. */
         @JsonProperty("effort") String effort,
         @JsonProperty("tool_choice") ToolChoice toolChoice,
-        /**
-         * Nested effort config required by newer models (adaptive-thinking generation, e.g.
-         */
+        /** Nested effort config required by newer models. */
         @JsonProperty("output_config") OutputConfig outputConfig,
         /** Fast Mode request tier; the established wire sends the literal {@code "fast"}. */
         @JsonProperty("speed") String speed,
-        /**
-         * Native context-management edits (currently just thinking-block pruning).
-         */
+        /** Native context-management edits (currently just thinking-block pruning). */
         @JsonProperty("context_management") ContextManagementConfig contextManagement,
-        /**
-         * Internal prompt-cache policy.
-         */
+        /** Internal prompt-cache policy. */
         @JsonIgnore boolean skipCacheWrite,
-        /**
-         * Internal prompt-cache gate.
-         */
+        /** Internal prompt-cache gate. */
         @JsonIgnore boolean promptCachingEnabled,
         /** Internal TTL selected for automatically generated cache breakpoints. */
         @JsonIgnore PromptCacheTtl promptCacheTtl,
@@ -78,7 +68,9 @@ public record CreateMessageRequest(
         @JsonIgnore CancellationRegistrar cancellationRegistrar,
         /** Internal SDK sub-agent attribution marker; never serialized. */
         @JsonIgnore boolean subagent,
-        /** Internal per-request bound on waiting for response headers; null uses the global API timeout. */
+        /**
+ * Internal per-request bound on waiting for response headers; null uses the global API timeout.
+ */
         @JsonIgnore Duration streamConnectTimeout
 ) {
 
@@ -102,7 +94,7 @@ public record CreateMessageRequest(
     private static final Pattern TWO_PART_MODEL_VERSION =
         Pattern.compile("-(\\d{1,2})-(\\d{1,2})$");
     private static final Pattern ONE_PART_MODEL_VERSION = Pattern.compile("-(\\d{1,2})$");
-    /** Canonical families 2.1.236 {@code KDr} lets send disabled thinking ({@code r4} substring order). */
+
     private static final List<String> DISABLED_THINKING_FAMILIES = List.of(
         "claude-opus-5", "claude-opus-4-8", "claude-opus-4-7", "claude-opus-4-6",
         "claude-opus-4-5", "claude-opus-4-1", "claude-opus-4-0", "claude-sonnet-5",
@@ -114,18 +106,14 @@ public record CreateMessageRequest(
     public static final String UNCACHED_SYSTEM_SUFFIX_BOUNDARY =
         "<CLAUDE_CODE_UNCACHED_SYSTEM_SUFFIX_2_1_197>";
 
-    /**
-     * A message in the request messages array.
-     */
+    /** A message in the request messages array. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record RequestMessage(
             @JsonProperty("role") String role,
             @JsonProperty("content") Object content
     ) {}
 
-    /**
-     * A tool definition for the API request.
-     */
+    /** A tool definition for the API request. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record ToolDefinition(
             @JsonProperty("name") String name,
@@ -181,16 +169,12 @@ public record CreateMessageRequest(
         }
     }
 
-    /**
-     * Cache control for prompt caching support.
-     */
+    /** Cache control for prompt caching support. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record CacheControl(
             @JsonProperty("type") String type,
             @JsonProperty("ttl") String ttl
     ) {
-
-
 
         public CacheControl(String type) {
             this(type, null);
@@ -214,9 +198,7 @@ public record CreateMessageRequest(
         ONE_HOUR
     }
 
-    /**
-     * Tool choice for forced tool usage.
-     */
+    /** Tool choice for forced tool usage. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record ToolChoice(
             @JsonProperty("type") String type,
@@ -249,17 +231,13 @@ public record CreateMessageRequest(
         }
     }
 
-    /**
-     * Wrapper for {@code context_management}.
-     */
+    /** Wrapper for {@code context_management}. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record ContextManagementConfig(
             @JsonProperty("edits") List<ContextEditStrategy> edits
     ) {}
 
-    /**
-     * One context-management edit strategy.
-     */
+    /** One context-management edit strategy. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record ContextEditStrategy(
             @JsonProperty("type") String type,
@@ -270,14 +248,11 @@ public record CreateMessageRequest(
             return new ContextEditStrategy("clear_thinking_20251015", new Keep.KeepAll());
         }
 
-        /**
-         * The {@code clear_thinking_20251015} edit, keeping only the most recent thinking turn.
-         */
+        /** The {@code clear_thinking_20251015} edit, keeping only the most recent thinking turn. */
         public static ContextEditStrategy clearThinkingKeepLastTurn() {
             return new ContextEditStrategy(
                 "clear_thinking_20251015", new Keep.ThinkingTurnsKeep("thinking_turns", 1));
         }
-
 
         @JsonSerialize(using = Keep.Serializer.class)
         @JsonDeserialize(using = Keep.Deserializer.class)
@@ -325,9 +300,7 @@ public record CreateMessageRequest(
         }
     }
 
-    /**
-     * Thinking/extended thinking configuration.
-     */
+    /** Thinking/extended thinking configuration. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record ThinkingConfig(
             @JsonProperty("type") String type,
@@ -353,7 +326,6 @@ public record CreateMessageRequest(
         }
     }
 
-
     public static boolean supportsAdaptiveThinking(String model) {
         if (model == null) return false;
         String m = model.toLowerCase(Locale.ROOT);
@@ -378,7 +350,6 @@ public record CreateMessageRequest(
         return !Strings.CS.contains(m, "opus") && !Strings.CS.contains(m, "sonnet") && !Strings.CS.contains(m, "haiku");
     }
 
-
     public static boolean supportsThinking(String model) {
         if (StringUtils.isBlank(model)) return false;
         return !Strings.CI.contains(model, "claude-3-");
@@ -386,7 +357,7 @@ public record CreateMessageRequest(
 
     /**
      * Whether an explicit {@code thinking:{type:"disabled"}} may be sent for {@code model}
-     * on the first-party Messages protocol (2.1.236 {@code tJs(model) && !KDr(model)}).
+     * on the first-party Messages protocol (2.1.).
      * Models outside the known-accepting families are assumed to reject it, so the
      * field is omitted for them instead.
      */
@@ -394,7 +365,6 @@ public record CreateMessageRequest(
         return supportsThinking(model) && !rejectsDisabledThinking(model);
     }
 
-    /** 2.1.236 {@code KDr}: the canonical-family allow-list, else first-party rejection. */
     static boolean rejectsDisabledThinking(String model) {
         if (StringUtils.isBlank(model)) return false;
         String m = model.toLowerCase(Locale.ROOT);
@@ -406,7 +376,6 @@ public record CreateMessageRequest(
             || SONNET_4_0.matcher(m).find();
         return !acceptingFamily;
     }
-
 
     public static boolean supportsStructuredOutputs(String model) {
         if (StringUtils.isBlank(model)) return false;
@@ -438,9 +407,7 @@ public record CreateMessageRequest(
         return !Strings.CI.contains(model, "claude-3-");
     }
 
-    /**
-     * Builder for CreateMessageRequest.
-     */
+    /** Builder for CreateMessageRequest. */
     public static Builder builder() {
         return new Builder();
     }

@@ -32,7 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.claudecode.ui.lanterna.components.StyledText;
 
-
 class PluginInstalledTabTest {
 
     private static Server server(McpServerConfig config, String scope, int scopeOrder,
@@ -122,7 +121,7 @@ class PluginInstalledTabTest {
         assertEquals(1, tab.flaggedItems().size());
         List<String> lines = StyledText.plain(tab.buildLines());
         assertTrue(lines.contains("  Flagged"));
-        assertTrue(lines.stream().anyMatch(line -> Strings.CS.contains(line, 
+        assertTrue(lines.stream().anyMatch(line -> Strings.CS.contains(line,
             "alpha Plugin · test-market · ✘ removed")));
         send(ENTER);
         assertEquals(PluginInstalledTab.Mode.FLAGGED_DETAILS, tab.mode());
@@ -150,7 +149,7 @@ class PluginInstalledTabTest {
 
         assertTrue(tab.items().isEmpty());
         assertEquals(1, tab.failedItems().size());
-        assertTrue(StyledText.plain(tab.buildLines()).stream().anyMatch(line -> Strings.CS.contains(line, 
+        assertTrue(StyledText.plain(tab.buildLines()).stream().anyMatch(line -> Strings.CS.contains(line,
             "alpha Plugin · test-market · ✘ failed to load · 1 error")));
         send(ENTER);
         assertEquals(PluginInstalledTab.Mode.FAILED_DETAILS, tab.mode());
@@ -427,7 +426,7 @@ class PluginInstalledTabTest {
         send(DOWN);  // Mark for update
         send(ENTER);
 
-        assertTrue(StyledText.plain(tab.buildLines()).stream().anyMatch(line -> Strings.CS.contains(line, 
+        assertTrue(StyledText.plain(tab.buildLines()).stream().anyMatch(line -> Strings.CS.contains(line,
             "Local plugins cannot be updated remotely. To update, modify the source at: "
                 + "./plugins/alpha")));
     }

@@ -71,9 +71,6 @@ public final class ModelCatalog {
         return CATALOG_VERSION;
     }
 
-
-
-
     public static List<Family> pickerFamilies() {
         return PICKER_FAMILIES;
     }
@@ -102,9 +99,7 @@ public final class ModelCatalog {
         return resolve(model, envLookup, modelOverrideLookup);
     }
 
-    /**
-     * Resolve with both environment family pins and settings-backed catalogue overrides.
-     */
+    /** Resolve with both environment family pins and settings-backed catalogue overrides. */
     public static String resolve(String model, Function<String, String> envLookup,
                                  Function<String, String> overrideLookup) {
         if (StringUtils.isBlank(model)) return model;

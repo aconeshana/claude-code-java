@@ -29,9 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.claudecode.tools.ToolRegistry;
 import com.claudecode.tools.ValidationResult;
 
-/**
- * Wire-level Read/PDF behavior pinned to.
- */
+/** Wire-level Read/PDF behavior pinned to. */
 class FileReadPdfAlignmentTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();

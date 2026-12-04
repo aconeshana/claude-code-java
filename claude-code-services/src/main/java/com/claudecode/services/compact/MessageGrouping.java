@@ -19,8 +19,8 @@ public final class MessageGrouping {
     /**
      * Group messages by API round. A new group starts when an assistant message
      * with a different {@code message.id} is encountered.
-     * <p>
-     * Messages within the same API response share the same assistant content ID
+     *
+     * <p>Messages within the same API response share the same assistant content ID
      * and belong to the same group.
      *
      * @param messages the conversation messages

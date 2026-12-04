@@ -3,17 +3,6 @@
  * `SubagentRow`: the catalog lists every subagent the session launched, but
  * only the ones whose launching call is currently rendered have a row to
  * expand, and the row owns its own expansion state.
- *
- * A request is a one-shot, session-scoped address: the catalog publishes
- * `open(sessionId, agentId)`; the addressed row consumes it on mount (or on
- * arrival, when it is already mounted) and expands itself with its transcript
- * open. A request for an agent whose row is not rendered — scrolled out of a
- * folded turn, or from a turn the transcript has dropped — simply expires, and
- * the catalog's list has already told the reader everything it knows.
- *
- * Holding the request rather than the row's state is what keeps this out of
- * the transcript reducer: the catalog has no business reaching into message
- * state to flip a boolean three components down.
  */
 import { create } from 'zustand'
 

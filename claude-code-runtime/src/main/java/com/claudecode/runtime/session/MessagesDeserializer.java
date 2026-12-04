@@ -40,9 +40,7 @@ import java.util.function.Consumer;
  */
 public final class MessagesDeserializer {
 
-
     public static final String NO_RESPONSE_REQUESTED = "No response requested.";
-
 
     public static final String CONTINUE_FROM_WHERE_YOU_LEFT_OFF =
         "Continue from where you left off.";
@@ -94,9 +92,7 @@ public final class MessagesDeserializer {
 
     // ── Result types ───────────────────────────────────────────────────────
 
-
     public record DeserializeResult(List<Message> messages, TurnInterruptionState state) {}
-
 
     public sealed interface TurnInterruptionState permits None, InterruptedPrompt {}
 
@@ -127,7 +123,6 @@ public final class MessagesDeserializer {
     }
 
     // ── Stage: relink preserved segment and prune compacted history ─────────
-
 
     private static List<Message> prunePreBoundary(List<Message> messages) {
         int boundaryIdx = -1;
@@ -196,7 +191,6 @@ public final class MessagesDeserializer {
         return out;
     }
 
-
     private static Message stripStaleUsage(Message message) {
         if (!(message instanceof AssistantMessage(
             String uuid, AssistantContent content, boolean isApiErrorMessage,
@@ -221,12 +215,6 @@ public final class MessagesDeserializer {
 
     // ── Stage: filter unresolved tool_use ──────────────────────────────────
 
-    /**
-     * Drops assistant messages where <em>every</em> {@code tool_use} block
-     * lacks a matching {@code tool_result} in the whole conversation. Messages
-     * that mix resolved and unresolved uses are kept — trimming them would
-     * break the paired UI dot indicator.
-     */
     private static List<Message> filterUnresolvedToolUses(List<Message> messages) {
         Set<String> toolUseIds = new HashSet<>();
         Set<String> toolResultIds = new HashSet<>();
@@ -261,7 +249,6 @@ public final class MessagesDeserializer {
     }
 
     // ── Stage: drop thinking-only messages that have no id sibling ─────────
-
 
     private static List<Message> filterOrphanedThinkingOnly(List<Message> messages) {
         Set<String> idsWithNonThinkingContent = new HashSet<>();
@@ -331,7 +318,6 @@ public final class MessagesDeserializer {
         return true;
     }
 
-
     private static UserMessage mergeUserMessages(UserMessage a, UserMessage b) {
         List<ContentBlock> merged = hoistToolResults(
             joinTextAtSeam(normalizeToBlocks(a.message()), normalizeToBlocks(b.message())));
@@ -347,14 +333,12 @@ public final class MessagesDeserializer {
             a.isVirtual(), a.mcpMeta(), a.isVisibleInTranscriptOnly());
     }
 
-
     private static List<ContentBlock> normalizeToBlocks(MessageContent c) {
         if (c == null) return List.of();
         if (c.text() != null) return List.of(new TextBlock(c.text()));
         if (c.blocks() != null) return c.blocks();
         return List.of();
     }
-
 
     private static List<ContentBlock> joinTextAtSeam(List<ContentBlock> a, List<ContentBlock> b) {
         if (a.isEmpty()) return b;
@@ -371,7 +355,6 @@ public final class MessagesDeserializer {
         out.addAll(b);
         return out;
     }
-
 
     private static List<ContentBlock> hoistToolResults(List<ContentBlock> content) {
         List<ContentBlock> toolResults = new ArrayList<>();
@@ -426,8 +409,6 @@ public final class MessagesDeserializer {
 
     private static final Set<String> BRIEF_MODE_TERMINAL_TOOL_NAMES = Set.of(
 
-
-        // so a tool_result on one of these tools is a legitimate turn end, not an interruption.
         "Send", "SendUserMessage", "SendUserFile"
     );
 
@@ -475,7 +456,6 @@ public final class MessagesDeserializer {
         if (am.message() == null) return null;
         return am.message().content();
     }
-
 
     private static void forEachBlock(Message m, Consumer<ContentBlock> fn) {
         List<ContentBlock> blocks = null;

@@ -8,16 +8,6 @@ import java.util.Map;
 /**
  * The three ways an {@code AskUserQuestion} card can end, mirroring the three permission results
  * the {@code 2.1.236} bundle's host can hand back.
- *
- * <ul>
- *   <li>Covers: {@code zys} — the submit path, {@code behavior:"allow"} with a rewritten
- *       {@code updatedInput}. See {@link Submitted}.</li>
- *   <li>Covers: {@code k2g} — the {@code Chat about this} path, {@code behavior:"deny"} with a
- *       clarification {@code feedback} body rather than an abort. See {@link Clarify} and
- *       {@link ClarifyFeedback}.</li>
- *   <li>Covers: {@code awo} — {@code onFinalResponse("cancel")} and every {@code escape},
- *       {@code behavior:"deny"} with no feedback. See {@link Cancelled}.</li>
- * </ul>
  */
 public sealed interface QuestionOutcome {
 

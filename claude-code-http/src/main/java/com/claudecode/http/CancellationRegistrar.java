@@ -1,6 +1,5 @@
 package com.claudecode.http;
 
-
 /**
  * Neutral cancellation hook used by the HTTP module without depending on the
  * core engine's {@code AbortController} type.

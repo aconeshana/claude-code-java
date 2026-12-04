@@ -25,26 +25,12 @@ import java.util.regex.Pattern;
  * Drives the input typeahead: on every keystroke it decides whether to show slash-command
  * suggestions, {@code @}-file / directory completions, or a progressive argument hint, and pushes
  * the result into {@link InputPanel}.
- *
- * <p>Slash-command suggestions mirror 2.1.236's gate: they appear only when the caret is on the
- * active command token — a column-zero command the caret has not moved past, or a command whose
- * trailing space the caret sits on. Parking the caret inside a leading command that already has
- * arguments suppresses the dropdown rather than offering a completion that would replace the whole
- * input. The command token is read from the full input, as 2.1.236's {@code Rwr} and {@code Ams} do,
- * so text glued after the caret is part of what gets matched rather than silently dropped on accept.
- * A leading command that matches nothing shows 2.1.236's {@code No commands match "<input>"} notice.
- *
- * <p>A {@code /command} typed after other text never opens the dropdown; it completes as an inline
- * ghost ({@link InlineCommandCompletion}, 2.1.236's {@code kms}/{@code xDc}) ranked like the
- * dropdown, and the ghost closes any open dropdown while it shows.
  */
 public final class SuggestionController implements AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(SuggestionController.class);
     private static final long METADATA_CACHE_TTL_MS = 60_000;
 
-
-    /** Command-name characters; 2.1.236's {@code IDc} rejects anything else. */
     private static final Pattern COMMAND_TOKEN_RE = Pattern.compile("[a-zA-Z0-9.:\\-_]*");
 
     private static final Pattern AT_TOKEN_RE = Pattern.compile(
@@ -64,22 +50,16 @@ public final class SuggestionController implements AutoCloseable {
     private final AtomicLong pathSuggestionGeneration = new AtomicLong();
     private volatile SuggestionMetadata suggestionMetadata = SuggestionMetadata.EMPTY;
     private volatile long metadataLoadedAtMs;
-    /** Full-universe name width; recomputed only when metadata refreshes. */
+
     private volatile CommandIndex commandIndex = CommandIndex.EMPTY;
-    /** Guarded by {@link #commandIndexLock}; rejects out-of-order revision callbacks. */
+
     private long indexedRegistryRevision = -1;
     private final AutoCloseable registrySubscription;
-    /**
-     * Terminal width used to lay out the suggestion dropdown. Snapshot at
-     * construction — matches the pre-extraction behaviour where {@code termWRef}
-     * was captured once in {@code buildLayout} and never updated on resize.
-     */
+
     private final int termWidth;
 
-    /** Last active suggestion kind so we can clear stale results: "command" | "file" | "none". */
     private String lastSuggestionKind = "none";
 
-    /** The ghost last published to the input, so a stale one is cleared exactly once. */
     private InlineCommandCompletion.Ghost lastGhost;
 
     private record SuggestionMetadata(List<Command> availableCommands,
@@ -149,13 +129,10 @@ public final class SuggestionController implements AutoCloseable {
         }
     }
 
-    /**
-     * InputPanel query-change callback.
-     */
+    /** InputPanel query-change callback. */
     public void onQueryChange(String text, int cursorOffset) {
         String query = text == null ? "" : text;
         // While navigating history / reverse-i-searching, keep the dropdown closed so a recalled
-
 
         if (inputPanel.isSuppressingSuggestions()) {
             inputPanel.hideSuggestions();
@@ -168,12 +145,7 @@ public final class SuggestionController implements AutoCloseable {
             return;
         }
         publishGhost(null);
-        // Plain prompt text cannot match either Java suggestion surface: slash
-        // commands require column-zero '/', and file completion requires an
-        // '@' token. When the controller is already idle, return before
-        // substring allocation, regex construction, cancellation atomics, or
-        // redundant component mutation. The original useTypeahead effect also
-        // leaves an already-empty suggestion state unchanged for this case.
+
         if (Strings.CS.equals("none", lastSuggestionKind)
                 && !bashMode
                 && !query.isEmpty()
@@ -185,7 +157,6 @@ public final class SuggestionController implements AutoCloseable {
         String beforeCursor = cursorOffset <= query.length()
             ? query.substring(0, cursorOffset)
             : query;
-
 
         // take the token after the final space and complete it automatically
         // when it is path-like or contains a slash. Bash input is stored
@@ -215,14 +186,7 @@ public final class SuggestionController implements AutoCloseable {
         if (Strings.CS.startsWith(beforeCursor, "/")
                 && COMMAND_TOKEN_RE.matcher(commandToken(query)).matches()) {
             if (Strings.CS.equals("file", lastSuggestionKind)) cancelPathSuggestions();
-            // ── Slash commands ────────────────────────────────────────
-            // 2.1.236 gates the whole slash branch on the FULL input: the
-            // command name is taken from the input, and the branch is skipped
-            // when a space follows the command while the caret is not parked on
-            // a trailing space (`!$Ag(Ve, Ft)`). Without that guard, parking the
-            // caret inside a leading command that has trailing text keeps the
-            // dropdown open, and accepting it replaces the whole input — losing
-            // the tail the user typed.
+
             int fullSpaceIdx = query.indexOf(' ');
             boolean caretOnTrailingSpace =
                 cursorOffset > 0 && cursorOffset == query.length()
@@ -312,10 +276,6 @@ public final class SuggestionController implements AutoCloseable {
                     ? rawToken.substring(1).replaceAll("\"$", "")
                     : rawToken;
 
-                // Path-like token (@~/…, @/…, @./…, @../…) → directory traversal
-                // Both branches run on a Virtual Thread to avoid blocking the GUI thread.
-                // Generation counter prevents a stale (slower) thread from overwriting
-                // a fresher result pushed by a later keystroke.
                 schedulePathSuggestions(searchToken);
             } else {
                 // No active @ token → clear file suggestions
@@ -329,10 +289,6 @@ public final class SuggestionController implements AutoCloseable {
         }
     }
 
-    /**
-     * Shows the dropdown rows, or 2.1.236's notice when none match: it requires more than the bare
-     * {@code /} and a token made only of command-name characters ({@code IDc}).
-     */
     private void showCommandSuggestions(String query, List<SuggestionPanel.Suggestion> items) {
         inputPanel.setArgumentHint(null);
         if (items.isEmpty() && query.length() > 1
@@ -343,10 +299,6 @@ public final class SuggestionController implements AutoCloseable {
         inputPanel.showSuggestions(items, termWidth, computeCommandColumnWidth());
     }
 
-    /**
-     * Publishes the mid-input command ghost when the caret sits in one, closing every other
-     * suggestion surface; false leaves the query to the dropdown branches.
-     */
     private boolean showInlineCommandGhost(String query, int cursorOffset) {
         InlineCommandCompletion.Token token =
             InlineCommandCompletion.locate(query, Math.min(cursorOffset, query.length()));
@@ -372,7 +324,6 @@ public final class SuggestionController implements AutoCloseable {
         inputPanel.setInlineCommandGhost(ghost);
     }
 
-    /** The text after a leading {@code /} up to the first space, taken from the full input. */
     private static String commandToken(String query) {
         int space = query.indexOf(' ');
         return space < 0 ? query.substring(1) : query.substring(1, space);
@@ -424,7 +375,6 @@ public final class SuggestionController implements AutoCloseable {
         }
     }
 
-
     private static boolean isPathLike(String t) {
         return Strings.CS.startsWith(t, "~/") || Strings.CS.startsWith(t, "/") || Strings.CS.startsWith(t, "./")
             || Strings.CS.startsWith(t, "../") || Strings.CS.equals(t, "~") || Strings.CS.equals(t, ".") || Strings.CS.equals(t, "..");
@@ -432,15 +382,12 @@ public final class SuggestionController implements AutoCloseable {
 
     // ── Command / skill suggestion building ─────────────────────────────────
 
-    /**
-     * Build command suggestions filtered by {@code filter} (text after '/').
-     */
+    /** Build command suggestions filtered by {@code filter} (text after '/'). */
     List<SuggestionPanel.Suggestion> buildCommandSuggestions(String filter) {
         CommandIndex currentIndex = commandIndex;
         if (StringUtils.isBlank(filter)) return currentIndex.emptySuggestions();
         List<SuggestionPanel.Suggestion> result = new ArrayList<>();
         {
-
 
             final int TIER_EXACT_NAME   = 5;
             final int TIER_EXACT_ALIAS  = 4;
@@ -531,10 +478,6 @@ public final class SuggestionController implements AutoCloseable {
         return List.copyOf(result);
     }
 
-    /**
-     * Name-column width for the command dropdown, sized off the longest name across ALL currently known
-     * commands + skills — not the filtered {@code items} passed to {@link #buildCommandSuggestions}.
-     */
     private int computeCommandColumnWidth() {
         return commandIndex.columnWidth();
     }
@@ -547,7 +490,6 @@ public final class SuggestionController implements AutoCloseable {
         return maxLen == 0 ? -1 : maxLen + 6; // +1 for "/" prefix, +5 padding
     }
 
-    /** Match score: 4=exact, 3=prefix, 2=contains-name, 1=description, 0=no match. */
     private static int matchScore(String name, String desc, String filter) {
         String nl = name.toLowerCase(Locale.ROOT);
         String fl = filter.toLowerCase(Locale.ROOT);
@@ -558,14 +500,12 @@ public final class SuggestionController implements AutoCloseable {
         return 0;
     }
 
-    /** Returns the alias exactly equal to {@code filterLower} (already lower-cased), or null. */
     private static String exactAlias(List<String> aliases, String filterLower) {
         for (String alias : aliases) {
             if (alias.equalsIgnoreCase(filterLower)) return alias;
         }
         return null;
     }
-
 
     private static String shortestPrefixAlias(List<String> aliases, String filterLower) {
         String best = null;
@@ -577,20 +517,11 @@ public final class SuggestionController implements AutoCloseable {
         return best;
     }
 
-    /**
-     * Convert a SkillEntry to a Suggestion.
-     */
     private static SuggestionPanel.Suggestion toSuggestion(SkillEntry skill) {
         String prefix = Strings.CS.startsWith(skill.name(), "agent-") ? "* /" : "/";
         return new SuggestionPanel.Suggestion(prefix + skill.name(), skill.description());
     }
 
-    /**
-     * A registry revision is already an immutable, complete generation. Project
-     * its command rows into the hot index synchronously before scheduling the
-     * slower Skill/usage merge, so startup metadata I/O can never hide a command
-     * that readiness has already published.
-     */
     private void registryChanged(CommandRegistry.Snapshot snapshot) {
         metadataGeneration.incrementAndGet();
         metadataLoadedAtMs = 0;
@@ -624,11 +555,6 @@ public final class SuggestionController implements AutoCloseable {
         }
     }
 
-    /**
-     * Starts a refresh without making the current key wait. Until it completes,
-     * slash suggestions still show built-in commands; completion re-fires the
-     * live query on Lanterna's GUI thread so skills appear immediately.
-     */
     private void ensureMetadataLoading() {
         long now = System.currentTimeMillis();
         if (metadataLoadedAtMs != 0 && now - metadataLoadedAtMs < METADATA_CACHE_TTL_MS) return;
@@ -687,7 +613,6 @@ public final class SuggestionController implements AutoCloseable {
         }
     }
 
-    /** Convert the shared discovered-skill snapshot into slash suggestions off the GUI thread. */
     private List<SkillEntry> readUserSkillsFromSource() {
         List<SkillEntry> result = new ArrayList<>();
         try {
@@ -701,7 +626,6 @@ public final class SuggestionController implements AutoCloseable {
         return result;
     }
 
-
     private Map<String, Double> readSkillUsageScores() {
         try {
             return UiSettings.readSkillUsageScores();
@@ -709,7 +633,6 @@ public final class SuggestionController implements AutoCloseable {
         return Map.of();
     }
 
-    /** One user-installed skill parsed from {@code ~/.claude/skills/<name>/SKILL.md}. */
     private record SkillEntry(String name, String description,
                               List<String> argumentNames, String argumentHint,
                               boolean commandProjection) {}

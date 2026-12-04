@@ -3,9 +3,7 @@ package com.claudecode.runtime.turn;
 import com.claudecode.core.message.PastedContent;
 import java.util.Map;
 
-/**
- * The result of one completed turn, handed to {@link SessionSink#onTurnComplete}.
- */
+/** The result of one completed turn, handed to {@link SessionSink#onTurnComplete}. */
 public record TurnOutcome(
         boolean userCancel,
         boolean restored,

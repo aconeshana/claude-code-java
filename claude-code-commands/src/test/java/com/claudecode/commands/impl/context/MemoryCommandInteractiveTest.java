@@ -1,6 +1,5 @@
 package com.claudecode.commands.impl.context;
 
-
 import com.claudecode.commands.CommandContext;
 import com.claudecode.core.message.Usage;
 import org.junit.jupiter.api.Test;

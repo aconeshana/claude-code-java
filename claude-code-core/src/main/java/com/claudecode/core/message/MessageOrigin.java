@@ -1,8 +1,6 @@
 package com.claudecode.core.message;
 
-/**
- * Origin of a user message.
- */
+/** Origin of a user message. */
 public enum MessageOrigin {
     USER,
     TOOL_RESULT,

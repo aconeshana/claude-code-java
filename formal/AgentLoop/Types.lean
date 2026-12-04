@@ -19,6 +19,8 @@ inductive ContinueReason where
   | maxOutputTokensRecovery (attempt : Nat)
   | promptTooLongRecovery
   | stopHookReentry
+  | modelFallback
+  | refusalFallback
   deriving Repr, DecidableEq
 
 /-- Mirrors `Terminal.java` (sealed interface). -/
@@ -54,7 +56,7 @@ structure LoopState where
   hasStructuredOutput         : Bool := false
   structuredOutputCalls       : Nat := 0
   hasAttemptedReactiveCompact : Bool := false
-  autoCompact                 : AutoCompactState := {}
+  fallbackActive              : Bool := false
   lastContinue                : Option ContinueReason := none
   deriving Repr, DecidableEq
 
@@ -65,6 +67,8 @@ inductive StepEvent where
   | budgetExceeded
   | blockingLimitReached
   | streamError
+  | modelFallbackAttempt (targetAvailable : Bool)
+  | refusalFallbackRetry
   | reactiveCompactAttempt (succeeded : Bool)
   | apiMaxOutputTokens
   | toolUse (count : Nat) (hookPrevented : Bool) (producedStructuredOutput : Bool) (structuredOutputCallsThisQuery : Nat)

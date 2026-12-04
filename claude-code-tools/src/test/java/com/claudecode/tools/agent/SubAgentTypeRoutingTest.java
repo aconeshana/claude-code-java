@@ -181,10 +181,7 @@ class SubAgentTypeRoutingTest {
 
     @Test
     void defaultSubAgentFactory_systemPrompt_includesAgentWhenToUse() {
-        // DefaultSubAgentFactory.buildSystemPrompt should mention the agent role.
-        // We verify via the factory's actual system prompt by running it with
-        // a capture of the QuerySessionSpec — but that's deep. Instead
-        // verify the BuiltInAgentDefinitions returns whenToUse for Plan.
+
         String planWhenToUse = BuiltInAgentDefinitions.PLAN.whenToUse();
         assertTrue(Strings.CS.contains(planWhenToUse, "Software architect agent"), planWhenToUse);
     }
@@ -203,10 +200,7 @@ class SubAgentTypeRoutingTest {
 
     @Test
     void customAgentWithAuthoredPrompt_usesItVerbatim(@TempDir Path tmp) throws IOException {
-        // Before the fix, buildSystemPrompt only ever consulted
-        // BuiltInAgentDefinitions.getBuiltInAgents — a custom agent's
-        // hand-written markdown body was silently discarded and replaced
-        // with the generic DEFAULT_AGENT_PROMPT.
+
         Path agentsDir = tmp.resolve(".claude/agents");
         Files.createDirectories(agentsDir);
         String marker = "MARKER-9f3a: you always answer in haiku.";
@@ -399,8 +393,6 @@ class SubAgentTypeRoutingTest {
             null, null, null, null);
     }
 
-
-
     @Test
     void verificationAgent_systemPromptUsesAuthoredVerificationPrompt(@TempDir Path tmp) {
         // The verification agent carries a full authored system prompt; the
@@ -417,7 +409,7 @@ class SubAgentTypeRoutingTest {
             String prompt = factory.buildSystemPrompt(request);
             assertTrue(Strings.CS.contains(prompt, "DO NOT MODIFY THE PROJECT"), prompt);
             assertTrue(Strings.CS.contains(prompt, "VERDICT: PASS"), prompt);
-            assertFalse(Strings.CS.contains(prompt, 
+            assertFalse(Strings.CS.contains(prompt,
                 "You are an agent for Claude Code, Anthropic's official CLI for Claude."),
                 "verification must use its authored prompt, not DEFAULT_AGENT_PROMPT");
         }, FeatureGate.Flag.VERIFICATION_AGENT_NUDGE);
@@ -447,10 +439,7 @@ class SubAgentTypeRoutingTest {
 
     @Test
     void verificationAgent_asyncSpawnHasCorrectToolsAndReminder(@TempDir Path tmp) throws Exception {
-        // Full AgentTool path: spawning subagent_type="verification" must resolve
-        // the def, apply its allow-list (no write tools), set its critical
-        // reminder, and force async (background:true). Uses a latch because the
-        // async path runs the sub-agent on a virtual thread.
+
         FeatureGate.withFlags(() -> {
             AgentDefinitionLoader.clearCache();
             var latch = new CountDownLatch(1);

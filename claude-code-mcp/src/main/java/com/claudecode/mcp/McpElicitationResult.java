@@ -5,9 +5,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.claudecode.core.serialization.JsonUtils;
 
 import org.apache.commons.lang3.StringUtils;
-/**
- * Model-facing result helpers for URL elicitation terminal actions.
- */
+/** Model-facing result helpers for URL elicitation terminal actions. */
 final class McpElicitationResult {
 
     private McpElicitationResult() {}

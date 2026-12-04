@@ -14,9 +14,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
-/**
- * Non-owning session view of the configured MCP runtime.
- */
+/** Non-owning session view of the configured MCP runtime. */
 public interface McpRuntime {
 
     CompletableFuture<Void> whenReady();

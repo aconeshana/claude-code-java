@@ -42,7 +42,6 @@ public final class PermissionSettings {
             SettingsSources.settingsForSource(RuleSource.POLICY_SETTINGS, cwd));
     }
 
-
     static List<PermissionRule> loadPermissionRulesForReload(String cwd) {
         JsonNode policySettings = SettingsSources.settingsForSource(
             RuleSource.POLICY_SETTINGS, cwd);
@@ -65,7 +64,6 @@ public final class PermissionSettings {
         }
         return List.copyOf(rules);
     }
-
 
     public static List<PermissionRule> loadPermissionRulesForExecution(String cwd) {
         return loadPermissionRulesForReload(cwd);
@@ -112,9 +110,7 @@ public final class PermissionSettings {
             SettingsSnapshots.effective(projectRoot), "permissions", "defaultMode");
     }
 
-    /**
-     * Returns whether the effective settings prohibit bypass-permissions mode.
-     */
+    /** Returns whether the effective settings prohibit bypass-permissions mode. */
     public static boolean isBypassPermissionsModeDisabled() {
         return isBypassPermissionsModeDisabled(SettingsPaths.currentSessionProjectRoot());
     }
@@ -142,9 +138,7 @@ public final class PermissionSettings {
             RuleSource.POLICY_SETTINGS));
     }
 
-    /**
-     * Returns whether a trusted source has acknowledged the auto-mode warning.
-     */
+    /** Returns whether a trusted source has acknowledged the auto-mode warning. */
     public static boolean hasSkipAutoPermissionPrompt() {
         return trustedBooleanSetting("skipAutoPermissionPrompt", List.of(
             RuleSource.POLICY_SETTINGS,
@@ -152,9 +146,6 @@ public final class PermissionSettings {
             RuleSource.LOCAL_SETTINGS,
             RuleSource.FLAG_SETTINGS));
     }
-
-
-
 
     public static boolean useAutoModeDuringPlan() {
         String cwd = SettingsPaths.currentSessionProjectRoot();
@@ -171,7 +162,6 @@ public final class PermissionSettings {
         }
         return true;
     }
-
 
     public static boolean isAutoModeGateEnabledBySettings() {
         String cwd = SettingsPaths.currentSessionProjectRoot();
@@ -232,7 +222,9 @@ public final class PermissionSettings {
         return List.copyOf(directories);
     }
 
-    /** Persists one remembered additional directory in local settings for the {@code /add-dir} flow. */
+    /**
+ * Persists one remembered additional directory in local settings for the {@code /add-dir} flow.
+ */
     public static void saveAdditionalDirectoryToLocalSettings(String cwd, String absolutePath) {
         SettingsEditor.addAdditionalDirectoryToLocalSettings(cwd, absolutePath);
     }
@@ -252,7 +244,6 @@ public final class PermissionSettings {
                                             RuleSource tier) {
         SettingsEditor.removePermissionRule(cwd, behavior, rule, tier);
     }
-
 
     public static void removePermissionRuleForUpdate(String cwd, PermissionBehavior behavior,
                                                      String rule, RuleSource tier) {

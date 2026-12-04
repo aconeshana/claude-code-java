@@ -8,9 +8,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * Session-scoped message store for replay.
- */
+/** Session-scoped message store for replay. */
 public final class MessageHistory {
 
     public enum RecordOutcome {

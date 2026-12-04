@@ -8,9 +8,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * How much background work a finished turn is still waiting on.
- */
+/** How much background work a finished turn is still waiting on. */
 public record PendingBackgroundWork(int pendingAgents, int pendingWorkflows) {
 
     public static final PendingBackgroundWork NONE = new PendingBackgroundWork(0, 0);
@@ -30,9 +28,7 @@ public record PendingBackgroundWork(int pendingAgents, int pendingWorkflows) {
         return pendingWorkflows > 0 ? pendingWorkflows : null;
     }
 
-    /**
-     * Counts what the main session is still waiting on.
-     */
+    /** Counts what the main session is still waiting on. */
     public static PendingBackgroundWork count(TaskRegistry registry, List<QueuedCommand> queued) {
         Set<String> agents = new LinkedHashSet<>();
         Set<String> workflows = new LinkedHashSet<>();
@@ -89,7 +85,6 @@ public record PendingBackgroundWork(int pendingAgents, int pendingWorkflows) {
             return pendingBackgroundAgentCount != null || pendingWorkflowCount != null;
         }
     }
-
 
     private static boolean isUnreported(TaskState task) {
         if (task.status() == TaskStatus.RUNNING) return true;

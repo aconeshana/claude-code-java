@@ -20,16 +20,7 @@ import java.util.concurrent.CompletableFuture;
 import org.apache.commons.lang3.Strings;
 import org.junit.jupiter.api.Test;
 
-/**
- * Guards that text typed into the "No, keep planning" amend box actually reaches the screen.
- *
- * <p>Lanterna's {@code TextBox.handleKeyStroke} mutates its buffer but never invalidates, and the
- * spinner — the only other thing that would mark the tree dirty — is paused while a permission
- * prompt is up. The inline amend box therefore has to invalidate itself, or the terminal stays
- * frozen on the frame that first drew the placeholder: the caret moves but no typed character ever
- * appears. Asserting on {@code getText()} alone does not catch this, so these assertions read the
- * rendered cells.
- */
+/** Guards that text typed into the "No, keep planning" amend box actually reaches the screen. */
 class ExitPlanModeAmendInputRenderTest {
 
     private static final String PLACEHOLDER = "Tell Claude what to change";
@@ -52,7 +43,6 @@ class ExitPlanModeAmendInputRenderTest {
         gui.addWindow(window);
     }
 
-    /** Flattens the rendered cells so assertions read what the user would see. */
     private String screenText() {
         StringBuilder all = new StringBuilder();
         for (int row = 0; row < size.getRows(); row++) {

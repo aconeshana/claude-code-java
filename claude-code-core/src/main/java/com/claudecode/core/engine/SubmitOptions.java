@@ -23,13 +23,9 @@ public record SubmitOptions(
     String querySource,
     JsonNode jsonSchema,
     Map<Integer, PastedContent> pastedContents,
-    /**
-     * Current permission mode at submit time — stored in UserMessage for rewind restore.
-     */
+    /** Current permission mode at submit time — stored in UserMessage for rewind restore. */
     String permissionMode,
-    /**
-     * When true, skip adding this submit to history.
-     */
+    /** When true, skip adding this submit to history. */
     boolean fromKeybinding,
     /**
      * When true, the submit originated from a slash/prompt/skill command re-submission
@@ -42,16 +38,20 @@ public record SubmitOptions(
     String modelOverride,
     /** One-turn effort override from a prompt command; never mutates session config. */
     String effortOverride,
-    /** User-visible slash-command metadata/result messages placed immediately before
-     *  the hidden model-facing prompt. */
+    /**
+     * User-visible slash-command metadata/result messages placed immediately before
+     *  the hidden model-facing prompt.
+     */
     List<MessageContent> precedingUserMessages,
     /**
      * Commands 2..N of a batched queue drain, materialized as their own user messages after this turn's
      * attachment pass.
      */
     List<MessageContent> additionalUserMessages,
-    /** Transcript-only slash-command permission declaration appended after the
-     *  command body and argument-derived attachments. */
+    /**
+     * Transcript-only slash-command permission declaration appended after the
+     *  command body and argument-derived attachments.
+     */
     CommandPermissionsAttachment commandPermissions,
     boolean suppressInitialAttachments,
 
@@ -66,12 +66,6 @@ public record SubmitOptions(
      * before the turn began. {@code submitMessage} aborts the query after its own
      * reset and before the query loop can dispatch a request, so the model never
      * sees it.
-     *
-     * <p>236 does this by deriving the engine's controller from an
-     * already-aborted parent in the query engine's constructor and capturing,
-     * never resetting, it at submit time; the abort therefore precedes the first
-     * request by construction. Carrying the flag through submit recreates that
-     * ordering on our single reset-per-turn controller.
      */
     boolean startAborted
 ) {

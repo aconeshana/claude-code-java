@@ -30,33 +30,11 @@ public final class SpinnerStateMachine {
     private int  totalResponseChars = 0;
     private final AtomicInteger pendingToolCount = new AtomicInteger();
     private boolean responseHasTools = false;
-    /**
-     * Mirrors 197's {@code visibleStreamingText}: true while the message area is
-     * rendering streamed text. The render layer opens it on the first streamed
-     * delta and closes it when a tool stream starts (197 clears {@code
-     * streamingText} on every {@code content_block_start}), when the text
-     * commits, or at turn reset. While true the spinner yields to the text; it
-     * is re-shown only when the text phase ends AND the turn is still mid-work
-     * (a tool is executing or more model rounds remain). A pure-text tail never
-     * re-shows — the turn completes and stops the spinner itself.
-     */
+
     private volatile boolean textVisible = false;
 
-    /**
-     * How long visible streamed text may stop advancing before the spinner is
-     * shown again.
-     *
-     * <p>197 hides the spinner for the whole visible-text phase because its
-     * first-party stream advances fast enough to be its own progress indicator.
-     * A user-configured endpoint can stream at a couple of tokens per second
-     * with multi-second gaps between deltas, and there the same rule leaves the
-     * screen with no motion at all — no spinner, no visibly growing text — for
-     * minutes while the turn is in fact healthy. Re-showing the spinner once the
-     * text stalls restores the indicator without touching the fast path, which
-     * never idles this long.
-     */
     private static final long TEXT_STALL_MS = 2_000L;
-    /** Stall-probe period; a fraction of {@link #TEXT_STALL_MS} to bound detection lag. */
+
     private static final long TEXT_STALL_POLL_MS = 400L;
 
     private static final ScheduledExecutorService STALL_PROBE =
@@ -68,7 +46,7 @@ public final class SpinnerStateMachine {
 
     private final AtomicLong lastTextDeltaMs = new AtomicLong();
     private final AtomicReference<ScheduledFuture<?>> stallProbe = new AtomicReference<>();
-    /** True while the spinner is visible only because the streamed text stalled. */
+
     private volatile boolean stallSpinnerShown;
     private final long textStallMs;
     private final long textStallPollMs;
@@ -86,10 +64,7 @@ public final class SpinnerStateMachine {
         this.textStallPollMs = textStallPollMs;
     }
 
-    /**
-     * Start the spinner for a new turn: set the tip + effort suffix, then start (picks one random verb
-     * and keeps it.
-     */
+    /** Start the spinner for a new turn: set the tip + effort suffix, then start. */
     public void startTurn(String tip, String effortSuffix) {
 
         spinner.beginTurnClock();
@@ -180,12 +155,7 @@ public final class SpinnerStateMachine {
                 });
             }
             case "content_block_delta" -> {
-                // Text is streaming — meaningful content arrived. Record the length
-                // for the token estimate. The visible-streaming-text phase that drives
-                // the spinner stop comes from the render layer via
-                // onStreamTextVisibility, NOT from raw per-delta events — a delta can
-                // never bounce a mid-tool spinner off and on the way the old
-                // pendingToolCount==0 guard did across sequential tool rounds.
+
                 gotMeaningfulContent = true;
                 totalResponseChars += evData.length();
                 final int chars = totalResponseChars;
@@ -214,15 +184,6 @@ public final class SpinnerStateMachine {
     /**
      * Drives spinner visibility from the render layer's visible-streaming-text
      * phase: mirrors 197's {@code !visibleStreamingText || isBriefOnly}.
-     *
-     * <p>When {@code visible} is true a text phase is streaming — the spinner stops
-     * and yields to the rendered text. When it ends (a tool stream started, the
-     * text committed, or the turn reset), the spinner is re-shown ONLY if a tool
-     * is still executing right now ({@code pendingToolCount > 0}); a pure-text
-     * tail is left hidden and the turn-complete path stops it. Restoration for
-     * the "more model rounds" case is handled by the {@code tool_streaming_start}
-     * / {@code thinking_delta} / {@code stream_request_start} event handlers,
-     * which already re-start a stopped spinner.
      */
     public void onStreamTextVisibility(boolean visible) {
         if (visible) {
@@ -244,11 +205,6 @@ public final class SpinnerStateMachine {
         }
     }
 
-    /**
-     * Records that streamed text just advanced. While the spinner is only up
-     * because the text had stalled, resuming text hands the screen back to it —
-     * the same yield {@link #onStreamTextVisibility} performs when the phase opens.
-     */
     private void noteTextAdvanced() {
         lastTextDeltaMs.set(System.currentTimeMillis());
         if (stallSpinnerShown) {
@@ -257,11 +213,6 @@ public final class SpinnerStateMachine {
         }
     }
 
-    /**
-     * Polls for a stalled visible-text phase. The probe cancels itself once the
-     * phase closes, so a turn that ends without {@code onStreamTextVisibility(false)}
-     * cannot leave it running against the next turn's spinner.
-     */
     private void armTextStallProbe() {
         lastTextDeltaMs.set(System.currentTimeMillis());
         stallSpinnerShown = false;
@@ -292,16 +243,12 @@ public final class SpinnerStateMachine {
         });
     }
 
-    /** Consume the pending thinking window, returning its elapsed ms (0 if none). */
     private long takeThinkingDuration() {
         long thinkMs = thinkingStartMs;
         thinkingStartMs = 0;
         return thinkMs > 0 ? System.currentTimeMillis() - thinkMs : 0;
     }
 
-    /**
-     * Clear the thinking indicator 2s after a thinking→work transition.
-     */
     private void scheduleThinkingClear() {
         CompletableFuture
             .delayedExecutor(2, TimeUnit.SECONDS)

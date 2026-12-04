@@ -24,7 +24,6 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class InstallCountsTest {
 
     private static final Instant NOW = Instant.parse("2026-07-13T12:00:00Z");
@@ -68,7 +67,6 @@ class InstallCountsTest {
         return tmp.resolve("install-counts-cache.json");
     }
 
-    /** Byte-format sample of the shared two-space-indented JSON cache. */
     private void writeOfficialCliCache(String fetchedAt) throws Exception {
         Files.writeString(cacheFile(), """
             {

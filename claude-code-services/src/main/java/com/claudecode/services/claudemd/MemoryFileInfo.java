@@ -4,9 +4,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Information about a discovered CLAUDE.md memory file.
- */
+/** Information about a discovered CLAUDE.md memory file. */
 public record MemoryFileInfo(
     Path path,
     MemoryType type,
@@ -30,7 +28,9 @@ public record MemoryFileInfo(
         this(path, type, content, globs, parent, false, null);
     }
 
-    /** @return true if this file was pulled in through an {@code @path} reference. */
+    /**
+ *  @return true if this file was pulled in through an {@code @path} reference.
+ */
     public boolean isImported() {
         return parent != null;
     }

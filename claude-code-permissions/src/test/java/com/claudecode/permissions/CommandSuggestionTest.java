@@ -65,9 +65,7 @@ class CommandSuggestionTest {
 
     @Test
     void commandSubstitutionIsRefusedBecauseTheRuleCouldNotBeRead() {
-        // A rule keyed on literal text would go on allowing whatever the substitution
-        // expands to next time. The 2.1.197 pre-check called this out by name
-        // (`command_injection_detected`) and declined to produce a prefix.
+
         assertTrue(CommandSuggestion.forBash("grep $(cat patterns.txt) .", CWD).isEmpty());
         assertTrue(CommandSuggestion.forBash("echo `whoami`", CWD).isEmpty());
         assertTrue(CommandSuggestion.forBash("ls ${HOME}", CWD).isEmpty());

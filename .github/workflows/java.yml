@@ -14,8 +14,16 @@ on:
     branches: [main]
     paths:
       - "claude-code-*/**"
+      - "build-recipes/**"
       - "buildSrc/**"
+      - "config/pmd/**"
+      - "docs/**"
       - "gradle/**"
+      - "webui/**"
+      - "CLAUDE.md"
+      - "README.md"
+      - "README.en.md"
+      - "openapi.yaml"
       - "build.gradle.kts"
       - "settings.gradle.kts"
       - "gradle.properties"
@@ -23,8 +31,16 @@ on:
   pull_request:
     paths:
       - "claude-code-*/**"
+      - "build-recipes/**"
       - "buildSrc/**"
+      - "config/pmd/**"
+      - "docs/**"
       - "gradle/**"
+      - "webui/**"
+      - "CLAUDE.md"
+      - "README.md"
+      - "README.en.md"
+      - "openapi.yaml"
       - "build.gradle.kts"
       - "settings.gradle.kts"
       - "gradle.properties"
@@ -68,6 +84,9 @@ jobs:
           node-version: "22"
           cache: "pnpm"
           cache-dependency-path: webui/pnpm-lock.yaml
+
+      - name: Quality gates (PMD, Javadoc references, OpenRewrite, dependency convergence)
+        run: ./gradlew --no-configuration-cache --no-parallel preCommitQuality
 
       - name: Test
         run: |

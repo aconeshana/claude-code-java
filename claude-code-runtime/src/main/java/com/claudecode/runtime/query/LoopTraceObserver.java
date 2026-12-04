@@ -66,6 +66,7 @@ interface LoopTraceObserver {
         boolean hasStructuredOutput,
         int structuredOutputCalls,
         boolean hasAttemptedReactiveCompact,
+        boolean fallbackActive,
         Continue lastContinue
     ) {
         ObjectNode toJson(ObjectMapper mapper) {
@@ -78,6 +79,7 @@ interface LoopTraceObserver {
             n.put("hasStructuredOutput", hasStructuredOutput);
             n.put("structuredOutputCalls", structuredOutputCalls);
             n.put("hasAttemptedReactiveCompact", hasAttemptedReactiveCompact);
+            n.put("fallbackActive", fallbackActive);
             if (lastContinue == null) {
                 n.putNull("lastContinue");
             } else {
@@ -92,6 +94,8 @@ interface LoopTraceObserver {
         record BudgetExceeded() implements EventSnapshot {}
         record BlockingLimitReached() implements EventSnapshot {}
         record StreamError() implements EventSnapshot {}
+        record ModelFallbackAttempt(boolean targetAvailable) implements EventSnapshot {}
+        record RefusalFallbackRetry() implements EventSnapshot {}
         record ReactiveCompactAttempt(boolean succeeded) implements EventSnapshot {}
         record ApiMaxOutputTokens() implements EventSnapshot {}
         record ToolUse(int count, boolean hookPrevented, boolean producedStructuredOutput,
@@ -105,6 +109,11 @@ interface LoopTraceObserver {
                 case BudgetExceeded _ -> n.put("kind", "budget_exceeded");
                 case BlockingLimitReached _ -> n.put("kind", "blocking_limit_reached");
                 case StreamError _ -> n.put("kind", "stream_error");
+                case ModelFallbackAttempt(boolean avail) -> {
+                    n.put("kind", "model_fallback_attempt");
+                    n.put("targetAvailable", avail);
+                }
+                case RefusalFallbackRetry _ -> n.put("kind", "refusal_fallback_retry");
                 case ReactiveCompactAttempt(boolean succeeded) -> {
                     n.put("kind", "reactive_compact_attempt");
                     n.put("succeeded", succeeded);
@@ -163,6 +172,8 @@ interface LoopTraceObserver {
             }
             case Continue.PromptTooLongRecovery _ -> n.put("kind", "prompt_too_long_recovery");
             case Continue.StopHookReentry _ -> n.put("kind", "stop_hook_reentry");
+            case Continue.ModelFallback _ -> n.put("kind", "model_fallback");
+            case Continue.RefusalFallback _ -> n.put("kind", "refusal_fallback");
         }
         return n;
     }

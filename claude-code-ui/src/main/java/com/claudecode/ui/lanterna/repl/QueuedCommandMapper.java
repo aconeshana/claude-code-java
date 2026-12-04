@@ -6,9 +6,7 @@ import com.claudecode.runtime.turn.UserInput;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Maps queued REPL commands into the text and provenance consumed by a turn.
- */
+/** Maps queued REPL commands into the text and provenance consumed by a turn. */
 final class QueuedCommandMapper {
 
     private QueuedCommandMapper() {}
@@ -37,9 +35,6 @@ final class QueuedCommandMapper {
         }
         return builder.build();
     }
-
-
-
 
     static String envelope(QueuedCommand cmd) {
         String text = cmd.text();

@@ -36,11 +36,6 @@ import org.junit.jupiter.api.io.TempDir;
  * Covers the one thing that makes a Web-UI-opened session appear in the CC
  * Connector target list: a headless session publishing a Session Link endpoint
  * a supervisor can discover and subscribe to.
- *
- * <p>The assertions go through the real discovery and the real client rather
- * than the endpoint's own fields. A test that only checked "start() returned a
- * link" would pass even if the registration were unreadable or the session were
- * unattachable, which are exactly the failure modes that motivated the feature.
  */
 class HeadlessSessionLinkTest {
 
@@ -64,13 +59,6 @@ class HeadlessSessionLinkTest {
         assertTrue(new WebWorkerDirectory(workerDir).scan().isEmpty());
     }
 
-    /**
-     * The whole point: a supervisor that discovers this registration can attach
-     * to the session it names. {@code session.subscribe} is what the Web
-     * daemon's worker pool actually calls, and it refuses any session that is
-     * not the registry's current activation — so this asserts the property that
-     * a TUI's endpoint cannot provide for a headless session.
-     */
     @Test
     void aSupervisorCanSubscribeToThePublishedSession() throws Exception {
         Path workerDir = tempDir.resolve("web-workers");
@@ -92,12 +80,6 @@ class HeadlessSessionLinkTest {
         }
     }
 
-    /**
-     * A subscribed supervisor can drive the session: IM input must reach the
-     * session's own submitter, not merely attach to something that looks live.
-     * This is the behaviour that makes the session a real target rather than a
-     * listed-but-inert row.
-     */
     @Test
     void aTurnSubmittedOverTheLinkReachesTheSession() throws Exception {
         Path workerDir = tempDir.resolve("web-workers");
@@ -125,13 +107,6 @@ class HeadlessSessionLinkTest {
         }
     }
 
-    /**
-     * Regression test for Feishu {@code turn.submit: context deadline exceeded}:
-     * headless {@code HeadlessTurnDriver.submit()} returns a future that only completes
-     * when the entire LLM turn finishes (often > 30s). {@code HeadlessSessionLink} must
-     * acknowledge {@code turn.submit} immediately upon acceptance instead of blocking
-     * the Session Link RPC until the turn completes.
-     */
     @Test
     void turnSubmitReturnsImmediatelyEvenWhenTurnTakesLong() throws Exception {
         Path workerDir = tempDir.resolve("web-workers");
@@ -176,7 +151,6 @@ class HeadlessSessionLinkTest {
         }
     }
 
-    /** A session is listed as its endpoint's whole ownership claim, and nothing else is. */
     @Test
     void listsExactlyTheSessionItServes() throws Exception {
         Path workerDir = tempDir.resolve("web-workers");
@@ -199,11 +173,6 @@ class HeadlessSessionLinkTest {
         }
     }
 
-    /**
-     * A subscription asked for a different session must be refused. Letting it
-     * through would attach IM to a session this endpoint does not own, which is
-     * how one session's messages end up in another's thread.
-     */
     @Test
     void refusesToServeASessionItDoesNotOwn() throws Exception {
         Path workerDir = tempDir.resolve("web-workers");
@@ -225,12 +194,6 @@ class HeadlessSessionLinkTest {
         }
     }
 
-    /**
-     * Two headless sessions in one process must not collide: the registration
-     * file is keyed by pid alone for a process-wide endpoint, so a per-session
-     * one that reused that key would silently overwrite the TUI's entry and
-     * leave one of the two sessions undiscoverable.
-     */
     @Test
     void twoSessionsInOneProcessAreBothDiscoverable() throws Exception {
         Path workerDir = tempDir.resolve("web-workers");
@@ -245,7 +208,6 @@ class HeadlessSessionLinkTest {
         }
     }
 
-    /** A process-wide registration is still keyed by pid alone, and is not per-session. */
     @Test
     void aProcessWideRegistrationKeepsTheBarePidKey() {
         WebWorkerRegistration processWide = new WebWorkerRegistration(

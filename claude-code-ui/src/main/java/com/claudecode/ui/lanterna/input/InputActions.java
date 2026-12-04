@@ -39,9 +39,7 @@ public interface InputActions {
      * transition; false lets the input retain readline cursor-left semantics.
      */
     default boolean backgroundForegroundTasks() { return false; }
-    /**
-     * Ctrl+D on empty input — request EOF-style exit.
-     */
+    /** Ctrl+D on empty input — request EOF-style exit. */
     default void exitOnEmptyEof() { /* no-op */ }
     /** Open the message selector (double-Esc on empty input). */
     void showMessageSelector();
@@ -61,16 +59,10 @@ public interface InputActions {
     /** Ctrl+S pushed a prompt stash; host records {@code hasUsedStash}. */
     void stash();
 
-
-
-
-
     void undo();
     /** Ctrl+R — opens the current-project history picker; false keeps reverse-i-search. */
     default boolean openHistorySearch() { return false; }
-    /**
-     * Pull every editable queued prompt back into the draft buffer.
-     */
+    /** Pull every editable queued prompt back into the draft buffer. */
     default QueuedInputDraft popEditableQueuedCommands(
             String currentInput, int currentCursorOffset) {
         return null;
@@ -92,9 +84,7 @@ public interface InputActions {
     // ── Model / thinking ─────────────────────────────────────────────────────
     /** Meta+T — open the session thinking-mode picker. */
     default void toggleThinking() { /* no-op for hosts that don't support thinking */ }
-    /**
-     * Meta+P — open the interactive model picker.
-     */
+    /** Meta+P — open the interactive model picker. */
     default void openModelPicker() { /* no-op for hosts that don't support picker */ }
     /** Meta+O — toggle Fast Mode for the live query session. */
     default void toggleFastMode() { /* no-op for hosts that don't support Fast Mode */ }
@@ -120,7 +110,6 @@ public interface InputActions {
      * counterpart.
      */
     default void toggleProjectPanel() { /* no-op */ }
-
 
     default void openWorkflowDialog(String taskId) { /* no-op */ }
 

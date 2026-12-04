@@ -20,7 +20,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.claudecode.ui.lanterna.components.StyledText;
 
-
 class PluginMarketplacesTabTest {
 
     private static final KeyStroke ESC = new KeyStroke(KeyType.ESCAPE);

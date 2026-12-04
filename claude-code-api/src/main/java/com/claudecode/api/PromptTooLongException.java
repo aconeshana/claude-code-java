@@ -7,16 +7,13 @@ import com.claudecode.core.serialization.JsonUtils;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
-/**
- * API rejection indicating that the submitted prompt exceeded the provider's context limit.
- */
+/** API rejection indicating that the submitted prompt exceeded the provider's context limit. */
 public final class PromptTooLongException extends ApiException {
 
     public PromptTooLongException(String message, int statusCode,
                                   String errorType, Long retryAfterSeconds) {
         super(message, statusCode, errorType, retryAfterSeconds);
     }
-
 
     public static boolean matches(String message) {
         return message != null && Strings.CS.startsWith(message, "Prompt is too long");

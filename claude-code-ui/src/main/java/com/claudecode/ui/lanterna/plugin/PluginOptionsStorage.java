@@ -5,9 +5,7 @@ import com.claudecode.runtime.plugins.PluginMarketplacePort.ConfigOption;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * Pure option-schema filtering used by the plugin option flow.
- */
+/** Pure option-schema filtering used by the plugin option flow. */
 final class PluginOptionsStorage {
 
     private PluginOptionsStorage() {}

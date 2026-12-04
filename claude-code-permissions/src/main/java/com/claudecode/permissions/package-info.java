@@ -1,4 +1,2 @@
-/**
- * Permission engine and rule management.
- */
+/** Permission engine and rule management. */
 package com.claudecode.permissions;

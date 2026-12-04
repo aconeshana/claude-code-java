@@ -1,8 +1,6 @@
 package com.claudecode.core.constants;
 
-/**
- * Common ANSI text styles.
- */
+/** Common ANSI text styles. */
 public enum AnsiStyle {
     BOLD("\u001B[1m", "\u001B[22m"),
     DIM("\u001B[2m", "\u001B[22m"),

@@ -212,10 +212,6 @@ class EventSourceStreamBridgeTest {
         });
         server.start();
 
-        // A non-200 response arrives before the SSE handshake completes, so
-        // connect fails synchronously (see class Javadoc: "connect (succeed
-        // or throw)") rather than handing back an iterator that later yields
-        // a StreamEvent.Error.
         ApiException failure = assertThrows(ApiException.class, () -> EventSourceStreamBridge.connect(
             streamingClient(), request(), (_, _, _) -> { },
             Duration.ofSeconds(2),
@@ -253,7 +249,6 @@ class EventSourceStreamBridgeTest {
         assertEquals("Prompt is too long", failure.getMessage());
     }
 
-    /** Sends a partial SSE frame (no terminating blank line) and holds the socket open. */
     private void startPartialFrameStream() throws Exception {
         releaseStream = new CountDownLatch(1);
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -294,7 +289,6 @@ class EventSourceStreamBridgeTest {
         server.start();
     }
 
-    /** Mirrors the production streaming profile: the byte watchdog lives in the interceptor chain. */
     private OkHttpClient streamingClient() {
         return new OkHttpClient.Builder()
             .readTimeout(Duration.ZERO)

@@ -1,6 +1,5 @@
 package com.claudecode.runtime.query;
 
-
 import com.claudecode.core.message.Message;
 
 import java.util.List;

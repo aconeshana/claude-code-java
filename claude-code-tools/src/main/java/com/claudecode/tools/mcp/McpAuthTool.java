@@ -25,9 +25,7 @@ import okhttp3.ResponseBody;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Per-server pseudo-tool for an MCP server that requires OAuth.
- */
+/** Per-server pseudo-tool for an MCP server that requires OAuth. */
 public final class McpAuthTool extends Tool<JsonNode, String> {
 
     private static final MediaType FORM = MediaType.get("application/x-www-form-urlencoded");
@@ -102,10 +100,8 @@ public final class McpAuthTool extends Tool<JsonNode, String> {
         return schema;
     }
 
-
     @Override
     public int maxResultSizeChars() { return 10_000; }
-
 
     @Override
     public Object toAutoClassifierInput(JsonNode input) {
@@ -167,7 +163,6 @@ public final class McpAuthTool extends Tool<JsonNode, String> {
         if (authUrl != null) data.put("authUrl", authUrl);
         return data.toString();
     }
-
 
     @Override
     public ToolResult mapResult(Object rawResult, JsonNode input, ToolExecutionContext context) {

@@ -80,10 +80,7 @@ class AnthropicSdkClientHeadersTest {
 
         List<String> betas = capturedBetaHeaders.get();
         assertNotNull(betas, "anthropic-beta header must be present on the wire");
-        // A single "anthropic-beta" HTTP header line can carry a comma-joined
-        // list, or arrive as repeated header lines depending on how the
-        // client emits it — either shape is fine as long as all three values
-        // survive somewhere in it.
+
         String joined = String.join(",", betas);
         assertTrue(Strings.CS.contains(joined, "effort-2025-11-24"), "effort beta missing: " + joined);
         assertTrue(Strings.CS.contains(joined, "interleaved-thinking-2025-05-14"), "interleaved-thinking beta missing: " + joined);

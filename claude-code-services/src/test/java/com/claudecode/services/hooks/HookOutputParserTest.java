@@ -12,9 +12,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Characterizes stateless hook-output parsing before extraction from {@link HookEngine}.
- */
+/** Characterizes stateless hook-output parsing before extraction from {@link HookEngine}. */
 class HookOutputParserTest {
 
     @Test

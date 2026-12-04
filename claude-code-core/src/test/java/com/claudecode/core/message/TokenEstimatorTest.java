@@ -11,9 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-/**
- * Tests for {@link TokenEstimator}.
- */
+/** Tests for {@link TokenEstimator}. */
 class TokenEstimatorTest {
 
     private final TokenEstimator estimator = TokenEstimator.getInstance();

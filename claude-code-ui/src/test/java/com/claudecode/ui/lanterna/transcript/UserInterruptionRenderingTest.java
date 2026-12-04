@@ -13,7 +13,9 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** 236's UserTextMessage renders a user {@code [Request interrupted by user]} as InterruptedByUser. */
+/**
+ * 236's UserTextMessage renders a user {@code [Request interrupted by user]} as InterruptedByUser.
+ */
 class UserInterruptionRenderingTest {
 
     @Test

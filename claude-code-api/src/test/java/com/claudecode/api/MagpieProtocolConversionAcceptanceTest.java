@@ -46,7 +46,6 @@ class MagpieProtocolConversionAcceptanceTest {
         "participants":{"items":{"type":"string"},"title":"Participants","type":"array"}},\
         "required":["name","date","participants"],"title":"CalendarEvent","additionalProperties":false}""";
 
-    /** Adapted from magpie {@code gateway_test.go:TestAnthropicClientChatUpstream}. */
     @Test
     void anthropicToChatStreamingRoundTripPreservesThinkingTextToolCallAndUsage() throws Exception {
         try (MockWebServer server = new MockWebServer()) {
@@ -121,7 +120,6 @@ class MagpieProtocolConversionAcceptanceTest {
         }
     }
 
-    /** Adapted from magpie {@code format_test.go:TestStructuredOutputCrossesEveryAPI}. */
     @Test
     void structuredOutputSchemaMapsAcrossChatResponsesAndGemini() throws Exception {
         JsonNode schemaNode = JsonUtils.parseTree(CALENDAR_SCHEMA);
@@ -175,7 +173,6 @@ class MagpieProtocolConversionAcceptanceTest {
         }
     }
 
-    /** Adapted from magpie {@code split_calls_test.go:TestResponsesSplitParallelCallsKeepTheirResults}. */
     @Test
     void responsesSplitParallelToolCallsAcrossAssistantMessagesKeepTheirResults() throws Exception {
         try (MockWebServer server = okResponsesServer()) {
@@ -212,7 +209,6 @@ class MagpieProtocolConversionAcceptanceTest {
         }
     }
 
-    /** Adapted from magpie {@code ir.go:effortOfBudget}. */
     @Test
     void anthropicThinkingBudgetMapsToChatReasoningEffortWhenEffortOmitted() throws Exception {
         try (MockWebServer server = okChatServer()) {
@@ -229,7 +225,6 @@ class MagpieProtocolConversionAcceptanceTest {
         }
     }
 
-    /** Adapted from magpie {@code chat_tool_pairing_test.go:TestChatToolResultsLeadInCallOrder}. */
     @Test
     void chatToolResultsLeadInCallOrderAndPreserveSiblingUserText() throws Exception {
         try (MockWebServer server = okChatServer()) {
@@ -254,7 +249,6 @@ class MagpieProtocolConversionAcceptanceTest {
         }
     }
 
-    /** Adapted from magpie {@code chat_tool_pairing_test.go:TestChatUnansweredCallGetsSyntheticResult}. */
     @Test
     void chatUnansweredToolCallGetsSyntheticInterruptedResult() throws Exception {
         try (MockWebServer server = okChatServer()) {
@@ -271,7 +265,6 @@ class MagpieProtocolConversionAcceptanceTest {
         }
     }
 
-    /** Adapted from magpie {@code chat_tool_pairing_test.go:TestChatOrphanToolResultBecomesUserMessage}. */
     @Test
     void chatOrphanAndDuplicateToolResultsAreSanitizedForStrictUpstreams() throws Exception {
         try (MockWebServer server = okChatServer()) {
@@ -291,7 +284,6 @@ class MagpieProtocolConversionAcceptanceTest {
         }
     }
 
-    /** Adapted from magpie {@code split_calls_test.go:TestChatSplitParallelCallsKeepTheirResults}. */
     @Test
     void chatSplitParallelToolCallsAcrossConsecutiveAssistantMessagesJoinIntoOneExchange()
             throws Exception {
@@ -312,7 +304,6 @@ class MagpieProtocolConversionAcceptanceTest {
         }
     }
 
-    /** Adapted from magpie {@code chat_inbound_reasoning_test.go} & {@code chat.go:thoughtTags}. */
     @Test
     void chatInboundExtractsOpenRouterReasoningFieldAndLeadingThinkTagsWhileIgnoringCodeFences()
             throws Exception {
@@ -346,7 +337,6 @@ class MagpieProtocolConversionAcceptanceTest {
         }
     }
 
-    /** Adapted from magpie {@code reasoning_state_claude_codex_test.go}. */
     @Test
     void chatHistorySkipsRedactedThinkingBlockInsteadOfThrowing() throws Exception {
         try (MockWebServer server = okChatServer()) {
@@ -366,7 +356,6 @@ class MagpieProtocolConversionAcceptanceTest {
         }
     }
 
-    /** Adapted from magpie {@code pdf_translation_test.go:TestAnthropicDocumentSurvivesTranslation}. */
     @Test
     void pdfDocumentBlockTranslatesToResponsesInputFileGeminiInlineDataAndChatAttachmentNote()
             throws Exception {
@@ -412,7 +401,6 @@ class MagpieProtocolConversionAcceptanceTest {
         }
     }
 
-    /** Adapted from magpie {@code chat.go:cUsage.usage()} (DeepSeek {@code prompt_cache_hit_tokens}). */
     @Test
     void chatUsageReadsDeepSeekPromptCacheHitTokens() throws Exception {
         try (MockWebServer server = new MockWebServer()) {
@@ -435,10 +423,6 @@ class MagpieProtocolConversionAcceptanceTest {
 
     // ── Google Gemini Protocol & Thought Signature Acceptance ─────────────────
 
-    /**
-     * Adapted from magpie {@code gemini_level_test.go}, {@code gemini_tools_test.go},
-     * and {@code gemini_thought_tag_test.go}.
-     */
     @Test
     void geminiClientGenerateContentAndSseStreamPreserveThoughtsSignedCallsAndUsage() throws Exception {
         String rawSig = "R2VtaW5pM1NpZ25hdHVyZVRva2Vu";
@@ -538,7 +522,6 @@ class MagpieProtocolConversionAcceptanceTest {
         }
     }
 
-    /** Adapted from magpie {@code gemini_signature_test.go} & {@code gemini_compat_cut_test.go}. */
     @Test
     void geminiThoughtSignatureRidesThroughChatExtraContentAndDetectsTruncatedIds() throws Exception {
         String sig = "R2VtaW5pU2lnbmF0dXJlMTIzNDU2Nzg5MA==";
@@ -580,7 +563,6 @@ class MagpieProtocolConversionAcceptanceTest {
             secondCall.path("extra_content").path("google").path("thought_signature").asText());
     }
 
-    /** Adapted from magpie {@code gemini_media_test.go} (snake_case proto JSON & OpenAPI schema). */
     @Test
     void geminiSnakeCaseRequestAndOpenApiUppercaseSchemaParseCleanly() throws Exception {
         String geminiSnakeBody = """
@@ -627,11 +609,6 @@ class MagpieProtocolConversionAcceptanceTest {
 
     // ── 4 x 4 Stateless Protocol Matrix Acceptance ────────────────────────────
 
-    /**
-     * Exercises all 16 {@code (sourceProtocol × targetProtocol)} pairs across
-     * {@code ANTHROPIC}, {@code OPENAI_CHAT}, {@code OPENAI_RESPONSES}, and {@code GEMINI}
-     * for both multi-turn tool-call requests and unary/SSE responses.
-     */
     @Test
     void fourProtocolBidirectionalMatrixTranslatesRequestsResponsesAndSseStreams() throws Exception {
         Map<ModelApiProtocol, String> sampleRequests = Map.of(
@@ -713,12 +690,6 @@ class MagpieProtocolConversionAcceptanceTest {
 
     // ── High-Order Compatibility Capabilities ─────────────────────────────────
 
-    /**
-     * Adapted from magpie {@code claudeseal.go} & {@code reasoning_state_claude_codex_test.go}.
-     * Anthropic signed {@code thinking} and {@code redacted_thinking} seal into Responses
-     * {@code encrypted_content} as {@code magpie-claude1:<base64>}, restore intact back to
-     * Anthropic, and strip cleanly before any native OpenAI Responses upstream.
-     */
     @Test
     void claudeSealRoundTripsSignedAndRedactedThinkingThroughResponsesAndStripsForOpenAi()
             throws Exception {
@@ -765,10 +736,6 @@ class MagpieProtocolConversionAcceptanceTest {
             "magpie-claude1: must never reach native OpenAI Responses upstream");
     }
 
-    /**
-     * Adapted from magpie {@code textcalls_test.go}, {@code textcalls_glm_test.go},
-     * and {@code textcalls_invoke_test.go}.
-     */
     @Test
     void textCallRescueConvertsHermesGlmDsmlAndClaudeInvokeWhileRespectingCodeFences()
             throws Exception {
@@ -830,10 +797,6 @@ class MagpieProtocolConversionAcceptanceTest {
         }
     }
 
-    /**
-     * Adapted from magpie {@code deepseek_schema_test.go}, {@code kimi_schema_test.go},
-     * and {@code gemini_schema_test.go}.
-     */
     @Test
     void vendorSchemaSanitizerNormalizesDeepSeekNullEscapeKimiEnumsAndGeminiSchemas()
             throws Exception {
@@ -901,10 +864,6 @@ class MagpieProtocolConversionAcceptanceTest {
         assertEquals("integer", gemSanitized.path("properties").path("dflt").path("type").asText());
     }
 
-    /**
-     * Adapted from magpie {@code gateway_test.go:TestWrongEndpoint},
-     * {@code format_refused_test.go}, and {@code thinking_off_test.go}.
-     */
     @Test
     void customModelRouterLearnsWrongEndpointAndStructuredFormatFallbacks() throws Exception {
         // 1) WrongEndpoint fallback: configured as OPENAI_CHAT, relay says use /v1/responses in Chinese,

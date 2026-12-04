@@ -17,11 +17,6 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * The lifecycle output {@code claude web stop} and {@code claude web status}
  * produce.
- *
- * <p>Every case here is a state the gateway genuinely reaches, because the
- * commands exist to make states that were previously indistinguishable from
- * each other — running versus not, mine versus someone else's, this build
- * versus an older one — say which they are.
  */
 class WebCliLifecycleTest {
 
@@ -71,11 +66,6 @@ class WebCliLifecycleTest {
         assertThat(status).contains(GATEWAY_VERSION);
     }
 
-    /**
-     * The token opens the UI. Printing it is the whole point of {@code claude
-     * web}'s own output, but this line is for reading, and would land in shell
-     * history and pasted issue reports.
-     */
     @Test
     void statusRedactsTheAccessToken() throws Exception {
         writeRecord(ProcessHandle.current().pid(), GATEWAY_VERSION);
@@ -87,12 +77,6 @@ class WebCliLifecycleTest {
             .contains("token=<redacted>");
     }
 
-    /**
-     * The recovery path for the URL. It is printed once, at startup, and a user
-     * who missed it had nowhere to look: the record is 0600 and internal, and
-     * the log is a debugging artifact. Asking explicitly must therefore give the
-     * whole URL back, token included.
-     */
     @Test
     void statusShowsTheFullUrlWhenAskedExplicitly() throws Exception {
         writeRecord(ProcessHandle.current().pid(), GATEWAY_VERSION);
@@ -115,11 +99,6 @@ class WebCliLifecycleTest {
         assertThat(captured.toString()).contains("sessions (1 registered)", "/tmp/project");
     }
 
-    /**
-     * A session whose build differs from the gateway's is the situation that
-     * sent a user looking here in the first place, so it is called out rather
-     * than left to be spotted in a version column.
-     */
     @Test
     void statusFlagsASessionFromADifferentBuild() throws Exception {
         writeRecord(ProcessHandle.current().pid(), GATEWAY_VERSION);
@@ -166,11 +145,6 @@ class WebCliLifecycleTest {
             .doesNotContain(TOKEN);
     }
 
-    /**
-     * A record from before the field existed still has to identify its gateway:
-     * a user stuck behind an unidentifiable process is exactly who needs to
-     * know one is there.
-     */
     @Test
     void reuseSaysSoWhenTheRunningBuildIsUnknown() {
         WebCliLifecycle.describeReuse(
@@ -199,10 +173,6 @@ class WebCliLifecycleTest {
 
     // ---------------------------------------------------------------- detach
 
-    /**
-     * {@code claude web -d} hands the terminal back once the gateway serves:
-     * the URL to open, where its output goes, and how to end it.
-     */
     @Test
     void detachPrintsTheUrlAndHowToStopIt() {
         Path log = home.resolve("web-gateway.log");
@@ -217,7 +187,6 @@ class WebCliLifecycleTest {
         assertThat(capturedErr.toString()).isEmpty();
     }
 
-    /** A gateway that never came up is a failed command, with the reason on stderr. */
     @Test
     void detachReportsAGatewayThatDidNotStart() {
         Path log = home.resolve("web-gateway.log");
@@ -241,11 +210,6 @@ class WebCliLifecycleTest {
         assertThat(capturedErr.toString()).isEmpty();
     }
 
-    /**
-     * Stopping a gateway that has already exited is the same outcome as
-     * stopping one that is running: nothing is serving. A script calling stop
-     * should not have to check first.
-     */
     @Test
     void stopOnAStaleRecordIsNotAnError() throws Exception {
         WebGatewayRecord.write(recordFile(), new WebGatewayRecord(
@@ -256,11 +220,6 @@ class WebCliLifecycleTest {
         assertThat(captured.toString()).contains("No claude web gateway is running.");
     }
 
-    /**
-     * The real stop path, against a process that is genuinely running. A live
-     * child stands in for the gateway: what matters is that a live pid is
-     * signalled and observed to exit, not what it was executing.
-     */
     @Test
     @Timeout(30)
     void stopEndsALiveOwner() throws Exception {
@@ -278,20 +237,10 @@ class WebCliLifecycleTest {
         }
     }
 
-    /**
-     * A stop that cannot make the gateway exit must fail loudly and say how to
-     * finish the job. Reporting success here is what leaves a port bound and a
-     * record pointing at it.
-     */
     @Test
     @Timeout(60)
     void stopReportsAProcessThatIgnoresTheSignal() throws Exception {
-        // A single process that ignores SIGTERM, so the signal genuinely does
-        // not end it. A shell trap would not do: the shell forwards the signal
-        // and exits, which is a successful stop. The child announces that its
-        // handler is installed before the signal is sent — signalling during
-        // interpreter startup reaches the default handler and would test
-        // nothing.
+
         Process child = new ProcessBuilder("python3", "-u", "-c",
             """
             import signal, time
@@ -317,7 +266,6 @@ class WebCliLifecycleTest {
         }
     }
 
-    /** Government of the record after a successful stop: nothing should linger. */
     @Test
     @Timeout(30)
     void stopRemovesTheDiscoveryRecord() throws Exception {

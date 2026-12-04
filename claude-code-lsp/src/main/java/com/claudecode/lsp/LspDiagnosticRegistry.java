@@ -16,20 +16,15 @@ import java.util.stream.Collectors;
  */
 public class LspDiagnosticRegistry {
 
-    /** Bound on how many delivered-fingerprint sets we keep before evicting the oldest file's entry. */
     private static final int MAX_TRACKED_FILES = 500;
 
-
     private static final int MAX_DIAGNOSTICS_PER_FILE = 10;
-
 
     private static final int MAX_TOTAL_DIAGNOSTICS = 30;
 
     private final Map<String, CopyOnWriteArrayList<Diagnostic>> diagnostics;
     private final List<DiagnosticListener> listeners;
 
-    /** Fingerprints already delivered to listeners per file, used to suppress repeat notifications
-     * when {@code didChange} churn re-publishes the same set of diagnostics. */
     private final Map<String, Set<String>> deliveredFingerprints;
 
     public LspDiagnosticRegistry() {
@@ -74,10 +69,6 @@ public class LspDiagnosticRegistry {
         notifyListeners(fileUri, finalList);
     }
 
-    /**
-     * Keep the workspace-wide diagnostic count within {@link #MAX_TOTAL_DIAGNOSTICS}, retaining the
-     * most severe diagnostics and dropping the least severe (which may empty out some files entirely).
-     */
     private void enforceTotalCap() {
         int total = diagnostics.values().stream().mapToInt(List::size).sum();
         if (total <= MAX_TOTAL_DIAGNOSTICS) {
@@ -145,8 +136,6 @@ public class LspDiagnosticRegistry {
     }
 
     private static String fingerprint(Diagnostic d) {
-
-
 
         return d.startLine() + ":" + d.startCharacter() + ":" + d.endLine() + ":" + d.endCharacter()
             + ":" + d.severity() + ":" + d.source() + ":" + d.code() + ":" + d.message();

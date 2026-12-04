@@ -4,9 +4,7 @@ import org.apache.commons.lang3.StringUtils;
 import com.claudecode.core.annotation.Explanation;
 import java.util.List;
 
-/**
- * Current explicit/effective effort and choices valid for one host session.
- */
+/** Current explicit/effective effort and choices valid for one host session. */
 @Explanation("Session-scoped effort state for semantic remote endpoints")
 public record SessionHostEffortState(String current, String effective, List<String> efforts) {
     public SessionHostEffortState {

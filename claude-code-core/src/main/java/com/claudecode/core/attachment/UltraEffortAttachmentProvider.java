@@ -64,7 +64,7 @@ public final class UltraEffortAttachmentProvider implements AttachmentProvider {
             }
             return List.of();
         }
-        // Only worth saying "off" when the model was previously told it was on.
+
         if (seenPrior && announced) return List.of(new UltraEffortExitAttachment());
         return List.of();
     }

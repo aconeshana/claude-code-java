@@ -19,11 +19,6 @@ import org.apache.commons.lang3.Strings;
  * folded by the generic {@code renderToolResult} fallback. Gold standard is
  * 2.1.197's {@code isResultTruncated}: only {@code create} (Write) truncates
  * to 10 lines; {@code update} (Edit) renders the full patch, never folds.
- *
- * There are two ways the structured payload can reach the dispatcher:
- * (a) live streaming carries the in-memory {@link FileChangeResult}, and
- * (b) replay carries whatever deserialized out of the JSONL transcript row.
- * Both must render the full diff — a fold is a regression against 197.
  */
 class FileChangeResultReplayFoldTest {
 
@@ -49,11 +44,6 @@ class FileChangeResultReplayFoldTest {
             MessageOrigin.USER, null, Instant.now(), null, null);
     }
 
-    /**
-     * What {@code readMessages} hands to the dispatcher on replay: the payload
-     * has gone through JSON, so it is a plain {@code LinkedHashMap} with the
-     * same field names, not a {@link FileChangeResult} instance.
-     */
     private static Object asRoundTrippedJson(Object toolUseResult) {
         return JsonUtils.getMapper().convertValue(toolUseResult,
             Object.class);
@@ -132,12 +122,6 @@ class FileChangeResultReplayFoldTest {
             "Write-update header must read 'Updated', not 'Wrote': " + rows);
     }
 
-    /**
-     * Agent sub-transcript scenario. A child Edit tool result inside an Agent's
-     * transcript carries a structured {@code FileChangeResult}; the Ctrl+O transport
-     * re-dispatches children through a verbose+showAll collapser and the Edit
-     * structured patch must still render its diff hunks, never a folded title.
-     */
     @Test
     void agentChildEditResultRendersFullDiffViaSubTranscript() {
         String agentId = "agent-edit-child";

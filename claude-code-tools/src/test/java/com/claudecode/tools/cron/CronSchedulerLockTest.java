@@ -16,13 +16,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CronSchedulerLockTest {
 
-    /**
-     * The start token must come from the portable ProcessHandle API: the previous
-     * implementation shelled out to ps, which does not exist on Windows, so every
-     * token came back null — the lock body carried no procStart and sameProcess
-     * treated any live PID (including a reused one) as the original owner,
-     * permanently blocking takeover after a crash.
-     */
     @Test
     void currentProcessStartTokenIsProducedPortably() {
         Instant expected = ProcessHandle.current().info().startInstant().orElse(null);

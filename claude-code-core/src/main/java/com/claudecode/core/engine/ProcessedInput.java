@@ -12,16 +12,12 @@ public record ProcessedInput(
     String processedPrompt
 ) {
 
-    /**
-     * Creates a ProcessedInput that should be sent to the API.
-     */
+    /** Creates a ProcessedInput that should be sent to the API. */
     public static ProcessedInput forQuery(String prompt) {
         return new ProcessedInput(true, Optional.empty(), prompt);
     }
 
-    /**
-     * Creates a ProcessedInput for a local command (no API call needed).
-     */
+    /** Creates a ProcessedInput for a local command (no API call needed). */
     public static ProcessedInput forLocalCommand(String commandResult) {
         return new ProcessedInput(false, Optional.of(commandResult), "");
     }

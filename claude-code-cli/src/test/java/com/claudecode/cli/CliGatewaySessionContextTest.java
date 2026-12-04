@@ -30,10 +30,8 @@ import org.junit.jupiter.api.Test;
  */
 class CliGatewaySessionContextTest {
 
-    /** The active TUI session's published id — what the webui addresses it by. */
     private static final String ACTIVE_ID = "sess-1";
 
-    /** Mutable controller double: one current model over a fixed catalogue. */
     private static final class SwitchableModels implements SessionHostModelController {
         final AtomicReference<String> current = new AtomicReference<>("sonnet");
 
@@ -54,7 +52,6 @@ class CliGatewaySessionContextTest {
         }
     }
 
-    /** Mutable effort double: auto/low/high with a settable current. */
     private static final class SwitchableEfforts implements SessionHostEffortController {
         final AtomicReference<String> current = new AtomicReference<>("auto");
 
@@ -72,7 +69,6 @@ class CliGatewaySessionContextTest {
         }
     }
 
-    /** Headless-session double: a controller-backed host per open id. */
     private static final class RecordingHeadlessSessions
             implements GatewayHeadlessSessions {
         final Map<String, SessionHostSession> open = new ConcurrentHashMap<>();
@@ -137,13 +133,6 @@ class CliGatewaySessionContextTest {
         assertThat(selection.effortChoices()).containsExactly("auto", "low", "high");
     }
 
-    /**
-     * The webui addresses its conversation by the active session's own id
-     * (the registry's published {@link SessionHostInfo#id()}), never by a
-     * blank id. Both spellings must resolve to the same live controllers, or
-     * the model seat renders on the blank-id answer and then vanishes the
-     * moment the sidebar selection lands.
-     */
     @Test
     void activeSessionIdResolvesLikeABlankIdForSelectionAndSelections() {
         SwitchableModels models = new SwitchableModels();
@@ -170,7 +159,6 @@ class CliGatewaySessionContextTest {
         assertThat(efforts.current.get()).isEqualTo("high");
     }
 
-    /** An id that is neither open nor active stays transcript-only. */
     @Test
     void unknownSessionIdStillReportsNoLiveSelection() {
         GatewaySessionContextPort port =
@@ -184,11 +172,6 @@ class CliGatewaySessionContextTest {
         assertThat(rejected.error()).contains("session is not open");
     }
 
-    /**
-     * Without a live engine there is no durable fold to project: a null
-     * engine serves no blank-id metrics, and an unknown id (transcript-only)
-     * never re-derives one from the visible rows (spec §6).
-     */
     @Test
     void metricsStayEmptyWithoutALiveEngineOrForTranscriptOnlyIds() {
         GatewaySessionContextPort port =
@@ -199,11 +182,6 @@ class CliGatewaySessionContextTest {
         assertThat(port.metrics("sess-2")).isEmpty();
     }
 
-    /**
-     * A headless double that is not the concrete CLI supervisor cannot
-     * expose its engine — the concrete-cast seam degrades to empty instead
-     * of guessing at the fold.
-     */
     @Test
     void metricsOverANonCliHeadlessDoubleStayEmpty() {
         RecordingHeadlessSessions headless = new RecordingHeadlessSessions();
@@ -315,13 +293,7 @@ class CliGatewaySessionContextTest {
             167_000L, "model-default", true,
             new ContextData.MessageBreakdown(47_000, 100, 200, 300, 400, List.of()),
             null, ContextData.TokenSource.MEASURED);
-        // Gate the collector so the first GET is deterministically served
-        // before anything can land. Asserting "empty" against an instantly
-        // returning collector only tested a thread-scheduling race: a fast
-        // runner could complete the background pass first. Holding the
-        // collector here makes the same assertion a property — and if the
-        // request path ever waited on the analyzer, this call would hang
-        // instead of returning, which is the failure we actually care about.
+
         CountDownLatch collectorGate = new CountDownLatch(1);
         GatewaySessionContextPort port =
             CliInteractiveSessionRunner.gatewaySessionContext(
@@ -335,10 +307,6 @@ class CliGatewaySessionContextTest {
                     return data;
                 });
 
-        // The collector runs on a background single-flight pass: the first
-        // GET starts it and serves the single-reading form, later GETs serve
-        // the landed snapshot. The analyzer makes real count-tokens calls,
-        // so the request path itself must never wait on it.
         assertThat(port.breakdown(null)).isEmpty();
         collectorGate.countDown();
         awaitAtMost5s(() -> assertThat(port.breakdown(null)).isPresent());
@@ -381,7 +349,6 @@ class CliGatewaySessionContextTest {
         assertThat(withHeadless.breakdown("web-1")).isEmpty();
     }
 
-    /** Polls {@code assertion} until it passes or 5 seconds elapse (background refresh). */
     private static void awaitAtMost5s(Runnable assertion) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (true) {

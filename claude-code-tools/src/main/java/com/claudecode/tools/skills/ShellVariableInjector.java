@@ -27,16 +27,12 @@ public class ShellVariableInjector {
         this.sessionIdentity = sessionIdentity != null ? sessionIdentity : SessionIdentity.newRandom();
     }
 
-    /**
-     * Set the skill directory variable.
-     */
+    /** Set the skill directory variable. */
     public void setSkillDir(Path skillDir) {
         variables.put("CLAUDE_SKILL_DIR", skillDir.toAbsolutePath().toString());
     }
 
-    /**
-     * Add a custom variable.
-     */
+    /** Add a custom variable. */
     public void setVariable(String name, String value) {
         variables.put(name, value != null ? value : "");
     }
@@ -61,9 +57,7 @@ public class ShellVariableInjector {
         return result;
     }
 
-    /**
-     * Returns an unmodifiable view of the current variables.
-     */
+    /** Returns an unmodifiable view of the current variables. */
     public Map<String, String> getVariables() {
         return Map.copyOf(variables);
     }

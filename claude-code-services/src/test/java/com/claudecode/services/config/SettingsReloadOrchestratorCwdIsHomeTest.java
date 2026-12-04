@@ -71,7 +71,6 @@ class SettingsReloadOrchestratorCwdIsHomeTest {
 
         List<PermissionRule> rules = gate.currentContext().rules();
 
-
         long hotreloadRules = rules.stream()
             .filter(r -> Strings.CS.contains(r.pattern().orElse(""), "hotreload"))
             .count();

@@ -40,11 +40,6 @@ import org.junit.jupiter.api.Timeout;
 /**
  * The remote half of the context surface: a session another process hosts
  * must answer the same reads a local one does, or read as unknown.
- *
- * <p>Two sources are exercised — the Session Link for the model seat and its
- * changes, the transcript for usage and metrics — because the webui meter,
- * the stats pills, and the timeline all address one session id and none of
- * them may go blank just because the engine lives in another process.
  */
 class RemoteSessionContextPortTest {
 
@@ -75,11 +70,6 @@ class RemoteSessionContextPortTest {
         }
     }
 
-    /**
-     * The seat a webui client sees for a TUI session: the model catalogue and
-     * the effort level both come from the owning process, so the composer
-     * cannot show a blank seat for a session that is plainly running.
-     */
     @Test
     @Timeout(30)
     void forwardsTheRemoteSelectionAndItsEffort() throws Exception {
@@ -102,10 +92,6 @@ class RemoteSessionContextPortTest {
         }
     }
 
-    /**
-     * A model change is applied by the owner and read back, so the caller sees
-     * the state the TUI {@code /model} picker would show — not an echo.
-     */
     @Test
     @Timeout(30)
     void appliesAModelChangeOnTheHostAndReportsItsState() throws Exception {
@@ -131,7 +117,6 @@ class RemoteSessionContextPortTest {
         }
     }
 
-    /** A host-side rejection surfaces as the caller's displayable reason. */
     @Test
     @Timeout(30)
     void surfacesTheHostRejectionAsTheSelectionError() throws Exception {
@@ -154,11 +139,6 @@ class RemoteSessionContextPortTest {
         }
     }
 
-    /**
-     * Usage and metrics come from the transcript the owner wrote, located by
-     * the work directory the owner reported — the same file the TUI resumes
-     * from, so the meter and the stats pills agree with the TUI.
-     */
     @Test
     @Timeout(30)
     void readsUsageAndMetricsFromTheTranscriptInTheReportedWorkDir() throws Exception {
@@ -202,11 +182,6 @@ class RemoteSessionContextPortTest {
         }
     }
 
-    /**
-     * The dashboard lists remote sessions alongside the local ones, so the
-     * overview and the timeline ledger see a session that belongs to another
-     * process.
-     */
     @Test
     @Timeout(30)
     void mergesRemoteSessionsIntoTheLiveList() throws Exception {
@@ -227,7 +202,6 @@ class RemoteSessionContextPortTest {
         }
     }
 
-    /** A session this process hosts itself keeps answering locally. */
     @Test
     void answersLocalSessionsWithoutTouchingTheLink() {
         GatewaySessionContextPort local = new GatewaySessionContextPort() {
@@ -246,7 +220,6 @@ class RemoteSessionContextPortTest {
 
     // ------------------------------------------------------------ harness
 
-    /** A frame the fake host answers itself instead of replying generically. */
     @FunctionalInterface
     private interface Interceptor {
         boolean on(SessionLinkFrame frame, Reply reply) throws IOException;
@@ -260,11 +233,6 @@ class RemoteSessionContextPortTest {
         }
     }
 
-    /**
-     * A registration outlives this call: the pool rescans the directory on
-     * every read, and a closed handle would delete the worker between the
-     * ownership check and the forward. The test's temp root removes it.
-     */
     private Thread hostListing(String sessionId, String workDir, List<Interceptor> interceptors)
             throws IOException {
         new WebWorkerDirectory(root.resolve("workers")).register(new WebWorkerRegistration(

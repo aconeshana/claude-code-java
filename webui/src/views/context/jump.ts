@@ -4,13 +4,6 @@
  * off its conversation-node seat; claude-code-java's chat rows carry the
  * transcript timestamp and the 1-based turn, so the Context tab resolves
  * the seq against its own request ledger:
- *
- * 1. an explicit `seq` wins when a request carries it;
- * 2. else the request whose `time` is nearest the reply's timestamp (both
- *    are the same `Message.timestamp`, so this is normally exact; a 60s
- *    window guards against pinning an unrelated request);
- * 3. else the last request of the named turn;
- * 4. else null (the tab switches without a pin, as upstream does).
  */
 
 import type { ContextJumpTarget } from '../../store/contextTimeline'

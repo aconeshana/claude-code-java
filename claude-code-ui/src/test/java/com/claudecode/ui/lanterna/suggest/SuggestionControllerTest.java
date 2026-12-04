@@ -32,9 +32,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Regression guard: typing an alias (e.g.
- */
+/** Regression guard: typing an alias. */
 class SuggestionControllerTest {
 
     private static SuggestionController controllerWithClear() {
@@ -468,12 +466,6 @@ class SuggestionControllerTest {
         controller.close();
     }
 
-    /**
-     * Typing {@code /cl} in front of existing text leaves the caret inside a token that
-     * runs on into that text. 2.1.236 matches the full input, so nothing matches and Tab
-     * has nothing to accept; matching only the text before the caret offers {@code /clear},
-     * and accepting it replaces the whole input and loses the tail.
-     */
     private static void assertNoDropdownForGluedTail(String tail) {
         CommandRegistry registry = new CommandRegistry();
         registry.register(new ClearCommand());

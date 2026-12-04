@@ -25,13 +25,6 @@ import com.sun.net.httpserver.HttpExchange;
  * {@code POST /api/session/cancel}: stops the active turn on one session —
  * the remote counterpart of the TUI's Ctrl+C, driving the webui composer's
  * stop button (the send control's stop form).
- *
- * <p>The addressed session arrives as a {@code session_id} body field; a
- * blank id keeps the legacy target — the active TUI session. The stop rides
- * {@link GatewaySessionCancelPort}, which the CLI composition root implements
- * against the same {@code QuerySession.interrupt()} the TUI Ctrl+C and the SDK
- * interrupt control request drive, so the transcript records the same
- * user-cancel semantics wherever the stop came from.
  */
 final class GatewaySessionCancelHandler {
 

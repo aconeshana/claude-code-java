@@ -6,9 +6,7 @@ import org.apache.commons.lang3.Strings;
 import com.claudecode.core.engine.HookDispatcher;
 import com.claudecode.commands.tooling.ToolingCommandPorts;
 
-/**
- * Installs and clears the session state associated with one prompt-command invocation.
- */
+/** Installs and clears the session state associated with one prompt-command invocation. */
 public final class PromptInvocationLifecycle {
 
     private PromptInvocationLifecycle() { }

@@ -1,4 +1,2 @@
-/**
- * Model Context Protocol client integration.
- */
+/** Model Context Protocol client integration. */
 package com.claudecode.mcp;

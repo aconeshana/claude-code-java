@@ -21,7 +21,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-
 class NotebookEditToolTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -45,7 +44,6 @@ class NotebookEditToolTest {
             .build();
     }
 
-    /** Pre-seed the read-before-write cache so the guard passes for a given notebook. */
     private void markRead(Path notebookPath, FileStateCache cache) throws Exception {
         String abs = notebookPath.toAbsolutePath().normalize().toString();
         String content = Files.readString(notebookPath, StandardCharsets.UTF_8);
@@ -148,7 +146,6 @@ class NotebookEditToolTest {
             input("nb.ipynb", "cell-0", null, null, "delete"), ctx(dir, cache));
         assertTrue(Strings.CS.contains(out, "Deleted cell cell-0"), "expected delete, got: " + out);
     }
-
 
     // call replace->insert conversion can run; the "one past the end" branch is
     // therefore unreachable through the validated path. A replace against a

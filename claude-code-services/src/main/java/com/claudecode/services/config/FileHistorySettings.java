@@ -9,19 +9,6 @@ import java.nio.file.Path;
 /**
  * Resolves whether the {@code /rewind} "Restore code" checkpoint subsystem
  * ({@code com.claudecode.core.engine.FileHistoryManager}) should be active.
- *
- * <ul>
- *   <li>{@code fileHistoryEnabled}
- *       and {@code fileHistoryEnabledSdk}: interactive sessions default on,
- *       while print/SDK sessions require
- *       {@code CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING}; the disable env
- *       always wins.</li>
- * </ul>
- *
- * <p>Read once by the composition root (CLI/app wiring) at
- * {@code QuerySessionSpec} construction time and passed in as a plain
- * boolean — {@code QuerySession}/core cannot depend on this class directly
- * ({@code claude-code-core} has no dependency on {@code claude-code-services}).
  */
 public final class FileHistorySettings {
 
@@ -51,7 +38,6 @@ public final class FileHistorySettings {
     public static boolean isEnabled(Path globalConfigPath, String disableEnvValue) {
         return isEnabled(globalConfigPath, disableEnvValue, false, null);
     }
-
 
     public static boolean isEnabled(Path globalConfigPath, String disableEnvValue,
                                     boolean nonInteractive, String sdkEnableEnvValue) {

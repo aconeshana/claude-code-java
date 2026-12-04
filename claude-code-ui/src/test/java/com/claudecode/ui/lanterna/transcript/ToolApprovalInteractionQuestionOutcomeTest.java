@@ -24,12 +24,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Where an {@code AskUserQuestion} card's three outcomes land on the permission callback.
- *
- * <p>Submit rewrites the input and allows; {@code Chat about this} denies <em>with</em> feedback so
- * the model reformulates instead of the turn aborting ({@code k2g}); escape denies bare.
- */
+/** Where an {@code AskUserQuestion} card's three outcomes land on the permission callback. */
 class ToolApprovalInteractionQuestionOutcomeTest {
 
     private static final ObjectMapper M = new ObjectMapper();
@@ -52,7 +47,6 @@ class ToolApprovalInteractionQuestionOutcomeTest {
         return input;
     }
 
-    /** Drives {@code resolveQuestion} on a virtual thread against a headless GUI. */
     private final class Run {
         final ToolApprovalInteraction interaction;
         final CompletableFuture<PermissionAskCallback.Result> result = new CompletableFuture<>();

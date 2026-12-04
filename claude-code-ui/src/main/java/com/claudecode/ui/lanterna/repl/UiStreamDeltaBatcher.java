@@ -10,9 +10,7 @@ import java.util.function.Consumer;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-/**
- * Coalesces adjacent streamed text deltas into one Lanterna GUI task per frame.
- */
+/** Coalesces adjacent streamed text deltas into one Lanterna GUI task per frame. */
 final class UiStreamDeltaBatcher {
 
     private static final Logger log = LoggerFactory.getLogger(UiStreamDeltaBatcher.class);

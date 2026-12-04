@@ -2,9 +2,7 @@ package com.claudecode.runtime.hooks;
 
 import java.util.List;
 
-/**
- * Headless application port for loading and observing the resolved hook configuration.
- */
+/** Headless application port for loading and observing the resolved hook configuration. */
 public interface HookConfigurationPort {
 
     HookConfigurationSnapshot snapshot(String workingDirectory, List<String> toolNames);

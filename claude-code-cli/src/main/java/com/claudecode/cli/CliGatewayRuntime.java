@@ -21,47 +21,12 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * Owns the in-process web gateway lifecycle for one interactive CLI run.
- *
- * <p>The gateway is started eagerly in the background at REPL startup (so the
- * welcome block can surface its URL almost immediately) and on demand by the
- * {@code /web} command: it binds the fixed loopback port {@value #DEFAULT_PORT},
- * mints a per-launch token (never persisted, never logged), and prints the
- * token-embedded URL through the TUI. Concurrent {@link #start()} calls share
- * one in-flight start — a warmup start and a {@code /web} start never bind
- * two ports. Closing the runtime stops the server with the interactive
- * session.
- *
- * <p>The port is deliberately not probed upward. A busy {@value #DEFAULT_PORT}
- * means another gateway already owns the machine's web endpoint — either a
- * standalone {@code claude web} supervisor or a peer TUI — and the answer is
- * to fail the start rather than bind a second, undiscoverable one. Discovery
- * is single-valued ({@code web-gateway.json} holds one record) and the web UI
- * is addressed by one fixed URL, so a gateway on 19846 would be reachable only
- * by whoever read the startup line: exactly the orphan-port situation the fixed
- * port prevents.
- *
- * <p>The sessions endpoint's two-level project→session listing is fed by the
- * same {@code ProjectCatalog} aggregation the TUI project panel uses
- * (via {@link CliProjectCatalogAdapter}), projected onto the gateway-owned
- * catalog port so the gateway module stays free of session-module types.
- */
+/** Owns the in-process web gateway lifecycle for one interactive CLI run. */
 @Explanation("Lifecycle owner of the on-demand web gateway endpoint")
 final class CliGatewayRuntime implements GatewaySupervisorPort, AutoCloseable {
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    /**
-     * The loopback port the gateway binds, and the only one it ever binds.
-     *
-     * <p>19845 is built from two emoji code points: {@code ⚡} (U+26A1 = 9889) contributes
-     * its leading digits {@code 98}, {@code 🐭} (U+1F42D = 128045) its trailing digits
-     * {@code 45}, and {@code 1} pads the result to five digits. It sits above 10000 and is
-     * not an IANA-assigned port. The value is fixed so that "the web UI" has exactly one
-     * address on a machine: the port doubles as the single-instance lock (see the class
-     * javadoc).
-     */
     private static final int DEFAULT_PORT = 19845;
 
     /**
@@ -101,14 +66,9 @@ final class CliGatewayRuntime implements GatewaySupervisorPort, AutoCloseable {
         new GatewayCcConnectPort() {};
     private volatile GatewayPluginsPort plugins =
         new GatewayPluginsPort() {};
-    /** One fold for the gateway's life, so a replay is reused until its transcript changes. */
+
     private final CliTranscriptMetricsFold remoteMetrics = new CliTranscriptMetricsFold();
-    /**
-     * Single-flight start state: null = never started, pending = start in
-     * progress, done = running (or failed-and-resettable). Every concurrent
-     * caller awaits the same future, so warmup and {@code /web} can never
-     * race into two bindings.
-     */
+
     private final AtomicReference<CompletableFuture<Started>> startFlight = new AtomicReference<>();
     private Path gatewayRecordFile = ClaudePaths.WEB_GATEWAY_JSON;
     private Path webWorkersDirectory = ClaudePaths.WEB_WORKERS_DIR;
@@ -290,18 +250,11 @@ final class CliGatewayRuntime implements GatewaySupervisorPort, AutoCloseable {
             // Already running or in flight: await the same start.
             return flight;
         }
-        // We own the new flight: bind off the calling thread. The binding
-        // thread is implementation-owned — startAsync must never rely on the
-        // caller to resolve the flight it registered (a caller that only
-        // awaits the future would deadlock against itself).
+
         Thread.ofVirtual().name("web-gateway-bind").start(() -> runBind(created));
         return created;
     }
 
-    /**
-     * Performs the binding for the already-registered {@code flight} and
-     * resolves it. A failed bind clears the flight so the next call retries.
-     */
     private CompletableFuture<Started> runBind(CompletableFuture<Started> flight) {
         try {
             flight.complete(bind());
@@ -401,7 +354,9 @@ final class CliGatewayRuntime implements GatewaySupervisorPort, AutoCloseable {
         return new Started(url);
     }
 
-    /** Points the discovery record and worker directory under {@code claudeHome}; tests isolate state here. */
+    /**
+ * Points the discovery record and worker directory under {@code claudeHome}; tests isolate state here.
+ */
     void useWebStateDirectory(Path claudeHome) {
         gatewayRecordFile = claudeHome.resolve(ClaudePaths.WEB_GATEWAY_JSON.getFileName());
         webWorkersDirectory = claudeHome.resolve(ClaudePaths.WEB_WORKERS_DIR.getFileName());

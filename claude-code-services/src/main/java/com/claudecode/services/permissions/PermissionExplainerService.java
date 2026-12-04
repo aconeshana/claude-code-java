@@ -1,6 +1,5 @@
 package com.claudecode.services.permissions;
 
-
 import com.claudecode.core.annotation.CacheTier;
 import org.apache.commons.lang3.StringUtils;
 import com.claudecode.api.CreateMessageRequest;
@@ -104,11 +103,6 @@ public class PermissionExplainerService implements PermissionExplainerCallback {
         }
     }
 
-    /**
-     * 236 pins the explainer to the main model; the {@code
-     * permissionExplainerModel} settings key is a Java-side override that
-     * takes precedence when non-blank.
-     */
     private String resolveModel() {
         String override = RuntimeSettings.loadMainModelScenarioModel("permissionExplainerModel");
         return override != null ? override : mainLoopModel;

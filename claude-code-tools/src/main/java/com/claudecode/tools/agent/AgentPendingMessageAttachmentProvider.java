@@ -10,9 +10,7 @@ import com.claudecode.tools.tasks.TaskRegistry;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Drains messages queued for the currently executing local Agent at a tool-round boundary.
- */
+/** Drains messages queued for the currently executing local Agent at a tool-round boundary. */
 final class AgentPendingMessageAttachmentProvider implements AttachmentProvider {
 
     private final TaskRegistry registry;

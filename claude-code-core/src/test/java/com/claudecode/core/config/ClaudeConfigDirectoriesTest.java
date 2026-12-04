@@ -35,11 +35,6 @@ class ClaudeConfigDirectoriesTest {
             ClaudeConfigDirectories.projectDirs(nested, "skills", temp.getParent()));
     }
 
-    /**
-     * The home boundary is compared case-sensitively off Windows, matching {@code $k} in the
-     * 2.1.236 bundle. Folding case unconditionally would mistake {@code Repo} for the home
-     * {@code repo}, stop the walk one level early, and drop the repository's own directory.
-     */
     @Test
     void doesNotTreatACaseOnlyDifferenceFromHomeAsTheHomeBoundary(@TempDir Path temp) throws Exception {
         Path repo = temp.resolve("Repo");

@@ -5,9 +5,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.util.List;
 
-/**
- * Internal result of validating a platform-managed settings payload.
- */
+/** Internal result of validating a platform-managed settings payload. */
 record ManagedValidation(ObjectNode settings, List<SettingsValidationError> errors) {
     ManagedValidation {
         settings = settings == null

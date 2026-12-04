@@ -5,7 +5,6 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;
 import java.util.Map;
 
-
 public record ClaudeCodeStats(
     long totalSessions,
     long totalMessages,
@@ -23,7 +22,6 @@ public record ClaudeCodeStats(
     long totalSpeculationTimeSavedMs
 ) {
 
-
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record DailyActivity(String date, long messageCount, long sessionCount, long toolCallCount) {
 
@@ -35,10 +33,8 @@ public record ClaudeCodeStats(
         }
     }
 
-
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record DailyModelTokens(String date, Map<String, Long> tokensByModel) {}
-
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record StreakInfo(
@@ -51,10 +47,8 @@ public record ClaudeCodeStats(
         public static final StreakInfo EMPTY = new StreakInfo(0, 0, null, null, null);
     }
 
-
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record SessionStats(String sessionId, long duration, long messageCount, String timestamp) {}
-
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ModelUsage(
@@ -81,7 +75,6 @@ public record ClaudeCodeStats(
                 Math.max(maxOutputTokens, o.maxOutputTokens));
         }
     }
-
 
     public static ClaudeCodeStats empty() {
         return new ClaudeCodeStats(0, 0, 0, 0, StreakInfo.EMPTY,

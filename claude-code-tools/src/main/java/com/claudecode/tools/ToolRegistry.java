@@ -82,54 +82,6 @@ import org.slf4j.LoggerFactory;
 /**
  * Registry for managing tool instances.
  * Implements ToolExecutor to bridge with QuerySession.
- *
- * <ul>
- *   <li>{@code runToolUse} unknown-tool
- *       error ({@code <tool_use_error>Error: No such tool available: X</tool_use_error>},
- *       line 401); {@code checkPermissionsAndCallTool} input-validation gate
- *       ({@code <tool_use_error>InputValidationError: …</tool_use_error>}, lines 614-682,
- *       via {@link ToolInputValidation#validateInput}); the {@code tool.validateInput?}
- *       semantic gate (lines 683-733, same {@code <tool_use_error>} wrap, via {@link
- *       Tool#validateInput}); permission-denied tool_result content
- *       (uses {@code permissionDecision.message} verbatim, no tag wrap, plus
- *       {@code toolUseResult: "Error: …"} and SDK denial recording, lines 995-1069);
- *       plain interactive rejection uses model-facing {@code REJECT_MESSAGE},
- *       aborts the query, and persists the stable {@code "User rejected tool use"}
- *       marker produced by {@code StreamingToolExecutor#createSyntheticErrorMessage};
- *       an SDK {@code can_use_tool} deny with {@code interrupt:true} follows the
- *       same stable aborted-tool result instead of leaking the controller's custom
- *       denial text;
- *       tool execution failure content ({@code formatError(error)}, no tag wrap,
- *       lines 1691-1724)</li>
- *   <li> plus
- *        deny-rule message
- *       {@code "Permission to use X has been denied."} (line 1178),
- *       {@code dontAsk} mode's distinct {@code DONT_ASK_REJECT_MESSAGE}, and headless
- *       ask→deny {@code AUTO_REJECT_MESSAGE} when no permission prompt is available
- *       (lines 945-951)</li>
- *   <li> —
- *       {@code mapToolResultToToolResultBlockParam}: splitting a
- *       {@link com.claudecode.core.engine.StructuredToolOutput} into the
- *       model-facing text and the {@code toolUseResult} structured payload</li>
- *   <li>
- *        Bash's structured
- *       {@code stdout/stderr/interrupted/isImage/noOutputExpected} payload and
- *       the non-empty {@code (Bash completed with no output)} model marker.</li>
- *   <li>stable
- *       model-visible tool catalogue ordering; API definitions are emitted by
- *       tool name so identical registries serialize to the same prompt-cache
- *       prefix, including dynamically registered MCP tools; input-only tool
- *       aliases resolve to the canonical instance without creating duplicate
- *       wire definitions.</li>
- *   <li>
- *       {@code components/permissions/BashPermissionRequest} — ordered typed
- *       permission suggestions survive tool checking into the interactive UI;
- *       path suggestions are not replaced by an invented command-prefix rule.</li>
- *   <li>
- *       {@code services/tools/StreamingToolExecutor.ts#getToolInterruptBehavior} —
- *       mid-turn steer classification via the executor port: unknown tools and
- *       classification failures degrade to BLOCK ({@link #interruptBehavior}).</li>
- * </ul>
  */
 public class ToolRegistry implements ToolExecutor {
 
@@ -155,9 +107,7 @@ public class ToolRegistry implements ToolExecutor {
     private record FrozenToolDefsKey(String sessionId, String model, boolean eagerInputStreaming) {}
     private final Map<FrozenToolDefsKey, List<StreamingClient.StreamRequest.ToolDef>> frozenToolDefsCache =
         new ConcurrentHashMap<>();
-    /**
-     * Whether to surface the destructive-command warning in the permission dialog.
-     */
+
     private volatile boolean destructiveCommandWarningEnabled = false;
 
     public void setCapabilityFilter(SessionCapabilityFilter capabilityFilter) {
@@ -209,7 +159,6 @@ public class ToolRegistry implements ToolExecutor {
                 gate == null ? null : gate::currentContext));
     }
 
-
     public Optional<ToolUseTag> resolveToolUseTag(
             String toolName, String inputJson, ToolUseRenderContext context) {
         Tool<?, ?> tool = resolveTool(toolName);
@@ -238,7 +187,6 @@ public class ToolRegistry implements ToolExecutor {
     public void setMessagesSupplier(Supplier<List<Message>> supplier) {
         this.messagesSupplier = supplier;
     }
-
 
     public void setAutoModeClassifier(AutoModeClassifier classifier) {
         this.autoModeClassifier = classifier;
@@ -282,9 +230,7 @@ public class ToolRegistry implements ToolExecutor {
         return getPermissionGate(context != null ? context.sessionId() : null);
     }
 
-    /**
-     * Enables/disables the destructive-command warning surfaced in the permission dialog.
-     */
+    /** Enables/disables the destructive-command warning surfaced in the permission dialog. */
     public void setDestructiveCommandWarningEnabled(boolean enabled) {
         this.destructiveCommandWarningEnabled = enabled;
     }
@@ -435,7 +381,6 @@ public class ToolRegistry implements ToolExecutor {
             return new PostToolUseOutputResult.Rejected(message);
         }
     }
-
 
     @Override
     public List<Message> applyToolResultBudget(List<Message> messages, String sessionId,
@@ -638,7 +583,6 @@ public class ToolRegistry implements ToolExecutor {
             }
             if (result.decision() instanceof PermissionDecision.Deny(var message, _)) {
 
-
                 String denial = StringUtils.isNotBlank(message)
                     ? message
                     : result.reason() instanceof DecisionReason.Mode(PermissionMode mode1)
@@ -692,8 +636,6 @@ public class ToolRegistry implements ToolExecutor {
                     // No interactive prompt available — headless (SDK / CI /
                     // REPL-less) ask→deny.
 
-                    //      decision but no callback exists, it returns
-                    // AUTO_REJECT_MESSAGE(tool.name).
                     String denial = MessageConstants.autoRejectMessage(canonicalName);
                     recordPermissionDenial(context, canonicalName, permissionInput);
                     return ToolResult.error(denial).withToolUseResult("Error: " + denial);
@@ -708,10 +650,7 @@ public class ToolRegistry implements ToolExecutor {
                     if (askResult.directDenial()
                             && context.abortController() != null
                             && context.abortController().isAborted()) {
-                        // SDK deny+interrupt aborts while normalizing the host
-                        // response. The streaming tool executor then treats the
-                        // in-flight denial as a user cancellation, replacing the
-                        // host's explanatory text with the stable reject payload.
+
                         return ToolResult.error(MessageConstants.REJECT_MESSAGE)
                             .withToolUseResult("User rejected tool use");
                     }
@@ -745,10 +684,7 @@ public class ToolRegistry implements ToolExecutor {
                 if (!askResult.updatedPermissions().isEmpty()) {
                     gate.applyUpdates(askResult.updatedPermissions());
                 }
-                // Allowed — an interactive tool may have rewritten the input during the
-                // prompt (e.g. AskUserQuestion folded the collected answers into updatedInput);
-                // use it in place of the original. Other tools leave updatedInput null, so
-                // this is a no-op for them.
+
                 JsonNode execInput = askResult.updatedInput() != null
                     ? askResult.updatedInput() : permissionInput;
                 // Record optional acceptFeedback (Yes+Tab amend) so the engine can append it
@@ -759,7 +695,6 @@ public class ToolRegistry implements ToolExecutor {
         }
         return executeRegisteredTool(toolName, tool, input, context, null);
     }
-
 
     private List<String> compactTranscript(String currentToolUseId, String action) {
         List<String> compact = new ArrayList<>();
@@ -861,7 +796,6 @@ public class ToolRegistry implements ToolExecutor {
         }
     }
 
-
     private ToolResult applySkillModifier(ToolResult result, ToolExecutionContext context) {
         ToolContextModifier mod = result.contextModifier();
         PermissionGate gate = resolvePermissionGate(context);
@@ -875,9 +809,6 @@ public class ToolRegistry implements ToolExecutor {
         return result;
     }
 
-    /**
-     * Guidance appended to a deferred tool's structural {@code InputValidationError}.
-     */
     private String buildSchemaNotSentHint(Tool<?, ?> tool, ToolExecutionContext context) {
         if (!toolSearchEnabled(context)) return "";
         if (!tools.containsKey(ToolSearchTool.NAME)) return "";
@@ -911,9 +842,6 @@ public class ToolRegistry implements ToolExecutor {
         return !ToolSearchTool.NAME.equals(tool.name()) || toolSearchEnabled(context);
     }
 
-    /**
-     * Wraps a raw tool return value into a success {@link ToolResult}.
-     */
     private static ToolResult toSuccessResult(Object execResult, Tool<?, ?> tool,
                                                 JsonNode input) {
         if (execResult instanceof ToolResult tr) {
@@ -977,7 +905,6 @@ public class ToolRegistry implements ToolExecutor {
         // Exhaustive over the DecisionReason union; only Rule/Mode are produced
         // by this port's permission flow today, so the remaining variants fall
 
-
         switch (result.reason()) {
             case DecisionReason.Rule r -> {
                 reasonType = "rule";
@@ -1003,7 +930,6 @@ public class ToolRegistry implements ToolExecutor {
             if (cmdNode != null && cmdNode.isTextual()) {
                 String command = cmdNode.asText();
 
-                // which only computes bash command suggestions.
                 if (Strings.CS.equals("Bash", toolName) && suggestions.isEmpty()) {
                     String cwd = System.getProperty("user.dir", ".");
                     Optional<CommandSuggestion> sug = CommandSuggestion.forBash(command, cwd);
@@ -1019,7 +945,6 @@ public class ToolRegistry implements ToolExecutor {
                 }
                 // Destructive-command warning: Bash uses DestructiveCommandWarning,
 
-                // into tools/BashTool and tools/PowerShellTool respectively).
                 if (destructiveCommandWarningEnabled) {
                     Optional<String> warn = switch (toolName) {
                         case "Bash"       -> DestructiveCommandWarning.check(command);
@@ -1080,7 +1005,6 @@ public class ToolRegistry implements ToolExecutor {
                 false, t.strict(), eagerInputStreaming))
             .toList();
     }
-
 
     @Override
     public List<StreamingClient.StreamRequest.ToolDef> getToolDefinitions(Set<String> discoveredToolNames) {
@@ -1273,14 +1197,6 @@ public class ToolRegistry implements ToolExecutor {
      * Full enabled inventory for {@code analyzeContextUsage}. Unlike the model
      * request view, deferred definitions remain present and are tagged so the
      * analyzer can count the eager and deferred groups independently.
-     *
-     * <p>The {@code deferLoading} tag reports whether the tool is <em>actually</em>
-     * withheld from the request. When the tool-search gate is off — a non-Anthropic
-     * protocol, or a third-party proxy without {@code ENABLE_TOOL_SEARCH} — every
-     * tool is sent eagerly, so tagging MCP tools as deferred here would make the
-     * analyzer bill them at zero while the wire carries their full schema. The
-     * gate is judged per model because it depends on the request's resolved
-     * protocol and base URL.
      */
     public List<StreamingClient.StreamRequest.ToolDef> getContextAnalysisToolDefinitions() {
         return toolDefinitionsForContext(null, null);
@@ -1326,7 +1242,6 @@ public class ToolRegistry implements ToolExecutor {
             .toList();
     }
 
-
     private static JsonNode modelVisibleSchema(Tool<?, ?> tool) {
         JsonNode schema = tool.inputSchema();
         if (AgentTeamsEnabled.isEnabled() || schema == null || !schema.isObject()) return schema;
@@ -1371,9 +1286,6 @@ public class ToolRegistry implements ToolExecutor {
         return tool.validateInput((I) input, context);
     }
 
-    /**
-     * Bridges the wildcard {@link Tool} to its input-aware concurrency check.
-     */
     @SuppressWarnings("unchecked")
     private <I, O> boolean isConcurrencySafeRaw(Tool<I, O> tool, JsonNode input) {
         return tool.isConcurrencySafe((I) input);

@@ -9,7 +9,7 @@ import java.util.Objects;
 
 /**
  * SDK MCP tool schema, metadata, and in-process handler.
-{@code SdkMcpToolDefinition}.</li></ul>
+ * {@code SdkMcpToolDefinition}.</li></ul>
  */
 public record SdkMcpToolDefinition(
     String name,

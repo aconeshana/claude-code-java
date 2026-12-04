@@ -24,9 +24,7 @@ import org.slf4j.LoggerFactory;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Settings validation diagnostics and safety-oriented error aggregation.
- */
+/** Settings validation diagnostics and safety-oriented error aggregation. */
 public final class SettingsDiagnostics {
 
     private static final Logger LOG = LoggerFactory.getLogger(SettingsDiagnostics.class);

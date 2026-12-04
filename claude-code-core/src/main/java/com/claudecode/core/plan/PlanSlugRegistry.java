@@ -10,14 +10,6 @@ import java.util.function.Supplier;
 /**
  * Process-wide session-to-plan-slug cache shared by transcript persistence and
  * plan-file tools.
- *
- * <ul>
- *   <li>process state keyed by
- *       session id.</li>
- *   <li>{@code setPlanSlug}/
- *       {@code clearPlanSlug} — lazy generation, up to ten collision retries,
- *       resume restoration, and explicit clearing.</li>
- * </ul>
  */
 public final class PlanSlugRegistry {
 

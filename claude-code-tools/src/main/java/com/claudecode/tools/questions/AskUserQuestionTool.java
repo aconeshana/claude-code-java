@@ -40,7 +40,6 @@ import com.claudecode.tools.ValidationResult;
 )
 public class AskUserQuestionTool extends AnnotatedTool<JsonNode, String> {
 
-
     @Override
     public String searchHint() {
         return "prompt the user with a multiple-choice question";
@@ -51,7 +50,6 @@ public class AskUserQuestionTool extends AnnotatedTool<JsonNode, String> {
     static final int MIN_OPTIONS = 2;
     static final int MAX_OPTIONS = 4;
 
-
     @Explanation("Accepts a layered preview-format setting while keeping SDK-undefined and CLI-markdown states distinct.")
     private static volatile String previewFormat = null;
 
@@ -61,7 +59,6 @@ public class AskUserQuestionTool extends AnnotatedTool<JsonNode, String> {
 
     private static final String UNIQUENESS_MESSAGE =
         "Question texts must be unique, option labels must be unique within each question";
-
 
     private static final Pattern HTML_DOC_TAG =
         Pattern.compile("<\\s*(html|body|!doctype)\\b", Pattern.CASE_INSENSITIVE);
@@ -76,7 +73,6 @@ public class AskUserQuestionTool extends AnnotatedTool<JsonNode, String> {
     public String description() {
         return ToolTexts.description("AskUserQuestion");
     }
-
 
     @Override
     public String prompt(ToolExecutionContext context) {
@@ -93,7 +89,6 @@ public class AskUserQuestionTool extends AnnotatedTool<JsonNode, String> {
     @Override
     public JsonNode inputSchema() { return SCHEMA; }
 
-
     @Override
     public Object toAutoClassifierInput(JsonNode input) {
         if (input == null || !input.path("questions").isArray()) return "";
@@ -105,20 +100,13 @@ public class AskUserQuestionTool extends AnnotatedTool<JsonNode, String> {
         return String.join(" | ", questions);
     }
 
-
-
-
     @Override
     public boolean isEnabled() { return InteractiveChannelGate.terminalInteractionAvailable(); }
-
 
     @Override
     public boolean requiresUserInteraction() { return true; }
 
-
-    /**
-     * Semantic pre-execution check.
-     */
+    /** Semantic pre-execution check. */
     @Override
     public ValidationResult validateInput(JsonNode input, ToolExecutionContext context) {
         // ① UNIQUENESS_REFINE — question-text part. {@code parseQuestions}
@@ -236,9 +224,6 @@ public class AskUserQuestionTool extends AnnotatedTool<JsonNode, String> {
         return new ToolCallResult<>(text, ToolResult.success(text).withToolUseResult(data));
     }
 
-
-
-    /** Input-supplied variant ({@code answers} + optional {@code annotations} nodes). */
     private static String formatResult(JsonNode answers, JsonNode annotations) {
         List<String> entries = new ArrayList<>();
         answers.properties().forEach(e -> {
@@ -251,7 +236,6 @@ public class AskUserQuestionTool extends AnnotatedTool<JsonNode, String> {
         return "User has answered your questions: " + String.join(", ", entries)
             + ". You can now continue with the user's answers in mind.";
     }
-
 
     private static String formatEntry(String question, String answer,
                                       String preview, String notes) {
@@ -267,7 +251,6 @@ public class AskUserQuestionTool extends AnnotatedTool<JsonNode, String> {
     }
 
     // ── input parsing ───────────────────────────────────────────────────────
-
 
     public static List<QuestionPresenter.Question> parseQuestions(JsonNode input) {
         JsonNode arr = input.get("questions");
@@ -306,10 +289,6 @@ public class AskUserQuestionTool extends AnnotatedTool<JsonNode, String> {
     /**
      * Folds collected answers into a rewritten tool input, to be handed back through the permission
      * callback's {@code updatedInput}.
-     *
-     * <p>{@code annotations} is always written, even when it stays empty — {@code zys} builds
-     * {@code {...input, answers, annotations}} unconditionally, and so did its 2.1.197 counterpart
-     * {@code yCf}. Only the per-question entries are conditional.
      */
     public static JsonNode buildAnswerInput(JsonNode originalInput,
                                              Map<String, QuestionPresenter.Answer> answers) {
@@ -334,7 +313,6 @@ public class AskUserQuestionTool extends AnnotatedTool<JsonNode, String> {
         return copy;
     }
 
-
     static String validateHtmlPreview(String preview) {
         if (preview == null) return null;
         if (HTML_DOC_TAG.matcher(preview).find()) {
@@ -350,8 +328,6 @@ public class AskUserQuestionTool extends AnnotatedTool<JsonNode, String> {
         }
         return null;
     }
-
-
 
     private static JsonNode buildSchema() {
         ObjectNode schema = mapper().createObjectNode();

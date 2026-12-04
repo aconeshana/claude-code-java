@@ -9,19 +9,6 @@ import org.apache.commons.lang3.StringUtils;
 
 /**
  * Turns the host's recorded answers into the {@code AskUserQuestion} answer set the tool submits.
- *
- * <ul>
- *   <li>Covers: {@code zys} — the {@code answers} map is the recorded values verbatim, while
- *       {@code annotations} are built per question and only for design variants: the picked
- *       option's {@code full} preview markdown, and the trimmed notes buffer. See
- *       {@link #collect(List, Map, List)}.</li>
- *   <li>Covers: {@code S4E}'s multi-select and {@code __other__} branches — how a plain list card's
- *       toggled options and free-text row collapse into one answer string. See
- *       {@link #listAnswer(DisplayQuestion, QuestionState)}.</li>
- * </ul>
- *
- * <p>Not covered: {@code R2g} / {@code imageAttachments} and the {@code (Image attached)} suffix.
- * The Java card has no image-paste channel.
  */
 public final class AnswerSubmission {
 
@@ -54,10 +41,6 @@ public final class AnswerSubmission {
         return collected;
     }
 
-    /**
-     * {@code zys}'s {@code p}/{@code f} pair: the annotation preview is the picked option's
-     * markdown, and only when that preview survived sanitization as {@code kind:"full"}.
-     */
     private static String previewOf(DisplayQuestion question, String answer) {
         for (DisplayQuestion.DisplayOption option : question.options()) {
             if (!option.displayLabel().equals(answer)) continue;

@@ -6,9 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Java projection of the official Agent SDK {@code Query} contract.
- */
+/** Java projection of the official Agent SDK {@code Query} contract. */
 public interface SdkQuery extends Iterator<SDKMessage>, AutoCloseable {
     CompletableFuture<Void> interrupt();
     CompletableFuture<Void> setPermissionMode(PermissionMode mode);

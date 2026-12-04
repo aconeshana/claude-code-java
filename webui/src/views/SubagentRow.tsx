@@ -1,22 +1,6 @@
 /**
  * The subagent row: a `Task`/`Agent` tool call rendered as its own kind of
  * transcript row instead of a generic tool row.
- *
- * Upstream renders subagents as a **catalog of child sessions** — rows in a
- * header dropdown (`packages/client/ui-subagent/src/client/SubagentHeaderLineage.tsx`),
- * each carrying a description, an agent name, a status dot, and token/duration
- * metrics, opening a child *conversation*. This project's subagents are
- * in-session `Task`/`Agent` tool calls, so there is no child session to browse;
- * the row here reuses upstream's row *vocabulary* (the status dot, the
- * description-first label, the trailing token/duration metric column) on the
- * in-session call, and adds what upstream's catalog row has no place for: the
- * sub-agent's own **live progress log**, streamed by the gateway's
- * `tool.progress` frames.
- *
- * What is deliberately not ported: the catalog tree/disclosure machinery
- * (`CatalogRows`' recursion, `toggleBranch`, breadcrumbs), the external-task
- * leaves, and the shared-task footer. Those browse a session tree this product
- * does not have; recorded as deviations in `webui/UPSTREAM.md`.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DisclosureRow, ReadBlock, StateDot } from '@primitives'
@@ -132,13 +116,6 @@ function subagentPrompt(call: ToolCallState): string | null {
 /**
  * One live progress entry's text: the sub-agent's activity, one line per
  * activity, unlabelled.
- *
- * This is the child's ticker, not its transcript — a frame carries a single
- * activity line (a tool call reads as `Read(path)`, a turn with no tool call
- * reads as its prose), and the row's transcript panel is where the child's
- * output actually lives. So the line renders as itself: no gutter label (the
- * agent id is the row's identity, not this line's — repeating it on every
- * activity is noise) and no line numbers (one activity is not a file).
  */
 function ProgressLine({ entry }: { entry: ToolProgressEntry }) {
   const text = entry.content ?? entry.message ?? ''
@@ -150,20 +127,7 @@ function ProgressLine({ entry }: { entry: ToolProgressEntry }) {
   )
 }
 
-/**
- * The requested sub-agent's restored conversation, fetched on first open.
- *
- * Rows are reduced and rendered exactly as the chat renders its own — same
- * `toMessageState`, same `MessageItem` — so what the reader sees here is the
- * sub-agent's transcript as the transcript is, not a second rendering of it
- * that could disagree. `inSubagentTranscript` keeps a nested delegation from
- * expanding: it has its own sidechain file that this row's ids cannot address.
- *
- * The gateway's three states are the caller's to distinguish: a transcript the
- * session cannot serve (no sessionId yet, or a sub-agent whose file was never
- * written) returns no messages, which reads the same as "left no record" —
- * both are honest here, and neither is an error.
- */
+/** The requested sub-agent's restored conversation, fetched on first open. */
 function TranscriptPanel({ sessionId, agentId, t }: {
   /** Both ids are resolved by the caller's guard; a panel is never mounted without them. */
   sessionId: string
@@ -245,21 +209,6 @@ export function SubagentRow({ call, sessionId = null, defaultOpen = false }: {
   const hasBody = prompt !== null || progress.length > 0 || settledResult !== null
   const open = expanded && hasBody
 
-  // The sub-agent id is the one the gateway keys its sidechain file and its
-  // transcript endpoint by, and it is NOT the launching tool-use id — those
-  // are separate id spaces, and handing over the latter is what the gateway
-  // answers `unknown agent: <tool_use_id>` for.
-  //
-  // The detail ledger's record is the authoritative source: it carries the id
-  // for every agent the session ever launched, running or settled, and it
-  // survives a reload. The live `tool.progress` frames carry it too, so they
-  // are the second source — an agent that is still running, whose record has
-  // not been read yet, still resolves.
-  //
-  // Null when neither has answered. The row then reports that it cannot
-  // address the transcript rather than substituting the tool-use id, which
-  // fails identically but says "unknown agent" about an id that was never an
-  // agent id in the first place.
   const record = useAgentRecord(sessionId, call.toolUseId)
   const agentId = useMemo<string | null>(() => {
     const fromRecord = record?.agentId
@@ -281,15 +230,6 @@ export function SubagentRow({ call, sessionId = null, defaultOpen = false }: {
     setShowTranscript((value) => !value)
   }, [showTranscript, loadTranscript, sessionId, agentId])
 
-  // The catalog's request to open this subagent. A pick can land before this
-  // row mounts (the catalog sits in the header, the transcript below it), so
-  // the pending request is subscribed to rather than read once.
-  //
-  // The claim is destructive and guarded by the id, so a request addressed to
-  // another agent — or already consumed by another row — leaves this row
-  // alone. Opening the transcript is part of honouring the request: a reader
-  // who picked a row out of the catalog asked to read that subagent, not
-  // merely to see its prompt.
   const focusPending = useSubagentFocus((state) => state.pending)
   const claimFocus = useSubagentFocus((state) => state.claim)
   useEffect(() => {
@@ -364,12 +304,6 @@ export function SubagentRow({ call, sessionId = null, defaultOpen = false }: {
             <span className={subagentCss.progressLabel}>{t('progress.label')}</span>
             {progress.length === 0
               ? settledResult !== null
-                // A settled call whose live frames are gone (a reloaded
-                // transcript is rebuilt from a snapshot that carries no
-                // progress) still has its result. Rendering that under the
-                // progress label is honest — it IS what the subagent
-                // produced — and it replaces a "waiting" note that would be
-                // false about a call that has already finished.
                 ? <ReadBlock
                     label={t('result.label')}
                     labels={readLabels}

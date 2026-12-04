@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 
 import com.claudecode.core.model.ModelNames;
 
-
 class PromptCachingTest {
 
     private static Function<String, String> env(Map<String, String> m) {

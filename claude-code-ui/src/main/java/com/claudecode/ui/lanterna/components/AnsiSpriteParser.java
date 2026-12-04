@@ -8,9 +8,7 @@ import java.util.List;
 import java.util.Objects;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Parses a static true-color ANSI sprite into Lanterna message segments.
- */
+/** Parses a static true-color ANSI sprite into Lanterna message segments. */
 final class AnsiSpriteParser {
 
     private static final char ESC = '\u001B';

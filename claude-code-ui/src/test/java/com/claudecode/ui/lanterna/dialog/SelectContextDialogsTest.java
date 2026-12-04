@@ -1,6 +1,5 @@
 package com.claudecode.ui.lanterna.dialog;
 
-
 import com.claudecode.commands.impl.terminal.CopyCommand.CodeBlock;
 import com.claudecode.keybindings.UserKeybindingsStore;
 import com.claudecode.ui.lanterna.overlay.InlineOverlay;
@@ -17,7 +16,6 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-
 
 class SelectContextDialogsTest {
 

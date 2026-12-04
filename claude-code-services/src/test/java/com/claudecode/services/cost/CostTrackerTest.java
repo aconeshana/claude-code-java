@@ -60,7 +60,6 @@ class CostTrackerTest {
     void unknownLegacyHaikuAliasUsesReleasedDefaultPricing() {
         tracker = new CostTracker("claude-haiku-3");
 
-        // so it follows the unknown/default input price of $5/M.
         tracker.addUsage(new Usage(1_000_000, 0, 0, 0));
         assertEquals(5.0, tracker.getTotalCost(), 0.001);
     }

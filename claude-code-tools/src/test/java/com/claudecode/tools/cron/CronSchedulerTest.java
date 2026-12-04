@@ -343,7 +343,7 @@ class CronSchedulerTest {
         scheduler.start();
 
         assertEquals(1, fired.size());
-        assertTrue(Strings.CS.contains(fired.getFirst().resolvedPrompt(), 
+        assertTrue(Strings.CS.contains(fired.getFirst().resolvedPrompt(),
             "First use the AskUserQuestion tool"));
         assertTrue(Strings.CS.contains(fired.getFirst().resolvedPrompt(), "run it"));
         scheduler.stop();
@@ -418,10 +418,6 @@ class CronSchedulerTest {
         String notification = CronScheduler.buildMissedTaskNotification(
             List.of(job), fmt);
 
-        // Java's US SHORT format renders "7/31/26, 7:04<nbsp>AM" (narrow
-        // no-break space before AM), so match the stable fragments instead of
-        // the exact literal. The key assertions: local date+time present, and
-        // no UTC ISO-8601 instant.
         assertTrue(Strings.CS.contains(notification, "7/31/26"),
             "created timestamp must show the local date, was: " + notification);
         assertTrue(Strings.CS.contains(notification, "7:04")

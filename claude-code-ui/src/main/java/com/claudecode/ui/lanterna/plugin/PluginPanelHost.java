@@ -7,18 +7,13 @@ interface PluginPanelHost {
     /** Appends one line to the change log flushed on close (PermissionsPanel pattern). */
     void record(String line, TextColor color);
 
-
     void finish(String resultMessage);
-
 
     void closePanel();
 
-
     void switchToDiscover(String targetMarketplace, String targetPlugin);
 
-
     void switchToInstalled(String targetPlugin, String targetMarketplace, String action);
-
 
     void switchToMarketplaces(String targetMarketplace, String action);
 

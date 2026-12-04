@@ -116,11 +116,7 @@ class TaskStoreTest {
 
     @Test
     void updateStatus_killVsComplete_race_singleWinner_noThrow_oneNotification() throws Exception {
-        // Regression: updateStatus used to be get→validate→put (non-atomic).
-        // A kill racing a completion could last-write-win (KILLED overwritten
-        // by COMPLETED, listener fired twice) or throw IllegalStateException
-        // up the loser's stack — which on the kill side propagated into the
-        // Lanterna GUI thread. compute serializes per task.
+
         for (int i = 0; i < 100; i++) {
             TaskStore store = TaskStore.inMemory();
             AtomicInteger notifications = new AtomicInteger();
@@ -239,9 +235,7 @@ class TaskStoreTest {
 
     @Test
     void inMemoryStore_assignsTypePrefixedRandomIds_neverNumeric() {
-        // Regression: background tasks used to get sequential "1","2",... ids
-        // colliding with the persistent task-list tools' ID space — TaskStop(1)
-        // from a BashTool-returned id could kill an unrelated to-do entry.
+
         TaskStore store = TaskStore.inMemory();
         TaskState shell = store.create(TaskType.LOCAL_BASH, "bg shell");
         TaskState agent = store.create(TaskType.LOCAL_AGENT, "bg agent");

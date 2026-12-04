@@ -12,9 +12,7 @@ import com.claudecode.permissions.WorkingDirectoryPaths;
 import java.nio.file.Path;
 import java.util.List;
 
-/**
- * CLI leaf adapter from command permission use cases to the live permission gate.
- */
+/** CLI leaf adapter from command permission use cases to the live permission gate. */
 final class CliPermissionCommandAdapter implements PermissionCommandPort {
     private final PermissionGate gate;
 

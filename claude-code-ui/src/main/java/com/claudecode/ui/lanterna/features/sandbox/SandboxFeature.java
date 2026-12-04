@@ -14,9 +14,7 @@ import com.claudecode.ui.lanterna.repl.ReplCommandUiBridge;
 import com.claudecode.ui.lanterna.repl.ReplTranscriptSink;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 
-/**
- * Sandbox feature owning the full settings panel and confirmation lifecycle.
- */
+/** Sandbox feature owning the full settings panel and confirmation lifecycle. */
 public final class SandboxFeature implements ReplCommandUiBridge.Sandbox, ReplFeature {
 
     private final WindowBasedTextGUI gui;

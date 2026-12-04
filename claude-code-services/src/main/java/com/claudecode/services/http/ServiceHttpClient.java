@@ -8,20 +8,7 @@ import java.time.Duration;
 import java.net.URI;
 import java.util.Map;
 
-/**
- * OkHttp profiles for service-layer hooks and plugin marketplace traffic.
- *
- * <ul>
- *   <li>bounded HTTP hook POSTs with
- *       redirects disabled so callers observe the configured endpoint result.</li>
- *   <li>bounded marketplace
- *       manifest downloads with explicit HTTP status handling.</li>
- *   <li>10-second official plugin
- *       statistics fetch; production retains normal redirect following.</li>
- *   <li>direct HTTP hooks use guarded
- *       DNS; proxy-routed hooks defer target DNS and policy to the proxy.</li>
- * </ul>
- */
+/** OkHttp profiles for service-layer hooks and plugin marketplace traffic. */
 public final class ServiceHttpClient {
 
     private static final OkHttpClient NO_REDIRECTS = SharedHttpClient.shared().newBuilder()

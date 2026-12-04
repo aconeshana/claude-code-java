@@ -44,9 +44,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-/**
- * Prepares the state that exists for exactly one interactive terminal session.
- */
+/** Prepares the state that exists for exactly one interactive terminal session. */
 final class CliInteractiveSessionLauncher {
     private CliInteractiveSessionLauncher() {}
 

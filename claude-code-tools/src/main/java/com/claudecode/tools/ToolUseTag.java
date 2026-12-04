@@ -2,9 +2,7 @@ package com.claudecode.tools;
 
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * Semantic tool-use tag rendered beside a tool header.
- */
+/** Semantic tool-use tag rendered beside a tool header. */
 public record ToolUseTag(String text, Tone tone, String hyperlink) {
 
     public enum Tone { DEFAULT, DIM, SUBTLE }

@@ -1,8 +1,6 @@
 package com.claudecode.services.plugins.marketplace;
 
-/**
- * Unchecked failure of a marketplace/plugin operation carrying a user-facing message.
- */
+/** Unchecked failure of a marketplace/plugin operation carrying a user-facing message. */
 public class PluginOperationException extends RuntimeException {
 
     public PluginOperationException(String message) {

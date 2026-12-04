@@ -193,10 +193,7 @@ class ReplExitControllerTest {
 
     @Test
     void continueSignalRebuildsTheTerminalEvenWhenTheSuspendWasNeverObserved() {
-        // SIGSTOP cannot be caught, a SIGTSTP can land before the handlers exist, and an
-        // orphaned process group has the stop discarded outright. The shell still had the
-        // terminal, so gating the repair on our own suspend bookkeeping would leave the
-        // session painting absolute rows into a main buffer that scrolls.
+
         List<String> events = new ArrayList<>();
         FakeActions actions = new FakeActions();
         ReplExitController controller = new ReplExitController(
@@ -287,10 +284,7 @@ class ReplExitControllerTest {
 
     @Test
     void signalRaiseCannotDeliverASuspendToThisProcess() {
-        // Why suspendSelf() shells out to kill(1): Signal.raise refuses any signal the JVM
-        // holds no Java handler for. SIGSTOP can never be handled, and SIGTSTP stops being
-        // "handled" the moment SIG_DFL is restored — which is exactly the state needed for
-        // the kernel to stop us. Raising either was a silent no-op that tore down the UI.
+
         assertEquals("Unhandled signal: SIGSTOP", raiseFailureMessage("STOP"));
         assertEquals("Unhandled signal: SIGTSTP", raiseFailureMessage("TSTP"));
     }

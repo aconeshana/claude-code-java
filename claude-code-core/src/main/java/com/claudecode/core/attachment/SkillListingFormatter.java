@@ -43,7 +43,6 @@ public final class SkillListingFormatter {
         return formatWithinBudget(skills, DEFAULT_CHAR_BUDGET);
     }
 
-
     public static String formatWithinBudget(List<SkillListingEntry> skills, String model) {
         return formatWithinBudget(skills, charBudgetForModel(model));
     }

@@ -20,7 +20,6 @@ import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-
 final class MdmSettingsStore {
     private static final Duration TIMEOUT = Duration.ofSeconds(5);
     private static final Pattern REG_VALUE = Pattern.compile(
@@ -125,11 +124,6 @@ final class MdmSettingsStore {
             for (PlistSource candidate : paths) {
                 RawReadResult raw = readPlistRaw(candidate.path());
 
-                // the first non-empty successful stdout by priority.  The
-                // successful raw result is the candidate winner, but an invalid
-                // parsed payload is discarded by consumeRawReadResult rather
-                // than becoming an admin source or carrying errors into the
-                // lower-priority file/HKCU fallback.
                 if (raw.successful()) {
                     ReadResult parsed = parseAccepted(raw.stdout(), candidate.label());
                     return parsed.settings().isEmpty() ? emptyResult() : parsed;

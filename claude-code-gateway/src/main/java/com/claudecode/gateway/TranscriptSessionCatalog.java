@@ -19,24 +19,6 @@ import java.util.function.LongSupplier;
 /**
  * Serves the session listing from the configuration home's transcripts when the
  * composition root wires no catalog of its own.
- *
- * <p>The standalone {@code claude web} gateway runs no engine, and its
- * composition root hands it an empty registry and an empty catalog port. The
- * listing therefore fell through to live sessions only — the active TUI session
- * and every open headless session — and a session that existed purely on disk
- * (a fork, a row whose TUI had exited) could never appear, no matter how many
- * turns it held. The same is true of the metadata only a transcript carries:
- * a rename's {@code custom_title} and an archive's flag both live in rows this
- * process never read.
- *
- * <p>{@link ProjectCatalog} is the fingerprint-validated, disk-persisted
- * project→session aggregation the TUI's {@code /resume} picker already uses, and
- * it is revalidated on every listing call, so reusing it here costs one stat
- * pass over unchanged directories. It is built against the configuration home
- * derived from the worker directory — the same home {@link TranscriptSessionActions}
- * resolves its transcripts under — and not against this process's working
- * directory, because every session a web client addresses belongs to a TUI
- * somewhere else on the machine.
  */
 final class TranscriptSessionCatalog implements GatewaySessionCatalogPort {
 

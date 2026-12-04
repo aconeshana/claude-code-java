@@ -14,9 +14,7 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Cron expression parsing, next-run calculation, and human-readable formatting.
- */
+/** Cron expression parsing, next-run calculation, and human-readable formatting. */
 final class CronUtils {
 
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
@@ -50,9 +48,7 @@ final class CronUtils {
         return parse(expr) != null;
     }
 
-    /**
-     * Computes the next fire time (epoch-millis) strictly after now.
-     */
+    /** Computes the next fire time (epoch-millis) strictly after now. */
     static Long nextRunMs(String expr) {
         return nextRunAfterMs(expr, System.currentTimeMillis());
     }
@@ -71,9 +67,7 @@ final class CronUtils {
             .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
     }
 
-    /**
-     * Convert a cron expression to a human-readable string.
-     */
+    /** Convert a cron expression to a human-readable string. */
     static String toHuman(String cron) {
         String[] p = WHITESPACE.split(cron.trim());
         if (p.length != 5) return cron;
@@ -141,9 +135,6 @@ final class CronUtils {
     // Internal helpers
     // -------------------------------------------------------------------------
 
-    /**
-     * Parse 5-field cron expr into [minute[], hour[], dom[], month[], dow[]].
-     */
     private static int[][] parse(String expr) {
         if (expr == null) return null;
         String[] parts = WHITESPACE.split(expr.trim());
@@ -157,9 +148,6 @@ final class CronUtils {
         return result;
     }
 
-    /**
-     * Expand a single cron field into a sorted int array.
-     */
     private static int[] expandField(String field, int min, int max) {
         Set<Integer> out = new TreeSet<>();
         for (String part : field.split(",")) {
@@ -200,9 +188,6 @@ final class CronUtils {
         return out.stream().mapToInt(Integer::intValue).toArray();
     }
 
-    /**
-     * Compute next LocalDateTime strictly after {@code from} matching the parsed fields.
-     */
     private static LocalDateTime computeNext(int[][] fields, LocalDateTime from) {
         Set<Integer> minuteSet   = toSet(fields[0]);
         Set<Integer> hourSet     = toSet(fields[1]);
@@ -258,9 +243,6 @@ final class CronUtils {
         return null;
     }
 
-    /**
-     * Format local time in 12-hour "h:mm AM/PM" style.
-     */
     private static String formatLocalTime(int minute, int hour) {
         LocalTime lt = LocalTime.of(hour, minute);
         // "h:mm a" → e.g. "9:00 AM", "12:30 PM"

@@ -13,9 +13,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 
-/**
- * writes with {@code 0600} POSIX permissions.
- */
 public final class PlaintextSecureStorage implements SecureStorage {
 
     private static final Logger LOG = LoggerFactory.getLogger(PlaintextSecureStorage.class);
@@ -77,10 +74,6 @@ public final class PlaintextSecureStorage implements SecureStorage {
         }
     }
 
-    /**
-     * Reads the raw JSON without decoding, or an empty object if missing/
-     * unreadable. Used by {@link #update} so unknown top-level keys survive.
-     */
     private JsonNode readRawTolerant() {
         try {
             if (!Files.isRegularFile(filePath)) return JsonUtils.getMapper().createObjectNode();

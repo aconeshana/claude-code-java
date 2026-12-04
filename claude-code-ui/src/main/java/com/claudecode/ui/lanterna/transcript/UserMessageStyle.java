@@ -6,9 +6,7 @@ import com.claudecode.ui.lanterna.theme.LanternaTheme;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Layout and truncation constants for the user-prompt message bubble.
- */
+/** Layout and truncation constants for the user-prompt message bubble. */
 public final class UserMessageStyle {
 
     private UserMessageStyle() {}
@@ -26,11 +24,9 @@ public final class UserMessageStyle {
     /** Characters preserved from the end of the original text. */
     public static final int TRUNCATE_TAIL_CHARS  = 2_500;
 
-
     public static final int PADDING_RIGHT = 1;
 
     public static final int PADDING_LEFT = 1;
-
 
     public static final int QUEUED_INDENT = 2;
 
@@ -53,7 +49,6 @@ public final class UserMessageStyle {
         }
         return List.copyOf(rows);
     }
-
 
     public static String truncateForDisplay(String text) {
         if (text == null) return "";

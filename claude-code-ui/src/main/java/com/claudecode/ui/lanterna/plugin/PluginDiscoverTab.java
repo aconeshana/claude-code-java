@@ -48,16 +48,13 @@ final class PluginDiscoverTab {
     enum EmptyReason { GIT_NOT_INSTALLED, ALL_BLOCKED_BY_POLICY, POLICY_RESTRICTS_SOURCES,
         NO_MARKETPLACES_CONFIGURED }
 
-
     static final String TRUST_WARNING =
         "Make sure you trust a plugin before installing, updating, or using it. "
             + "Anthropic does not control what MCP servers, files, or other software are "
             + "included in plugins and cannot verify that they will work as intended or "
             + "that they won't change. See each plugin's homepage for more information.";
 
-
     static final String OFFICIAL_MARKETPLACE_NAME = "claude-plugins-official";
-
 
     private static final int SEARCH_BOX_WIDTH = 60;
 
@@ -82,7 +79,6 @@ final class PluginDiscoverTab {
     private List<PluginRow> plugins = List.of();
     private int marketplaceIndex;
     private final ListPagination pagination = new ListPagination();
-
 
     private Map<String, Long> installCounts;
 
@@ -121,7 +117,6 @@ final class PluginDiscoverTab {
         this.services = services;
         this.host = host;
     }
-
 
     void open(String targetMarketplace, String targetPlugin) {
         this.targetMarketplace = targetMarketplace;
@@ -189,7 +184,6 @@ final class PluginDiscoverTab {
                 }
                 rows.sort(Comparator.comparing(
                     (MarketplaceRow r) -> Strings.CS.equals("claude-plugin-directory", r.name()) ? 0 : 1));
-
 
                 // gracefully degrade to alphabetical on any failure.
                 Map<String, Long> counts;
@@ -268,7 +262,6 @@ final class PluginDiscoverTab {
         return "Failed to load all marketplaces. Errors: " + details;
     }
 
-
     private Set<String> globallyInstalledIds() {
         Set<String> ids = new HashSet<>();
         for (PluginMarketplacePort.InstalledPlugin status : services.plugins().installedPlugins()) {
@@ -331,7 +324,6 @@ final class PluginDiscoverTab {
         selectedForInstall.clear();
         applyFilter();
     }
-
 
     private void applyFilter() {
         String query = search.query().toLowerCase(Locale.ROOT);
@@ -509,7 +501,6 @@ final class PluginDiscoverTab {
         }
     }
 
-
     private void togglePluginSelection() {
         if (pagination.selectedIndex() < filtered.size()) {
             PluginRow plugin = filtered.get(pagination.selectedIndex());
@@ -555,7 +546,6 @@ final class PluginDiscoverTab {
         }
     }
 
-
     private List<MenuOption> detailsMenuOptions() {
         List<MenuOption> options = new ArrayList<>();
         options.add(new MenuOption("Install for you (user scope)", "install-user"));
@@ -581,7 +571,6 @@ final class PluginDiscoverTab {
     }
 
     // ── install ───────────────────────────────────────────────────────────────
-
 
     private void installSelectedPlugins() {
         if (selectedForInstall.isEmpty()) {
@@ -628,7 +617,6 @@ final class PluginDiscoverTab {
             host.refresh();
         });
     }
-
 
     static String formatFailureDetails(List<InstallFailure> failures, boolean includeReasons) {
         int maxShow = 2;
@@ -889,7 +877,6 @@ final class PluginDiscoverTab {
         }
     }
 
-
     private List<StyledText.Line> searchBoxLines() {
         TextColor border = isSearchMode ? LanternaTheme.suggestion() : LanternaTheme.ghostText();
         List<StyledText.Line> lines = new ArrayList<>(3);
@@ -898,7 +885,6 @@ final class PluginDiscoverTab {
         lines.add(line(LanternaDraw.borderedSearchBoxBottom(SEARCH_BOX_WIDTH), border));
         return lines;
     }
-
 
     private StyledText.Line keyHintLine() {
         boolean hasSelection = !selectedForInstall.isEmpty();

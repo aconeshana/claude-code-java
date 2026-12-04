@@ -18,20 +18,11 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/**
- * Permission engine that evaluates tool permission requests against rules and mode.
- */
+/** Permission engine that evaluates tool permission requests against rules and mode. */
 public class PermissionEngine {
 
-    /** Internal-path carve-outs (session memory, scratchpad, tool-results, …). */
     private final PermissionPaths permissionPaths;
 
-    /**
-     * Optional hook telling the engine whether a Bash command would run inside
-     * the native sandbox, enabling {@code autoAllowBashIfSandboxed}. Injected by
-     * the wiring layer (which owns the {@link BashSandboxGate} implementation);
-     * {@code null} when sandboxing is not wired up (default: no bash auto-allow).
-     */
     private BashSandboxGate bashSandboxGate;
 
     /** Default constructor: no internal-path carve-outs (conservative). */
@@ -48,47 +39,30 @@ public class PermissionEngine {
         this.permissionPaths = permissionPaths;
     }
 
-    /**
-     * Injects the sandbox auto-allow hook (wiring layer).
-     */
+    /** Injects the sandbox auto-allow hook (wiring layer). */
     public void setBashSandboxGate(BashSandboxGate gate) {
         this.bashSandboxGate = gate;
     }
 
-    /**
-     * Tool names treated as "write" (side-effect-producing) for mode-based
-     * decisions. Must match the registered {@link com.claudecode.tools.Tool#name}
-     * values, not class names.
-     */
     private static final List<String> WRITE_TOOLS = List.of(
         "Bash", "Write", "Edit", "NotebookEdit", "PowerShell", "REPL"
     );
 
-    /**
-     * File tools eligible for the working-directory auto-allow step.
-     */
     private static final List<String> WORKING_DIR_ELIGIBLE_TOOLS = List.of(
         "Read", "Write", "Edit", "NotebookEdit", "Grep", "LSP"
     );
 
-    /** Read this field first, then this, then this — matches {@link #extractInputText}. */
     private static final List<String> PATH_FIELDS = List.of("file_path", "notebook_path", "path", "filePath");
 
-    /**
-     * Tools whose auto-allow eligibility follows the "read" rule (unconditional) rather than the
-     * "write" rule (requires {@link PermissionMode#ACCEPT_EDITS}).
-     */
     private static final List<String> READ_ONLY_WORKING_DIR_TOOLS = List.of("Read", "Grep", "LSP");
 
-
     private static final Set<String> AUTO_SAFE_TOOLS = Set.of(
-        "Read", "Grep", "Glob", "LSP", "ToolSearch", "ListMcpResources",
-        "ReadMcpResourceTool", "TodoWrite", "TaskCreate", "TaskGet",
+        "Read", "Grep", "Glob", "LSP", "ToolSearch", "ListMcpResourcesTool",
+        "ReadMcpResourceTool", "ReadMcpResourceDirTool", "TodoWrite", "TaskCreate", "TaskGet",
         "TaskUpdate", "TaskList", "TaskStop", "TaskOutput",
         "AskUserQuestion", "EnterPlanMode", "ExitPlanMode", "TeamCreate",
         "TeamDelete", "SendMessage", "Workflow", "Sleep"
     );
-
 
     private static final Map<String, String> TOOL_TO_FILE_BUCKET = Map.of(
         "Write",         "Edit",
@@ -97,7 +71,6 @@ public class PermissionEngine {
         "Glob",          "Read",
         "LSP",           "Read"
     );
-
 
     private static final String CLAUDE_FOLDER_PERMISSION_PATTERN = "/.claude";
     private static final String GLOBAL_CLAUDE_FOLDER_PERMISSION_PATTERN = "~/.claude";
@@ -110,7 +83,6 @@ public class PermissionEngine {
         return mergeToolDecision(evaluateDetailedInternal(toolName, input, context), null);
     }
 
-
     public PermissionDecisionResult evaluateDetailed(String toolName, JsonNode input,
                                                      ToolPermissionContext context, PermissionDecision toolDecision) {
         return mergeToolAsk(
@@ -118,8 +90,8 @@ public class PermissionEngine {
             context.mode());
     }
 
-    /** Core rules/mode decision chain, without the tool-level overlay. */
-    private PermissionDecisionResult evaluateDetailedInternal(String toolName, JsonNode input, ToolPermissionContext context) {
+    private PermissionDecisionResult evaluateDetailedInternal(String rawToolName, JsonNode input, ToolPermissionContext context) {
+        String toolName = normalizeLegacyToolName(rawToolName);
         List<PermissionRule> rules = context.rules();
         boolean bypassesOrdinaryPathSafety = isBypassEffective(context.mode());
 
@@ -132,7 +104,6 @@ public class PermissionEngine {
             return new PermissionDecisionResult(PermissionDecision.deny(), new DecisionReason.Rule(denyMatch.get()));
         }
 
-
         // Checked after deny rules so an explicit deny still wins.
         if (context.mode() != PermissionMode.PLAN && sandboxAutoAllows(toolName, input)) {
             return new PermissionDecisionResult(
@@ -140,11 +111,6 @@ public class PermissionEngine {
                 new DecisionReason.SandboxOverride("autoAllowBashIfSandboxed: command will run sandboxed"));
         }
 
-        // A rule-sourced ask is an ordinary ask: under an effective bypass it is
-        // swallowed like any other, because the predicate short-circuits before the
-        // rule layer. Only a bypass-immune safety ask (dangerous removal) survives,
-        // and that arrives as an ordinary {@link PermissionDecision.Ask} whose
-        // breaker is consulted by the mode evaluation below, not as a rule.
         Optional<PermissionRule> askMatch = findMatchingRule(toolName, input, rules, PermissionBehavior.ASK, context);
         if (askMatch.isPresent() && !bypassesOrdinaryPathSafety) {
             if (context.mode() == PermissionMode.PLAN && isWriteTool(toolName)) {
@@ -174,11 +140,6 @@ public class PermissionEngine {
             return new PermissionDecisionResult(PermissionDecision.allow(), new DecisionReason.Rule(allowMatch.get()));
         }
 
-
-        // once read-specific deny/ask have passed, an edit-bucket allow rule that
-        // matches the same path also grants read. Only content (path) rules with the
-        // canonical "Edit" tool name count — a bare "Edit" tool allow is a general
-        // layer rule and does not imply read here.
         if (isReadBucketTool(toolName)) {
             Optional<PermissionRule> editAllow = editBucketAllowForRead(input, rules, context);
             if (editAllow.isPresent()) {
@@ -193,12 +154,6 @@ public class PermissionEngine {
             new DecisionReason.Mode(mode));
     }
 
-    /**
-     * Folds the tool's {@code checkPermissions} result into the engine's decision. See
-     * {@link #evaluateDetailed(String, JsonNode, ToolPermissionContext, PermissionDecision)} for
-     * the merge contract. {@code null} toolDecision means "no opinion" and returns the engine
-     * result untouched.
-     */
     private PermissionDecisionResult mergeToolDecision(PermissionDecisionResult engineResult, PermissionDecision toolDecision) {
         switch (toolDecision) {
             case null -> {
@@ -259,15 +214,6 @@ public class PermissionEngine {
         return engineResult;
     }
 
-    /**
-     * Folds the tool's ask into the engine result, honouring bypass.
-     *
-     * <p>Under an effective bypass the tool's own ask is swallowed — the user asked not to be
-     * prompted, and the tool's concern is not a reason to overrule that. The exception is a
-     * bypass-immune breaker (dangerous {@code rm}/{@code rmdir}), which must still reach the
-     * user; it overrides the allow that bypass itself produced. Outside bypass the ask passes
-     * through as before.
-     */
     private PermissionDecisionResult mergeToolAsk(
             PermissionDecisionResult engineResult, PermissionDecision toolDecision,
             PermissionMode mode) {
@@ -290,9 +236,6 @@ public class PermissionEngine {
             new DecisionReason.Mode(mode));
     }
 
-    /**
-     * Finds the first rule matching the given tool name, input, and behavior.
-     */
     private Optional<PermissionRule> findMatchingRule(String toolName, JsonNode input,
                                                       List<PermissionRule> rules,
                                                       PermissionBehavior behavior,
@@ -304,9 +247,6 @@ public class PermissionEngine {
             .findFirst();
     }
 
-    /**
-     * Checks if a rule's tool name matches the given tool name.
-     */
     private boolean matchesToolName(PermissionRule rule, String toolName) {
         String ruleToolName = rule.toolName();
         if (Strings.CS.equals("*", ruleToolName)) {
@@ -316,8 +256,6 @@ public class PermissionEngine {
         if (ruleToolName.equals(toolName)) {
             return true;
         }
-
-
 
         // fetches rules by the canonical bucket name only, so e.g. "Write(...)"
         // does not match an Edit invocation.
@@ -337,10 +275,6 @@ public class PermissionEngine {
             && ruleInfo.serverName.equals(toolInfo.serverName);
     }
 
-    /**
-     * Parses an MCP tool name of the form {@code mcp__<server>[__<tool>]} into its server and tool
-     * parts.
-     */
     private static McpInfo mcpInfoFromString(String name) {
         if (name == null || !Strings.CS.startsWith(name, "mcp__")) {
             return null;
@@ -358,12 +292,8 @@ public class PermissionEngine {
         return new McpInfo(serverName, toolPart.isEmpty() ? null : toolPart);
     }
 
-    /** Parsed MCP tool name: server id plus optional tool id (or "*"). */
     private record McpInfo(String serverName, String toolName) {}
 
-    /**
-     * Checks if a rule's optional pattern matches the tool input.
-     */
     private boolean matchesPattern(PermissionRule rule, String toolName, JsonNode input,
                                    PermissionBehavior behavior, ToolPermissionContext context) {
         if (rule.pattern().isEmpty()) {
@@ -374,9 +304,6 @@ public class PermissionEngine {
 
             // its resolved symlink form; DENY/ASK rules must block on EITHER
 
-            // loop over pathsToCheck), while ALLOW rules match only the literal
-
-            // that asymmetry here: only DENY/ASK get the symlink-resolution pass.
             String rawPath = extractPathField(input);
             if (FilePermissionRuleMatcher.matches(pattern, rule.source(), rawPath,
                     context.pathContext(), behavior)) {
@@ -397,10 +324,6 @@ public class PermissionEngine {
         return matchWildcardPattern(pattern, inputText);
     }
 
-    /**
-     * True when {@code toolName} is Bash and the command would run inside the native sandbox, so its
-     * permission may be auto-allowed.
-     */
     private boolean sandboxAutoAllows(String toolName, JsonNode input) {
         if (bashSandboxGate == null || !Strings.CI.equals("Bash", toolName)) {
             return false;
@@ -413,11 +336,6 @@ public class PermissionEngine {
         return bashSandboxGate.shouldAutoAllow(command, dangerouslyDisableSandbox);
     }
 
-    /**
-     * Auto-allows {@code Read}/{@code Grep} unconditionally, and {@code Write}/ {@code Edit}/{@code
-     * NotebookEdit} in {@link PermissionMode#ACCEPT_EDITS} or {@link PermissionMode#AUTO}, when the
-     * tool's target path resolves inside the working directory or an {@code /add-dir}-added directory.
-     */
     private boolean workingDirectoryAutoAllow(String toolName, JsonNode input, ToolPermissionContext context) {
         if (WORKING_DIR_ELIGIBLE_TOOLS.stream().noneMatch(t -> t.equalsIgnoreCase(toolName))) {
             return false;
@@ -439,7 +357,6 @@ public class PermissionEngine {
         }
     }
 
-    /** Extracts the target path from tool input, trying {@link #PATH_FIELDS} in order. */
     private String extractPathField(JsonNode input) {
         if (input == null) {
             return null;
@@ -452,7 +369,6 @@ public class PermissionEngine {
         return null;
     }
 
-
     private static String resolveSymlinkPath(String rawPath) {
         if (StringUtils.isBlank(rawPath)) {
             return null;
@@ -464,9 +380,6 @@ public class PermissionEngine {
         }
     }
 
-    /**
-     * Extracts a text representation from the tool input for pattern matching.
-     */
     private String extractInputText(JsonNode input, String toolName) {
         if (input == null) {
             return null;
@@ -495,10 +408,6 @@ public class PermissionEngine {
         return null;
     }
 
-    /**
-     * Applies the internal-path carve-out and the sensitive-file safety gate (writes only) before
-     * rule/mode evaluation.
-     */
     private PermissionDecisionResult pathSafetyAndInternal(
             String toolName, JsonNode input, PermissionMode mode,
             boolean bypassesOrdinaryPathSafety) {
@@ -540,7 +449,6 @@ public class PermissionEngine {
         return null;
     }
 
-
     private PermissionDecisionResult claudeFolderSessionAllowResult(String toolName, JsonNode input,
                                                                     ToolPermissionContext context) {
         if (!isWriteTool(toolName)) {
@@ -568,7 +476,6 @@ public class PermissionEngine {
         }
         return null;
     }
-
 
     private PermissionDecisionResult readPathSafety(
             String toolName, JsonNode input, ToolPermissionContext context,
@@ -599,16 +506,11 @@ public class PermissionEngine {
             .stream().anyMatch(tool -> tool.equalsIgnoreCase(toolName));
     }
 
-
     private static boolean isReadBucketTool(String toolName) {
         return Set.of("Read", "Grep", "Glob", "LSP")
             .stream().anyMatch(tool -> tool.equalsIgnoreCase(toolName));
     }
 
-    /**
-     * Edit access implies read access: returns an edit-bucket ({@code "Edit"}) allow rule whose path
-     * pattern matches the given input.
-     */
     private Optional<PermissionRule> editBucketAllowForRead(JsonNode input,
                                                            List<PermissionRule> rules,
                                                            ToolPermissionContext context) {
@@ -620,7 +522,6 @@ public class PermissionEngine {
             .findFirst();
     }
 
-    /** True if {@code target} equals or sits inside {@code root} (separator-aware). */
     private boolean isInternalPath(Path target, Set<Path> roots) {
         if (roots.isEmpty()) {
             return false;
@@ -636,14 +537,10 @@ public class PermissionEngine {
         return false;
     }
 
-
     static boolean matchWildcardPattern(String pattern, String input) {
         String trimmedPattern = pattern.strip();
 
-
-
         // matches a command that equals the prefix or starts with "prefix "
-
 
         // builder turned "git:*" into the literal string "git:*", so the rule
 
@@ -690,7 +587,6 @@ public class PermissionEngine {
             return true;
         }
 
-
         if (Strings.CS.endsWith(trimmedPattern, " *") && !Strings.CS.endsWith(trimmedPattern, "\\*")) {
             String prefix = trimmedPattern.substring(0, trimmedPattern.length() - 2);
             return input.equals(prefix) || Strings.CS.startsWith(input, prefix + " ");
@@ -701,33 +597,24 @@ public class PermissionEngine {
 
     // ── Mode-based fallback ──────────────────────────────────────────────────
 
-    /**
-     * Mode-based fallback decision when no rules match.
-     */
     private PermissionDecision evaluateByMode(String toolName, PermissionMode mode) {
         if (isBypassEffective(mode)) {
             return PermissionDecision.allow();
         }
+        String canonicalToolName = normalizeLegacyToolName(toolName);
         return switch (mode) {
             case BYPASS_PERMISSIONS -> PermissionDecision.allow();
-            case AUTO -> AUTO_SAFE_TOOLS.contains(toolName)
+            case AUTO -> AUTO_SAFE_TOOLS.contains(canonicalToolName)
                 ? PermissionDecision.allow() : PermissionDecision.ask();
-            case PLAN -> isWriteTool(toolName)
+            case PLAN -> isWriteTool(canonicalToolName)
                 ? PermissionDecision.deny() : PermissionDecision.ask();
             case ACCEPT_EDITS, DEFAULT, DONT_ASK -> PermissionDecision.ask();
         };
     }
 
-    /**
-     * Whether bypass currently short-circuits ordinary asks. Only active
-     * {@link PermissionMode#BYPASS_PERMISSIONS} may bypass permission checks;
-     * entering {@link PermissionMode#PLAN} must immediately revoke bypass
-     * privileges so mutating tools are never auto-allowed in plan mode.
-     */
     private static boolean isBypassEffective(PermissionMode mode) {
         return mode == PermissionMode.BYPASS_PERMISSIONS;
     }
-
 
     private PermissionDecisionResult applyDontAskTransform(
             PermissionMode mode, PermissionDecision decision, DecisionReason reason) {
@@ -738,10 +625,9 @@ public class PermissionEngine {
     }
 
     private boolean isWriteTool(String toolName) {
-        return WRITE_TOOLS.stream().anyMatch(w -> w.equalsIgnoreCase(toolName));
+        String canonical = normalizeLegacyToolName(toolName);
+        return WRITE_TOOLS.stream().anyMatch(w -> w.equalsIgnoreCase(canonical));
     }
-
-
 
     /**
      * Parses a permission rule string of the form {@code "ToolName"} or {@code "ToolName(content)"}
@@ -777,9 +663,7 @@ public class PermissionEngine {
         return LegacyToolNames.normalize(name);
     }
 
-    /**
-     * Returns the deny rule (if any) that targets a specific agent.
-     */
+    /** Returns the deny rule (if any) that targets a specific agent. */
     public static Optional<PermissionRule> getDenyRuleForAgent(ToolPermissionContext ctx, String agentId) {
         return ctx.rules().stream()
             .filter(r -> r.behavior() == PermissionBehavior.DENY)
@@ -788,18 +672,14 @@ public class PermissionEngine {
             .findFirst();
     }
 
-    /**
-     * Returns the subset of {@code agentIds} that have a deny rule.
-     */
+    /** Returns the subset of {@code agentIds} that have a deny rule. */
     public static List<String> filterDeniedAgents(ToolPermissionContext ctx, List<String> agentIds) {
         return agentIds.stream()
             .filter(id -> getDenyRuleForAgent(ctx, id).isPresent())
             .toList();
     }
 
-    /**
-     * Human-readable source name for a permission rule, for dialog/warning text.
-     */
+    /** Human-readable source name for a permission rule, for dialog/warning text. */
     public static String permissionRuleSourceDisplayString(RuleSource source) {
         return source.displayName();
     }
@@ -825,9 +705,7 @@ public class PermissionEngine {
             .orElse(rule.toolName());
     }
 
-    /**
-     * Extracts the prefix from the legacy {@code:*} syntax (e.g.
-     */
+    /** Extracts the prefix from the legacy {@code:*} syntax. */
     public static String permissionRuleExtractPrefix(String permissionRule) {
         if (permissionRule == null || !Strings.CS.endsWith(permissionRule, ":*")) {
             return null;

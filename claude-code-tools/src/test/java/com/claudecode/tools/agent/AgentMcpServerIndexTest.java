@@ -93,12 +93,6 @@ class AgentMcpServerIndexTest {
         assertFalse(index.containsKey("unreferenced"));
     }
 
-    /**
-     * Writes a minimal agent markdown file under {@code projectDir/.claude/agents/}.
-     * The frontmatter mixes {@code mcpServers: [a, b]} inline-array syntax to
-     * lock in that {@link AgentDefinitionLoader#extractFrontmatter} routes it
-     * through the same path a user would hand-edit.
-     */
     private void writeAgent(String fileName, String... mcpServers) throws IOException {
         Path agentsDir = projectDir.resolve(".claude").resolve("agents");
         Files.createDirectories(agentsDir);

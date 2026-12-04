@@ -6,17 +6,13 @@ import com.claudecode.core.message.Message;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Per-turn content compaction on every turn, before each API call.
- */
+/** Per-turn content compaction on every turn, before each API call. */
 interface MicrocompactStrategy {
 
     /** Tool names whose results are eligible for the time-based trigger. */
     Set<String> COMPACTABLE_TOOLS = Set.of("Read", "Bash", "Grep", "Glob", "Edit", "Write");
 
-    /**
-     * Run microcompact on the given message list.
-     */
+    /** Run microcompact on the given message list. */
     MessageCompactor.MicrocompactResult apply(List<Message> messages);
 
     /**

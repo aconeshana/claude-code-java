@@ -8,9 +8,7 @@ import java.util.List;
 import com.claudecode.core.message.AttachmentPayload;
 import com.claudecode.core.message.OutputStyleAttachment;
 
-/**
- * Surfaces the active output style as a reminder.
- */
+/** Surfaces the active output style as a reminder. */
 public final class OutputStyleAttachmentProvider implements AttachmentProvider {
 
     @Override

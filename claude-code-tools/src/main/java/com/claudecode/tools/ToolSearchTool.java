@@ -34,16 +34,13 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.commons.lang3.Strings;
 
-/**
- * ToolSearchTool — fetches full schema definitions for deferred tools so they can be called.
- */
+/** ToolSearchTool — fetches full schema definitions for deferred tools so they can be called. */
 @BuiltInTool(
     name = ToolSearchTool.NAME,
     readOnly = true,
     concurrencySafe = true
 )
 public class ToolSearchTool extends AnnotatedTool<JsonNode, ToolSearchTool.Output> {
-
 
     public static final String NAME = "ToolSearch";
 
@@ -64,7 +61,6 @@ public class ToolSearchTool extends AnnotatedTool<JsonNode, ToolSearchTool.Outpu
     private final ToolRegistry toolRegistry;
     private final Supplier<List<String>> pendingMcpServers;
 
-
     public record Output(
         List<String> matches,
         String query,
@@ -81,7 +77,6 @@ public class ToolSearchTool extends AnnotatedTool<JsonNode, ToolSearchTool.Outpu
                 modelContent = new RawBlocksOutput(List.of());
             }
         }
-
 
         public Map<String, Object> asToolUseResult() {
             Map<String, Object> data = new LinkedHashMap<>();
@@ -168,15 +163,11 @@ public class ToolSearchTool extends AnnotatedTool<JsonNode, ToolSearchTool.Outpu
         maxResultsSchema.put("description", "Maximum number of results to return (default: 5)");
         props.set("max_results", maxResultsSchema);
 
-
-
-
         ArrayNode required = schema.putArray("required");
         required.add("query");
 
         return schema;
     }
-
 
     @Override
     public boolean isEnabled() {
@@ -191,7 +182,6 @@ public class ToolSearchTool extends AnnotatedTool<JsonNode, ToolSearchTool.Outpu
     public PermissionDecision checkPermissions(JsonNode input, ToolPermissionContext permCtx) {
         return PermissionDecision.allow();
     }
-
 
     static boolean isDeferredTool(Tool<?, ?> t) {
         if (t.alwaysLoad()) return false;
@@ -225,8 +215,6 @@ public class ToolSearchTool extends AnnotatedTool<JsonNode, ToolSearchTool.Outpu
             : progressiveMode
                 ? toolRegistry.getActiveDeferredTools(context)
                 : allTools.stream().filter(ToolSearchTool::isDeferredTool).toList();
-
-
 
         // the full tool set is still returned (already-loaded → harmless no-op).
         Matcher selectMatcher = Pattern.compile("^select:(.+)$", Pattern.CASE_INSENSITIVE).matcher(query);
@@ -299,7 +287,6 @@ public class ToolSearchTool extends AnnotatedTool<JsonNode, ToolSearchTool.Outpu
 
     private static Optional<Tool<?, ?>> findByName(List<Tool<?, ?>> tools, String name) {
 
-
         // uses exact string equality, while the separate bare-name fast path is
         // intentionally case-insensitive.
         return tools.stream().filter(t -> t.name().equals(name) || t.aliases().contains(name)).findFirst();
@@ -336,9 +323,6 @@ public class ToolSearchTool extends AnnotatedTool<JsonNode, ToolSearchTool.Outpu
         return new RawBlocksOutput(blocks);
     }
 
-    /**
-     * Keyword search over deferred tool names/descriptions.
-     */
     private static List<String> searchToolsWithKeywords(String query, List<Tool<?, ?>> deferredTools,
                                                           List<Tool<?, ?>> allTools, int maxResults) {
         String queryLower = query.toLowerCase(Locale.ROOT).trim();
@@ -437,7 +421,6 @@ public class ToolSearchTool extends AnnotatedTool<JsonNode, ToolSearchTool.Outpu
         return javascriptSlice(ranked, maxResults);
     }
 
-
     private static List<String> javascriptSlice(List<String> values, int end) {
         if (values == null || values.isEmpty() || end == 0) return List.of();
         int exclusive = end < 0 ? Math.max(0, values.size() + end) : Math.min(values.size(), end);
@@ -448,9 +431,6 @@ public class ToolSearchTool extends AnnotatedTool<JsonNode, ToolSearchTool.Outpu
         return Pattern.compile("\\b" + Pattern.quote(term) + "\\b");
     }
 
-    /**
-     * Parsed, lowercased name parts for search matching.
-     */
     private record ParsedName(List<String> parts, String full, boolean isMcp) {}
 
     private static ParsedName parseToolName(String name) {

@@ -9,9 +9,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 import org.apache.commons.lang3.StringUtils;
-/**
- * Owns keyboard message-selection actions independently of transcript mode.
- */
+/** Owns keyboard message-selection actions independently of transcript mode. */
 public final class MessageActionsController {
 
     private final Screen screen;
@@ -110,7 +108,6 @@ public final class MessageActionsController {
             refresh();
         }
     }
-
 
     private void select(MessagePanel.LogicalMessage selected) {
         if (!active || selected == null) return;

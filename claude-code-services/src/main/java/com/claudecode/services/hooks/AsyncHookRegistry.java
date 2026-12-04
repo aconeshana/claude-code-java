@@ -11,9 +11,7 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Owns pending background Bash hooks for one {@link HookEngine} instance.
- */
+/** Owns pending background Bash hooks for one {@link HookEngine} instance. */
 final class AsyncHookRegistry {
 
     private static final Logger LOG = LoggerFactory.getLogger(AsyncHookRegistry.class);

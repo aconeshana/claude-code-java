@@ -63,9 +63,7 @@ public final class PowerShellDestructiveCommandWarning {
 
     private PowerShellDestructiveCommandWarning() {}
 
-    /**
-     * Returns the first warning matching {@code command}, or empty if no pattern matched.
-     */
+    /** Returns the first warning matching {@code command}, or empty if no pattern matched. */
     public static Optional<String> check(String command) {
         if (StringUtils.isBlank(command)) return Optional.empty();
         for (PatternEntry e : PATTERNS) {

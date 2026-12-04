@@ -147,9 +147,7 @@ class LspServiceTest {
         assertTrue(result.stream().anyMatch(s -> Strings.CS.contains(s, "No LSP server available")));
     }
 
-    /**
-     * Stub LSP server for testing.
-     */
+    /** Stub LSP server for testing. */
     static class StubLspServer implements LspServerInstance {
         private final String languageId;
         protected boolean running = true;

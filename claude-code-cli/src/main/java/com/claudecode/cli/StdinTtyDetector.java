@@ -5,9 +5,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/**
- * Detects whether file descriptor zero itself is the controlling terminal.
- */
+/** Detects whether file descriptor zero itself is the controlling terminal. */
 final class StdinTtyDetector {
 
     private static final Path DEV_STDIN = Path.of("/dev/stdin");

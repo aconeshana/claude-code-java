@@ -16,9 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-/**
- * Tests for Markdown rendering to ANSI terminal output.
- */
+/** Tests for Markdown rendering to ANSI terminal output. */
 class MarkdownRendererTest {
 
     private MarkdownRenderer renderer;
@@ -114,7 +112,6 @@ class MarkdownRendererTest {
     void renderLink() {
         String result = renderer.render("[Click here](https://example.com)");
 
-
         assertTrue(Strings.CS.contains(result, "example.com"), "Should contain URL");
         if (Ansi.supportsHyperlinks()) {
             assertTrue(Strings.CS.contains(result, "Click here"),
@@ -162,8 +159,6 @@ class MarkdownRendererTest {
         assertTrue(Strings.CS.contains(result, "item 1"));
         assertTrue(Strings.CS.contains(result, "print"));
     }
-
-
 
     @Test
     void detectsBashFromShebang() {
@@ -225,11 +220,6 @@ class MarkdownRendererTest {
         assertNull(MarkdownRenderer.TerminalMarkdownVisitor.detectLanguageFromContent(null));
     }
 
-    // ── Visual width helpers ──────────────────────────────────────────────
-    // These are what fix table alignment for Chinese / CJK content. Without
-    // them String.length undercounts the display width by a factor of ~2
-    // and every downstream pipe drifts left.
-
     @Test
     void visualWidthCountsAsciiAsOne() {
         assertEquals(5, MarkdownRenderer.TerminalMarkdownVisitor.visualWidth("hello"));
@@ -290,8 +280,6 @@ class MarkdownRendererTest {
         for (String line : lines) if (Strings.CS.contains(line, "│")) pipeLines++;
         assertTrue(pipeLines >= 2, "expected header + data rows to render pipes, got:\n" + out);
     }
-
-
 
     @Test
     void stripsOnlyInternalPromptTagsAndPreservesOrdinaryXmlContent() {

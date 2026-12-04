@@ -6,9 +6,7 @@ import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Runs independent interactive-startup work on named virtual threads.
- */
+/** Runs independent interactive-startup work on named virtual threads. */
 final class CliStartupTasks {
 
     private static final Logger log = LoggerFactory.getLogger(CliStartupTasks.class);

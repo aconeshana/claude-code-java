@@ -22,7 +22,6 @@ class PluginCommandSyncTest {
             .description("d").hasUserSpecifiedDescription(true).build();
     }
 
-    /** Minimal stand-in for a built-in command that must survive syncs. */
     private static Command builtIn(String name) {
         return new Command() {
             @Override public CommandMetadata metadata() {

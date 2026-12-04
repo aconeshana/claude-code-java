@@ -32,7 +32,6 @@ public final class FacetExtractor {
 
     private static final Logger LOG = LoggerFactory.getLogger(FacetExtractor.class);
 
-
     static final String FACET_EXTRACTION_PROMPT = """
         Analyze this Claude Code session and extract structured facets.
 
@@ -62,7 +61,6 @@ public final class FacetExtractor {
         SESSION:
         """;
 
-
     static final String FACET_JSON_SCHEMA_SUFFIX = "\n\n" + """
         RESPOND WITH ONLY A VALID JSON OBJECT matching this schema:
         {
@@ -79,7 +77,6 @@ public final class FacetExtractor {
         }\
         """;
 
-
     static final String SUMMARIZE_CHUNK_PROMPT = """
         Summarize this portion of a Claude Code session transcript. Focus on:
         1. What the user asked for
@@ -92,7 +89,6 @@ public final class FacetExtractor {
         TRANSCRIPT CHUNK:
         """;
 
-
     private static final int SUMMARIZATION_THRESHOLD = 30_000;
 
     private static final int CHUNK_SIZE = 25_000;
@@ -100,12 +96,10 @@ public final class FacetExtractor {
     private final LlmClient llmClient;
     private final Supplier<String> modelSupplier;
 
-
     public FacetExtractor(LlmClient llmClient, Supplier<String> modelSupplier) {
         this.llmClient = llmClient;
         this.modelSupplier = modelSupplier;
     }
-
 
     public SessionFacets extractFacets(SessionLog log, String sessionId) {
         try {
@@ -139,7 +133,6 @@ public final class FacetExtractor {
             return null;
         }
     }
-
 
     static String formatTranscriptForFacets(SessionLog log) {
         List<String> lines = new ArrayList<>();
@@ -183,7 +176,6 @@ public final class FacetExtractor {
         return String.join("\n", lines);
     }
 
-
     String formatTranscriptWithSummarization(SessionLog log) {
         String fullTranscript = formatTranscriptForFacets(log);
         if (fullTranscript.length() <= SUMMARIZATION_THRESHOLD) {
@@ -225,7 +217,6 @@ public final class FacetExtractor {
         return header + String.join("\n\n---\n\n", summaries);
     }
 
-
     String summarizeTranscriptChunk(String chunk) {
         try {
             ApiMessage response = ApiCallAccounting.createMessage(
@@ -237,7 +228,6 @@ public final class FacetExtractor {
         }
     }
 
-
     static String extractTextContent(ApiMessage response) {
         if (response == null || response.content() == null) return "";
         StringBuilder sb = new StringBuilder();
@@ -248,7 +238,6 @@ public final class FacetExtractor {
         }
         return sb.toString();
     }
-
 
     static String extractJsonObject(String text) {
         if (text == null) return null;
@@ -271,7 +260,6 @@ public final class FacetExtractor {
     private static String slice(String s, int n) {
         return s.length() <= n ? s : s.substring(0, n);
     }
-
 
     private record TranscriptHeader(String shortId, String startTime, String projectPath, long durationMinutes) {}
 

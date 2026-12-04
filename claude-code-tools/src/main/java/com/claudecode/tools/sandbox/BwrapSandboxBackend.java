@@ -7,9 +7,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Linux sandbox backend — wraps a command with {@code bwrap} (bubblewrap).
- */
+/** Linux sandbox backend — wraps a command with {@code bwrap} (bubblewrap). */
 public class BwrapSandboxBackend extends SandboxManager {
 
     @Override
@@ -69,11 +67,7 @@ public class BwrapSandboxBackend extends SandboxManager {
             argv.add(p);
             argv.add(p);
         }
-        // Built-in denial of settings/.claude/skills/bare-repo files. With
-        // --ro-bind / / the tree is read-only by default, but cwd was re-mounted
-        // writable above, so re-assert these as read-only (later mount wins).
-        // Paths that don't exist can't be bound — planted bare-repo files are
-        // scrubbed post-command by the caller instead.
+
         for (String p : builtInDenyWrite(cwd)) {
             if (Files.exists(Path.of(p))) {
                 argv.add("--ro-bind");

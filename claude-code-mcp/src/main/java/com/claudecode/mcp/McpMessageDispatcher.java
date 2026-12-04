@@ -10,9 +10,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
-/**
- * Classifies an inbound MCP JSON-RPC message and dispatches it to the right handler table.
- */
+/** Classifies an inbound MCP JSON-RPC message and dispatches it to the right handler table. */
 final class McpMessageDispatcher {
 
     private static final Logger LOG = LoggerFactory.getLogger(McpMessageDispatcher.class);
@@ -51,10 +49,7 @@ final class McpMessageDispatcher {
             return;
         }
         if (hasMethod) {
-            // Notification — no reply, no id. hasId is false here; hasMethod may
-            // be false (a message with neither id nor method, case ④), in which
-            // case it falls through to the ignore-log instead of NPE-ing on
-            // msg.get("method").asText in dispatchNotification.
+
             dispatchNotification(msg, notificationHandlers);
             return;
         }

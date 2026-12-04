@@ -34,9 +34,7 @@ import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Slash-command dispatch and user-defined skill loading.
- */
+/** Slash-command dispatch and user-defined skill loading. */
 public final class SlashCommandDispatcher {
 
     private final SlashHost       host;
@@ -75,9 +73,7 @@ public final class SlashCommandDispatcher {
         this.skillHookRegistrar = skillHookRegistrar != null ? skillHookRegistrar : _ -> {};
     }
 
-    /**
-     * Dispatch a slash-prefixed input line.
-     */
+    /** Dispatch a slash-prefixed input line. */
     public void dispatch(String input) {
         String[] parts = input.substring(1).split("\\s+", 2);
         String cmdName = parts[0].toLowerCase(Locale.ROOT);
@@ -112,8 +108,6 @@ public final class SlashCommandDispatcher {
 
         // Every command dispatch leaves Lanterna's GUI thread. Even commands
         // considered "fast" can hit settings, session, skill, hook, or plugin
-
-
 
         SlashHost.LongRunningCommand longRunning = SlashHost.LongRunningCommand.NONE;
         if (resolved != null && resolved.isLongRunning()) {
@@ -207,23 +201,10 @@ public final class SlashCommandDispatcher {
         return resultFuture;
     }
 
-
-    /**
-     * A force-ended long-running command that still produced a prompt: 236's {@code onQuery}
-     * runs it against the aborted controller when the guard is free, and resurrects its
-     * messages into the queue when a queued turn already holds it — the latter is
-     * {@link #handleDispatchResult}'s in-flight branch.
-     */
     private boolean interruptedPrompt(SlashHost.LongRunningCommand handle, CommandResult result) {
         return handle.interrupted() && result.shouldQuery() && !host.isTurnInFlight();
     }
 
-    /**
-     * 236's {@code run} when {@code guard.tryStart()} finds a turn already running: every
-     * non-meta user message the command produced is enqueued as a prompt
-     * ({@code admissionExempt:"resurrected"}); the isMeta prompt body is skipped and the command
-     * is not run again.
-     */
     private void resurrect(PromptInvocation invocation, String cmdName, String cmdArgs) {
         for (String text : PromptResurrection.visibleTexts(invocation, cmdName, cmdArgs)) {
             host.renderAndQueue(QueuedCommand.prompt(text), null);
@@ -231,12 +212,6 @@ public final class SlashCommandDispatcher {
         refs.inputPanel().setQueuedHint(true);
     }
 
-    /**
-     * The late result of a force-ended local command behind a drained turn: 236's {@code run}
-     * re-enqueues its non-meta user messages and drops the rest instead of appending them. The
-     * breadcrumb is the tagged command input, so the drained entry is a prompt and does not run
-     * the command again.
-     */
     private void resurrectLocalResult(String cmdName, String cmdArgs, CommandResult result) {
         boolean localJsx = commandRegistry.find(cmdName).map(Command::isLocalJsx).orElse(false);
         List<String> texts =
@@ -260,24 +235,11 @@ public final class SlashCommandDispatcher {
         return false;
     }
 
-    /**
-     * Tail of {@link #dispatch(String)} — everything that happens once a
-     * {@link CommandResult} is in hand. Extracted so the long-running path
-     * above can run it inside {@code invokeLater} on the GUI thread after
-     * finishing {@link CommandRegistry#dispatch} and any skill file expansion
-     * on a background thread.
-     */
     private void handleDispatchResult(CommandResult result, String input, String cmdName, String cmdArgs,
                                       SkillDispatch skillDispatch, boolean forceEnded) {
         synchronizePermissionMode();
         if (result.shouldQuery()) {
 
-
-            // processSlashCommand's two-message shape (command metadata
-            // message + isMeta prompt message). Same display/content split
-            // the skill path below uses; a prior version routed the prompt
-            // through handleQuery, echoing the entire prompt text into the
-            // message area as if the user had typed it.
             if (host.isTurnInFlight()) {
                 resurrect(promptInvocation(result), cmdName, cmdArgs);
             } else {
@@ -328,14 +290,10 @@ public final class SlashCommandDispatcher {
         }
     }
 
-    /** Local UI commands mutate application state before completing. */
     private void synchronizePermissionMode() {
         if (refs.permissionGate() == null || refs.permissionGate().currentMode() == null) return;
         String mode = refs.permissionGate().currentMode().external();
-        // The dispatcher owns the widget it was handed, so it applies there and
-        // notifies through the host; the host's own entry point exists for the
-        // external writer (a gateway/webui session on the same shared gate) and
-        // a screen that owns the composer routes both here.
+
         if (refs.inputPanel() != null
                 && !Strings.CS.equals(mode, refs.inputPanel().getPermissionMode())) {
             refs.inputPanel().setPermissionMode(mode);
@@ -367,17 +325,11 @@ public final class SlashCommandDispatcher {
         return turnInFlight && (command == null || !command.isImmediate());
     }
 
-
     private static String safeReason(CommandResult result) {
         String r = result.exitReason();
         return StringUtils.isBlank(r) ? "other" : r;
     }
 
-    /**
-     * Resolve an unknown slash command as a skill entirely off the GUI
-     * thread. This includes supplier discovery, SKILL.md/frontmatter reads,
-     * argument substitution, and @file attachment expansion.
-     */
     private SkillDispatch prepareSkillDispatch(CommandResult result, String skillName, String args) {
         if (result.output() == null
                 || !Strings.CS.startsWith(result.output(), "Unknown command:")) {
@@ -396,11 +348,6 @@ public final class SlashCommandDispatcher {
 
     // ── Skill loading ─────────────────────────────────────────────────────
 
-    /**
-     * Load discovered skill content for
-     * query injection. Accepts a pre-parsed {@link SkillMeta} to avoid
-     * re-parsing frontmatter; pass {@code null} to have it parsed internally.
-     */
     private String loadSkillAsQuery(Skill skill, String args, SkillMeta meta) {
         if (skill == null) return null;
         Path skillMd = skill.sourceFile();
@@ -441,9 +388,6 @@ public final class SlashCommandDispatcher {
         }
     }
 
-    /**
-     * Replace {@code @filepath} tokens in skill content with file contents.
-     */
     private String resolveAtMentions(String content, Path skillRoot) {
         if (content == null || !Strings.CS.contains(content, "@")) return content;
         Pattern p = Pattern.compile("(?<![\\w.])@([\\w./~-]+)");
@@ -483,10 +427,6 @@ public final class SlashCommandDispatcher {
         return cwd.resolve(expanded);
     }
 
-    /**
-     * Apply allowed-tools from skill frontmatter as {@link RuleSource#SKILL} rules on the current
-     * {@link PermissionGate}.
-     */
     private void applySkillRules(SkillMeta meta) {
         if (meta == null || meta.allowedTools().isEmpty()) return;
         PermissionGate gate = refs.permissionGate();
@@ -510,9 +450,6 @@ public final class SlashCommandDispatcher {
         gate.addRules(rules);
     }
 
-    /**
-     * Submit skill hook frontmatter to the application-owned registrar.
-     */
     private void applySkillHooks(SkillMeta meta) {
         if (meta == null || meta.hooksYaml() == null || StringUtils.isBlank(meta.hooksYaml())) return;
         skillHookRegistrar.accept(meta.hooksYaml());
@@ -626,7 +563,6 @@ public final class SlashCommandDispatcher {
                                  List.copyOf(allowedToolsList), hooksYaml.toString());
         } catch (Exception _) { return null; }
     }
-
 
     public record SkillMeta(String name, String description,
                             List<String> argumentNames, String argumentHint,

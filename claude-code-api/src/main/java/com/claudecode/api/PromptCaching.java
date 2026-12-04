@@ -13,7 +13,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-
 public final class PromptCaching {
 
     private static final Logger log = LoggerFactory.getLogger(PromptCaching.class);
@@ -63,7 +62,6 @@ public final class PromptCaching {
         return !EnvUtils.isEnvTruthy(env.apply(DISABLE_PROMPT_CACHING_OPUS))
           || !Objects.equals(model, ModelNames.defaultOpusModel(env));
     }
-
 
     private static String smallFastModel(Function<String, String> env) {
         String override = env.apply(ANTHROPIC_SMALL_FAST_MODEL);

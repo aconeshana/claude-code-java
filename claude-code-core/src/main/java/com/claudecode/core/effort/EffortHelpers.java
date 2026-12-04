@@ -12,15 +12,9 @@ import java.util.Set;
 import com.claudecode.core.constants.Figures;
 import com.claudecode.core.process.SubprocessEnvironment;
 
-/**
- * Pure helpers for the {@code /effort} command and the request pipeline.
- */
+/** Pure helpers for the {@code /effort} command and the request pipeline. */
 public final class EffortHelpers {
 
-    /**
-     * Superset used by validation and persistence. The actual UI list is
-     * model-specific and comes from {@link #supportedEffortLevels(String)}.
-     */
     private static final Set<String> LEVELS =
         Set.of("none", "minimal", "low", "medium", "high", "xhigh", "max");
     /** Sentinel returned by {@link #getEffortEnvOverride} when env is {@code auto}/{@code unset}. */
@@ -31,13 +25,9 @@ public final class EffortHelpers {
      * orchestration. Deliberately absent from {@link #LEVELS} and from every
      * capability list — it is a selectable UI/command value that folds to a real
      * level before anything reaches the wire.
-     *
-     * <p>Authoritative source: the 2.1.236 bundle's alias table {@code fNd},
-     * whose sole entry is {@code {ultracode: "xhigh"}}.
      */
     public static final String ULTRACODE = "ultracode";
 
-    /** The real level {@link #ULTRACODE} folds to on the wire (the 236 bundle's {@code fNd}). */
     private static final String ULTRACODE_WIRE_LEVEL = "xhigh";
 
     /**
@@ -68,34 +58,7 @@ public final class EffortHelpers {
         "ultracode is not available for this session (dynamic workflows are off, "
         + "or the model / your organization does not allow xhigh effort)";
 
-    /**
-     * Shown by the slider when an organization ceiling hides the stronger levels.
-     *
-     * <p>Authoritative source: the 2.1.197 bundle's {@code PQm}, consumed by its
-     * slider layout function {@code Arc} as {@code capNote} — rendered beneath the
-     * track when {@code o2i(model)} reports an organization ceiling. The string is
-     * reproduced verbatim.
-     *
-     * <p><b>Currently unreferenced, deliberately.</b> This is a half-ported
-     * capability rather than dead code: the constant was translated, but the two
-     * things that consume it were not wired.
-     * <ul>
-     *   <li>{@code capNote} has no counterpart — {@code EffortSliderLayout} does not
-     *       carry the field, so nothing renders this notice.</li>
-     *   <li>The ceiling itself has no data source — the {@code orgMaxLevel}
-     *       parameters on {@link #projectEffort} and {@link #isUltracodeAvailable}
-     *       mirror the bundle's signature and are exercised by tests, but all five
-     *       production call sites ({@code EffortCommand}, {@code PreferencesFeature},
-     *       {@code ModelPickerDialog}, {@code CliHeadlessSessionFactory},
-     *       {@code SessionHostPublisher}) pass a literal {@code null}.
-     *       {@link #allowsLevel} is reached only through those paths.</li>
-     * </ul>
-     * The 197 build reads the ceiling from a server-side entitlement; this port has
-     * no channel for it. Restoring the feature means adding that channel and a
-     * {@code capNote} slot on {@code EffortSliderLayout} — at which point this
-     * constant becomes live. Kept rather than deleted so the ported string and its
-     * provenance are not lost in the meantime.
-     */
+    /** Shown by the slider when an organization ceiling hides the stronger levels. */
     public static final String ORG_RESTRICTED_NOTICE =
         "Higher effort levels are restricted by your organization.";
 
@@ -128,7 +91,6 @@ public final class EffortHelpers {
             return level != null && levels.contains(level);
         }
     }
-
 
     public static boolean isEffortLevel(String value) {
         return value != null && LEVELS.contains(value);
@@ -199,9 +161,7 @@ public final class EffortHelpers {
         return !capabilities.known() || !capabilities.levels().isEmpty();
     }
 
-    /**
-     * Returns whether the known model family explicitly supports {@code max}.
-     */
+    /** Returns whether the known model family explicitly supports {@code max}. */
     public static boolean modelSupportsMaxEffort(String model) {
         return capabilitiesForModel(model).supports("max");
     }
@@ -256,7 +216,6 @@ public final class EffortHelpers {
         return new EffortCapabilities(false, ORDERED_LEVELS, null);
     }
 
-
     public static String getEffortEnvOverride() {
         String raw = SubprocessEnvironment.get("CLAUDE_CODE_EFFORT_LEVEL");
         if (StringUtils.isBlank(raw)) return null;
@@ -265,7 +224,6 @@ public final class EffortHelpers {
         if (LEVELS.contains(lower)) return lower;
         return null;
     }
-
 
     public static String resolveAppliedEffort(String model, String appStateEffort) {
         return resolveAppliedEffort(model, appStateEffort, false);
@@ -289,14 +247,12 @@ public final class EffortHelpers {
         return normalized;
     }
 
-
     public static String getEffortSuffix(String model, String effortValue) {
         if (StringUtils.isBlank(effortValue)) return "";
         String resolved = resolveAppliedEffort(model, effortValue);
         if (resolved == null) return "";
         return " with " + resolved + " effort";
     }
-
 
     public static String getEffortValueDescription(String level) {
         if (isUltracode(level)) return ULTRACODE_DESCRIPTION;
@@ -324,16 +280,7 @@ public final class EffortHelpers {
         return "";
     }
 
-    /**
-     * Maps an effort level to its single-glyph indicator character.
-     *
-     * <p>Authoritative source: the 2.1.236 bundle. {@code Edo} branches on the pseudo-level
-     * before consulting the per-level table {@code kQi}, and {@code kQi} enumerates only the
-     * five real levels — {@code none} and {@code minimal} (GPT-family values) have no case of
-     * their own and fall through to {@code default}, which is {@code high}'s glyph. {@code Edo}
-     * likewise coalesces a null level to {@code "low"} before calling {@code kQi}, so a null
-     * level draws {@code low}'s glyph rather than {@code high}'s.
-     */
+    /** Maps an effort level to its single-glyph indicator character. */
     public static String effortLevelToSymbol(String level) {
         if (isUltracode(level)) return Figures.EFFORT_ULTRACODE;
         return switch (level == null ? "low" : level) {
@@ -345,14 +292,9 @@ public final class EffortHelpers {
         };
     }
 
-
     /**
      * The transient effort hint shown beside the prompt, e.g. {@code "◐ medium · /effort"}.
      * Returns {@code null} when the model has no effort control at all.
-     *
-     * <p>The {@link #ULTRACODE} row replaces the trailing {@code " · /effort"} with
-     * {@link #ULTRACODE_NOTIFICATION_DETAIL} rather than appending to it, matching 236's
-     * {@code fFh}, whose two branches share no tail.
      */
     public static String getEffortNotificationText(String effortValue, String model) {
         if (!modelSupportsEffort(model)) return null;
@@ -362,7 +304,6 @@ public final class EffortHelpers {
         }
         return effortLevelToSymbol(level) + " " + level + " · /effort";
     }
-
 
     public static String getDisplayedEffortLevel(String model, String appStateEffort) {
         String resolved = resolveAppliedEffort(model, appStateEffort);
@@ -386,19 +327,6 @@ public final class EffortHelpers {
     /**
      * Everything a status surface needs to render the effort control: what the user picked,
      * what it resolves to, and what else they may pick.
-     *
-     * <p>This exists because the fold/display split used to be two parallel helper
-     * <em>pairs</em> — {@link #getDisplayedEffortLevel} / {@link #getDisplayedEffortSelection}
-     * and {@link #supportedEffortLevels} / {@link #isUltracodeAvailable} — that each caller
-     * chose from independently. The TUI picked the ultracode-aware halves and the session-host
-     * projection picked the ultracode-blind ones, so a session set to {@code ultracode} in the
-     * TUI rendered as {@code xhigh} in webui and rejected {@code ultracode} with a hard 400.
-     * Selecting one helper from each pair correctly is not something a future pseudo-level
-     * should have to rediscover, so both front ends now call this instead.
-     *
-     * <p>{@link #effective} stays folded — {@code ultracode} resolves to {@code xhigh}, which is
-     * what actually reaches the wire and is deliberate (see {@link #ULTRACODE}). Only
-     * {@link #selection} and {@link #choices} carry the pseudo-level.
      *
      * @param selection the label to show for the current pick; {@code ultracode} survives here
      * @param effective the real level the request will carry, already folded
@@ -454,7 +382,6 @@ public final class EffortHelpers {
         return new EffortProjection(selection, effective, choices);
     }
 
-
     public static String toPersistableEffort(String value) {
         // ultracode is session-scoped by contract: interactive toggles never persist it.
         // Stated explicitly so adding it to a level list later cannot silently make it sticky.
@@ -470,11 +397,6 @@ public final class EffortHelpers {
         return null;
     }
 
-    /**
-     * Negative-exclusion truthiness check specific to {@code CLAUDE_CODE_ALWAYS_ENABLE_EFFORT}:
-     * any non-blank value other than {@code false}/{@code 0}/{@code no} enables effort, matching
-     * upstream {@code effort.ts} (distinct from {@code EnvUtils.isEnvTruthy}'s strict whitelist).
-     */
     private static boolean isNotExplicitlyFalsy(String value) {
         if (value == null) return false;
         String v = value.trim().toLowerCase(Locale.ROOT);
@@ -486,14 +408,11 @@ public final class EffortHelpers {
     // row — ← / → adjustment + "set model alone" persistence semantics).
     // ──────────────────────────────────────────────────────────────────────
 
-
     public static String convertEffortValueToLevel(String value) {
         return isSelectableEffort(value) ? value : "high";
     }
 
-    /**
-     * Resolves the request default from Claude Code.
-     */
+    /** Resolves the request default from Claude Code. */
     public static String getDefaultEffortForModel(String model) {
         return getDefaultEffortForModel(model, false);
     }
@@ -506,17 +425,13 @@ public final class EffortHelpers {
         return customModel ? null : "high";
     }
 
-    /**
-     * The default effort <em>level</em> shown for a model in the picker.
-     */
+    /** The default effort <em>level</em> shown for a model in the picker. */
     public static String defaultEffortLevelForModel(String model) {
         String d = getDefaultEffortForModel(model);
         return d != null ? convertEffortValueToLevel(d) : "high";
     }
 
-    /**
-     * Cycle the effort level for the model picker's ← / → keys.
-     */
+    /** Cycle the effort level for the model picker's ← / → keys. */
     public static String cycleEffortLevel(String current, int direction, String model) {
         List<String> levels = supportedEffortLevels(model);
         if (levels.isEmpty()) return current;
@@ -530,7 +445,6 @@ public final class EffortHelpers {
         int next = Math.floorMod(Math.max(cur, 0) + Integer.signum(direction), levels.size());
         return levels.get(next);
     }
-
 
     public static String resolvePickerEffortPersistence(
             String picked, String modelDefault, String priorPersisted, boolean toggledInPicker) {

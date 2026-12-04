@@ -43,17 +43,6 @@ import org.junit.jupiter.api.Timeout;
  * The four mutating routes as the standalone {@code claude web} gateway serves
  * them: wired with a port that cannot answer, against a transcript the gateway
  * does not own, over loopback HTTP.
- *
- * <p>This is the reported bug's own shape. The composition root that starts
- * that gateway passes the unmapped {@link GatewaySessionActionsPort} (it runs no
- * engine) while enabling remote session state, so rename, fork, archive and
- * delete each answered {@code 500 "… is not configured"} for a row the same
- * webui had just listed from the catalog.
- *
- * <p>The decorator in {@link TranscriptSessionActions} is what fixes it, but the
- * decorator only helps if {@code GatewayServer} installs it — the wiring is the
- * part that was missing, and a unit test of the decorator alone cannot see it.
- * These cases drive the real routes.
  */
 class GatewaySessionActionsRemoteInteropTest {
 
@@ -118,11 +107,6 @@ class GatewaySessionActionsRemoteInteropTest {
         deleteTree(home);
     }
 
-    /**
-     * A session whose owning process has already exited is still a row the webui
-     * lists and still a row the user renames; it is also the case a forwarding
-     * design would fail, because there is no owner left to forward to.
-     */
     @Test
     @Timeout(20)
     void renameSucceedsForASessionNoProcessHosts() throws Exception {
@@ -169,18 +153,6 @@ class GatewaySessionActionsRemoteInteropTest {
         assertThat(transcriptOf(foreignId)).doesNotExist();
     }
 
-    /**
-     * Deleting is only half done when the file is gone: the webui reloads the
-     * listing after every successful action, so a session that reappears there
-     * was never really deleted from the user's point of view.
-     *
-     * <p>The resurrection is specific to a session the gateway still hosts. Its
-     * handle outlives the transcript, so the listing keeps reporting it live;
-     * {@link LiveSessionMerge} exists to synthesize a row for a live session the
-     * catalog does not know, and that is exactly what it does for a session that
-     * was just deleted. The other transcript below is the control: delete must
-     * not take an ordinary row with it.
-     */
     @Test
     @Timeout(20)
     void aDeletedHostedSessionDoesNotComeBackOnTheListing() throws Exception {
@@ -197,12 +169,6 @@ class GatewaySessionActionsRemoteInteropTest {
             .contains(foreignId);
     }
 
-    /**
-     * The same resurrection through the archive route, and through the opposite
-     * evidence: the transcript stays and carries the marker, while the handle
-     * carries nothing. The catalog drops the row and the live fold rebuilds it,
-     * so the route's 200 left the session on screen.
-     */
     @Test
     @Timeout(20)
     void anArchivedHostedSessionDoesNotComeBackOnTheListing() throws Exception {
@@ -215,11 +181,6 @@ class GatewaySessionActionsRemoteInteropTest {
         assertThat(listedIds()).doesNotContain(hostedId);
     }
 
-    /**
-     * The distinction the handler cannot recover from types has to survive the
-     * decorator: an id no transcript answers to is a 404, not the 500 the bug
-     * reported, and not a 500 that hides a missing row behind "try again".
-     */
     @Test
     @Timeout(20)
     void anUnresolvableIdIs404OnAllFourRoutes() throws Exception {
@@ -244,7 +205,6 @@ class GatewaySessionActionsRemoteInteropTest {
         }
     }
 
-    /** The exact symptom: none of the four may report itself unconfigured. */
     @Test
     @Timeout(20)
     void noRouteReportsItselfUnconfigured() throws Exception {
@@ -264,7 +224,6 @@ class GatewaySessionActionsRemoteInteropTest {
 
     // ------------------------------------------------------------ fixtures
 
-    /** Every session id the listing serves, across every project row. */
     private List<String> listedIds() throws IOException {
         try (Response response = client.newCall(
                 new Request.Builder().url(url("/api/sessions?token=" + TOKEN)).get().build())
@@ -315,12 +274,6 @@ class GatewaySessionActionsRemoteInteropTest {
         return home.resolve("projects").resolve("-work").resolve(sessionId + ".jsonl");
     }
 
-    /**
-     * Removes {@code path} once nothing is writing under it any more. The
-     * project index flushes on its own thread, so a walk can list a directory
-     * and still find a new file in it by the time the walk reaches it; retrying
-     * the whole walk is what makes the teardown independent of that thread.
-     */
     private static void deleteTree(Path path) throws IOException {
         for (int attempt = 0; attempt < 20; attempt++) {
             try {

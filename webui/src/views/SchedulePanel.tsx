@@ -18,27 +18,6 @@ import localCss from './SchedulePanel.module.css'
  * jobs (CronStore rows projected by the gateway schedule port) and offers
  * the add/remove round-trips. Durable tasks survive restarts via
  * .claude/scheduled_tasks.json; non-durable ones live for this process only.
- *
- * Seat (2026-09-13): the settings panel's "定时任务" section. An earlier
- * revision stood as its own sidebar-foot overlay (occupying upstream's
- * `sidebar.footer.action` seat); the move matches upstream's seat plan —
- * dsh's own schedule surface is a conversation-header read-only catalog, and
- * its sidebar foot is Settings alone, so the mutation UI belongs inside the
- * settings dialog, not in the foot.
- *
- * Field rows reuse dsh's own Settings components verbatim:
- * `GeneralSection.module.css`'s section, and `PermissionRow.module.css`'s
- * row/selector pattern for the model seat (the same `MenuSelect` pill
- * SettingsPanel's tier/mode pickers use). Task rows reuse
- * `ScheduleCatalogAction.module.css`'s row/status/statusDot/prompt/metadata
- * classes. dsh's own `ScheduleCatalogAction` is a read-only popover with no
- * mutation UI ("creating and deleting reminders remain with the Schedule
- * tools" — its README) and no `scheduledAt` per row (cron jobs recur, they
- * are not single dated reminders), so overdue/relative-time styling does not
- * apply here; this section adds its own delete button, add-task form, and
- * per-task model override (a product-scope deviation: dsh's schedule records
- * carry no model — the fired prompt rides the session's current model
- * there).
  */
 
 /** "No override" choice id; absent on the wire (keeps the session model). */

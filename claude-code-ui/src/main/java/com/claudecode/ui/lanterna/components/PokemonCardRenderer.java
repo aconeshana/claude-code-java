@@ -12,9 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/**
- * Renders the interactive {@code /pokemon} result as a Buddy-style terminal card.
- */
+/** Renders the interactive {@code /pokemon} result as a Buddy-style terminal card. */
 @Explanation("Interactive Pokémon rarity/stat card; UI-only and never enters model context.")
 public final class PokemonCardRenderer {
 

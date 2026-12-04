@@ -48,9 +48,7 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Live handle for an in-process teammate (agent-teams subsystem).
- */
+/** Live handle for an in-process teammate (agent-teams subsystem). */
 public class InProcessTeammateTask {
 
     private static final Logger log = LoggerFactory.getLogger(InProcessTeammateTask.class);
@@ -74,62 +72,50 @@ public class InProcessTeammateTask {
     private final SubAgentRequest teammateRequest;
     private final TeammateContext context;
     private final TeammateMailbox mailbox;
-    /** Team's shared task list (TodoStore) the teammate auto-claims from; null when standalone. */
+
     private final TodoStore teamTodoStore;
     private final HookDispatcher hookDispatcher;
 
     private final AtomicBoolean killed = new AtomicBoolean(false);
     private boolean ownedTasksReleased;
-    /** Total time spent waiting on leader permission decisions. */
-    private final AtomicLong totalPausedMs = new AtomicLong();
-    
 
+    private final AtomicLong totalPausedMs = new AtomicLong();
 
     private final AtomicLong progressTokens = new AtomicLong();
-    /** Live unique tool-use count surfaced by the teammate spinner tree. */
+
     private final AtomicInteger progressToolUses = new AtomicInteger();
     private final Set<String> countedProgressMessages = ConcurrentHashMap.newKeySet();
-    /** Latest human-readable activity emitted by the sub-agent progress stream. */
+
     private volatile String progressActivity;
-    /** Released tracker keeps the five most recent tool activities for board aggregation. */
+
     private final List<RecentActivity> recentActivities = new ArrayList<>();
-    /** Usage snapshots keyed by assistant message id so finalized usage replaces provisional usage. */
+
     private final Map<String, Usage> usageByMessage = new LinkedHashMap<>();
 
     private volatile boolean explicitlyKilled = false;
     private volatile Thread runnerThread;
     private volatile Thread mailboxThread;
 
-
     private final List<Mail> messages = new ArrayList<>();
-    /**
-     * Capped display transcript shown when the REPL "views" this teammate.
-     */
+
     private final List<Message> displayTranscript = new ArrayList<>();
-    /** Listener fired when {@link #displayTranscript} changes, so the UI can re-render a live view. */
+
     private volatile Runnable transcriptListener;
-    /** Capped user messages injected into the teammate. */
+
     private final List<String> pendingUserMessages = new ArrayList<>();
 
     private final List<CompletableFuture<Void>> onIdleCallbacks = new ArrayList<>();
-    /** Outstanding permission asks keyed by mailbox requestId. */
+
     private final Map<String, CompletableFuture<PermissionAskCallback.Result>> pendingPermissions = new ConcurrentHashMap<>();
-    /** Outstanding plan-approval asks keyed by mailbox requestId. */
+
     private final Map<String, CompletableFuture<PlanApproval>> pendingApprovals = new ConcurrentHashMap<>();
-    /** Pending next-prompt injections (USER_MESSAGE / SHUTDOWN_REQUEST) for the multi-turn loop. */
+
     private final BlockingQueue<String> nextPrompts = new LinkedBlockingQueue<>();
-    /**
-     * Per-turn abort controller — an Esc-style stop of the current turn only, keeping the teammate
-     * alive for subsequent turns.
-     */
+
     private volatile AbortController currentWorkAbortController;
-    /**
-     * Set when the leader requests shutdown (model decides via approve/reject).
-     */
+
     private volatile boolean shutdownRequested = false;
-    /**
-     * Last idle reason sent, to dedupe consecutive identical idle notifications.
-     */
+
     private volatile String lastIdleReason = null;
 
     public InProcessTeammateTask(TaskState taskState, TaskStore taskStore, SubAgentFactory subAgentFactory,
@@ -188,27 +174,16 @@ public class InProcessTeammateTask {
         log.info("In-process teammate {} started (team={})", getTaskId(), context.teamId() != null ? context.teamId() : "?");
     }
 
-
     private void run() {
         TeammateContextHolder.runWithContext(context, () -> {
             try {
                 // The initial prompt is already wrapped as a <teammate-message> by the spawn
 
-                // ('team-lead', ...)). Keep it as-is; claimed team tasks and user messages stay
-                // plain text (see run loop).
                 String prompt = teammateRequest.prompt();
                 List<Message> conversation = new ArrayList<>();
                 // The teammate's own conversation (returned by the sub-agent after
                 // each turn) already begins with the initial prompt as its first user
 
-                // separate prompt entry here: doing so would duplicate the prompt in
-                // the viewed transcript (the engine's prompt message carries a
-                // different uuid than any local seed, so the uuid-dedup in
-                // appendToDisplayTranscript cannot collapse them).
-                // Released 2.1.197 claims the first available parent task before
-                // running the teammate's spawn prompt. The claimed-task prompt is
-                // intentionally ignored here; it only reserves the work and marks
-                // it in progress before the initial instructions are processed.
                 if (teamTodoStore != null) {
                     tryClaimNextTask(teamTodoStore, context.name());
                 }
@@ -260,12 +235,7 @@ public class InProcessTeammateTask {
                     try {
                         result = subAgentFactory.runSubAgent(turnRequest);
                     } catch (Exception e) {
-                        // An exception here is usually a cooperative-shutdown side effect:
-                        // stop()/kill() abort the controllers and interrupt the runner thread,
-                        // so the in-flight runSubAgent unwinds. In that case the terminal status
-                        // must settle on KILLED (written by stop()/onLoopExit), never FAILED —
-                        // otherwise a stop() racing the fail() can leave the task FAILED. Only a
-                        // genuine error during a live run is reported as FAILED.
+
                         if (killed.get() || explicitlyKilled || context.abortController().isAborted()) {
                             return;
                         }
@@ -276,11 +246,7 @@ public class InProcessTeammateTask {
                         fail(result.error().orElse("unknown error"));
                         return;
                     }
-                    // Real sub-agents report finalized assistant usage through the
-                    // callback above. Keep that per-turn tracker authoritative:
-                    // result.progressTokens may have been recomputed from the full
-                    // carried conversation and would double-count prior output.
-                    // Factories without usage callbacks retain the legacy fallback.
+
                     synchronized (usageByMessage) {
                         if (usageByMessage.isEmpty()) {
                             progressTokens.set(Math.max(0L, result.progressTokens()));
@@ -437,7 +403,6 @@ public class InProcessTeammateTask {
             List.copyOf(specificOutputs));
     }
 
-    /** Drains leader→teammate control messages, servicing them without polling. */
     private void runMailboxReader() {
         try {
             // Exit when killed OR the runner has finished (so a natural exit cleans up the reader).
@@ -504,9 +469,6 @@ public class InProcessTeammateTask {
         appendMessage(mail);
     }
 
-    /**
-     * Wraps a leader/peer message as a teammate-message the model can identify.
-     */
     private static String formatAsTeammateMessage(String from, String text, String color, String summary) {
         StringBuilder sb = new StringBuilder();
         sb.append('<').append(TEAMMATE_MESSAGE_TAG).append(" teammate_id=\"").append(from == null ? "" : from).append('"');
@@ -516,7 +478,6 @@ public class InProcessTeammateTask {
         return sb.toString();
     }
 
-    /** Wraps a leader shutdown request as a teammate-message the model can act on. */
     private static String formatShutdownMessage(String payload) {
         return formatAsTeammateMessage("team-lead",
             "The team leader has requested this teammate shut down.\n"
@@ -524,7 +485,6 @@ public class InProcessTeammateTask {
                 + "Original request: " + payload, null, null);
     }
 
-    /** Notifies the leader this teammate has finished a turn and is idle/available. */
     private void sendIdleNotification(String idleReason) {
         // Dedupe consecutive identical idle notifications.
         if (idleReason.equals(lastIdleReason)) {
@@ -538,7 +498,6 @@ public class InProcessTeammateTask {
         mailbox.send(Mail.of(MailTypes.IDLE_NOTIFICATION, getTaskId(), TeammateMailbox.TEAM_LEAD, payload));
     }
 
-    /** Best-effort summary of the last peer DM for the idle notification payload. */
     private String lastPeerDmSummary() {
         synchronized (messages) {
             for (int i = messages.size() - 1; i >= 0; i--) {
@@ -747,7 +706,6 @@ public class InProcessTeammateTask {
         return !pendingApprovals.isEmpty();
     }
 
-    /** Encodes a permission ask as JSON for the leader consumer (Preserves compatibility with worker-badge ask). */
     private String encodePermissionRequest(PermissionAskContext ctx) {
         try {
             ObjectNode n = JsonUtils.getMapper().createObjectNode();
@@ -778,9 +736,7 @@ public class InProcessTeammateTask {
         }
     }
 
-    /**
-     * Sends a plan approval request and observes the eventual leader decision without blocking.
-     */
+    /** Sends a plan approval request and observes the eventual leader decision without blocking. */
     public String submitPlanApprovalRequest(
             String planSummary, Consumer<PlanApproval> completionCallback) {
         String requestId = Mail.newRequestId();
@@ -811,9 +767,7 @@ public class InProcessTeammateTask {
         return requestId;
     }
 
-    /**
-     * Injects a user message into the teammate.
-     */
+    /** Injects a user message into the teammate. */
     public void injectUserMessage(String message) {
         if (!isActive()) {
             return;
@@ -821,9 +775,7 @@ public class InProcessTeammateTask {
         mailbox.send(Mail.of(MailTypes.USER_MESSAGE, TeammateMailbox.TEAM_LEAD, getTaskId(), message));
     }
 
-    /**
-     * True once a shutdown has been requested.
-     */
+    /** True once a shutdown has been requested. */
     public boolean isShutdownRequested() {
         return shutdownRequested;
     }
@@ -838,16 +790,12 @@ public class InProcessTeammateTask {
         }
     }
 
-    /**
-     * Updates the teammate's permission mode; picked up on the next turn.
-     */
+    /** Updates the teammate's permission mode; picked up on the next turn. */
     public void setPermissionMode(PermissionMode mode) {
         context.setPermissionMode(mode);
     }
 
-    /**
-     * Display name the leader/peers address this teammate by.
-     */
+    /** Display name the leader/peers address this teammate by. */
     public String name() {
         return context.name();
     }
@@ -857,9 +805,7 @@ public class InProcessTeammateTask {
         return context.teamId();
     }
 
-    /**
-     * Current permission mode — re-read each turn by the run loop.
-     */
+    /** Current permission mode — re-read each turn by the run loop. */
     public PermissionMode permissionMode() {
         return context.permissionMode();
     }
@@ -872,9 +818,7 @@ public class InProcessTeammateTask {
         return taskStore.get(getTaskId()).map(TaskState::status).orElse(TaskStatus.RUNNING);
     }
 
-    /**
-     * True while the run loop is alive and not aborted.
-     */
+    /** True while the run loop is alive and not aborted. */
     public boolean isRunning() {
         return isActive();
     }
@@ -940,12 +884,10 @@ public class InProcessTeammateTask {
         this.transcriptListener = listener;
     }
 
-
     boolean hasTranscriptListener() {
         return transcriptListener != null;
     }
 
-    /** Appends messages to the display transcript, deduping by uuid and capping at {@link #DISPLAY_TRANSCRIPT_CAP}. */
     private void appendToDisplayTranscript(List<Message> msgs) {
         if (msgs == null || msgs.isEmpty()) return;
         synchronized (displayTranscript) {
@@ -976,9 +918,7 @@ public class InProcessTeammateTask {
         }
     }
 
-    /**
-     * Registers a no-poll wait primitive.
-     */
+    /** Registers a no-poll wait primitive. */
     public CompletableFuture<Void> onIdle() {
         CompletableFuture<Void> f = new CompletableFuture<>();
         if (killed.get()) {
@@ -1000,9 +940,7 @@ public class InProcessTeammateTask {
         cbs.forEach(f -> f.complete(null));
     }
 
-    /**
-     * Stops the teammate: aborts the run, interrupts threads, unblocks waiters.
-     */
+    /** Stops the teammate: aborts the run, interrupts threads, unblocks waiters. */
     public void stop() {
         // Mark explicitly-killed BEFORE anything else so the runner thread's
         // onLoopExit() (which may run concurrently once we interrupt it) observes
@@ -1042,9 +980,6 @@ public class InProcessTeammateTask {
         log.info("In-process teammate {} stopped", getTaskId());
     }
 
-    /**
-     * Called when the run loop exits naturally (lifecycle abort or loop end).
-     */
     private void onLoopExit() {
         killed.set(true);
         setTeamMemberActive(false);
@@ -1054,10 +989,7 @@ public class InProcessTeammateTask {
         }
         if (taskStore != null) {
             var cur = taskStore.get(getTaskId());
-            // Only a NATURAL exit (lifecycle abort, loop end) becomes COMPLETED.
-            // An explicit stop/kill sets explicitlyKilled and writes KILLED
-            // itself; leaving that status intact here avoids a race where this
-            // method could otherwise clobber KILLED back to COMPLETED.
+
             if (cur.isPresent() && cur.get().status() == TaskStatus.RUNNING && !explicitlyKilled) {
                 taskStore.updateStatus(getTaskId(), TaskStatus.COMPLETED);
                 taskStore.markNotified(getTaskId());
@@ -1091,7 +1023,9 @@ public class InProcessTeammateTask {
         }
     }
 
-    /** Kill entry point used by {@link TaskRegistry#killTeammate} — matches {@link LocalAgentTask#kill}. */
+    /**
+ * Kill entry point used by {@link TaskRegistry#killTeammate} — matches {@link LocalAgentTask#kill}.
+ */
     public boolean kill() {
         if (taskStore == null) {
             return false;
@@ -1133,14 +1067,6 @@ public class InProcessTeammateTask {
         }
     }
 
-
-
-    /**
-     * Tries to claim an available task from the team's shared todo list and
-     * returns it formatted as a prompt, or null if none available. Claims the
-     * task (owner = this teammate, status = in_progress) so two teammates don't
-     * grab the same one.
-     */
     private synchronized String tryClaimNextTask(TodoStore store, String agentName) {
         // Serialize against releaseOwnedTasks() so a teammate that is already stopping
         // or stopped can never re-claim a task that stop() just released.
@@ -1187,9 +1113,7 @@ public class InProcessTeammateTask {
         return true;
     }
 
-    /**
-     * Formats a claimed team task as the next prompt for the teammate.
-     */
+    /** Formats a claimed team task as the next prompt for the teammate. */
     static String formatTaskAsPrompt(Task task) {
         StringBuilder sb = new StringBuilder();
         sb.append("Complete all open tasks. Start with task #").append(task.id())
@@ -1257,8 +1181,6 @@ public class InProcessTeammateTask {
         }
     }
 
-    /**
-     * Leader's plan-approval decision returned to a teammate.
-     */
+    /** Leader's plan-approval decision returned to a teammate. */
     public record PlanApproval(boolean approved, String feedback, String mode) {}
 }

@@ -15,9 +15,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.List;
 
-/**
- * Tool that lists resources available from connected MCP servers.
- */
+/** Tool that lists resources available from connected MCP servers. */
 @BuiltInTool(
     name = "ListMcpResourcesTool",
     shouldDefer = true,
@@ -106,10 +104,6 @@ public class ListMcpResourcesTool extends AnnotatedTool<JsonNode, StructuredTool
     public PermissionDecision checkPermissions(JsonNode input, ToolPermissionContext permCtx) {
         return PermissionDecision.allow();
     }
-
-
-
-
 
     @Override
     public Object toAutoClassifierInput(JsonNode input) {

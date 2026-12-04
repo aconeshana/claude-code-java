@@ -40,7 +40,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class ConcurrentToolRunnerTest {
 
     private static final StreamingClient NOOP_CLIENT = new StreamingClient() {
@@ -57,7 +56,6 @@ class ConcurrentToolRunnerTest {
         System.clearProperty("claude.code.maxToolUseConcurrency");
     }
 
-    /** Configurable executor recording concurrency + working-directory. */
     private static final class TestToolExecutor implements ToolExecutor {
         final Set<String> safe;
         final Map<String, ToolResult> results;
@@ -106,7 +104,6 @@ class ConcurrentToolRunnerTest {
         return new ToolUseBlock(id, name, JsonUtils.getMapper().createObjectNode());
     }
 
-    /** Ordered list of tool_use_ids among the result messages in history. */
     private static List<String> resultOrder(DefaultQuerySession engine) {
         List<String> ids = new ArrayList<>();
         for (Message m : engine.getMutableMessages()) {
@@ -171,7 +168,6 @@ class ConcurrentToolRunnerTest {
         TestToolExecutor ex = new TestToolExecutor(safe, results, sleeps);
         DefaultQuerySession engine = newEngine(ex);
 
-
         // siblings are cancelled, but a sibling that has ALREADY completed keeps its
         // result. The large asymmetry removes the load-dependent race.
         List<ContentBlock> blocks = List.of(
@@ -195,10 +191,7 @@ class ConcurrentToolRunnerTest {
         ToolResultBlock tu1 = (ToolResultBlock) byId.get("tu-1").message().blocks().getFirst();
         ToolResultBlock tu2 = (ToolResultBlock) byId.get("tu-2").message().blocks().getFirst();
         ToolResultBlock tu3 = (ToolResultBlock) byId.get("tu-3").message().blocks().getFirst();
-        // tu-1 was in-flight when the sibling Bash errored → interrupted, so it
-        // is CANCELLED, not completed. A queued sibling (tu-3) is also cancelled.
-        // A sibling cascade uses the distinct sibling-error message (not the
-        // user-reject CANCEL_MESSAGE), since the engine itself was not aborted.
+
         assertTrue(tu1.isError());
         assertTrue(Strings.CS.contains(textOf(tu1), MessageConstants.siblingErrorMessage("Read")));
         assertTrue(tu2.isError());
@@ -260,9 +253,6 @@ class ConcurrentToolRunnerTest {
     @Test
     void siblingBashError_interruptsInFlightSibling() {
 
-        // sibling-abort cancelling in-flight concurrency-safe tools). The Read
-        // executor is abort-aware (polls ctx.abortController.isAborted), exactly
-
         // the sibling abort fires. The batch finishing well under the 2s in-flight
         // timeout proves the in-flight sibling was interrupted, not awaited.
         System.setProperty("claude.code.maxToolUseConcurrency", "3");
@@ -272,11 +262,7 @@ class ConcurrentToolRunnerTest {
             @Override
             public ToolResult execute(String toolName, JsonNode input, ToolExecutionContext ctx) {
                 if (Strings.CS.equals("Bash", toolName)) {
-                    // Small delay so the in-flight Read reliably starts and
-                    // registers its abort handler before the sibling-abort fires;
-                    // that models the realistic "in-flight tool bails on a
-                    // sibling Bash error" path (without it, the abort can land
-                    // before the Read thread schedules, cancelling it pre-start).
+
                     try { Thread.sleep(20); } catch (InterruptedException _) {
                         Thread.currentThread().interrupt();
                         return ToolResult.error("boom");
@@ -451,10 +437,6 @@ class ConcurrentToolRunnerTest {
     @Test
     void engineAbort_anyReason_usesRejectMessage() {
 
-
-
-
-
         Set<String> safe = Set.of("Read");
         Map<String, ToolResult> results = Map.of("Read", ToolResult.success("ok"));
         TestToolExecutor ex = new TestToolExecutor(safe, results, Map.of());
@@ -480,7 +462,6 @@ class ConcurrentToolRunnerTest {
         return sb.toString();
     }
 
-    /** Fetch a single tool_result block by its tool_use id from history. */
     private static ToolResultBlock resultFor(DefaultQuerySession engine, String id) {
         for (Message m : engine.getMutableMessages()) {
             if (m instanceof UserMessage um) {
@@ -497,7 +478,6 @@ class ConcurrentToolRunnerTest {
 
     // ── Mid-turn steer (reason="interrupt") splitting by interrupt behavior ─────
 
-    /** Executor whose tools block until released and classify steer behavior. */
     private static final class SteerExecutor implements ToolExecutor {
         final Set<String> safe;
         final Set<String> cancellable;

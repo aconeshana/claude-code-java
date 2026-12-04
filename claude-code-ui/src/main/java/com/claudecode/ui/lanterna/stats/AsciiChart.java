@@ -4,10 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.LongFunction;
 
-
 public final class AsciiChart {
 
-    /** {@code [ '┼', '┤', '╶', '╴', '─', '╰', '╭', '╮', '╯', '│' ]} */
     private static final String[] SYMBOLS =
         {"┼", "┤", "╶", "╴", "─", "╰", "╭", "╮", "╯", "│"};
     private static final int OFFSET = 3;  // library default
@@ -17,9 +15,7 @@ public final class AsciiChart {
     /** One grid cell: text plus the series that painted it (null = axis/label). */
     public record Cell(String text, Integer seriesIndex) {}
 
-    /**
-     * Plots {@code series} into a grid of rows × cells.
-     */
+    /** Plots {@code series} into a grid of rows × cells. */
     public static List<List<Cell>> plot(List<double[]> series, int height, LongFunction<String> format) {
         double min = series.getFirst()[0];
         double max = series.getFirst()[0];

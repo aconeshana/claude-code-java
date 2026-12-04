@@ -544,8 +544,6 @@ class VimStateMachineTest {
         assertEquals(0, vim.getCursor());
     }
 
-
-
     @Test
     void motionW_movesToNextBigWord() {
         vim.setBuffer("foo bar(baz)");
@@ -572,8 +570,6 @@ class VimStateMachineTest {
         vim.processKey('E');
         assertEquals(2, vim.getCursor()); // end of "foo"
     }
-
-
 
     @Test
     void motionG_movesToLastLine() {
@@ -602,8 +598,6 @@ class VimStateMachineTest {
         vim.processKey('j');
         assertEquals(4, vim.getCursor()); // col 0, line 1
     }
-
-
 
     @Test
     void operatorDJ_deletesTwoLines() {

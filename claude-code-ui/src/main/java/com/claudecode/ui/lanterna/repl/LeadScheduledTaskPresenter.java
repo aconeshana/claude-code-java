@@ -20,7 +20,6 @@ import org.apache.commons.lang3.Strings;
  * "Running scheduled task (…)" system row to the transcript, enqueues the resolved prompt as a
  * model-scheduled command, and pokes the turn engine so an idle REPL picks it up immediately.
  *
- * <p>TS coverage (paths relative to the claude-code repo root):
  * <ul>
  *   <li>{@code services/cron/} — scheduled-task fire handling for the main session (system
  *       message + queued prompt).</li>

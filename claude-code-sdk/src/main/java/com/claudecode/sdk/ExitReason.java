@@ -2,7 +2,6 @@ package com.claudecode.sdk;
 
 import java.util.Arrays;
 
-
 public enum ExitReason {
     CLEAR("clear"),
     RESUME("resume"),

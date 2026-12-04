@@ -395,37 +395,6 @@ final class SessionCatalog {
             StringUtils.firstNonBlank(candidate.projectPath(), cwd), aiTitle, candidate.alias()));
     }
 
-    /**
-     * Resolves the latching {@code archived} flag, which — unlike the other metadata
-     * fields here — must survive arbitrary transcript growth after the marker was
-     * written.
-     *
-     * <p>{@code customTitle}, {@code gitBranch} and {@code tag} are last-wins
-     * overwrites: reading a stale value shows an older title, which the next edit
-     * corrects. {@code archived} is a latch with no such self-correction — archiving
-     * appends a single row and is documented as not otherwise touching the
-     * transcript, but nothing stops the user resuming the session afterwards. Once
-     * the conversation appends more than one tail window past the marker the row
-     * leaves {@link LiteSessionReader#LITE_READ_BYTES}, the flag reverts to
-     * {@code false}, and the session reappears in every listing with no way to
-     * re-hide it (it is not visible to be selected for archiving again).
-     *
-     * <p>A head fallback — the trick {@code customTitle} and {@code gitBranch} use —
-     * cannot work: the marker is append-only, so it is never in the head unless the
-     * file fits in a single window, in which case {@code tail} already <em>is</em>
-     * {@code head}. The persisted project index cannot be the authority either; it
-     * is explicitly a pure cache, and a resumed session's transcript counts as
-     * "moved", so it is re-enriched from disk and a stale {@code false} would
-     * overwrite the cached {@code true}.
-     *
-     * <p>Cost: bounded either way, and unchanged for the vast majority of sessions.
-     * The tail window alone settles any transcript that fits in one window, and any
-     * whose newest archive row is still inside it — on a real history that is nearly
-     * all of them. Only a transcript larger than the window can reach the backward
-     * scan, which adds at most {@link LiteSessionReader#MARKER_SCAN_BYTES} of
-     * sequential reads and stops on the first hit. The scan stays O(bounded read),
-     * never O(file size), so listing cannot degrade into a full read per session.
-     */
     private static boolean resolveArchived(Candidate candidate,
                                            LiteSessionReader.LiteSessionFile lite) {
         Boolean windowed = lastTypedBoolean(lite.tail(), "archived", "archived");
@@ -442,18 +411,6 @@ final class SessionCatalog {
     /**
      * The first human prompt in the head window, or {@code null} when the window
      * holds none.
-     *
-     * <p>Falls back to a byte-level scan of the same window when the row walk
-     * finds nothing. The walk parses each candidate row as JSON, so a row the
-     * window cut in half is discarded whole; the byte scan reads the prompt out
-     * of the raw text and survives that. The fallback is what keeps a first-turn
-     * screenshot from costing the session its name — the base64 image alone can
-     * exceed the window, leaving the accompanying {@code "text"} field
-     * unreachable by any parse of the row. See {@link #byteScanField}.
-     *
-     * <p>Order and field preference mirror the 2.1.311 bundle, which chains
-     * {@code lastPrompt}, the row walk, then a {@code "content"} scan and a
-     * {@code "text"} scan.
      *
      * @param transcript the transcript being read, named in the diagnostics below
      */
@@ -493,10 +450,7 @@ final class SessionCatalog {
                     return flattened.length() > 200 ? flattened.substring(0, 200).trim() + '\u2026' : flattened;
                 }
             } catch (IOException | RuntimeException failure) {
-                // The expected cause is the window's last row, cut mid-JSON. It is
-                // still worth a line: a row that fails to parse anywhere else means
-                // the catalog is silently dropping titles, and an unreadable
-                // transcript is indistinguishable from an empty one without it.
+
                 unparsable = true;
                 log.debug("Unable to parse session row while reading the first prompt of {}",
                     transcript, failure);
@@ -525,35 +479,11 @@ final class SessionCatalog {
         return result;
     }
 
-    /**
-     * The character budget {@link #byteScanField} reads before giving up on a value.
-     *
-     * <p>Pinned to the same 200-character cap the row-level scan applies to a
-     * prompt, so both paths truncate a long first message identically.
-     */
     private static final int BYTE_SCAN_CHARS = 200;
 
     /**
      * Reads one JSON string field straight out of the raw head window, without
      * parsing the row that contains it.
-     *
-     * <p>Exists for the one shape {@link #firstPrompt} cannot survive: a first
-     * user row larger than {@link LiteSessionReader#LITE_READ_BYTES}. The head
-     * window then ends mid-row, {@code readTree} throws on the truncated JSON,
-     * and the whole row is discarded — including a {@code "text"} field that was
-     * fully inside the window. A first-turn screenshot is enough to trigger it:
-     * the base64 image is one field of one row, but it pushes every other field
-     * of that row past the truncation point.
-     *
-     * <p>Scanning for the field directly sidesteps the parse, and separates text
-     * from image for free: an image block stores its payload under
-     * {@code "data"}, so the {@code "text"} scan never sees it. Callers chain the
-     * two field names in preference order to cover whichever spelling of the
-     * content a row happens to use.
-     *
-     * <p>Authority: the 2.1.311 bundle's {@code YCt}, which is likewise called
-     * with {@code "content"} then {@code "text"} and is present verbatim in
-     * 2.1.220 ({@code fsp}) and 2.1.236 ({@code Y1m}).
      *
      * @param text  the head window to scan
      * @param field the JSON field name to locate

@@ -20,17 +20,11 @@ import org.apache.commons.lang3.Strings;
 
 /**
  * Shared statics for the ToolSearch deferred-tool-schema mechanism, used by both
- * {@code claude-code-core} (request assembly in {@link com.claudecode.runtime.query.QueryLoop}) and
+ * {@code claude-code-runtime} (request assembly in {@code QueryLoop}) and
  * {@code claude-code-tools} ({@code ToolSearchTool}'s {@code isEnabled}, {@code
  * ToolRegistry}'s filtering and schema-not-sent hint) — both need the exact same
  * answers, so this lives in core (which every other module already depends on)
  * rather than being duplicated per-module and risking drift.
- *
- * <ul>
- *   <li>tool-search enablement and proxy guard.</li>
- *   <li>filtering ToolSearch/deferred schemas
- *       using the request's resolved provider configuration.</li>
- * </ul>
  */
 public final class ToolSearchGate {
 
@@ -38,20 +32,11 @@ public final class ToolSearchGate {
     private static volatile Function<String, ModelApiProtocol> protocolResolver =
         _ -> ModelApiProtocol.ANTHROPIC;
 
-    /**
-     * Per-model baseUrl lookup (installed by the composition root from the
-     * model.json catalogue) so the third-party proxy guard judges "first-party"
-     * against the endpoint the current request is actually routed to, not a
-     * single process-wide {@link #resolvedBaseUrl}/{@code ANTHROPIC_BASE_URL}
-     * that may be unset once every model is self-contained in model.json.
-     */
     private static volatile Function<String, String> baseUrlResolver = _ -> null;
 
     private ToolSearchGate() {}
 
-    /**
-     * Whether the mechanism is active for this process at all.
-     */
+    /** Whether the mechanism is active for this process at all. */
     public static boolean isEnabled() {
         return isEnabledForBaseUrl(fallbackBaseUrl());
     }
@@ -102,8 +87,6 @@ public final class ToolSearchGate {
         return effectiveBaseUrl;
     }
 
-
-
     public static void configureResolvedBaseUrl(String baseUrl) {
         resolvedBaseUrl = baseUrl;
     }
@@ -119,7 +102,6 @@ public final class ToolSearchGate {
         protocolResolver = resolver != null
             ? resolver : _ -> ModelApiProtocol.ANTHROPIC;
     }
-
 
     static boolean isThirdPartyProxyDefaultDisabled(String baseUrl, String enableToolSearch,
             boolean useBedrock, boolean useVertex) {

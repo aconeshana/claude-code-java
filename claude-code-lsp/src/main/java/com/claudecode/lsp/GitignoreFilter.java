@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
-
 final class GitignoreFilter {
 
     private static final int BATCH_SIZE = 50;

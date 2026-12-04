@@ -18,9 +18,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
-/**
- * Periodic background summarization for coordinator-mode sub-agents.
- */
+/** Periodic background summarization for coordinator-mode sub-agents. */
 @CacheTier(CacheTier.Tier.FORKED_PREFIX)
 public class AgentSummaryService implements SubAgentProgressSummarizer, AutoCloseable {
 
@@ -28,18 +26,12 @@ public class AgentSummaryService implements SubAgentProgressSummarizer, AutoClos
 
     private static final long SUMMARY_INTERVAL_MS = 30_000;
 
-    /** Best-effort wait for in-flight ticks to bail out on {@link #close}. */
     private static final long SHUTDOWN_AWAIT_SECONDS = 2;
 
     private final LlmClient llmClient;
 
-    /**
-     * Shared scheduling pool for the whole service lifetime. Lazily created on
-     * the first {@link #startSummarization} call and nulled in {@link #close}.
-     */
     private ScheduledExecutorService executor;
 
-    /** Set once {@link #close} runs so late {@link #startSummarization} calls no-op. */
     private boolean closed = false;
 
     private final Object lock = new Object();
@@ -53,19 +45,12 @@ public class AgentSummaryService implements SubAgentProgressSummarizer, AutoClos
         return RuntimeSettings.loadAgentProgressSummariesEnabled();
     }
 
-    /**
-     * Starts periodic progress summarization for a running sub-agent.
-     */
+    /** Starts periodic progress summarization for a running sub-agent. */
     @Override public Runnable startSummarization(String taskId,
                                        Supplier<List<Message>> transcriptSupplier,
                                        BiConsumer<String, String> onSummary) {
         if (!isEnabled()) return () -> {};
 
-        // Lazily create the shared scheduling pool under lock. The pool is
-        // owned by this service and torn down in close — it must NOT be
-        // closed here, so we read the field directly rather than hold the
-        // AutoCloseable returned from a helper (avoids the spurious
-        // try-with-resources warning).
         synchronized (lock) {
             if (closed) return () -> {};
             if (executor == null) {
@@ -89,10 +74,7 @@ public class AgentSummaryService implements SubAgentProgressSummarizer, AutoClos
                     .model(SideQuery.resolveSmallFastModel())
                     .userPrompt(prompt + "\n\nRecent conversation:\n" + recentTypes(transcript))
                     .maxTokens(64)
-                    // 236 agent_summary runs via cacheSafeParams +
-                    // skipCacheWrite:true - the transcript prefix keeps its
-                    // markers (shared with the main loop), only the appended
-                    // summary prompt is left uncached.
+
                     .skipCacheWrite(true)
                     .querySource("agent_summary"));
                 if (StringUtils.isNotBlank(text)) {
@@ -132,7 +114,6 @@ public class AgentSummaryService implements SubAgentProgressSummarizer, AutoClos
             }
         }
     }
-
 
     private static String buildSummaryPrompt() {
         return """

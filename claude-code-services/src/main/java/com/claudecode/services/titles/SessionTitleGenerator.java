@@ -18,19 +18,16 @@ import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.List;
 
-
 @CacheTier(CacheTier.Tier.ONE_SHOT)
 public final class SessionTitleGenerator {
 
     private static final Logger log = LoggerFactory.getLogger(SessionTitleGenerator.class);
-
 
     private static final String SYSTEM_PROMPT =
         "Generate a short kebab-case name (2-4 words) that captures the main topic of this conversation. "
       + "Use lowercase words separated by hyphens. "
       + "Examples: \"fix-login-bug\", \"add-auth-feature\", \"refactor-api-client\", \"debug-test-failures\". "
       + "Return JSON with a \"name\" field.";
-
 
     private static final int MAX_CONVERSATION_TEXT = 1000;
 
@@ -40,9 +37,7 @@ public final class SessionTitleGenerator {
         this.sideQuery = sideQuery;
     }
 
-    /**
-     * Generate a kebab-case session name from the given messages.
-     */
+    /** Generate a kebab-case session name from the given messages. */
     public String generate(List<Message> messages) {
         String conversationText = extractConversationText(messages);
         if (conversationText.isEmpty()) return null;
@@ -102,9 +97,7 @@ public final class SessionTitleGenerator {
         return sb.isEmpty() ? null : sb.toString();
     }
 
-    /**
-     * Tolerant JSON parse: accepts {@code {"name":"..."}} embedded anywhere in the response.
-     */
+    /** Tolerant JSON parse: accepts {@code {"name":"..."}} embedded anywhere in the response. */
     static String parseName(String text) {
         int braceStart = text.indexOf('{');
         int braceEnd = text.lastIndexOf('}');

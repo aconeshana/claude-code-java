@@ -17,9 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Contracts for the diagnostic aggregate distinct from the effective snapshot path.
- */
+/** Contracts for the diagnostic aggregate distinct from the effective snapshot path. */
 class SettingsDiagnosticsTest {
 
     @TempDir

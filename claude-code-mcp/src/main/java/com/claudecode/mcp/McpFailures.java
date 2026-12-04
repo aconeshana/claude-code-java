@@ -7,9 +7,7 @@ import java.util.IdentityHashMap;
 import java.util.Locale;
 import java.util.Set;
 
-/**
- * Shared MCP connection-failure classification.
- */
+/** Shared MCP connection-failure classification. */
 public final class McpFailures {
 
     private McpFailures() {}

@@ -28,14 +28,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
  * tools. A model with weak instruction-following otherwise reaches for a
  * declared writer such as Bash, spends its single turn on a tool call, and the
  * summary is never written (see {@code LlmCompactSummarizer}).
- *
- * <p>Every other fork — {@code /recap} ({@code "away_summary"}) above all — must
- * keep the session's full catalog, so the narrowing is asserted to be
- * compaction-only.
  */
 class CompactForkToolNarrowingTest {
 
-    /** A catalog containing the tools compaction keeps plus several it must drop. */
     private record CatalogToolExecutor() implements ToolExecutor {
         @Override
         public ToolResult execute(String toolName, JsonNode input,
@@ -64,7 +59,6 @@ class CompactForkToolNarrowingTest {
         }
     }
 
-    /** Never invoked — only satisfies the spec builder. */
     private record NoopClient() implements StreamingClient {
         @Override
         public Iterator<StreamingEvent> createStream(StreamRequest request) {
@@ -88,10 +82,6 @@ class CompactForkToolNarrowingTest {
         ToolSearchGate.configureProtocolResolver(_ -> ModelApiProtocol.ANTHROPIC);
     }
 
-    /**
-     * Tool search defaults ON for an empty base URL (it counts as first-party),
-     * so "disabled" has to be a genuine third-party endpoint.
-     */
     private static void disableToolSearch() {
         ToolSearchGate.configureResolvedBaseUrl("https://localhost.example.invalid");
         ToolSearchGate.configureProtocolResolver(_ -> ModelApiProtocol.ANTHROPIC);

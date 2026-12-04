@@ -16,7 +16,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
-
 class SchemaDriftScanTest {
 
     private final ObjectMapper mapper = new ObjectMapper();
@@ -106,10 +105,6 @@ class SchemaDriftScanTest {
         }
     }
 
-    // Builds a synthetic object from a (object) schema, filling each property
-    // with a type-appropriate value and injecting an unknown key "_EXTRA_KEY"
-    // at every object level so the validator can detect over-strict
-    // additionalProperties anywhere in the tree.
     private JsonNode synthObject(JsonNode schema) {
         ObjectNode node = mapper.createObjectNode();
         JsonNode props = schema.get("properties");

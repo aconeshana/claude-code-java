@@ -11,9 +11,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Generic, throw-safe external-process runner shared across modules.
- */
+/** Generic, throw-safe external-process runner shared across modules. */
 public final class ProcessRunner {
 
     private ProcessRunner() {}
@@ -22,13 +20,6 @@ public final class ProcessRunner {
      * Runs {@code command} (program first) in {@code cwd}, returning a
      * {@link ProcessResult} that is never null and never throws.
      *
-     * <p>stdin is closed; stdout and stderr are each drained on a virtual thread,
-     * so even a large or chatty response parks instead of occupying an OS thread
-     * and cannot deadlock on a full pipe. A zero or negative {@code timeout} waits
-     * indefinitely; otherwise the child is force-killed after the deadline and
-     * reported via {@link ProcessResult#timedOut}. Spawn failure or an
-     * interrupted wait yields {@link ProcessResult#failure}.
-     *
      * @param command full argv, non-null
      * @param cwd working directory, or {@code null} for the current one
      * @param timeout max wall-clock time, or zero/negative for no limit
@@ -36,7 +27,6 @@ public final class ProcessRunner {
     public static ProcessResult run(List<String> command, Path cwd, Duration timeout) {
         return run(command, cwd, timeout, Map.of());
     }
-
 
     public static ProcessResult run(
         List<String> command, Path cwd, Duration timeout, Map<String, String> env) {

@@ -20,11 +20,6 @@ import java.util.Map;
  * {@code FileHistoryManager.Snapshot} type, and {@code claude-code-session}
  * only depends on {@code claude-code-core}'s message types, not its engine
  * package.
- *
- * <ul>
- *   <li>{@code recordFileHistorySnapshot}'s
- *       JSON shape (write side); {@code buildFileHistorySnapshotChain} → {@link #buildChain}.</li>
- * </ul>
  */
 public final class FileHistorySnapshotCodec {
 
@@ -77,9 +72,7 @@ public final class FileHistorySnapshotCodec {
         }
     }
 
-    /**
-     * Rebuilds the snapshot chain from JSONL entries, already in file (chronological) order.
-     */
+    /** Rebuilds the snapshot chain from JSONL entries, already in file (chronological) order. */
     public static List<FileHistoryManager.Snapshot> buildChain(List<SessionStorage.FileHistorySnapshotEntry> raw) {
         List<FileHistoryManager.Snapshot> chain = new ArrayList<>();
         Map<String, Integer> indexByMessageId = new LinkedHashMap<>();

@@ -6,6 +6,7 @@ import org.apache.commons.lang3.Strings;
 import static com.claudecode.core.config.EnvUtils.isEnvTruthy;
 
 import com.claudecode.api.ApiConfig;
+import com.claudecode.api.CustomModelJsonStore;
 import com.claudecode.api.LlmClient;
 import com.claudecode.commands.CommandContext;
 import com.claudecode.commands.CommandRegistry;
@@ -118,6 +119,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -129,26 +131,11 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Owns the interactive Lanterna session after the common CLI session is assembled.
- *
- * <ul>
- *   <li>creates the interactive terminal lifecycle
- *       after common setup completes.</li>
- *   <li>builds the command context and screen-bound
- *       callbacks, then binds progress and LSP recommendations after screen creation.</li>
- *   <li>flushes outstanding
- *       asynchronous hooks at interactive session shutdown.</li>
- * </ul>
- */
+/** Owns the interactive Lanterna session after the common CLI session is assembled. */
 final class CliInteractiveSessionRunner {
 
     private static final Logger log = LoggerFactory.getLogger(CliInteractiveSessionRunner.class);
 
-    /**
-     * Covers the memory-extractor drain (5s) plus GracefulShutdown's own failsafe budget, which
-     * halts the process itself if a SessionEnd hook hangs.
-     */
     private static final Duration SHUTDOWN_COMPLETION_TIMEOUT = Duration.ofSeconds(15);
 
     private CliInteractiveSessionRunner() {}
@@ -336,13 +323,7 @@ final class CliInteractiveSessionRunner {
                     return result;
                 };
             }
-            // Two distinct post-compact durability paths. Auto-compact
-            // (QuerySession.postCompactCallback) re-appends session metadata to
-            // JSONL EOF so customTitle/agentName/agentColor/tag stay within the
-            // 64KB tail-scan window used by readLiteMetadata. Manual /compact
-            // (CommandContext) instead records the command message's uuid through
-            // the transcript sink, which is what makes that compaction
-            // recoverable; it does not re-append metadata.
+
             Runnable postCompact = () -> {
                 LoopPromptResolver.global().resetDeliveredState();
                 transcriptRecorder.clearCompactionCaches(engine.conversation().getSessionId(),
@@ -372,11 +353,6 @@ final class CliInteractiveSessionRunner {
             engine.execution().setPostCompactCallback(postCompact);
             engine.execution().setOnCompactProgress(commandUi::compactProgress);
 
-            // /model: register a ModelCommand with a live current-model
-            // supplier (dynamic "(currently X)" description) — overwrites the
-            // no-arg one from CommandFactory. Its applyFromDialog binds the
-            // picker's confirm path; ModelValidator gives /model <name> a
-            // live-API id check (null llmClient → skip, e.g. streaming override).
             ModelCommand modelCmd = new ModelCommand(
                 () -> engine.configuration().getConfig().model());
             cmdRegistry.register(modelCmd);
@@ -476,10 +452,7 @@ final class CliInteractiveSessionRunner {
                             }
                         },
                         engine.execution()::getTotalUsage,
-                        // Real cost — prices the running usage by the LIVE model
-                        // (re-resolved each call so a /model switch reprices).
-                        // Previously stubbed to 0.0, so /cost and /status showed
-                        // $0.0000 despite CostCalculator having full pricing.
+
                         u -> CostCalculator.forModel(ModelNames
                                 .parseUserSpecifiedModel(engine.configuration().getConfig().model()))
                             .calculateCost(u),
@@ -647,16 +620,10 @@ final class CliInteractiveSessionRunner {
             LanternaReplScreen lanternaRepl =
                 new LanternaReplScreen(engine, cmdRegistry, cmdContext, wiring);
             screenRef.set(lanternaRepl);
-            // The gate is a shared holder: a gateway/webui session on the same
-            // gate can change the mode without going through the composer, so
-            // mirror every gate change back onto the TUI. Registered before the
-            // gateway starts so no early change is missed.
+
             Runnable permissionModeSync = permissionGate.addModeListener(
                 mode -> lanternaRepl.applyPermissionModeFromGate(mode.external()));
-            // The other direction: a TUI-side change (Shift+Tab, /permission)
-            // reaches a mirror client as a live frame, so the webui chip follows
-            // without waiting for its next poll. A change the webui itself made
-            // echoes back and the store's session-id guard makes it idempotent.
+
             Runnable permissionModeBroadcast = permissionModeBroadcast(
                 permissionGate, sessionHostRuntime.registry(), gatewayRuntime);
             // The to-do board takes the same route: the board's own change feed
@@ -741,17 +708,6 @@ final class CliInteractiveSessionRunner {
 
     }
 
-    /**
-     * Re-appends session metadata to the transcript's JSONL EOF after an
-     * auto-compact.
-     *
-     * <p>Compaction rewrites the head of the transcript, which can push
-     * {@code customTitle}/{@code agentName}/{@code agentColor}/{@code tag} out of
-     * the 64KB tail-scan window {@code readLiteMetadata} reads, so the session
-     * would resume without its title. Appending the metadata record again puts
-     * those fields back inside the window. Best-effort: a session that cannot be
-     * written stays usable, only its title lookup degrades.
-     */
     private static void reAppendSessionMetadata(QuerySession engine) {
         String sid = engine.conversation().getSessionId();
         if (StringUtils.isBlank(sid)) return;
@@ -776,11 +732,6 @@ final class CliInteractiveSessionRunner {
         return new OptionalInteractiveSettings(idleThreshold, awaySummary);
     }
 
-    /**
-     * Projects the TUI project panel's catalog onto the gateway-owned catalog
-     * port, so the sessions endpoint serves the same two-level project→session
-     * listing the {@code /resume} picker shows.
-     */
     private static GatewaySessionCatalogPort gatewayCatalog(
             ProjectCatalogPort projects) {
         return new GatewaySessionCatalogPort() {
@@ -813,20 +764,6 @@ final class CliInteractiveSessionRunner {
         };
     }
 
-    /**
-     * Bridges the session row menu's rename/fork/archive/delete actions onto
-     * {@link SessionOperationsService}, addressing sessions by bare id
-     * (dir left {@code null}) so the gateway need not resolve a project
-     * directory itself.
-     *
-     * <p>The service's {@code SessionNotFoundException} is translated to the
-     * port's own {@code UnknownSessionException} here, at the module boundary:
-     * the gateway does not depend on {@code claude-code-session}, and without
-     * the translation an unwritable-but-present transcript (which surfaces as
-     * {@code UncheckedIOException}) is indistinguishable at the handler from an
-     * id nothing answers to. Delete needs no translation — the service already
-     * answers {@code false} for an absent session.
-     */
     private static GatewaySessionActionsPort gatewaySessionActions() {
         SessionOperationsService operations = new SessionOperationsService(ClaudePaths.CLAUDE_HOME);
         return new GatewaySessionActionsPort() {
@@ -918,12 +855,6 @@ final class CliInteractiveSessionRunner {
         };
     }
 
-    /**
-     * Bridges the gateway schedule port onto {@code CronStore}'s static,
-     * process-wide job list, sharing the CronCreate tool's add gate
-     * (expression syntax / next-run / capacity) with the webui add form;
-     * no cwd is needed.
-     */
     private static GatewaySchedulePort gatewaySchedule(
             CliHeadlessGatewaySessions headless, String cwd) {
         return new GatewaySchedulePort() {
@@ -1009,11 +940,6 @@ final class CliInteractiveSessionRunner {
         };
     }
 
-    /**
-     * Projects the TUI spinner's resolved verb vocabulary (packaged lists plus
-     * the {@code spinnerVerbs} settings splice) onto the gateway, so the
-     * webui running status words its row the way the TUI spinner does.
-     */
     private static GatewaySpinnerVerbsPort gatewaySpinnerVerbs() {
         return new GatewaySpinnerVerbsPort() {
             @Override public List<String> activeVerbs() { return SpinnerVerbs.activeVerbs(); }
@@ -1052,36 +978,22 @@ final class CliInteractiveSessionRunner {
             GatewayHeadlessSessions headless, String mainCwd,
             Supplier<ContextData> contextDataCollector,
             Supplier<List<StreamingClient.StreamRequest.ToolDef>> toolDefinitions) {
-        // The /context analyzer counts tokens with real count-tokens API
-        // calls (each with retries); the gateway's meter GET must never
-        // block on that. The breakdown rides a background single-flight
-        // refresh: the first GET starts it and serves the single-reading
-        // meter form; later GETs serve the last completed snapshot.
+
         AtomicBoolean breakdownRefreshInFlight = new AtomicBoolean();
         AtomicReference<GatewaySessionContextPort.ContextBreakdown> breakdownSnapshot =
             new AtomicReference<>();
         return new GatewaySessionContextPort() {
-            /** The TUI registry's active session, when one is published. */
+
             private Optional<SessionHostSession> active() {
                 return registry.currentActivation()
                     .map(SessionHostRegistry.ActivationResult::session);
             }
 
-            /** The open headless session for {@code sessionId}, when one matches. */
             private Optional<SessionHostSession> headless(String sessionId) {
                 if (StringUtils.isBlank(sessionId)) return Optional.empty();
                 return headless != null ? headless.find(sessionId) : Optional.empty();
             }
 
-            /**
-             * Resolves a live session with model control: an open headless
-             * id is that session; a blank id is the active TUI session; and
-             * the active TUI session's own id (the registry's published
-             * {@link SessionHostInfo#id()}, which is the engine's session
-             * id) also resolves to it. The webui addresses its conversation
-             * by that id once the sidebar selection lands, so omitting it
-             * would blank the model seat a moment after it first renders.
-             */
             private Optional<SessionHostSession> liveSession(String sessionId) {
                 Optional<SessionHostSession> found = headless(sessionId);
                 if (found.isPresent()) return found;
@@ -1097,24 +1009,17 @@ final class CliInteractiveSessionRunner {
                     .map(found -> project(found.models().get(), found.efforts().get()));
             }
 
-            @Override public java.util.OptionalLong contextWindow(String model) {
-                if (StringUtils.isBlank(model)) return java.util.OptionalLong.empty();
-                Long configured = new com.claudecode.api.CustomModelJsonStore()
+            @Override public OptionalLong contextWindow(String model) {
+                if (StringUtils.isBlank(model)) return OptionalLong.empty();
+                Long configured = new CustomModelJsonStore()
                     .contextWindow(model);
                 return configured != null && configured > 0
-                    ? java.util.OptionalLong.of(configured)
-                    : java.util.OptionalLong.empty();
+                    ? OptionalLong.of(configured)
+                    : OptionalLong.empty();
             }
 
             @Override public Optional<ContextBreakdown> breakdown(String sessionId) {
-                // Only the TUI's active session has a wired analyzer: the
-                // contextDataCollector is the TUI /context analyzer's category
-                // accounting, mapped onto dsh's contextBreakdown composition —
-                // system-side injections (system prompt, memory files, agents,
-                // skills), tool definitions (built-in + MCP), and the
-                // conversation messages. Reserved (autocompact/free) categories
-                // are buffers, not composition, so they never enter the split.
-                // Headless and transcript targets render the single-reading form.
+
                 if (contextDataCollector == null) return Optional.empty();
                 if (StringUtils.isNotBlank(sessionId)
                         && headless(sessionId).isPresent()) return Optional.empty();
@@ -1124,11 +1029,7 @@ final class CliInteractiveSessionRunner {
             }
 
             @Override public Optional<List<Message>> messages(String sessionId) {
-                // Same resolution semantics as the messages snapshot port: the
-                // live engine wins for its own session (the transcript lags
-                // mid-turn) — the blank id is the TUI engine, an open headless
-                // id is that session's engine; any other known session id
-                // serves its on-disk transcript.
+
                 if (StringUtils.isBlank(sessionId)) {
                     return engine == null
                         ? Optional.empty()
@@ -1152,12 +1053,7 @@ final class CliInteractiveSessionRunner {
             }
 
             @Override public Optional<HeaderContent> headerContent(String sessionId) {
-                // The header is reconstructible only for a live engine: the
-                // base system prompt parts the assembler emits (no CLAUDE.md —
-                // memory rides the message stream as injections) plus the
-                // registry's model-visible tools. MCP proxies are attributed
-                // by their mcp__<server>__<tool> name so the browser can chip
-                // them per server, matching dsh-context's tool attribution.
+
                 return metricsEngine(sessionId).map(live -> {
                     List<String> parts;
                     try {
@@ -1177,11 +1073,7 @@ final class CliInteractiveSessionRunner {
             }
 
             @Override public List<LiveSession> liveSessions() {
-                // Live = has an engine in this process: the TUI's active
-                // session (by its published id, the same id the sidebar
-                // routes) and every open headless session. Transcript-only
-                // ids are never listed — the dashboard aggregates ledgers,
-                // and only live sessions own one.
+
                 List<LiveSession> live = new ArrayList<>();
                 active().ifPresent(session -> live.add(new LiveSession(
                     session.info().id(), session.info().summary(),
@@ -1202,21 +1094,11 @@ final class CliInteractiveSessionRunner {
             }
 
             @Override public Optional<SessionMetricsSnapshot> metrics(String sessionId) {
-                // Same live-engine resolution as messages: the blank id is
-                // the TUI engine, an open headless id is that session's
-                // engine, and the TUI engine's own id resolves to it. The
-                // fold is projected verbatim — the gateway filters
-                // INCOMPLETE coverage, and transcript-only ids have no live
-                // fold (their metrics were restored when the session was
-                // opened, not re-derived here).
+
                 return metricsEngine(sessionId)
                     .map(e -> e.execution().getSessionMetrics());
             }
 
-            /**
-             * The live engine that owns the durable fold for
-             * {@code sessionId}, or empty for a transcript-only target.
-             */
             private Optional<QuerySession> metricsEngine(String sessionId) {
                 if (StringUtils.isBlank(sessionId)) {
                     return Optional.ofNullable(engine);
@@ -1230,7 +1112,6 @@ final class CliInteractiveSessionRunner {
                 return Optional.empty();
             }
 
-            /** The open headless session's live engine, or empty when none is open under that id. */
             private Optional<QuerySession> headlessEngine(String sessionId) {
                 // Same concrete-cast seam as headlessMessages: the gateway
                 // port speaks SessionHostSession only; the live engine rides
@@ -1241,7 +1122,6 @@ final class CliInteractiveSessionRunner {
                 return Optional.empty();
             }
 
-            /** The open headless session's live engine rows, or empty when none is open under that id. */
             private Optional<List<Message>> headlessMessages(String sessionId) {
                 // The gateway port speaks SessionHostSession only; the live
                 // engine rows ride the messages-port contract through the
@@ -1359,7 +1239,7 @@ final class CliInteractiveSessionRunner {
     /**
      * The webui composer's stop button: resolves the addressed session with
      * the same precedence {@link #gatewayPermissionMode} uses and delegates to
-     * its {@link SessionHostCancelController} — which each session kind wires
+     * its {@link com.claudecode.runtime.sessionhost.SessionHostCancelController} — which each session kind wires
      * to its engine's {@code interrupt()} (the TUI Ctrl+C path). A blank id
      * that resolves to no active session, or an id no live session answers to,
      * returns false so the endpoint answers 404.
@@ -1467,16 +1347,6 @@ final class CliInteractiveSessionRunner {
      * Bridges the task board's snapshots onto the gateway mirror stream, so a
      * mirror client (the webui to-do dock) follows the list the model maintains
      * live instead of on its next poll.
-     *
-     * <p>The port is the runtime's non-owning view: {@code TaskToolProvider}
-     * owns the concrete board, so this subscription only holds its own
-     * {@link TaskBoardPort#subscribe} token and releases exactly that. The
-     * returned {@link Runnable} unsubscribes; callers run it during teardown.
-     *
-     * <p>The board's first emission on subscribe (the current snapshot) means a
-     * client that connects mid-session still receives the standing list without
-     * waiting for the model to touch it again. Frames are addressed to the
-     * active session and dropped when none is live.
      */
     static AutoCloseable taskBoardBroadcast(
             TaskBoardPort taskBoard, SessionHostRegistry registry,
@@ -1491,11 +1361,6 @@ final class CliInteractiveSessionRunner {
         });
     }
 
-    /**
-     * The context browser's tool attribution: MCP proxies are named
-     * {@code mcp__<server>__<tool>} by the registry, everything else is a
-     * first-party built-in.
-     */
     private static String toolSource(String toolName) {
         if (toolName == null || !Strings.CS.startsWith(toolName, "mcp__")) return "builtin";
         String rest = toolName.substring("mcp__".length());
@@ -1503,13 +1368,6 @@ final class CliInteractiveSessionRunner {
         return "mcp:" + (split > 0 ? rest.substring(0, split) : rest);
     }
 
-    /**
-     * Starts one background analyzer pass when none is running and no
-     * snapshot has landed yet; the gateway's meter GET serves whatever
-     * the last completed pass produced. The analyzer counts tokens with
-     * real count-tokens API calls, so it can take seconds (or hang on a
-     * broken endpoint) — it must never run on the request path.
-     */
     private static void refreshBreakdownInBackground(
             AtomicBoolean inFlight,
             AtomicReference<GatewaySessionContextPort.ContextBreakdown> snapshot,
@@ -1622,7 +1480,6 @@ final class CliInteractiveSessionRunner {
     static void finalizeInteractiveSession(
             AgentSummaryService agentSummaryService, HookEngine hookEngine) {
 
-        // and the remaining cleanup still runs.
         try {
             // The JVM shutdown hook is only a fallback for headless paths; an
             // interactive return must release the shared summary scheduler now.

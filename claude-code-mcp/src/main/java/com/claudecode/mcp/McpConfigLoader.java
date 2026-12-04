@@ -23,20 +23,13 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Loads and merges MCP server configuration from multiple levels.
- */
+/** Loads and merges MCP server configuration from multiple levels. */
 public class McpConfigLoader {
 
     private static final Logger LOG = LoggerFactory.getLogger(McpConfigLoader.class);
     private static final Set<McpServerScope> ALL_FILE_SCOPES = Set.of(
         McpServerScope.USER, McpServerScope.PROJECT, McpServerScope.LOCAL);
 
-    /**
-     * The active {@code --setting-sources} gate for file-backed MCP scopes.
-     * Defaults to all scopes so the low-level loader remains useful outside the
-     * CLI composition root (for example in standalone UI/tests).
-     */
     private static volatile Set<McpServerScope> enabledFileScopes = ALL_FILE_SCOPES;
 
     /**
@@ -61,16 +54,12 @@ public class McpConfigLoader {
         return scope != null && enabledFileScopes.contains(scope);
     }
 
-    /**
-     * Loads and merges MCP configuration for the given project directory.
-     */
+    /** Loads and merges MCP configuration for the given project directory. */
     public static McpConfig loadConfig(Path projectDir) {
         return loadConfig(projectDir, ClaudePaths.GLOBAL_JSON, enabledFileScopes);
     }
 
-    /**
-     * Loads only the servers defined in a single scope, without merging the other scopes on top.
-     */
+    /** Loads only the servers defined in a single scope, without merging the other scopes on top. */
     public static Map<String, McpServerConfig> loadScope(Path projectDir, McpServerScope scope) {
         return loadScope(projectDir, ClaudePaths.GLOBAL_JSON, scope);
     }
@@ -120,10 +109,7 @@ public class McpConfigLoader {
         for (String source : explicitSources == null ? List.<String>of() : explicitSources) {
             if (StringUtils.isBlank(source)) continue;
             try {
-                // Probe the filesystem first so file paths keep working; an
-                // inline JSON object is not a usable path on Windows — ":" and
-                // "\"" are illegal path characters and Path.of throws — so fall
-                // back to JSON parsing instead of rejecting the whole source.
+
                 Path path = null;
                 try {
                     path = Path.of(source);
@@ -166,7 +152,6 @@ public class McpConfigLoader {
             mergeFrom(globalConfigPath, merged, scopes, McpServerScope.USER, warnings, diagnostics);
         }
 
-
         if (projectDir != null && selected.contains(McpServerScope.PROJECT)) {
             List<Path> ancestors = new ArrayList<>();
             Path current = projectDir.toAbsolutePath().normalize();
@@ -181,7 +166,6 @@ public class McpConfigLoader {
             }
 
         }
-
 
         if (projectDir != null && selected.contains(McpServerScope.LOCAL)) {
             mergeLocalProjectConfig(globalConfigPath, projectDir, merged, scopes,
@@ -213,7 +197,6 @@ public class McpConfigLoader {
     static Path getUserConfigPath() {
         return ClaudePaths.GLOBAL_JSON;
     }
-
 
     public static String describeConfigPath(McpServerScope scope, Path projectDir) {
         return switch (scope) {
@@ -279,7 +262,9 @@ public class McpConfigLoader {
         }
     }
 
-    /** Key of the project's entry under {@code projects} in {@code ~/.claude.json}: its git root, else the directory. */
+    /**
+ * Key of the project's entry under {@code projects} in {@code ~/.claude.json}: its git root, else the directory.
+ */
     public static String projectConfigKey(Path projectDir) {
         Path gitRoot = GitUtils.findCanonicalGitRoot(projectDir);
         Path keyPath = gitRoot != null ? gitRoot : projectDir.toAbsolutePath().normalize();
@@ -394,16 +379,6 @@ public class McpConfigLoader {
         return names;
     }
 
-
-
-
-
-
-
-
-
-
-
     static void mergeFrom(Path configPath,
                           Map<String, McpServerConfig> target,
                           Map<String, McpServerScope> scopeTarget,
@@ -417,7 +392,6 @@ public class McpConfigLoader {
         String fileName = configPath.getFileName().toString();
         try {
             JsonNode root = JsonUtils.readJson(configPath);
-
 
             // has no mcpServers member, there is simply no USER-scope MCP
             // config; treating every global key as a server is both incorrect
@@ -440,7 +414,6 @@ public class McpConfigLoader {
         }
     }
 
-    /** Merges an inline --mcp-config JSON object using the same parser as files. */
     private static void mergeInline(JsonNode root, String sourceLabel,
                                     Map<String, McpServerConfig> target,
                                     Map<String, McpServerScope> scopeTarget,
@@ -501,12 +474,6 @@ public class McpConfigLoader {
         }
     }
 
-    /**
-     * Appends a warning to both sinks at once — the flat string (with file
-     * prefix, for the /mcp browser) and the structured {@link McpConfigWarning}
-     * (for /doctor, which supplies its own location context via
-     * {@link #describeConfigPath}).
-     */
     private static void emit(List<String> warningsSink, List<McpConfigWarning> diagnosticsSink,
                              McpServerScope scope, McpConfigWarning.Severity severity,
                              String serverName, String flatMessage, String structuredMessage) {
@@ -514,19 +481,10 @@ public class McpConfigLoader {
         diagnosticsSink.add(new McpConfigWarning(scope, severity, serverName, "", structuredMessage));
     }
 
-    /**
-     * Loader-side sanity checks. These aren't hard errors (we still register
-     * the server so the user can see it in {@code /mcp} and edit it) — they
-     * just surface as warnings so misconfig is visible.
-     */
     private static void validateServerConfig(McpServerConfig cfg, Path source, McpServerScope scope,
                                               List<String> sink, List<McpConfigWarning> diagnosticsSink) {
         String fileName = source.getFileName().toString();
 
-        // mcp__<name>__<tool> slash-command convention and JSON round-trip.
-        // We warn (not reject) for existing configs so users can still edit
-        // them via /mcp; new servers are gated at write time by
-        // McpConfigWriter.addServer.
         if (!McpNameNormalizer.isValidServerName(cfg.name())) {
             emit(sink, diagnosticsSink, scope, McpConfigWarning.Severity.WARNING, cfg.name(),
                 fileName + ": server \"" + cfg.name() + "\" has an invalid name (letters, digits, "
@@ -561,14 +519,11 @@ public class McpConfigLoader {
         }
     }
 
-    /**
-     * Parses a single server configuration node.
-     */
+    /** Parses a single server configuration node. */
     static McpServerConfig parseServerConfig(String name, JsonNode node) {
         String command = node.has("command") ? node.get("command").asText() : "";
         List<String> args = parseStringList(node.get("args"));
         Map<String, String> env = parseStringMap(node.get("env"));
-
 
         boolean disabled = false;
         String transportType = node.has("type") ? node.get("type").asText() : "stdio";
@@ -597,7 +552,6 @@ public class McpConfigLoader {
         }
         return Map.copyOf(map);
     }
-
 
     record ExpansionResult(McpServerConfig config, List<String> missingVars) { }
 

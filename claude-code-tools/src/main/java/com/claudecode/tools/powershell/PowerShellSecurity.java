@@ -24,10 +24,7 @@ final class PowerShellSecurity {
             + "register-wmievent|new-pssession|nsn|enter-pssession|etsn|import-module|ipmo|"
             + "install-module|save-module|update-module|install-script|save-script|set-alias|"
             + "new-alias|set-variable|new-variable)(?:[^a-z0-9_-]|$)");
-    /**
-     * ForEach-Object -MemberName (including positional binding) invokes a method by name on pipeline
-     * objects.
-     */
+
     private static final Pattern FOREACH_MEMBER_INVOCATION = Pattern.compile(
         "(?i)(?:^|[;|])\\s*(?:foreach-object|foreach|%)\\b[^;|\\r\\n]*"
             + "(?:\\s-+m(?:embername)?[\\s:]|\\s+(?:-[a-z][a-z0-9-]*\\s+)*[^-\\s][^;|\\r\\n]*)");

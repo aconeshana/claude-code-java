@@ -24,9 +24,7 @@ import org.junit.jupiter.api.io.TempDir;
 import com.claudecode.ui.lanterna.suggest.InlineCommandCompletion;
 import com.claudecode.ui.lanterna.suggest.SuggestionPanel;
 
-/**
- * Characterisation tests for InputPanel's ordered prompt-key protocol.
- */
+/** Characterisation tests for InputPanel's ordered prompt-key protocol. */
 class InputPanelKeyRoutingTest {
 
     private static final KeyStroke ESCAPE = new KeyStroke(KeyType.ESCAPE);

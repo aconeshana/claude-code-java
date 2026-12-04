@@ -15,7 +15,6 @@ import org.apache.commons.lang3.Strings;
 
 import java.util.stream.Collectors;
 
-
 public final class TaskListPanel extends AbstractComponent<TaskListPanel> {
 
     private volatile TaskBoardProjection.View view = TaskBoardProjection.View.EMPTY;

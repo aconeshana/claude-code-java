@@ -1,6 +1,5 @@
 package com.claudecode.tools.worktree;
 
-
 /**
  * Worktree metadata attached to a successful agent execution.
  *

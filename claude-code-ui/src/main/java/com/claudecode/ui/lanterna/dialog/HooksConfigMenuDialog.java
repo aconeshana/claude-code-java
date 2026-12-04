@@ -27,9 +27,7 @@ import com.claudecode.ui.lanterna.input.ContextKeybindingDispatcher;
 import com.claudecode.ui.lanterna.components.LanternaDraw;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 
-/**
- * Inline read-only hook configuration browser.
- */
+/** Inline read-only hook configuration browser. */
 public final class HooksConfigMenuDialog extends Panel implements InlineOverlay {
 
     // ── Layout constants ──────────────────────────────────────────────────────
@@ -48,10 +46,7 @@ public final class HooksConfigMenuDialog extends Panel implements InlineOverlay 
     private boolean  active           = false;
     private boolean  disabled         = false;
     private boolean  disabledByPolicy = false; // true when disabled by a managed settings file
-    /**
-     * True when {@code allowManagedHooksOnly=true} in the policy managed settings file — user-level
-     * hooks are ignored at runtime, and the SELECT_EVENT header shows a warning explaining this.
-     */
+
     private boolean  restrictedByPolicy = false;
     private NavState navState  = NavState.SELECT_EVENT;
     private final ContextKeybindingDispatcher keybindings = new ContextKeybindingDispatcher();
@@ -92,18 +87,6 @@ public final class HooksConfigMenuDialog extends Panel implements InlineOverlay 
 
     // ── Public API ────────────────────────────────────────────────────────────
 
-
-
-
-
-
-
-
-
-
-
-
-
     public void show(HookConfigurationSnapshot snapshot,
                      boolean disabled,
                      boolean disabledByPolicy,
@@ -141,9 +124,7 @@ public final class HooksConfigMenuDialog extends Panel implements InlineOverlay 
         contentArea.invalidate();
     }
 
-    /**
-     * Swaps in a fresh snapshot of hooks + metadata while the dialog is still open.
-     */
+    /** Swaps in a fresh snapshot of hooks + metadata while the dialog is still open. */
     public void refresh(HookConfigurationSnapshot snapshot,
                         boolean disabled,
                         boolean disabledByPolicy,
@@ -463,7 +444,6 @@ public final class HooksConfigMenuDialog extends Panel implements InlineOverlay 
     private void drawSelectEvent(TextGUIGraphics g, int cols) {
         LanternaDraw.divider(g, cols, 0);
 
-
         LanternaDraw.title(g, "Hooks");
 
         // Row 2: "N hooks configured" dim subtitle
@@ -601,7 +581,6 @@ public final class HooksConfigMenuDialog extends Panel implements InlineOverlay 
             String leftTrunc = leftPart.length() > leftMax ? FormatUtils.truncate(leftPart, leftMax) : leftPart;
             g.putString(LEFT_PAD, row, leftTrunc);
 
-
             int rightX = cols - rightPart.length() - 1;
             g.setForegroundColor(LanternaTheme.welcomeDim());
             if (rightX > LEFT_PAD + leftTrunc.length() + 1)
@@ -717,13 +696,6 @@ public final class HooksConfigMenuDialog extends Panel implements InlineOverlay 
         String contentVal = rawContent.length() <= contentWidth ? rawContent : FormatUtils.truncate(rawContent, contentWidth);
         String padded = contentVal + " ".repeat(Math.max(0, contentWidth - contentVal.length()));
 
-        // Round border box: ╭──╮ / │ val │ / ╰──╯
-        // The box + guidance always fit above the footer: with the current
-        // layout row tops out at 12 (LIST_START=3 + Event/Type/Source fields +
-        // blank + content label + 3 box rows, +1 when the event supports a
-        // Matcher), strictly below FOOTER_ROW (=13). The earlier row<FOOTER_ROW
-        // guards were dead (always true) once TOTAL_ROWS was bumped to 14 — re-add
-        // bounds checks only if drawViewHook gains more fields.
         g.setForegroundColor(LanternaTheme.welcomeDim());
         g.putString(LEFT_PAD, row++, "╭" + "─".repeat(boxWidth - 2) + "╮");
         g.setForegroundColor(TextColor.ANSI.DEFAULT);
@@ -745,9 +717,6 @@ public final class HooksConfigMenuDialog extends Panel implements InlineOverlay 
 
     // ── Draw: DISABLED ────────────────────────────────────────────────────────
 
-    /**
-     * Renders the "Hook Configuration - Disabled" screen.
-     */
     private void drawDisabled(TextGUIGraphics g, int cols) {
         LanternaDraw.divider(g, cols, 0);
         LanternaDraw.title(g, "Hook Configuration - Disabled");
@@ -799,7 +768,6 @@ public final class HooksConfigMenuDialog extends Panel implements InlineOverlay 
         g.putString(LEFT_PAD, 7, "· StatusLine will not be displayed");
         g.putString(LEFT_PAD, 8, "· Tool operations will proceed without hook validation");
 
-
         if (!disabledByPolicy) {
             String guide = "To re-enable hooks, remove \"disableAllHooks\" from settings.json or ask Claude.";
             g.putString(LEFT_PAD, 10, guide.length() > maxLine ? FormatUtils.truncate(guide, maxLine) : guide);
@@ -825,7 +793,6 @@ public final class HooksConfigMenuDialog extends Panel implements InlineOverlay 
         g.setForegroundColor(TextColor.ANSI.DEFAULT);
     }
 
-    /** Label dim + value bold (Event, Matcher, Type). */
     private static void putFieldBold(TextGUIGraphics g, int row, int cols,
                                      String label, String value) {
         String prefix = "  " + label + ":  ";
@@ -839,7 +806,6 @@ public final class HooksConfigMenuDialog extends Panel implements InlineOverlay 
         g.disableModifiers(SGR.BOLD);
     }
 
-    /** "Source" field: label dim + value dim. Only used by the VIEW_HOOK detail panel. */
     private static void putSourceField(TextGUIGraphics g, int row, int cols, String value) {
         String prefix = "  Source:  ";
         g.setForegroundColor(LanternaTheme.welcomeDim());
@@ -859,7 +825,6 @@ public final class HooksConfigMenuDialog extends Panel implements InlineOverlay 
         return tags.isEmpty() ? "" : "[" + String.join(", ", tags) + "]";
     }
 
-    /** Returns scroll offset so {@code idx} is always within [scroll, scroll + MAX_LIST). */
     private static int computeScroll(int idx, int total) {
         return computeScroll(idx, total, MAX_LIST);
     }
@@ -870,11 +835,6 @@ public final class HooksConfigMenuDialog extends Panel implements InlineOverlay 
         return Math.min(scroll, total - maxVisible);
     }
 
-    /**
-     * Trims {@code s} so it fits in {@code maxWidth} columns, appending an
-     * ellipsis when it had to be cut. Never returns null; empty input passes
-     * through unchanged.
-     */
     private static String truncateForCols(String s, int maxWidth) {
         if (s == null || maxWidth <= 0) return "";
         if (s.length() <= maxWidth) return s;
@@ -882,11 +842,6 @@ public final class HooksConfigMenuDialog extends Panel implements InlineOverlay 
         return FormatUtils.truncate(s, maxWidth);
     }
 
-    /**
-     * True for a Ctrl+C keystroke — kept in sync with the outer REPL's
-     * detection so the exit chord always reaches the host handler.
-     * See {@code MCPSettingsDialog.isCtrlC} for the canonical version.
-     */
     private static boolean isCtrlC(KeyStroke key) {
         if (key == null || key.getKeyType() != KeyType.CHARACTER) return false;
         Character ch = key.getCharacter();

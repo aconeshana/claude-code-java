@@ -63,12 +63,6 @@ final class StdoutMessageWriter {
 
     private static final ObjectMapper MAPPER = JsonUtils.getMapper();
 
-    /**
-     * Monitor guarding all writes to the shared stdout stream. Locking on a
-     * dedicated object (rather than the {@code PrintWriter} parameter) guarantees
-     * that the SDK-message writer and the SDK control channel serialize against
-     * each other no matter which {@code PrintWriter} wrapper the caller passes.
-     */
     private static final Object WRITE_LOCK = new Object();
 
     private StdoutMessageWriter() {}
@@ -365,10 +359,7 @@ final class StdoutMessageWriter {
                         default -> { }
                     }
                 }
-                // Legacy/custom iterators do not carry the producer-side SDK
-                // event cutoff. Preserve their prior assistant-first fallback;
-                // production QueryLoop drains through its exact emission
-                // boundary before every main message instead.
+
                 if (!sequencedIterator && msg instanceof SDKMessage.Assistant) {
                     writePendingSdkEvents(engine, out, metadata);
                 }
@@ -565,11 +556,6 @@ final class StdoutMessageWriter {
             synthetic, Usage.EMPTY, MessageConstants.SYNTHETIC_MODEL), metadata, false);
     }
 
-    /**
-     * Writes a single NDJSON line, synchronized on {@link #WRITE_LOCK} so
-     * SDK-message output and the SDK control channel ({@code control_request}) never
-     * interleave byte-wise on the same stdout stream.
-     */
     private static void writeLine(String line, CliOutput out) {
         synchronized (WRITE_LOCK) {
             out.println(line);
@@ -950,7 +936,6 @@ final class StdoutMessageWriter {
         };
     }
 
-
     private static ObjectNode compactBoundaryJson(
             SDKMessage.CompactBoundary boundary, String sessionId) {
         SystemMessage message = boundary.boundaryMessage();
@@ -1118,7 +1103,6 @@ final class StdoutMessageWriter {
         return node;
     }
 
-    /** Serialize a polymorphic content-block list with its declared interface type. */
     private static JsonNode contentBlocksJson(List<ContentBlock> blocks) {
         try {
             var listType = MAPPER.getTypeFactory()

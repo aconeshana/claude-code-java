@@ -111,10 +111,6 @@ class FormatUtilsTest {
         assertEquals(List.of("中文", "ABC"), FormatUtils.wrapText("中文ABC", 4));
     }
 
-    // Golden fixtures captured from released 2.1.236's bundled Bun.wrapAnsi(text, width,
-    // {trim:false, hard:true}) — the resolution of Ink's default <Text wrap="wrap"> that the
-    // AskUserQuestion option description uses. Byte-for-byte parity is the contract.
-
     @Test
     void wrapAnsiFillsAnOverlongCjkRunBeforeBreakingIt() {
         // The whole "word" is one unbroken CJK run wider than the line: it fills the remaining
@@ -146,8 +142,7 @@ class FormatUtilsTest {
 
     @Test
     void wrapAnsiOnTheReportedScreenshotDescriptionKeepsEveryWord() {
-        // The list card at 36 columns: released 2.1.236 produces exactly these three rows, with the
-        // trailing "Claude Code。" intact rather than clipped to an ellipsis.
+
         assertEquals(
             List.of("只动 Sidebar.tsx:392 的 ", "<Pill>。浏览器标签标题和缺 token ", "的错误页仍显示 Claude Code。"),
             FormatUtils.wrapAnsi("只动 Sidebar.tsx:392 的 <Pill>。浏览器标签标题和缺 token 的错误页仍显示 Claude Code。", 36));
@@ -347,8 +342,6 @@ class FormatUtilsTest {
         assertEquals(0, FormatUtils.charDisplayWidth('\u200B'));
         assertEquals(0, FormatUtils.charDisplayWidth('\u00AD'));
     }
-
-    // ── flattenToSingleLine (2.1.236 `pm(us(x))`) ────────────────────────
 
     @Test
     void flattenToSingleLineDropsAnsiStyling() {

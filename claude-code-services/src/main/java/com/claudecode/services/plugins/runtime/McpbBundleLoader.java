@@ -305,7 +305,6 @@ public final class McpbBundleLoader {
         return vars;
     }
 
-
     private static Map<String, Integer> parseUnixModes(byte[] data) {
         Map<String, Integer> modes = new LinkedHashMap<>();
         int minimum = Math.max(0, data.length - 22 - 0xffff);

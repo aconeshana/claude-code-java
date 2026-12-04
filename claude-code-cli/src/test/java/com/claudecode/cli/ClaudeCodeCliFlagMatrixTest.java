@@ -68,11 +68,6 @@ class ClaudeCodeCliFlagMatrixTest {
             () -> "unconsumed arguments do not match the matrix for " + argv + explain(entry));
     }
 
-    /**
-     * Guards the matrix itself: an option added to {@link ClaudeCodeCli} without a matrix
-     * entry would otherwise be covered by nothing at all, and a renamed option would leave a
-     * stale entry silently asserting a flag that no longer exists.
-     */
     @Test
     void matrixLogsExactlyTheDeclaredOptions() {
         Set<String> declared = new LinkedHashSet<>();
@@ -92,7 +87,6 @@ class ClaudeCodeCliFlagMatrixTest {
                 + "(including the --help/--version pair supplied by mixinStandardHelpOptions) "
                 + "and nothing else");
     }
-
 
     @Test
     void officialInventoryIsLoggedInFull() {
@@ -157,15 +151,6 @@ class ClaudeCodeCliFlagMatrixTest {
 
     // -- smoke-plan drift ---------------------------------------------------
 
-    /**
-     * Joins the process-level smoke plan back to the matrix it draws from. The plan names entry
-     * ids instead of restating argv, which buys a spelling guarantee only if the names still
-     * resolve — a renamed or deleted entry would otherwise leave the plan referring to nothing.
-     *
-     * <p>Asserted here rather than in the smoke harness itself because that harness is not part
-     * of {@code check}: it needs a real process per case and a native binary this module cannot
-     * build. Drift has to be caught by a test that actually runs on every build.
-     */
     @Test
     void smokePlanNamesOnlyEntriesTheMatrixStillHas() {
         Set<String> executable = new LinkedHashSet<>();
@@ -184,12 +169,6 @@ class ClaudeCodeCliFlagMatrixTest {
                 + "stale name silently smokes nothing");
     }
 
-    /**
-     * The other direction: an entry the matrix can execute must either be smoked as a process or
-     * carry a written reason not to be. Without this, adding a flag to the matrix would quietly
-     * leave it covered at the parse layer only — which is exactly the gap that let a
-     * {@code -c} reflection abort ship in a native binary.
-     */
     @Test
     void everyExecutableEntryIsSmokedOrExcused() {
         Set<String> accounted = new LinkedHashSet<>();
@@ -211,7 +190,6 @@ class ClaudeCodeCliFlagMatrixTest {
                 + "not prove a flag survives startup");
     }
 
-    /** A reason that says nothing is worse than no entry at all: it reads as a decision. */
     @Test
     void everyNotSmokedEntryStatesWhyNot() {
         smokePlan().path("notSmoked").properties().forEach(excused ->
@@ -247,7 +225,6 @@ class ClaudeCodeCliFlagMatrixTest {
         };
     }
 
-    /** Tokens Picocli could not attach to the flag under test, in a stable rendering. */
     private static List<String> residual(CommandLine.ParseResult result) {
         List<String> residual = new ArrayList<>();
         for (CommandLine.Model.PositionalParamSpec positional : result.matchedPositionals()) {
@@ -261,10 +238,6 @@ class ClaudeCodeCliFlagMatrixTest {
 
     // -- launch-request flattening -----------------------------------------
 
-    /**
-     * Flattens the launch request to {@code group.field} paths. {@code testOverrides} is
-     * skipped: it carries injected collaborators rather than parsed flags.
-     */
     private static Map<String, Object> flatten(CliLaunchRequest request) {
         Map<String, Object> flat = new LinkedHashMap<>();
         for (RecordComponent group : CliLaunchRequest.class.getRecordComponents()) {
@@ -318,11 +291,6 @@ class ClaudeCodeCliFlagMatrixTest {
         return readJson(MATRIX_PATH);
     }
 
-    /**
-     * The process-level smoke plan. Read from the source tree rather than the classpath so the two
-     * ledgers stay editable side by side; {@code claude-code-cli}'s test task declares both as
-     * inputs, which is what makes an edit to either re-run these guards.
-     */
     private static JsonNode smokePlan() {
         return readJson(SMOKE_PLAN_PATH);
     }
@@ -347,7 +315,6 @@ class ClaudeCodeCliFlagMatrixTest {
             + String.join(" ", strings(entry.path("argv")));
     }
 
-    /** Surfaces the matrix rationale in the failure message so the fix path is obvious. */
     private static String explain(JsonNode entry) {
         StringBuilder detail = new StringBuilder("\n  matrix id : ")
             .append(entry.path("id").asText())

@@ -123,8 +123,6 @@ class DoctorDiagnosticsCollectorTest {
 
     // ── base URL fallback ───────────────────────────────────────────────────
 
-
-
     // ── CLAUDE.md large-file detection ─────────────────────────────────────
 
     @Test
@@ -189,12 +187,9 @@ class DoctorDiagnosticsCollectorTest {
             .noneMatch(a -> Strings.CS.equals(a.name(), "general-purpose")));
         // #1 regression lock: the total must count CUSTOM agents only — built-in
 
-        // source !== 'built-in'). Computed from the actual loaded set so the
-        // assertion is independent of whatever lives in the real ~/.claude/agents.
         assertEquals(expectedCustomTotal(tmp.toString()), report.contextUsage().agents().totalTokens());
     }
 
-    /** Sum of token estimates for every non-built-in agent visible to the collector for {@code cwd}. */
     private static long expectedCustomTotal(String cwd) {
         Set<String> builtIn = BuiltInAgentDefinitions.getBuiltInAgents().stream()
             .map(BuiltInAgentDefinitions.AgentDefinition::agentType)
@@ -206,7 +201,6 @@ class DoctorDiagnosticsCollectorTest {
             .sum();
     }
 
-    /** Count of non-built-in agents visible to the collector for {@code cwd}. */
     private static long customAgentCount(String cwd) {
         Set<String> builtIn = BuiltInAgentDefinitions.getBuiltInAgents().stream()
             .map(BuiltInAgentDefinitions.AgentDefinition::agentType)
@@ -316,8 +310,6 @@ class DoctorDiagnosticsCollectorTest {
 
         assertNull(report.contextUsage().mcpTools());
     }
-
-
 
     @Test
     void agentParseErrors_surfaceNamedFileMissingDescription(@TempDir Path tmp) throws IOException {
@@ -462,7 +454,6 @@ class DoctorDiagnosticsCollectorTest {
                 .map(DoctorDiagnosticsCollector::formatPluginError).toList());
         DiagnosticReport report = collector.collect(inputs);
 
-
         assertTrue(report.pluginErrors().stream()
                 .anyMatch(e -> Strings.CS.startsWith(e, "badplug@mkt [badplug]: Manifest parse error:")),
             report.pluginErrors().toString());
@@ -470,7 +461,6 @@ class DoctorDiagnosticsCollectorTest {
 
     @Test
     void pluginErrors_formatFallsBackToUnknownSourceAndOmitsAbsentPlugin() {
-
 
         var err = new PluginError.MarketplaceNotFound(
             "", "mkt", List.of());

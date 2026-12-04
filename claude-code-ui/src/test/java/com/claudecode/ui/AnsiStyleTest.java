@@ -11,9 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Tests for ANSI style and color utilities.
- */
+/** Tests for ANSI style and color utilities. */
 class AnsiStyleTest {
 
     @Test

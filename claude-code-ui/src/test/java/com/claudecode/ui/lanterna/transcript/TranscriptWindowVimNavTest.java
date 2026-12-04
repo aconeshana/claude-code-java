@@ -13,7 +13,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.apache.commons.lang3.Strings;
 
-
 class TranscriptWindowVimNavTest {
 
     private MessageHistory history;
@@ -40,7 +39,6 @@ class TranscriptWindowVimNavTest {
     private static KeyStroke ctrl(char c) { return new KeyStroke(c, true, false); }
     private static KeyStroke special(KeyType t) { return new KeyStroke(t, false, false); }
 
-    /** Reflective read of MessagePanel.scrollOffset (private int). */
     private static int offset(MessagePanel p) {
         try {
             Field f = MessagePanel.class.getDeclaredField("scrollOffset");
@@ -51,7 +49,6 @@ class TranscriptWindowVimNavTest {
         }
     }
 
-    /** Force a known scroll position (and clear autoScroll) for delta assertions. */
     private static void setOffset(MessagePanel p, int v) {
         try {
             Field f = MessagePanel.class.getDeclaredField("scrollOffset");
@@ -64,8 +61,6 @@ class TranscriptWindowVimNavTest {
             throw new AssertionError("cannot write scrollOffset", e);
         }
     }
-
-
 
     @Test
     void qExitsTranscript() {
@@ -127,8 +122,6 @@ class TranscriptWindowVimNavTest {
         win.handleInput(new KeyStroke('g', false, true));
         assertEquals(0, offset(panel), "shift+g (kitty) → bottom");
     }
-
-
 
     @Test
     void ctrlUAndCtrlDHalfPage() {

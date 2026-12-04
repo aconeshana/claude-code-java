@@ -14,19 +14,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-/**
- * Shared OkHttp profiles for MCP network transports.
- *
- * <ul>
- *   <li>supplies a
- *       fresh bounded deadline for each Streamable HTTP request.</li>
- *   <li>shares connection pooling,
- *       dispatch, and fast fallback across remote MCP servers; closes POST
- *       responses whose bodies are intentionally discarded.</li>
- *   <li>leaves
- *       response bodies open for method-specific long tool deadlines.</li>
- * </ul>
- */
+/** Shared OkHttp profiles for MCP network transports. */
 public final class McpHttpClient {
 
     private static final OkHttpClient REQUEST_RESPONSE = SharedHttpClient.shared().newBuilder()

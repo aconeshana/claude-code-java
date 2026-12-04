@@ -21,16 +21,6 @@ import java.util.stream.Collectors;
 /**
  * TaskList — lists every task in the model-facing to-do list ({@link
  * TodoStore}) in summary form.
- *
- * <ul>
- *   <li>empty input schema
- *       ({@code additionalProperties:false}), the {@code call} flow
- *       (internal-metadata-tagged tasks filtered out, {@code blockedBy}
- *       pruned to references still unresolved), and the
- *       {@code mapToolResultToToolResultBlockParam} one-line-per-task result
- *       text (id/status/subject + conditional owner/blocked-by suffixes).
- *       Java applies the same {@code isTodoV2Enabled} catalogue gate.</li>
- * </ul>
  */
 @BuiltInTool(
     name = "TaskList",
@@ -39,7 +29,6 @@ import java.util.stream.Collectors;
     concurrencySafe = true
 )
 public class TaskListTool extends AnnotatedTool<JsonNode, String> {
-
 
     @Override
     public String searchHint() {
@@ -107,7 +96,6 @@ public class TaskListTool extends AnnotatedTool<JsonNode, String> {
         return new ToolCallResult<>(text,
             ToolResult.success(text).withToolUseResult(taskListPayload(allTasks, resolvedIds)));
     }
-
 
     @Override
     public ToolResult mapResult(Object rawResult, JsonNode input, ToolExecutionContext context) {
@@ -181,16 +169,12 @@ public class TaskListTool extends AnnotatedTool<JsonNode, String> {
             + task.path("subject").asText() + owner + blocked;
     }
 
-
-
-
     @Override public boolean isEnabled() { return TaskToolsGate.isEnabled(); }
 
     @Override
     public PermissionDecision checkPermissions(JsonNode input, ToolPermissionContext permCtx) {
         return PermissionDecision.allow();
     }
-
 
     private static JsonNode buildSchema() {
         ObjectNode schema = mapper().createObjectNode();

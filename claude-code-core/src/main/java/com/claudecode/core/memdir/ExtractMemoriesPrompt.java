@@ -4,9 +4,7 @@ import org.apache.commons.lang3.StringUtils;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Prompt for the background memory-extraction agent.
- */
+/** Prompt for the background memory-extraction agent. */
 public final class ExtractMemoriesPrompt {
 
     private ExtractMemoriesPrompt() {}

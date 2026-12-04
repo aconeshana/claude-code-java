@@ -39,9 +39,7 @@ public final class LspBootstrap {
         this.extensionToLanguageId = extensionToLanguageId;
     }
 
-    /**
-     * Package-private overload for tests that need to inject settings directly.
-     */
+    /** Package-private overload for tests that need to inject settings directly. */
     public static LspBootstrap wire(Path workspaceRoot, Map<String, LspServerSettings> configured) {
         LspDiagnosticRegistry registry = new LspDiagnosticRegistry();
         PassiveFeedback passiveFeedback = new PassiveFeedback(registry);
@@ -65,11 +63,6 @@ public final class LspBootstrap {
         spawnServers(lspService, registry, workspaceRoot, configured, extensionToLanguageId);
     }
 
-    /**
-     * Populate {@code extensionToLanguageId} (cleared first) from the configured servers' {@code
-     * extensionToLanguage} maps, and spawn one subprocess per settings instance, registering it under
-     * each of its language ids.
-     */
     private static void spawnServers(LspService lspService, LspDiagnosticRegistry registry,
             Path workspaceRoot, Map<String, LspServerSettings> configured,
             Map<String, String> extensionToLanguageId) {
@@ -90,7 +83,6 @@ public final class LspBootstrap {
         }
     }
 
-    /** Spawn + initialize one server off the startup thread. Disabled entries never spawn a thread. */
     private static void registerAsync(LspService lspService, LspDiagnosticRegistry registry,
             Path workspaceRoot, List<String> languages, LspServerSettings settings) {
         if (!settings.enabled()) return;
@@ -163,8 +155,7 @@ public final class LspBootstrap {
      */
     public FileChangeListener fileChangeListener() {
         return (filePath, _) -> {
-            // Editing a file invalidates previously delivered diagnostics, so drop the dedup state
-            // for it.
+
             registry.clearDeliveredFingerprints(filePath.toUri().toString());
 
             String languageId = extensionToLanguageId.get(PathUtils.extensionOf(filePath));

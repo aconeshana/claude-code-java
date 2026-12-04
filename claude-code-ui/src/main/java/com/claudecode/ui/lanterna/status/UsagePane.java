@@ -8,9 +8,7 @@ import com.googlecode.lanterna.gui2.TextGUIGraphics;
 import com.claudecode.ui.lanterna.features.settings.SettingsTabContainer;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 
-/**
- * Read-only "Usage" tab body for {@link SettingsTabContainer}.
- */
+/** Read-only "Usage" tab body for {@link SettingsTabContainer}. */
 public final class UsagePane extends AbstractComponent<UsagePane> {
 
     private static final int LEFT_PAD = 2;

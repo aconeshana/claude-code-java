@@ -1,14 +1,11 @@
 package com.claudecode.runtime.query;
 
-
 import com.claudecode.core.message.ToolUseSummaryMessage;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Mutable-by-replacement per-iteration state for the query loop.
- */
+/** Mutable-by-replacement per-iteration state for the query loop. */
 record QueryState(
     AutoCompactTrackingState autoCompactTracking,
     int maxOutputTokensRecoveryCount,

@@ -94,9 +94,7 @@ import java.util.stream.Collectors;
 import com.claudecode.tools.AnnotatedTool;
 import com.claudecode.tools.BuiltInTool;
 
-/**
- * AgentTool — creates a sub-QuerySession instance with independent message history.
- */
+/** AgentTool — creates a sub-QuerySession instance with independent message history. */
 @BuiltInTool(
     name = "Agent", aliases = {"Task"},
     readOnly = true,
@@ -109,9 +107,7 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         "Bash", "Read", "Write", "Edit", "Glob", "Grep"
     );
 
-    /**
-     * Tools a sub-agent can never be given, regardless of what the caller requests.
-     */
+    /** Tools a sub-agent can never be given, regardless of what the caller requests. */
     public static final Set<String> AGENT_DISALLOWED_TOOLS = Set.of(
         "AskUserQuestion",
         "ExitPlanMode",
@@ -122,10 +118,6 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         "ScheduleWakeup"
     );
 
-    /**
-     * Built-in agents that run once and return a report — the parent never SendMessages back to
-     * continue them.
-     */
     private static final Set<String> ONE_SHOT_BUILTIN_AGENT_TYPES = Set.of("Explore", "Plan");
 
     /** Fraction of parent budget allocated to sub-agent. */
@@ -204,7 +196,6 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         this(new DefaultSubAgentFactory(llmClient, toolExecutor, System.getProperty("user.dir"),
             summarizer, sessionIdentity, lifecycleListener, null), null, null);
     }
-
 
     public AgentTool(StreamingClient llmClient, ToolExecutor toolExecutor,
                      SubAgentProgressSummarizer summarizer, SessionIdentity sessionIdentity,
@@ -361,9 +352,7 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         return subAgentFactory;
     }
 
-
     public record SpawnedFork(String agentId, String name) { }
-
 
     public SpawnedFork spawnForkFromDirective(String directive,
                                               List<Message> additionalMessages,
@@ -442,15 +431,12 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         return ToolTexts.description("Agent");
     }
 
-
     @Override
     public String searchHint() {
         return "delegate work to a subagent";
     }
 
-    /**
-     * Builds the model-facing Agent prompt from the active definition catalogue.
-     */
+    /** Builds the model-facing Agent prompt from the active definition catalogue. */
     @Override
     public String prompt(ToolExecutionContext context) {
         String cwd = context != null && context.workingDirectory() != null
@@ -463,9 +449,6 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
             .map(AgentDefinition::toPromptLine)
             .toList();
 
-        // isolation and writing guidance) while deriving the listing from the
-        // same loader used by execution. An empty list is still valid: it means
-        // the model receives the general Agent guidance without stale names.
         boolean protectMissingExample = context != null
             && !ModelCatalog.isBuiltInSelection(context.currentModel());
         return AgentToolPrompt.getPrompt(listing, protectMissingExample);
@@ -526,7 +509,6 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         if (depthError != null) {
             return blockResult(ToolResult.error(depthError));
         }
-
 
         // "in_process_teammate" has no agent-definition entry of its own, so it
         // is treated as known here even though AgentDefinitionLoader won't find
@@ -627,9 +609,6 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         if (error != null) throw new IllegalStateException(error);
     }
 
-    /**
-     * Runs a foreground agent while emitting the SDK-only task lifecycle that.
-     */
     private ToolResult runSynchronousExecution(SubAgentRequest request, String agentName,
                                                ToolExecutionContext context) {
         var queue = context.messageQueueManager();
@@ -708,10 +687,7 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
                 SubAgentRequest turnRequest = foregroundRequest;
                 while (true) {
                     SubAgentResult result = subAgentFactory.runSubAgent(turnRequest);
-                    // A normal synchronous completion belongs to the parent
-                    // tool call. Once Ctrl+B has detached it, however, the same
-                    // live task must consume SendMessage continuations at safe
-                    // turn boundaries just like an explicitly async agent.
+
                     if (!handle.backgroundSignal().isDone() || !isSuccessful(result)) {
                         completion.complete(result);
                         return;
@@ -785,11 +761,6 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         }
     }
 
-    /**
-     * Stops the timers and closes the background-hint window before the caller emits its own
-     * {@code complete(true)}. {@code cancel(false)} alone cannot stop a hint callback that has
-     * already started running, so the affordance would otherwise reappear after teardown.
-     */
     private static void cancelBackgroundTimers(BackgroundHint hint, ScheduledFuture<?> hintFuture,
             ScheduledFuture<?> autoBackgroundFuture) {
         hintFuture.cancel(false);
@@ -844,9 +815,6 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
             taskId, toolUseId, status, "", description, usage));
     }
 
-    /**
-     * Runs the sub-agent as a real background task and returns immediately.
-     */
     private ToolResult handleAsyncExecution(SubAgentRequest request, String description,
                                             String agentName,
                                             ToolExecutionContext context) {
@@ -946,7 +914,6 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
             ? launchResult
             : launchResult.withAfterResultEmitted(parentLaunchResultEmitted::countDown);
     }
-
 
     private ToolResult asyncLaunchResult(SubAgentRequest request, String description,
                                          ToolExecutionContext context, String agentId,
@@ -1066,7 +1033,6 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         }
     }
 
-
     private boolean initAsyncOutputSymlink(Path outputPath, ToolExecutionContext context,
                                            String agentId) {
         try {
@@ -1081,18 +1047,6 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         }
     }
 
-    /**
-     * Spawns an in-process teammate (agent-teams subsystem) and returns
-     * immediately. matches {@link #handleAsyncExecution} but registers an
-     * {@code IN_PROCESS_TEAMMATE} task, gives the teammate an isolated
-     * {@link TeammateContext}, and routes its permission/plan asks the leader
-     * over the in-JVM mailbox instead of prompting the user directly.
-     *
-     * <p>The teammate's sub-agent runs on a virtual thread with the leader's
-     * {@link ToolExecutionContext} callback swapped for a
-     * {@link TeammatePermissionAskCallback}, so any permission ask the teammate
-     * makes is forwarded to the leader and blocks only the teammate thread.
-     */
     private String handleTeammateExecution(SubAgentRequest request, String description,
                                            String agentName, ToolExecutionContext context) {
         String taskDescription = StringUtils.isBlank(description) ? request.prompt() : description;
@@ -1136,7 +1090,6 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
 
         // Wrap the first prompt in a teammate-message envelope so the model knows
 
-        // inProcessRunner injecting the teammate-message wrapper).
         String wrappedPrompt = wrapTeammatePrompt(request.prompt(), task.id());
 
         SubAgentRequest teammateRunRequest = request
@@ -1165,20 +1118,13 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         }
         handle.start();
 
-
         return "In-process teammate launched successfully.\ntaskId: " + task.id()
             + "\nThe teammate is running in the same process. You will be notified "
             + "automatically when it completes.";
     }
 
-    /**
-     * Wraps a teammate's initial prompt in a teammate-message envelope so the model understands it is a
-     * teammate assignment and how to report back to the leader.
-     */
     private static String wrapTeammatePrompt(String prompt, String taskId) {
 
-
-        // teammate system-prompt addendum).
         return "<teammate-message teammate_id=\"team-lead\" summary=\"" + taskId + "\">"
             + "You are an in-process teammate (task " + taskId + "). "
             + "Communicate with the team leader using the SendMessage tool. "
@@ -1197,10 +1143,6 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         }
     }
 
-    /**
-     * Builds the protocol content of a completed synchronous agent's
-     * {@code tool_result}.
-     */
     private ToolResult completedResult(SubAgentResult result, SubAgentRequest request,
                                        String fallbackAgentId) {
         if (!isSuccessful(result)) {
@@ -1335,8 +1277,6 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         return List.copyOf(blocks);
     }
 
-
-
     private boolean isKnownAgentType(String subagentType, ToolExecutionContext context) {
         if (Strings.CS.equals("in_process_teammate", subagentType)) {
             return true;
@@ -1357,7 +1297,6 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
             .filter(agent -> Strings.CS.equals(effectiveType, agent.agentType()))
             .findFirst().orElse(null);
     }
-
 
     private String listKnownAgentTypes(ToolExecutionContext context) {
         String cwd = (context.workingDirectory() != null)
@@ -1389,7 +1328,6 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         }
         String description = input.has("description") ? input.get("description").asText("") : "";
 
-
         String subagentType = null;
         if (input.has("subagent_type") && !input.get("subagent_type").isNull()) {
             subagentType = input.get("subagent_type").asText();
@@ -1407,8 +1345,6 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         // asynchronous execution unless background tasks are disabled.
         boolean async = !backgroundTasksDisabled()
             && (runInBackground || (resolvedDef != null && resolvedDef.background()) || fork);
-
-
 
         // over the inherited cwd / session worktree.
         String requestCwd = input.has("cwd") && !input.get("cwd").isNull()
@@ -1435,10 +1371,7 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
             .subagentMaxDepthSnapshot(teammateRequest ? null : maxDepthSnapshot)
             .budgetUsd(extractBudget(input))
             .parentContext(context)
-            // Share the parent session's command queue with the sub-engine so
-            // agentId-routed task notifications (e.g. a background bash the
-            // sub-agent starts) land on the same queue the sub-engine drains.
-            // Null on the main thread → sub-engine falls back to its own queue.
+
             .parentQueue(context.messageQueueManager())
             .async(async)
             .fork(fork)
@@ -1464,13 +1397,6 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
             })
             .description(description);
 
-
-        // conversation history and exact tool array to runAgent. Capture those
-        // immutable snapshots before the child engine is created; ordinary
-        // sub-agents continue through the independent prompt/tool path below.
-        // context was already dereferenced unconditionally above
-        // (context.messageQueueManager, context.reportProgress(...)), so the
-        // fork snapshot needs no separate null guard.
         if (fork) {
             if (!context.conversationMessages().isEmpty()) {
                 builder.priorMessages(ForkMessageBuilder.build(
@@ -1504,21 +1430,12 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         // allow-list.
         List<String> explicitTools = extractToolList(input);
         if (fork) {
-            // Fork children use the parent's exact model-visible tool array so
-            // their cache prefix remains stable. The restricted executor has a
-            // separate fork branch that preserves this set, including Agent;
-            // recursive fork attempts are rejected by the fork directive/history
-            // guard in the child rather than by changing the tool definition.
+
             if (!context.enabledTools().isEmpty()) {
                 builder.tools(context.enabledTools());
             }
         } else if (!explicitTools.isEmpty()) {
 
-            // interactive / coordination tools requiring a human at the main
-            // thread (see {@link #AGENT_DISALLOWED_TOOLS}). If the caller named
-            // ONLY such tools, fall back to the safe default rather than an
-            // empty list — an empty list would otherwise be treated by
-            // RestrictedToolExecutor as "allow everything".
             List<String> agentTools = explicitTools.stream()
                 .filter(t -> !AGENT_DISALLOWED_TOOLS.contains(t))
                 .collect(Collectors.toList());
@@ -1565,7 +1482,6 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
             }
         }
 
-
         // the internal sub-agent-only `bubble` mode; parseInternalPermissionMode
         // maps that to DEFAULT permission decisions without exposing it globally.
         if (input.has("mode") && !input.get("mode").isNull()) {
@@ -1584,7 +1500,6 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         if (input.has("worktree_branch") && !input.get("worktree_branch").isNull()) {
             builder.worktreeBranch(input.get("worktree_branch").asText());
         }
-
 
         // dedicated git worktree (DefaultSubAgentFactory.createAgentWorktree),
         // cleaned up after if it made no changes. The "remote" value is ant-only
@@ -1612,14 +1527,10 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
 
         // Thread the resolved agent definition's experimental critical reminder
 
-        // toolUseContext.criticalSystemReminder_EXPERIMENTAL from the agent def).
-        // The sub-agent factory forwards it to QuerySessionSpec.criticalSystemReminder,
-        // re-injected by CriticalSystemReminderProvider as a system-reminder.
         builder.criticalSystemReminder(resolvedDef != null ? resolvedDef.criticalSystemReminder() : null);
 
         return builder.build();
     }
-
 
     private static PermissionMode resolveSubAgentPermissionMode(
             PermissionMode parentMode, PermissionMode requestedMode) {
@@ -1635,9 +1546,7 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         return requestedMode;
     }
 
-    /**
-     * Parses the internal sub-agent permission-mode union.
-     */
+    /** Parses the internal sub-agent permission-mode union. */
     static PermissionMode parseInternalPermissionMode(String rawMode) {
         return Strings.CS.equals("bubble", rawMode)
             ? PermissionMode.DEFAULT
@@ -1659,12 +1568,7 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
             }
             return tools;
         }
-        // No caller-specified tool list. Returning EMPTY (not DEFAULT_SAFE_TOOLS)
-        // lets buildRequest fall through to the agent definition's own allow-list
-        // (verification's read/run-only set, Explore/Plan's sets, or
-        // general-purpose's "*" → allow everything). An anonymous sub-agent with
-        // neither explicit tools nor a definition gets DEFAULT_SAFE_TOOLS via the
-        // else branch in buildRequest.
+
         return List.of();
     }
 
@@ -1685,11 +1589,9 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         return defaultValue;
     }
 
-
     private static boolean backgroundTasksDisabled() {
         return BackgroundTaskGate.disabled();
     }
-
 
     private long autoBackgroundDelayMs() {
         if (autoBackgroundDelayOverrideMs != null) {
@@ -1727,37 +1629,27 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         return PermissionDecision.allow();
     }
 
-
-
     private static JsonNode buildSchema() {
 
         // applies the model-visible feature profile observed in the lossless.
 
-        // equivalent in either version) and are dropped from the model-facing
-        // contract for the same reason; buildRequest() below still honors
-        // them if a caller passes them directly (unreachable via the model
-        // now that they're unschema'd, but kept for programmatic callers).
         ObjectNode schema = mapper().createObjectNode();
         schema.put("type", "object");
         ObjectNode properties = schema.putObject("properties");
-
 
         properties.putObject("description")
             .put("type", "string")
             .put("description", "A short (3-5 word) description of the task");
 
-
         properties.putObject("prompt")
             .put("type", "string")
             .put("description", "The task for the agent to perform");
-
 
         // When omitted and fork mode is enabled, the agent forks; when omitted without fork
         // mode the general-purpose agent is used.
         properties.putObject("subagent_type")
             .put("type", "string")
             .put("description", "The type of specialized agent to use for this task");
-
 
         ObjectNode modelProp = properties.putObject("model");
         modelProp.put("type", "string");
@@ -1770,15 +1662,11 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
             + "model, or inherits from the parent. Ignored for subagent_type: \"fork\" "
             + "— forks always inherit the parent model.");
 
-
-
         properties.putObject("run_in_background")
             .put("type", "boolean")
             .put("description",
                 "Set to true to run this agent in the background. You will be "
                 + "notified when it completes.");
-
-
 
         properties.putObject("name").put("type", "string")
             .put("description", "Name for the spawned agent.");
@@ -1788,8 +1676,6 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         properties.putObject("cwd").put("type", "string")
             .put("description", "Absolute working directory for the agent.");
 
-
-
         ObjectNode isolationProp = properties.putObject("isolation");
         isolationProp.put("type", "string");
         ArrayNode isolationEnum = isolationProp.putArray("enum");
@@ -1797,7 +1683,6 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         isolationProp.put("description",
             "Isolation mode. \"worktree\" creates a temporary git worktree "
             + "so the agent works on an isolated copy of the repo.");
-
 
         schema.putArray("required").add("description").add("prompt");
 

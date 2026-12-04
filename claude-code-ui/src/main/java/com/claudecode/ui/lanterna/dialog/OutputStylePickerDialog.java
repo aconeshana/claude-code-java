@@ -25,9 +25,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/**
- * Managed output-style picker embedded in {@code /config}.
- */
+/** Managed output-style picker embedded in {@code /config}. */
 public final class OutputStylePickerDialog extends Panel implements InlineOverlay {
 
     private record Option(String value, String label, String description) {}

@@ -2,16 +2,7 @@ import { create } from 'zustand'
 import { fetchFileSuggestions } from '../api/client'
 import type { FileCandidate } from '../api/types'
 
-/**
- * The composer `@` menu's candidate source (`GET /api/file-suggestions`).
- *
- * One request per query, with the superseded answers dropped: each fetch
- * takes a generation number and only the newest generation may write, so a
- * slow answer for `@src` cannot overwrite the rows for the `@src/comp` the
- * user has since typed. The store is deliberately not a cache — the menu
- * opens fresh per `@` token, and the gateway's own enumeration is cached
- * behind the endpoint.
- */
+/** The composer `@` menu's candidate source (`GET /api/file-suggestions`). */
 
 export interface FileSuggestionsStore {
   /** The rows for the current query; empty while nothing has answered yet. */

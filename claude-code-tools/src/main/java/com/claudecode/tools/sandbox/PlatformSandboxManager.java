@@ -2,9 +2,7 @@ package com.claudecode.tools.sandbox;
 
 import com.claudecode.core.platform.Platform;
 
-/**
- * Selects the platform-appropriate {@link SandboxManager} backend.
- */
+/** Selects the platform-appropriate {@link SandboxManager} backend. */
 public final class PlatformSandboxManager {
 
     private PlatformSandboxManager() {}

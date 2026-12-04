@@ -8,7 +8,6 @@ import com.claudecode.core.serialization.JsonUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 
-
 class TurnDurationMessageTest {
 
     @Test

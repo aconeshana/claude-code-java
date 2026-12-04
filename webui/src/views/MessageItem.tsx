@@ -440,20 +440,6 @@ function AssistantItem({ message, t, hideReasoning, showTail, changesTurn, sessi
 /**
  * The changed-files card for one turn, mounted on that turn's tail anchor.
  *
- * The card itself is the vendored `ChangedFiles`, verbatim in its drawing and
- * hover logic. This wrapper owns only the read lifecycle the card's props
- * assume: upstream receives an already-loaded summary through its slot props,
- * whereas here the summary arrives from the vendored `ChangesSummaryStore`, so
- * something has to issue the first read and hold the card back until it
- * settles.
- *
- * Rendering nothing until the summary lands is deliberate, not a placeholder:
- * the card's shape is derived from the summary (single-file card vs folded
- * list), so there is no honest state to draw before it arrives. The membership
- * test that got us here came from the transcript, but the counts and the file
- * list come from the client — a turn whose summary is `missing` (the client no
- * longer serves it) draws nothing rather than a card of zeros.
- *
  * @param props.sessionId - the viewed Session.
  * @param props.turn - the 1-based turn number to summarise.
  * @param props.openReview - open this turn's review on the file at an index.
@@ -471,12 +457,6 @@ function ChangedFilesCard({ sessionId, turn, openReview, t }: {
     if (summary == null || summary === 'error') void changesSummaryStore.load(sessionId, turn)
   }, [summary, sessionId, turn])
   if (summary == null || typeof summary === 'string') {
-    // Drawing nothing until the summary settles makes "the read has not landed"
-    // and "this turn has no changed files" indistinguishable in the DOM. The
-    // marker keeps that seam observable so a test can tell the states apart
-    // without reaching into the store; `error` is the one state that reads
-    // again (a tab still carrying an earlier launch's token), so it must not
-    // be drawn as a final absence.
     return (
       <span
         hidden

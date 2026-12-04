@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-
 class ModelNamesTest {
 
     @Test
@@ -71,12 +70,6 @@ class ModelNamesTest {
         assertEquals("Opus 5", ModelNames.renderModelLabel("claude-opus-5"));
     }
 
-
-    /**
-     * Aliases resolve through the catalogue, so these assert against its
-     * constants rather than a pinned generation — a model bump must not
-     * require editing this test.
-     */
     @Test
     void parseUserSpecifiedModel_aliases() {
         Function<String, String> noEnv = _ -> null;

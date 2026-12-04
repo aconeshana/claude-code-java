@@ -32,34 +32,15 @@ import java.util.regex.Pattern;
 /**
  * Static helpers that walk a persisted conversation and pull out the two
  * per-session state sets used by {@code /resume}:
- *
- * <ul>
- *   <li>
- *       (lines 362-520) — two-pass reconstruction of the full
- *       {@link FileStateCache} (content + mtime, not just paths) for every
- *       {@code Read} / {@code Write} / {@code Edit} tool_use in the
- *       transcript. See {@link #extractReadFileState} for the pass-by-pass
- *       mapping. Also retains the legacy path-only
- *       {@link #extractReadFilePaths} for the bypass
- *       {@code QuerySession.readFileState} marker map.</li>
- *   <li>
- *       (lines 523-550) + {@code extractCliName} (lines 559+) — CLI names
- *       actually invoked via {@code Bash} tool. Feeds
- *       {@code QuerySession.bashTools} so future autocompletion and permission
- *       exemptions know which commands the session has already used.</li>
- * </ul>
  */
 public final class MessageExtractor {
-
 
     private static final String READ_TOOL_NAME  = "Read";
     private static final String WRITE_TOOL_NAME = "Write";
     private static final String EDIT_TOOL_NAME  = "Edit";
     private static final String BASH_TOOL_NAME  = "Bash";
 
-
     private static final Set<String> STRIPPED_COMMAND_PREFIXES = Set.of("sudo");
-
 
     private static final String FILE_UNCHANGED_STUB =
         "File unchanged since last read. The content from the earlier Read "
@@ -98,7 +79,6 @@ public final class MessageExtractor {
         }
         return paths;
     }
-
 
     public static FileStateCache extractReadFileState(List<Message> messages, String cwd) {
         FileStateCache cache = new FileStateCache();
@@ -184,7 +164,6 @@ public final class MessageExtractor {
         return joined.isEmpty() ? null : joined;
     }
 
-
     public static Set<String> extractBashTools(List<Message> messages) {
         if (messages == null || messages.isEmpty()) return Set.of();
         Set<String> tools = new HashSet<>();
@@ -202,7 +181,6 @@ public final class MessageExtractor {
         }
         return tools;
     }
-
 
     public static String extractCliName(String command) {
         if (StringUtils.isBlank(command)) return null;

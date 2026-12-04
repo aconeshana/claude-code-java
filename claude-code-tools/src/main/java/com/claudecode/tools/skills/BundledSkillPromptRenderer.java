@@ -118,12 +118,10 @@ public final class BundledSkillPromptRenderer {
         }
         if (lastDocEnd < 0 || selected.isEmpty()) return content;
 
-
         return prefix + INCLUDED_DOCUMENTATION
             + String.join("\n\n", selected)
             + remainder.substring(lastDocEnd);
     }
-
 
     public static String renderLoop(String args, boolean dynamicEnabled,
                                     boolean defaultPromptEnabled,

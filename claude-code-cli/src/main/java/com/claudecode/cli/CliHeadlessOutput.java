@@ -66,9 +66,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.UUID;
 
-/**
- * Owns non-interactive stdout rendering and the stream-JSON SDK control protocol.
- */
+/** Owns non-interactive stdout rendering and the stream-JSON SDK control protocol. */
 final class CliHeadlessOutput {
 
     private CliHeadlessOutput() {}
@@ -129,7 +127,6 @@ final class CliHeadlessOutput {
         HeadlessSessionTitleCoordinator automaticTitles =
             HeadlessSessionTitleCoordinator.create(
                 engine, titleGenerator, cwd, initialSessionName);
-
 
         CronScheduler scheduler = new CronScheduler(
             () -> false,
@@ -228,11 +225,7 @@ final class CliHeadlessOutput {
                 }
                 if (!scheduled) controlRuntime.prepareForTurn();
                 if (transcript != null && !scheduled) {
-                    // processTextPrompt creates a fresh prompt id when a turn is
-                    // accepted for processing, not when stdin merely queues it.
-                    // Multiple NDJSON users may be enqueued before the first
-                    // dequeue; starting identity on enqueue would make them all
-                    // inherit the last queued turn's promptId.
+
                     boolean promptStarted = false;
                     for (SdkUserInput accepted : batch) {
                         if (preRecordedDequeues.remove(accepted.uuid())) continue;
@@ -323,7 +316,6 @@ final class CliHeadlessOutput {
         userQueue.add(input);
     }
 
-
     static void handleSdkControlResponse(JsonNode node, SdkControlBroker broker, PrintWriter out) {
         handleSdkControlResponse(node, broker, CliOutput.borrowed(out), true);
     }
@@ -363,7 +355,6 @@ final class CliHeadlessOutput {
             : flattened;
     }
 
-
     static StdoutMessageWriter.SdkOutputMetadata buildSdkOutputMetadata(
             QuerySession engine, SkillToolProvider skillToolProvider,
             CliPluginRuntimeView pluginRuntime) {
@@ -373,9 +364,6 @@ final class CliHeadlessOutput {
         List<Skill> loadedSkills = skillToolProvider.getSkillLoader().loadAll();
         List<String> skills = sdkInvocableSkillNames(loadedSkills);
 
-
-
-        // but exposing those in SDK init would advertise a different contract.
         List<String> slashCommands = sdkSlashCommandNames(loadedSkills);
         slashCommands.addAll(List.of(
             "clear", "compact", "config", "context", "heapdump", "init",
@@ -432,9 +420,7 @@ final class CliHeadlessOutput {
             base.skills(), base.plugins(), toolUseMetadata, base.fastModeState());
     }
 
-    /**
-     * Builds the richer SDK {@code initialize} control response catalogue.
-     */
+    /** Builds the richer SDK {@code initialize} control response catalogue. */
     static SdkInboundControlHandler.ControlCatalog buildSdkControlCatalog(
             StdoutMessageWriter.SdkOutputMetadata metadata,
             SkillToolProvider skillToolProvider,
@@ -579,9 +565,7 @@ final class CliHeadlessOutput {
         return new SdkInboundControlHandler.AgentInfo(name, description, model);
     }
 
-    /**
-     * Projects the live Skill-tool inventory into the separate.
-     */
+    /** Projects the live Skill-tool inventory into the separate. */
     static List<String> sdkInvocableSkillNames(List<Skill> loadedSkills) {
         List<String> names = new ArrayList<>();
         Set<String> derivedNames = new LinkedHashSet<>();
@@ -606,7 +590,6 @@ final class CliHeadlessOutput {
         return List.copyOf(names);
     }
 
-    /** Plugin commands are slash commands at their SkillLoader discovery position. */
     private static List<String> sdkSlashCommandNames(List<Skill> loadedSkills) {
         List<String> names = new ArrayList<>();
         Set<String> seen = new LinkedHashSet<>();
@@ -633,7 +616,6 @@ final class CliHeadlessOutput {
     }
 
     record SdkUserInput(MessageContent content, String uuid, Instant timestamp) {}
-
 
     private static SdkUserInput mergeSdkUserInputs(List<SdkUserInput> inputs) {
         if (inputs.size() == 1) return inputs.getFirst();
@@ -664,7 +646,6 @@ final class CliHeadlessOutput {
         return queue.removeIf(input -> uuid.equals(input.uuid()));
     }
 
-
     static SdkUserInput parseSdkUserInput(JsonNode node, Instant receivedAt) {
         if (node == null || !Strings.CS.equals("user", node.path("type").asText())) return null;
 
@@ -694,7 +675,6 @@ final class CliHeadlessOutput {
         String uuid = node.path("uuid").asText(null);
         return new SdkUserInput(content, uuid, receivedAt != null ? receivedAt : Instant.now());
     }
-
 
     private static String formatStreamingInputError(String line, Exception error) {
         if (error instanceof IllegalArgumentException
@@ -766,12 +746,6 @@ final class CliHeadlessOutput {
                 }
                 recordHeadlessCommandQueueOperations(engine, next.command());
 
-                // background task is running. Once that task completes it
-                // drains task_updated, releases the prior result, and only
-                // then starts the queued task-notification turn. Keeping the
-                // result until after that turn reverses the two result
-                // envelopes and makes SDK consumers observe the wrong turn
-                // boundary.
                 if (!hasFiniteBackgroundTasks() && !deferredResults.isEmpty()) {
                     StdoutMessageWriter.writePendingSdkEvents(
                         engine, out, outputStateSupplier.get().metadata());
@@ -838,7 +812,7 @@ final class CliHeadlessOutput {
                             String inputSummary = extractToolInputSummary(name, rawInput);
                             out.println(CYN + "⏺ " + BLD + name + RST +
                                 (inputSummary.isEmpty() ? "" : "  " + inputSummary));
-                            toolStartTimes.put(name, System.currentTimeMillis());
+                            toolStartTimes.put(name, System.nanoTime());
                         }
                     }
                     case "tool_result_success" -> {
@@ -852,9 +826,9 @@ final class CliHeadlessOutput {
                                     DM + "  stdout (" + lineCount + " line" + (lineCount != 1 ? "s"
                                         : "") + ")" + RST);
                             }
-                            long elapsed =
-                                System.currentTimeMillis() - toolStartTimes.getOrDefault(toolName,
-                                    System.currentTimeMillis());
+                            long nowNanos = System.nanoTime();
+                            long elapsed = Math.max(0L,
+                                (nowNanos - toolStartTimes.getOrDefault(toolName, nowNanos)) / 1_000_000L);
                             out.println(
                                 GRN + "  ✓ " + FormatUtils.formatSecondsShort(elapsed) + RST);
                         }
@@ -911,7 +885,7 @@ final class CliHeadlessOutput {
             verbose, includePartialMessages, outputStateSupplier);
     }
 
-
+    @SuppressWarnings("PMD.NoBusyWaitThreadSleepInLoop")
     static HeadlessQueuedPrompt awaitNextHeadlessPrompt(QuerySession engine,
                                                         SubmitOptions baseOptions) {
         while (true) {
@@ -946,7 +920,6 @@ final class CliHeadlessOutput {
     record HeadlessQueuedPrompt(String prompt, SubmitOptions options,
                                 QueuedCommand command) {}
 
-
     private static void recordHeadlessCommandQueueOperations(QuerySession engine,
                                                               QueuedCommand command) {
         if (command == null) return;
@@ -955,15 +928,10 @@ final class CliHeadlessOutput {
         transcript.recordQueueOperation(engine.conversation().getSessionId(), "enqueue", command.text());
         if (Strings.CS.equals("task-notification", command.mode())) {
 
-            // processTextPrompt path. That path advances the global prompt id
-            // before recordTranscript persists the synthetic user row, so the
-            // notification starts a distinct transcript prompt lineage instead
-            // of inheriting the human prompt that launched the background task.
             transcript.recordPromptStart(engine.conversation().getSessionId(), "sdk");
         }
         transcript.recordQueueOperation(engine.conversation().getSessionId(), "dequeue", null);
     }
-
 
     private static String resultSubtypeMessage(SDKMessage.Result result, QuerySession engine) {
         return switch (result.resultType()) {
@@ -1039,7 +1007,6 @@ final class CliHeadlessOutput {
         return "";
     }
 
-
     static void validateSandboxAtStartup(CliOutput errorOutput) {
         SandboxConfig cfg = SandboxSettings.loadSandboxConfig();
         if (!cfg.enabled()) {
@@ -1081,9 +1048,7 @@ final class CliHeadlessOutput {
             + "\n  Commands will run WITHOUT sandboxing. Network and filesystem restrictions will NOT be enforced.\n");
     }
 
-    /**
-     * Extracts and prints text from an assistant message.
-     */
+    /** Extracts and prints text from an assistant message. */
     static void printAssistantMessage(SDKMessage.Assistant assistant, CliOutput out) {
         if (assistant.message() != null && assistant.message().message() != null) {
             MarkdownRenderer md = MarkdownRenderer.shared();

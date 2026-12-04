@@ -27,14 +27,9 @@ public final class TrustConfigStore {
     public static final String FIELD_HAS_CLAUDE_MD_EXTERNAL_INCLUDES_WARNING_SHOWN =
         "hasClaudeMdExternalIncludesWarningShown";
 
-    /**
-     * Auth fields that the GH #3117 guard must never let a write drop.
-     */
     private static final List<String> AUTH_FIELDS = List.of("primaryApiKey", "oauthAccount", "hasCompletedOnboarding");
 
-
     private static volatile boolean sessionTrustAccepted = false;
-
 
     private static volatile boolean trustAcceptedLatch = false;
 
@@ -61,12 +56,9 @@ public final class TrustConfigStore {
         configPath = path;
     }
 
-
-
     public static void setOriginalCwd(Path cwd) {
         CwdState.setOriginalCwd(cwd);
     }
-
 
     public static Path getOriginalCwd() {
         return CwdState.getOriginalCwd();
@@ -80,7 +72,6 @@ public final class TrustConfigStore {
 
     // ── Project config key (matches getProjectPathForConfig / normalizePathForConfigKey) ─
 
-
     private static final Map<String, String> PROJECT_PATH_CACHE = new ConcurrentHashMap<>();
 
     public static String getProjectPathForConfig(Path cwd) {
@@ -93,7 +84,6 @@ public final class TrustConfigStore {
             return normalizePathForConfigKey(cwd.toAbsolutePath().normalize(), false);
         });
     }
-
 
     private static volatile String originalCwdKeyCache;
 
@@ -112,14 +102,12 @@ public final class TrustConfigStore {
         return key;
     }
 
-
     static String normalizePathForConfigKey(Path path, boolean nfc) {
         String s = path.normalize().toString().replace('\\', '/');
         return nfc ? Normalizer.normalize(s, Normalizer.Form.NFC) : s;
     }
 
     // ── Reads ────────────────────────────────────────────────────────────────
-
 
     public static boolean isTrustAccepted(Path cwd) {
         if (trustAcceptedLatch) {
@@ -149,7 +137,6 @@ public final class TrustConfigStore {
         return false;
     }
 
-
     /**
      * True only when this exact project entry carries an accepted trust dialog; unlike
      * {@link #isTrustAccepted(Path)} it ignores parent-directory trust and the session flag.
@@ -158,13 +145,17 @@ public final class TrustConfigStore {
         return isTrue(readProjects(), originalCwdProjectKey(), FIELD_HAS_TRUST_DIALOG_ACCEPTED);
     }
 
-    /** Reads {@code projects[path].hasClaudeMdExternalIncludesApproved} (path anchored to original cwd). */
+    /**
+ * Reads {@code projects[path].hasClaudeMdExternalIncludesApproved} (path anchored to original cwd).
+ */
     public static boolean hasExternalIncludesApproved() {
         return isTrue(readProjects(), originalCwdProjectKey(),
             FIELD_HAS_CLAUDE_MD_EXTERNAL_INCLUDES_APPROVED);
     }
 
-    /** Reads {@code projects[path].hasClaudeMdExternalIncludesWarningShown} (path anchored to original cwd). */
+    /**
+ * Reads {@code projects[path].hasClaudeMdExternalIncludesWarningShown} (path anchored to original cwd).
+ */
     public static boolean hasExternalIncludesWarningShown() {
         return isTrue(readProjects(), originalCwdProjectKey(),
             FIELD_HAS_CLAUDE_MD_EXTERNAL_INCLUDES_WARNING_SHOWN);
@@ -172,9 +163,7 @@ public final class TrustConfigStore {
 
     // ── Writes ───────────────────────────────────────────────────────────────
 
-    /**
-     * Persists trust acceptance for {@code cwd}.
-     */
+    /** Persists trust acceptance for {@code cwd}. */
     public static void acceptTrust(Path cwd) {
         if (isHomeDir(cwd)) {
             setSessionTrustAccepted(true);
@@ -187,9 +176,7 @@ public final class TrustConfigStore {
         });
     }
 
-    /**
-     * Persists the external CLAUDE.md includes decision.
-     */
+    /** Persists the external CLAUDE.md includes decision. */
     public static void saveExternalIncludesDecision(boolean approved) {
         String key = originalCwdProjectKey();
         updateProjectEntry(key, entry -> {
@@ -199,10 +186,6 @@ public final class TrustConfigStore {
         });
     }
 
-    /**
-     * Deep-merge a single {@code projects[projectPath]} entry, preserving all other top-level keys
-     * (incl.
-     */
     @FunctionalInterface
     private interface ProjectEntryUpdater {
         ObjectNode apply(ObjectNode entry);
@@ -257,8 +240,6 @@ public final class TrustConfigStore {
             }
         }
     }
-
-
 
     /**
      * Removes the obsolete {@code trustedFolders} array from layered settings.
@@ -341,7 +322,6 @@ public final class TrustConfigStore {
             .equals(Path.of(home).toAbsolutePath().normalize());
     }
 
-    /** GH #3117 guard: true if writing {@code candidate} would drop an auth field {@code reference} still has. */
     private static boolean wouldLoseAuthState(ObjectNode candidate, JsonNode reference) {
         for (String authField : AUTH_FIELDS) {
             if (hasAuth(reference.get(authField)) && !hasAuth(candidate.get(authField))) {

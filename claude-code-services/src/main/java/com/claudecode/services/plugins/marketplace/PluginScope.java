@@ -3,9 +3,7 @@ package com.claudecode.services.plugins.marketplace;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 
-/**
- * Installation scope of a plugin (V2 ).
- */
+/** Installation scope of a plugin (V2 ). */
 public enum PluginScope {
     MANAGED("managed"),
     USER("user"),

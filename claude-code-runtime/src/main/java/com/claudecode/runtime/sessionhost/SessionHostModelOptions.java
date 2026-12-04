@@ -66,11 +66,7 @@ public final class SessionHostModelOptions {
                 }
             }
         }
-        // The current-model fallback row carries the same guard the TUI picker
-        // applies (ModelPickerDialog.buildOptions): with built-ins gated off,
-        // a built-in selection must not reappear as a candidate — this endpoint
-        // cannot call it, and offering it is how the official families leak
-        // back alongside the custom catalogue.
+
         if (StringUtils.isNotBlank(current)
                 && (includeBuiltIns || !ModelCatalog.isBuiltInSelection(current))
                 && selected.stream().noneMatch(option ->

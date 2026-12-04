@@ -9,13 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Regression tests for double-width glyphs on the spinner line and its tip row.
- *
- * <p>Writing one character per string index blanks every CJK cell, because Lanterna clears a
- * wide character when a later write lands on its trailing half. A Chinese verb — which the
- * spinner adopts from an in-progress task's {@code activeForm} — then rendered as blanks.
- */
+/** Regression tests for double-width glyphs on the spinner line and its tip row. */
 class SpinnerWideGlyphRenderingTest {
 
     private static final String CHINESE_VERB = "审查并修复自动总结差异";
@@ -59,7 +53,6 @@ class SpinnerWideGlyphRenderingTest {
         }
     }
 
-    /** Draws the spinner into an off-screen image and reads back one row as displayed text. */
     private static String drawRow(SpinnerComponent spinner, int row) {
         BasicTextImage image = new BasicTextImage(new TerminalSize(120, 6));
         image.newTextGraphics().fill(' ');

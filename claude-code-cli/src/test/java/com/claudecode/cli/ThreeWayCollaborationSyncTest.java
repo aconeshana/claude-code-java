@@ -57,16 +57,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * End-to-end orthogonal cross-verification of 3-way synchronization across:
- * <ul>
- *   <li>TUI host ({@link SessionLinkServer} + {@link SessionCollaborationController} + {@link InteractionCoordinator})</li>
- *   <li>Web daemon ({@link GatewayServer} + {@code RemoteWorkerPool} + {@code MirrorHub})</li>
- *   <li>IM / CC Connector peer ({@link SessionLinkClient} advertising {@code ["feishu"]})</li>
- * </ul>
- * Covers Web/IM/TUI message origination, 3-way output broadcast, and first-responder-wins
- * permission approval/denial from Web, IM, and TUI.
- */
+/** End-to-end orthogonal cross-verification of 3-way synchronization across: */
 class ThreeWayCollaborationSyncTest {
 
     private static final String LINK_TOKEN = "0123456789abcdef0123456789abcdef";

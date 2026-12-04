@@ -36,11 +36,9 @@ public final class PermissionGate {
 
     private final AtomicReference<PermissionMode> prePlanMode = new AtomicReference<>();
     private final AtomicBoolean hasExitedPlanMode = new AtomicBoolean();
-    /**
-     * Whether this session may enter bypassPermissions.
-     */
+
     private volatile boolean bypassPermissionsModeAvailable = true;
-    /** Current settings/configuration kill-switch, kept for control-channel error precedence. */
+
     private volatile boolean bypassPermissionsModeDisabledByPolicy;
     private volatile BooleanSupplier autoModeOptIn = () -> false;
     private volatile BooleanSupplier useAutoModeDuringPlan = () -> true;
@@ -49,7 +47,7 @@ public final class PermissionGate {
     private volatile String autoModeCurrentModel;
     private final Object planAutoRulesLock = new Object();
     private final List<IndexedPermissionRule> strippedPlanAutoRules = new ArrayList<>();
-    /** Mode-change observers; the shared holder's other surfaces (TUI, webui) subscribe here. */
+
     private final CopyOnWriteArrayList<PermissionModeListener> modeListeners =
         new CopyOnWriteArrayList<>();
 
@@ -74,17 +72,11 @@ public final class PermissionGate {
     /** Full constructor: explicit initial context and internal-path provider. */
     public PermissionGate(ToolPermissionContext initialContext, PermissionPaths permissionPaths) {
         this.engine = new PermissionEngine(permissionPaths);
-        // Two distinct flags with different defaults: the gate field says "may this session enter
-        // bypass at all" (historically true for a bare gate), while the context flag says "was
-        // this launch bypass-capable" and is false until the CLI's
-        // configureBypassPermissionsMode proves otherwise. They are deliberately not coupled
-        // here — coupling them made every plan mode auto-allow.
+
         this.contextRef = new AtomicReference<>(initialContext);
     }
 
-    /**
-     * Maps the UI-level mode string to a {@link PermissionMode}.
-     */
+    /** Maps the UI-level mode string to a {@link PermissionMode}. */
     public static PermissionMode parseMode(String uiMode) {
         if (uiMode == null) return PermissionMode.DEFAULT;
         return switch (uiMode) {
@@ -112,12 +104,10 @@ public final class PermissionGate {
         setMode(parseMode(uiMode));
     }
 
-
     public void applyPermissionUpdateMode(PermissionMode mode) {
         PermissionMode requested = mode == null ? PermissionMode.DEFAULT : mode;
         applyModeChange(ctx -> reconcileClassifierRules(transitionMode(ctx, requested)));
     }
-
 
     public PermissionMode finishPlanMode() {
         PermissionMode previous = prePlanMode.getAndSet(null);
@@ -141,9 +131,7 @@ public final class PermissionGate {
         return planExists && hasExitedPlanMode.compareAndSet(true, false);
     }
 
-    /**
-     * Configures whether this session may enter bypassPermissions.
-     */
+    /** Configures whether this session may enter bypassPermissions. */
     public void setBypassPermissionsModeAvailable(boolean available) {
         bypassPermissionsModeDisabledByPolicy = false;
         bypassPermissionsModeAvailable = available;
@@ -161,9 +149,7 @@ public final class PermissionGate {
         applyBypassAvailability(bypassPermissionsModeAvailable);
     }
 
-    /**
-     * Re-applies a changed settings kill-switch without changing launch capability.
-     */
+    /** Re-applies a changed settings kill-switch without changing launch capability. */
     public void setBypassPermissionsModeDisabled(boolean disabledByPolicy) {
         bypassPermissionsModeDisabledByPolicy = disabledByPolicy;
         if (disabledByPolicy) {
@@ -172,12 +158,6 @@ public final class PermissionGate {
         }
     }
 
-    /**
-     * Re-applies the context's bypass availability and, when it is no longer
-     * available, pulls an active BYPASS mode back to DEFAULT — the same
-     * "leave bypass if unavailable" step the setters applied inline before
-     * the broadcast was introduced.
-     */
     private void applyBypassAvailability(boolean available) {
         applyModeChange(ctx -> {
             ToolPermissionContext updated = ctx.setBypassPermissionsModeAvailable(available);
@@ -186,11 +166,6 @@ public final class PermissionGate {
         });
     }
 
-    /**
-     * Applies one context transformation and broadcasts when the effective
-     * mode changed. Callbacks run after the atomic update, never under a lock,
-     * so a listener cannot deadlock the setter.
-     */
     private void applyModeChange(UnaryOperator<ToolPermissionContext> update) {
         PermissionMode before = currentMode();
         ToolPermissionContext updated =
@@ -241,7 +216,6 @@ public final class PermissionGate {
         autoModeGateEnabled = gateEnabled == null ? () -> false : gateEnabled;
     }
 
-
     public void configureAutoModeModelSupport(Predicate<String> supported) {
         autoModeModelSupported = supported == null ? _ -> true : supported;
     }
@@ -252,16 +226,12 @@ public final class PermissionGate {
         effectivePermissionContext();
     }
 
-
     public static boolean supportsReleasedExternalAutoModeModel(String model) {
         if (StringUtils.isBlank(model)) return false;
         String canonical = model.toLowerCase(Locale.ROOT);
         return Strings.CS.contains(canonical, "claude-opus-4-6")
             || Strings.CS.contains(canonical, "claude-sonnet-4-6");
     }
-
-
-
 
     public boolean isPlanAutoModeAvailable() {
         return autoModeOptIn.getAsBoolean() && autoModeGateEnabled.getAsBoolean()
@@ -305,9 +275,7 @@ public final class PermissionGate {
         contextRef.updateAndGet(ctx -> reconcileClassifierRules(ctx.addRules(rules)));
     }
 
-    /**
-     * Replaces rules from one behavior/source bucket atomically.
-     */
+    /** Replaces rules from one behavior/source bucket atomically. */
     public void replaceRules(PermissionBehavior behavior, RuleSource source,
                              List<PermissionRule> replacement) {
         contextRef.updateAndGet(ctx -> reconcileClassifierRules(ctx
@@ -470,9 +438,6 @@ public final class PermissionGate {
         });
     }
 
-    /**
-     * Non-policy sources stripped under {@code shouldAllowManagedPermissionRulesOnly}.
-     */
     private static final Set<RuleSource> MANAGED_STRIP_SOURCES = Set.of(
         RuleSource.USER_SETTINGS,
         RuleSource.PROJECT_SETTINGS,
@@ -540,9 +505,7 @@ public final class PermissionGate {
         return result;
     }
 
-    /**
-     * Returns whether a background attachment reread is forbidden by the live permission context.
-     */
+    /** Returns whether a background attachment reread is forbidden by the live permission context. */
     public boolean isFileReadDenied(String path) {
         ToolPermissionContext context = currentContext();
         Path candidate;
@@ -567,7 +530,6 @@ public final class PermissionGate {
         }
         return false;
     }
-
 
     private static final String READ_TOOL_NAME = "Read";
 

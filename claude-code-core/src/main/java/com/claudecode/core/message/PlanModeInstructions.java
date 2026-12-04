@@ -2,7 +2,6 @@ package com.claudecode.core.message;
 
 import org.apache.commons.lang3.StringUtils;
 
-
 /**
  * Renders the plan-mode system-reminder text shown when plan mode is entered (via {@code
  * EnterPlanModeTool}) or restored post-compact (via {@link PlanModeReminderAttachment}) — both call
@@ -150,7 +149,6 @@ public final class PlanModeInstructions {
             + "user clarifying questions. If you do use the AskUserQuestion, make sure to ask all clarifying "
             + "questions you need to fully understand the user's intent before proceeding.";
     }
-
 
     private static final String PLAN_PHASE4_CONTROL = """
         ### Phase 4: Final Plan

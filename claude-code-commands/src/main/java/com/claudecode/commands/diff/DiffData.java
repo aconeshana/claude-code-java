@@ -20,9 +20,7 @@ public record DiffData(
         hunks = hunks != null ? Map.copyOf(hunks) : Map.of();
     }
 
-
     public record Stats(int filesCount, int linesAdded, int linesRemoved) {}
-
 
     public record DiffFile(
         String path,

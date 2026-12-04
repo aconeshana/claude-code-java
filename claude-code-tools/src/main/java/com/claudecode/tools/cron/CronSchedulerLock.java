@@ -114,7 +114,6 @@ final class CronSchedulerLock {
         return cached;
     }
 
-
     static boolean sameProcess(long pid, String expectedStartToken) {
         if (!ProcessUtils.isProcessRunning(pid)) {
             return false;
@@ -144,11 +143,7 @@ final class CronSchedulerLock {
     }
 
     private static String processStartToken(long pid) {
-        // Portable JDK API (GetProcessTimes on Windows, /proc on Linux): the
-        // previous implementation shelled out to ps, which does not exist on
-        // Windows, so every token came back null and PID-reuse protection was
-        // vacuous there — a reused PID was treated as the original owner and
-        // stale locks could never be taken over.
+
         try {
             return ProcessHandle.of(pid)
                 .map(ProcessHandle::info)
@@ -164,11 +159,6 @@ final class CronSchedulerLock {
         DateTimeFormatter.ofPattern("EEE MMM d HH:mm:ss yyyy", Locale.ROOT)
             .withZone(ZoneOffset.UTC);
 
-    /**
-     * Parses the token formats that may appear in lock files: ISO instants
-     * written by {@link #processStartToken} and the legacy {@code ps -o lstart=}
-     * strings written by earlier builds on POSIX hosts (LC_ALL=C, TZ=UTC).
-     */
     private static Instant parseProcessStartToken(String token) {
         if (StringUtils.isBlank(token)) return null;
         String trimmed = token.trim();

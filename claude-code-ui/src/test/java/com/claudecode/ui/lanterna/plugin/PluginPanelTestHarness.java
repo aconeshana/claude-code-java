@@ -66,10 +66,6 @@ final class PluginPanelTestHarness {
             Runnable::run);
     }
 
-
-
-
-
     static Path writeMarketplace(PluginPanelServices services, Path dir, String name,
                                  PluginSpec... plugins) {
         writeMarketplaceFiles(dir, name, plugins);

@@ -5,9 +5,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * Data sink for analytics events with emergency shutoff (killswitch).
- */
+/** Data sink for analytics events with emergency shutoff (killswitch). */
 public class AnalyticsSink {
 
     private static final Logger log = LoggerFactory.getLogger(AnalyticsSink.class);
@@ -32,32 +30,24 @@ public class AnalyticsSink {
         return true;
     }
 
-    /**
-     * Returns whether the sink is currently active.
-     */
+    /** Returns whether the sink is currently active. */
     public boolean isActive() {
         return active.get();
     }
 
-    /**
-     * Deactivates the sink (emergency shutoff).
-     */
+    /** Deactivates the sink (emergency shutoff). */
     public void deactivate() {
         active.set(false);
         log.warn("Analytics sink deactivated");
     }
 
-    /**
-     * Reactivates the sink.
-     */
+    /** Reactivates the sink. */
     public void activate() {
         active.set(true);
         log.info("Analytics sink activated");
     }
 
-    /**
-     * Returns the killswitch for this sink.
-     */
+    /** Returns the killswitch for this sink. */
     public SinkKillswitch getKillswitch() {
         return killswitch;
     }

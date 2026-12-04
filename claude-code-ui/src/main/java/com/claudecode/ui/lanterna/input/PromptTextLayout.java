@@ -7,9 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Immutable visual-line projection of prompt text.
- */
+/** Immutable visual-line projection of prompt text. */
 public final class PromptTextLayout {
 
     public record Position(int line, int column) {}

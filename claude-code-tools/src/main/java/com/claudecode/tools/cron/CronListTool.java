@@ -16,19 +16,7 @@ import com.claudecode.tools.AnnotatedTool;
 import com.claudecode.tools.BuiltInTool;
 import com.claudecode.tools.ToolTexts;
 
-/**
- * CronList — list all active scheduled cron jobs.
- *
- * <ul>
- *   <li>schema ({}),
- *       call (listAllCronTasks → filter by agentId), mapToolResultToToolResultBlockParam</li>
- *   <li>{@code listAllCronTasks}</li>
- *   <li>{@code cronToHuman}</li>
- *   <li>{@code truncate(prompt, 80, true)}</li>
- *   <li>cron/durable gates and
- *       the durable/session-only prompt branches.</li>
- * </ul>
- */
+/** CronList — list all active scheduled cron jobs. */
 @BuiltInTool(
     name = "CronList",
     shouldDefer = true,
@@ -64,11 +52,7 @@ public class CronListTool extends AnnotatedTool<JsonNode, String> {
         return schema;
     }
 
-
-
-
     @Override public boolean isEnabled() { return cronEnabled.getAsBoolean(); }
-
 
     @Override public String searchHint() { return "list active cron jobs"; }
 
@@ -76,7 +60,6 @@ public class CronListTool extends AnnotatedTool<JsonNode, String> {
         return ToolTexts.prompt("CronList",
             durableEnabled.getAsBoolean() ? "durable" : "session-only");
     }
-
 
     @Override
     public ToolResult mapResult(Object rawResult, JsonNode input, ToolExecutionContext context) {
@@ -111,7 +94,6 @@ public class CronListTool extends AnnotatedTool<JsonNode, String> {
                 .toList();
         }
         if (jobs.isEmpty()) return "No scheduled jobs.";
-
 
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < jobs.size(); i++) {

@@ -12,9 +12,7 @@ import com.claudecode.core.text.FormatUtils;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * /cost — shows the total cost and duration of the current session.
- */
+/** /cost — shows the total cost and duration of the current session. */
 @SlashCommand(
     name = "cost",
     description = "Show the total cost and duration of the current session"
@@ -33,8 +31,6 @@ public class CostCommand implements AnnotatedCommand {
     public static String sessionSummary() {
         SessionCostState state = SessionCostState.get();
 
-
-        // so multiple raw model IDs mapping to the same model fold into one line.
         Map<String, Usage> byDisplayName = new LinkedHashMap<>();
         Map<String, Double> costByDisplayName = new LinkedHashMap<>();
         Map<String, Double> recordedCosts = state.costByModel();
@@ -59,7 +55,6 @@ public class CostCommand implements AnnotatedCommand {
         return sb;
     }
 
-
     private static String formatModelUsage(
             Map<String, Usage> byDisplayName, Map<String, Double> costByDisplayName) {
         if (byDisplayName.isEmpty()) {
@@ -83,7 +78,6 @@ public class CostCommand implements AnnotatedCommand {
         }
         return sb.toString();
     }
-
 
     private static String padStart(String s, int width) {
         if (s.length() >= width) return s;

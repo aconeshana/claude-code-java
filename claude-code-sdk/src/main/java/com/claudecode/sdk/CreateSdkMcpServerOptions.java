@@ -4,7 +4,7 @@ import java.util.List;
 
 /**
  * SDK-hosted MCP server construction options.
-create-server option shape.</li></ul>
+ * create-server option shape.</li></ul>
  */
 public record CreateSdkMcpServerOptions(
     String name,

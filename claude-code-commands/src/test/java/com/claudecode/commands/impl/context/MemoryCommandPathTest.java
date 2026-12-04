@@ -1,6 +1,5 @@
 package com.claudecode.commands.impl.context;
 
-
 import com.claudecode.core.config.ClaudePaths;
 import org.junit.jupiter.api.Test;
 

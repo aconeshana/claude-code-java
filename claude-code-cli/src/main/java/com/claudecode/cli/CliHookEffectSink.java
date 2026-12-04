@@ -16,9 +16,7 @@ import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * CLI composition-root implementation of model-independent hook effects.
- */
+/** CLI composition-root implementation of model-independent hook effects. */
 final class CliHookEffectSink implements HookEffectSink, AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(CliHookEffectSink.class);
 

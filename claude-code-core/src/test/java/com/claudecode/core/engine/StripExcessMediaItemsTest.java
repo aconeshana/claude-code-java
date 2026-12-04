@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Test;
 
 import com.claudecode.core.engine.StreamingClient.StreamRequest.RequestMessage;
 
-
 class StripExcessMediaItemsTest {
 
     private static Map<String, Object> text(String t) {
@@ -27,7 +26,6 @@ class StripExcessMediaItemsTest {
         return image(0);
     }
 
-    /** An inlined image whose base64 payload is {@code dataChars} characters. */
     private static Map<String, Object> image(int dataChars) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("type", "image");
@@ -38,7 +36,6 @@ class StripExcessMediaItemsTest {
         return m;
     }
 
-    /** A {@code url}-sourced image, which contributes no inlined bytes. */
     private static Map<String, Object> urlImage() {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("type", "image");

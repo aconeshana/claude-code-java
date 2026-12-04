@@ -1,8 +1,6 @@
 package com.claudecode.ui.lanterna.input;
 
-/**
- * Pure text normalization and threshold decisions shared by the prompt's paste paths.
- */
+/** Pure text normalization and threshold decisions shared by the prompt's paste paths. */
 final class PromptPasteTextPolicy {
 
     private static final int PASTE_THRESHOLD = 800;

@@ -8,9 +8,7 @@ import java.nio.file.attribute.FileTime;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/**
- * Package-private process state for dynamic settings sources.
- */
+/** Package-private process state for dynamic settings sources. */
 final class SettingsProcessState {
 
     static final Object LOCK = new Object();

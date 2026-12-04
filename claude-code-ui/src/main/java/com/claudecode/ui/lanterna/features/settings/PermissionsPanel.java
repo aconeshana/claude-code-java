@@ -102,9 +102,7 @@ public final class PermissionsPanel extends Panel implements InlineOverlay {
         workspaceTab.setGuiInvoker(guiInvoker);
     }
 
-    /**
-     * Activates the panel.
-     */
+    /** Activates the panel. */
     synchronized void show(Tab defaultTab,
                            Supplier<PermissionGate> gateSupplier,
                            Supplier<String> cwdSupplier,

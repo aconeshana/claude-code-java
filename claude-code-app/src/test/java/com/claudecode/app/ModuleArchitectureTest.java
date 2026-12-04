@@ -26,12 +26,6 @@ import org.junit.jupiter.api.Test;
 /**
  * Executable guard for the repository-level module boundaries documented in
  * {@code docs/architecture.md}.
- *
- * <p>The test deliberately uses only the JDK and JUnit. It reads the module Gradle files,
- * checks the allowed internal dependency direction, rejects cycles and transitive
- * dependency leaks, and scans low-level integration/runtime modules plus the UI
- * boundary for forbidden imports. This keeps the architecture invariant available
- * even in offline builds.
  */
 class ModuleArchitectureTest {
 
@@ -50,12 +44,7 @@ class ModuleArchitectureTest {
         Map.entry("claude-code-lsp", Set.of("claude-code-core")),
         Map.entry("claude-code-mcp", Set.of("claude-code-core", "claude-code-http")),
         Map.entry("claude-code-runtime", Set.of("claude-code-core", "claude-code-permissions")),
-        // The gateway serves the session row menu's four mutating actions
-        // (rename/fork/archive/delete) for sessions it does not host, and those
-        // are transcript edits. Fork in particular is an intricate transform
-        // (uuid remapping, parent rewriting, sidecar markers) that must not be
-        // re-derived: the gateway calls the same SessionOperationsService the
-        // Agent SDK's local session facade does.
+
         Map.entry("claude-code-gateway", Set.of(
             "claude-code-core", "claude-code-runtime", "claude-code-api",
             "claude-code-session")),
@@ -103,6 +92,8 @@ class ModuleArchitectureTest {
     );
 
     private static final Set<ModuleEdge> EXPORTED_PROJECT_DEPENDENCIES = Set.of();
+    private static final Set<ModuleEdge> RUNTIME_ONLY_PROJECT_DEPENDENCIES = Set.of(
+        new ModuleEdge("claude-code-sdk", "claude-code-cli"));
     private static final Set<String> PRODUCTION_DEPENDENCY_CONFIGURATIONS = Set.of(
         "api", "implementation", "compileOnly", "runtimeOnly");
     private static final Set<String> TEST_COMPILE_DEPENDENCY_CONFIGURATIONS = Set.of(
@@ -199,6 +190,12 @@ class ModuleArchitectureTest {
                 if (Strings.CS.equals("api", dependency.configuration())
                     && !EXPORTED_PROJECT_DEPENDENCIES.contains(edge)) {
                     offenders.add(edge + " is declared with api");
+                }
+                if (RUNTIME_ONLY_PROJECT_DEPENDENCIES.contains(edge)
+                    && PRODUCTION_DEPENDENCY_CONFIGURATIONS.contains(dependency.configuration())
+                    && !Strings.CS.equals("runtimeOnly", dependency.configuration())) {
+                    offenders.add(edge + " must be runtimeOnly, but is declared with "
+                        + dependency.configuration());
                 }
             }
         }

@@ -3,7 +3,6 @@ package com.claudecode.tools.workflows;
 import java.util.Locale;
 import java.util.Map;
 
-
 public final class WorkflowFeatureGate {
 
     private WorkflowFeatureGate() {}

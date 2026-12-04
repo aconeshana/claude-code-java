@@ -12,9 +12,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Tests for {@link ClaudeMdLoader}.
- */
+/** Tests for {@link ClaudeMdLoader}. */
 class ClaudeMdLoaderTest {
 
     private ClaudeMdLoader loader;

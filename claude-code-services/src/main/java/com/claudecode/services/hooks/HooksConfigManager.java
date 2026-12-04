@@ -13,25 +13,20 @@ import java.nio.file.Path;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * Static utilities for the hooks configuration browser.
- */
+/** Static utilities for the hooks configuration browser. */
 public final class HooksConfigManager {
 
     private HooksConfigManager() {}
 
     // ── Event metadata ────────────────────────────────────────────────────────
 
-    /**
-     * Returns display metadata for all 30 hook events.
-     */
+    /** Returns display metadata for all 30 hook events. */
     public static Map<HookEvent, HookEventMetadata> getHookEventMetadata(List<String> toolNames) {
         String placeholder = toolNames.isEmpty()
             ? "bash|read|write|edit"
             : toolNames.stream().limit(6).collect(Collectors.joining("|"));
         HookEventMetadata.MatcherMetadata toolMatcher =
             new HookEventMetadata.MatcherMetadata(placeholder, "tool_name");
-
 
         Map<HookEvent, HookEventMetadata> map = new LinkedHashMap<>();
         map.put(HookEvent.PRE_TOOL_USE, new HookEventMetadata(
@@ -285,9 +280,7 @@ public final class HooksConfigManager {
 
     // ── Multi-source loader ───────────────────────────────────────────────────
 
-    /**
-     * Loads all hooks from the three on-disk settings sources.
-     */
+    /** Loads all hooks from the three on-disk settings sources. */
     public static List<IndividualHookConfig> getAllHooks(String workingDirectory) {
         List<IndividualHookConfig> result = new ArrayList<>();
 
@@ -369,9 +362,7 @@ public final class HooksConfigManager {
         return FormatUtils.truncate(raw, maxLen);
     }
 
-    /**
-     * Returns the raw command/prompt/url for detail view, bypassing statusMessage.
-     */
+    /** Returns the raw command/prompt/url for detail view, bypassing statusMessage. */
     public static String getRawHookContent(HookCommand command) {
         return switch (command) {
             case BashCommandHook h -> h.command();

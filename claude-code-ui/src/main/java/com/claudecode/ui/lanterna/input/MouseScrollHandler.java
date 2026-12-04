@@ -11,7 +11,6 @@ import org.apache.commons.lang3.StringUtils;
 
 public final class MouseScrollHandler {
 
-
     private static final int    WHEEL_ACCEL_WINDOW_MS         = 40;
     private static final double WHEEL_ACCEL_STEP              = 0.3;
     private static final int    WHEEL_ACCEL_MAX               = 6;
@@ -23,9 +22,7 @@ public final class MouseScrollHandler {
     private static final int    WHEEL_DECAY_HALFLIFE_MS       = 150;
     private static final int    WHEEL_BURST_MS                = 5;
 
-    /**
-     * Mutable accel state — one instance per scroll target.
-     */
+    /** Mutable accel state — one instance per scroll target. */
     public static final class WheelAccelState {
         long    time;        // ms since some epoch — uses nanoTime / 1_000_000
         double  mult;
@@ -35,7 +32,6 @@ public final class MouseScrollHandler {
         boolean wheelMode;
         int     burstCount;
     }
-
 
     public static WheelAccelState newState() {
         return newState(readScrollSpeedBase());
@@ -53,9 +49,7 @@ public final class MouseScrollHandler {
         return s;
     }
 
-    /**
-     * Reads {@code CLAUDE_CODE_SCROLL_SPEED} env var — defaults to 1, clamped to (0, 20].
-     */
+    /** Reads {@code CLAUDE_CODE_SCROLL_SPEED} env var — defaults to 1, clamped to. */
     static double readScrollSpeedBase() {
         String raw = SubprocessEnvironment.get("CLAUDE_CODE_SCROLL_SPEED");
         if (StringUtils.isEmpty(raw)) return 1;
@@ -68,22 +62,14 @@ public final class MouseScrollHandler {
         }
     }
 
-
     public static int computeWheelStep(WheelAccelState state, int dir, long now) {
-        // Device-switch guard ①: idle disengage. Runs BEFORE pendingFlip
-        // resolve so a pending bounce doesn't bypass it via the real-reversal
-        // early return. state.time is either the last committed event OR the
-        // deferred flip — both count as "last activity".
+
         if (state.wheelMode && now - state.time > WHEEL_MODE_IDLE_DISENGAGE_MS) {
             state.wheelMode = false;
             state.burstCount = 0;
             state.mult = state.base;
         }
 
-        // Resolve any deferred flip BEFORE touching state.time/dir — we need
-        // the pre-flip state.dir to distinguish bounce (flip-back) from real
-        // reversal (flip persisted), and state.time (= bounce timestamp) for
-        // the gap check.
         if (state.pendingFlip) {
             state.pendingFlip = false;
             if (dir != state.dir || now - state.time > WHEEL_BOUNCE_GAP_MAX_MS) {
@@ -94,18 +80,12 @@ public final class MouseScrollHandler {
                 state.mult = state.base;
                 return (int) Math.floor(state.mult);
             }
-            // Bounce confirmed: flipped back to original dir within the
-            // window. state.dir/mult unchanged from pre-bounce. state.time
-            // was advanced to the bounce below, so gap here = flip-back
-            // interval — reflects the user's actual click cadence.
+
             state.wheelMode = true;
         }
         long gap = now - state.time;
         if (dir != state.dir && state.dir != 0) {
-            // Flip. Defer — next event decides bounce vs. real reversal.
-            // Advance time (but NOT dir/mult): if this turns out to be a
-            // bounce, the confirm event's gap will be the flip-back interval,
-            // which reflects the user's actual click rate.
+
             state.pendingFlip = true;
             state.time = now;
             return 0;
@@ -143,10 +123,7 @@ public final class MouseScrollHandler {
         }
 
         // ─── TRACKPAD / HI-RES (native, non-wheel-mode) ───
-        // Tight 40 ms burst window: sub-40 ms events ramp, anything slower
-        // resets. Trackpad flick delivers 200+ events at <20 ms gaps → rails
-        // to cap 6. Trackpad slow swipe at 40-400 ms gaps → resets every
-        // event → 1 row each.
+
         if (gap > WHEEL_ACCEL_WINDOW_MS) {
             state.mult = state.base;
         } else {
@@ -177,9 +154,7 @@ public final class MouseScrollHandler {
         return dir * step;
     }
 
-    /**
-     * Stateless legacy entry point — fixed ±3, no accel.
-     */
+    /** Stateless legacy entry point — fixed ±3, no accel. */
     @Deprecated
     public static int getScrollDelta(KeyStroke key) {
         if (!(key instanceof MouseAction ma) || ma.getKeyType() != KeyType.MOUSE_EVENT) return 0;

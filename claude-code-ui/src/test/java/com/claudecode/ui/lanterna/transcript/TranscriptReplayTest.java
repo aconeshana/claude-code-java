@@ -21,7 +21,6 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class TranscriptReplayTest {
 
-    /** Records what reaches the dispatcher instead of rendering it. */
     private static final class CapturingDispatcher extends LanternaMessageDispatcher {
         final List<SDKMessage> seen = new ArrayList<>();
 
@@ -31,7 +30,6 @@ class TranscriptReplayTest {
         }
     }
 
-    /** Records appended rows so the interrupt sentinel line can be asserted. */
     private static final class StubPanel extends MessagePanel {
         final List<String> lines = new ArrayList<>();
 

@@ -381,8 +381,6 @@ class QueryEngineTest {
         assertNull(config.mainLoopModelOverride());
     }
 
-
-
     @Test
     void applyContextModifier_setsModelAndEffortOverride() {
         DefaultQuerySession engine = newEngine();
@@ -491,8 +489,6 @@ class QueryEngineTest {
         assertFalse(engine.getHasHandledOrphanedPermission());
     }
 
-
-
     @Test
     void withDenialRecording_recordsDenialOnNonAllow() {
         DefaultQuerySession engine = newEngine();
@@ -598,10 +594,7 @@ class QueryEngineTest {
 
     @Test
     void twoEnginesWithoutExplicitIdentity_getIndependentSessionIds() {
-        // Default (no sessionIdentity passed to the builder) — each engine
-        // must mint its own, unrelated id. Guards against ever falling back
-        // to a shared/JVM-static default that would bleed across unrelated
-        // DefaultQuerySession instances (sub-agents, unit tests).
+
         DefaultQuerySession a = newEngine();
         DefaultQuerySession b = newEngine();
         assertNotEquals(a.getSessionId(), b.getSessionId());
@@ -609,11 +602,7 @@ class QueryEngineTest {
 
     @Test
     void sharedSessionIdentity_isVisibleToOtherHoldersWithoutASetterCall() {
-        // matches the real CLI/UI wiring: DefaultQuerySession and some other
-        // component (HookEngine, InputPanel, ShellVariableInjector in
-        // production) are handed the SAME SessionIdentity instance. A single
-        // switchToSession call must be visible to the other holder on its
-        // next read — no setSessionId-style sync call should be needed.
+
         SessionIdentity shared = SessionIdentity.newRandom();
         DefaultQuerySession engine = new DefaultQuerySession(
             QuerySessionSpec.builder().llmClient(NOOP_CLIENT).sessionIdentity(shared).build());

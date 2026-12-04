@@ -15,14 +15,6 @@ import com.sun.net.httpserver.HttpExchange;
 /**
  * {@code GET /api/file-suggestions}: workspace path candidates for the webui
  * composer's {@code @} completion menu.
- *
- * <p>Backed by {@link GatewayFileSuggestionsPort}, which the CLI composition
- * root implements against the same workspace enumeration the TUI's
- * {@code @}-completion uses. Rows carry paths only — selecting a candidate
- * never reads or attaches file contents (the submission-time
- * {@code AtMentionedFilesProvider} parses the {@code @path} token the pick
- * inserted and reads the file then), matching dsh's host file-reference
- * contract.
  */
 final class GatewayFileSuggestionsHandler {
 
@@ -45,7 +37,6 @@ final class GatewayFileSuggestionsHandler {
         respondJson(exchange, 200, response);
     }
 
-    /** The {@code ?q=} query, or an empty string when absent. */
     private static String queryOf(HttpExchange exchange) {
         String query = exchange.getRequestURI().getRawQuery();
         if (StringUtils.isBlank(query)) return "";

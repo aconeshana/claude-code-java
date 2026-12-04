@@ -5,14 +5,10 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * Built-in output-style catalogue.
- */
+/** Built-in output-style catalogue. */
 public final class OutputStylePresets {
 
-
     public static final String DEFAULT_OUTPUT_STYLE_NAME = "default";
-
 
     static final String EXPLANATORY_FEATURE_PROMPT = """
 
@@ -29,7 +25,6 @@ public final class OutputStylePresets {
         specific to the codebase or the code you just wrote, rather than general \
         programming concepts.""";
 
-
     public static final OutputStyleConfig EXPLANATORY = OutputStyleConfig.builtIn(
         "Explanatory",
         "Claude explains its implementation choices and codebase patterns",
@@ -44,7 +39,6 @@ public final class OutputStylePresets {
             + EXPLANATORY_FEATURE_PROMPT,
         true
     );
-
 
     public static final OutputStyleConfig LEARNING = OutputStyleConfig.builtIn(
         "Learning",
@@ -142,9 +136,7 @@ public final class OutputStylePresets {
         true
     );
 
-    /**
-     * Built-in output style catalogue.
-     */
+    /** Built-in output style catalogue. */
     public static final Map<String, OutputStyleConfig> BUILT_IN;
 
     static {
@@ -155,9 +147,7 @@ public final class OutputStylePresets {
         BUILT_IN = Collections.unmodifiableMap(m);
     }
 
-    /**
-     * Resolves a settings-file style name to its built-in config.
-     */
+    /** Resolves a settings-file style name to its built-in config. */
     public static OutputStyleConfig resolveByName(String name) {
         if (StringUtils.isBlank(name)) return null;
         return BUILT_IN.get(name.strip());

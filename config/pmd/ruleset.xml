@@ -622,4 +622,74 @@
       </property>
     </properties>
   </rule>
+  <rule name="UseSharedJsonUtilsMapper"
+        language="java"
+        class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="Use JsonUtils.getMapper() instead of constructing a raw new ObjectMapper()">
+    <priority>3</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+          //ConstructorCall[
+            pmd-java:typeIs('com.fasterxml.jackson.databind.ObjectMapper')
+            and ArgumentList[count(*) = 0]
+            and not(ancestor::*[(self::ClassDeclaration or self::RecordDeclaration or self::EnumDeclaration) and (@SimpleName = 'JsonUtils' or @SimpleName = 'YamlUtils' or @SimpleName = 'SmokePlan')])
+            and not(ancestor::*[(self::ClassDeclaration or self::RecordDeclaration or self::EnumDeclaration)
+              and (ends-with(@SimpleName, 'Test') or ends-with(@SimpleName, 'Tests')
+                   or ends-with(@SimpleName, 'Properties') or ends-with(@SimpleName, 'Smoke'))])
+          ]
+        ]]></value>
+      </property>
+    </properties>
+  </rule>
+  <rule name="NoBusyWaitThreadSleepInLoop"
+        language="java"
+        class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="Do not call Thread.sleep(...) directly inside a loop; use Process.waitFor / ProcessHandle.onExit, WatchService.poll, or CountDownLatch.await (or justify bounded lock-retry backoff with @SuppressWarnings(&quot;PMD.NoBusyWaitThreadSleepInLoop&quot;))">
+    <priority>3</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+          //(WhileStatement | DoStatement | ForStatement)//MethodCall[
+            @MethodName = 'sleep'
+            and (pmd-java:matchesSig('java.lang.Thread#sleep(long)')
+                 or pmd-java:matchesSig('java.lang.Thread#sleep(java.time.Duration)'))
+            and not(ancestor::*[(self::ClassDeclaration or self::RecordDeclaration or self::EnumDeclaration)
+              and (ends-with(@SimpleName, 'Test') or ends-with(@SimpleName, 'Tests')
+                   or ends-with(@SimpleName, 'Properties') or ends-with(@SimpleName, 'Smoke'))])
+          ]
+        ]]></value>
+      </property>
+    </properties>
+  </rule>
+  <rule name="NoWallClockDeadlineMath"
+        language="java"
+        class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="Use monotonic System.nanoTime() instead of wall-clock System.currentTimeMillis() for deadlines, timeouts, and elapsed-time checks">
+    <priority>3</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+          //MethodCall[
+            pmd-java:matchesSig('java.lang.System#currentTimeMillis()')
+            and (
+              ancestor::VariableDeclarator[1][
+                matches(lower-case(VariableId/@Name), 'deadline|elapsed|timeout')
+              ]
+              or ancestor::InfixExpression[1][
+                @Operator = ('-', '+')
+                and ancestor::InfixExpression[1][
+                  @Operator = ('<', '<=', '>', '>=')
+                  and .//*[matches(lower-case(@Name), 'deadline|timeout')]
+                ]
+              ]
+            )
+            and not(ancestor::*[(self::ClassDeclaration or self::RecordDeclaration or self::EnumDeclaration)
+              and (ends-with(@SimpleName, 'Test') or ends-with(@SimpleName, 'Tests')
+                   or ends-with(@SimpleName, 'Properties') or ends-with(@SimpleName, 'Smoke'))])
+          ]
+        ]]></value>
+      </property>
+    </properties>
+  </rule>
 </ruleset>

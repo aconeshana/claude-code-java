@@ -19,19 +19,6 @@ import org.slf4j.LoggerFactory;
 /**
  * Reads and edits the {@code skillOverrides} setting, the per-skill state
  * Claude Code persists when a skill is switched in {@code /skills}.
- *
- * <ul>
- *   <li>2.1.311 bundle {@code IHt} / {@code DCe} — a skill's effective state
- *       resolves through the merged settings, later sources winning
- *       (user &lt; project &lt; local &lt; flag &lt; policy), and is {@code on}
- *       when no source names it.</li>
- *   <li>2.1.311 bundle {@code IJt} / {@code runSkillOverrideEdit} — an edit is
- *       written to local settings only, as a diff against the tiers below
- *       local: a target equal to the lower-tier state removes the local key, so
- *       switching a skill back leaves no residue; a skill named by flag or
- *       policy settings is locked ("A higher-priority configuration sets this
- *       skill's state; it cannot be changed here.").</li>
- * </ul>
  */
 public final class SkillOverrideSettings {
 
@@ -41,7 +28,6 @@ public final class SkillOverrideSettings {
     public static final String ON = "on";
     public static final String OFF = "off";
 
-    /** The states the setting accepts; anything else in a file is ignored. */
     private static final Set<String> STATES = Set.of(ON, "name-only", "user-invocable-only", OFF);
 
     private SkillOverrideSettings() {}

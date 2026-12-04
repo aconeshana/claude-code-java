@@ -1,12 +1,9 @@
 package com.claudecode.runtime.query;
 
-
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 
-/**
- * Monotonic first-milestone timing for one SDK query.
- */
+/** Monotonic first-milestone timing for one SDK query. */
 final class QueryTiming {
 
     private final LongSupplier nanoTime;

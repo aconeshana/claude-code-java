@@ -6,9 +6,7 @@ import com.googlecode.lanterna.TextColor;
 
 import java.util.Map;
 
-/**
- * 16-color VT100 ANSI palette → {@link RgbColor} mapping.
- */
+/** 16-color VT100 ANSI palette → {@link RgbColor} mapping. */
 public final class AnsiPalette {
 
     private AnsiPalette() {}
@@ -35,7 +33,6 @@ public final class AnsiPalette {
         Map.entry("whiteBright",   new RgbColor(255, 255, 255,   TextColor.ANSI.WHITE_BRIGHT))
     );
 
-
     public static RgbColor resolve(String tsColor) {
         if (tsColor == null) throw new IllegalArgumentException("null color");
         String s = tsColor.trim();
@@ -50,7 +47,6 @@ public final class AnsiPalette {
         if (Strings.CS.startsWith(s, "rgb(")) return RgbColor.parse(s);
         throw new IllegalArgumentException("unknown color literal: " + tsColor);
     }
-
 
     public static RgbColor resolveLenient(String tsColor) {
         if (tsColor == null) throw new IllegalArgumentException("null color");

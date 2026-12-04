@@ -13,7 +13,6 @@ import com.claudecode.core.plan.PlanHistoryEntry;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class AttachmentRendererTest {
 
     @Test
@@ -346,12 +345,6 @@ class AttachmentRendererTest {
             text);
     }
 
-    /**
-     * The status classifiers are null-safe ({@code Strings.CS.equals}), so a null status is not
-     * "killed" and not "running" and falls through to the finished-task form — where it is
-     * printed verbatim as the display status. Pinned because a status switch rewritten without
-     * the null-safe comparison would NPE here.
-     */
     @Test
     void taskStatusNullFallsThroughToFinishedFormWithNullStatusText() {
         TaskStatusAttachment payload = new TaskStatusAttachment(
@@ -565,8 +558,6 @@ class AttachmentRendererTest {
             out.getFirst().message().text());
     }
 
-
-
     @Test
     void agentListingDeltaRenderAll_InitialHeader() {
         String out = AttachmentRenderer.renderAll(List.of(new AgentListingDeltaAttachment(
@@ -622,8 +613,6 @@ class AttachmentRendererTest {
         String out = AttachmentRenderer.renderAll(List.of(new ContextEfficiencyAttachment()));
         assertTrue(StringUtils.isBlank(out));
     }
-
-
 
     @Test
     void outputStyleRendersGuidelineReminder() {

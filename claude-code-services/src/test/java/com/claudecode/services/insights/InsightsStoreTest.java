@@ -1,6 +1,5 @@
 package com.claudecode.services.insights;
 
-
 import org.apache.commons.lang3.Strings;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

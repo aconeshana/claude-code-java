@@ -10,27 +10,16 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Parser for the Claude Code hints protocol.
- */
+/** Parser for the Claude Code hints protocol. */
 public final class ClaudeCodeHints {
 
-    /** Spec versions this harness understands. */
     private static final Set<Integer> SUPPORTED_VERSIONS = Set.of(1);
-    /** Hint types understood at the supported versions. */
+
     private static final Set<String> SUPPORTED_TYPES = Set.of("plugin");
 
-    /**
-     * Outer tag match — anchored to whole lines (multiline mode) so a hint marker buried in a larger
-     * line (e.g.
-     */
     private static final Pattern HINT_TAG_RE =
         Pattern.compile("^[ \t]*<claude-code-hint\\s+([^>]*?)\\s*\\/>[ \t]*$", Pattern.MULTILINE);
 
-    /**
-     * Attribute matcher — accepts {@code key="value"} and {@code key=value} (terminated by whitespace
-     * or the {@code />} close).
-     */
     private static final Pattern ATTR_RE =
         Pattern.compile("(\\w+)=(?:\"([^\"]*)\"|([^\\s/>]+))");
 

@@ -64,7 +64,6 @@ class MessageCollapserThinkingTest {
             "Grep|" + id + "|{\"pattern\":\"" + pattern + "\"}");
     }
 
-    /** The rendered header row, with the leading bullet/indent stripped. */
     private String header() {
         String line = panel.snapshotStyledLines().stream()
             .map(MessagePanel.StyledLine::text)
@@ -75,7 +74,6 @@ class MessageCollapserThinkingTest {
         return line.substring(line.indexOf('T')).strip();
     }
 
-    /** The rendered {@code ⎿} detail row body, if one exists. */
     private Optional<String> detailRow() {
         return panel.snapshotStyledLines().stream()
             .filter(line -> Strings.CS.contains(line.text(), Figures.RESULT_BRANCH))
@@ -92,7 +90,7 @@ class MessageCollapserThinkingTest {
         dispatch(thinking("Line one.\n\nLine  two.", T0.plusSeconds(24)));
 
         assertEquals("Thinking for 24s… (ctrl+o to expand)", header());
-        // The "summary" is the whole body, whitespace-collapsed — 236's pm(us(x)).
+
         assertEquals(Optional.of("Line one. Line two."), detailRow());
     }
 

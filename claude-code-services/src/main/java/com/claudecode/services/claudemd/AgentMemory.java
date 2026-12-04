@@ -7,13 +7,10 @@ import com.claudecode.core.git.GitUtils;
 import org.apache.commons.lang3.StringUtils;
 import java.nio.file.Path;
 
-/**
- * Resolves the per-agent persistent memory directory.
- */
+/** Resolves the per-agent persistent memory directory. */
 public final class AgentMemory {
     private AgentMemory() {}
 
-    /** Sanitize an agent type for path use — colons → dashes. */
     private static String sanitize(String agentType) {
         return agentType.replace(':', '-');
     }

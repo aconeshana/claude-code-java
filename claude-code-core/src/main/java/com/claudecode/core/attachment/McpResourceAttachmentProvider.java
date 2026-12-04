@@ -17,7 +17,6 @@ import com.claudecode.core.message.McpResourceAttachment;
  */
 public final class McpResourceAttachmentProvider implements AttachmentProvider {
 
-
     // extractMcpResourceMentions (@([^\s]+:[^\s]+)).
     private static final Pattern MENTION = Pattern.compile("@([^\\s]+:[^\\s]+)");
 

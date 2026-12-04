@@ -64,10 +64,7 @@ final class GatewayChangesHandler {
         String sessionId = sessionIdOf(exchange);
         Optional<GatewayFileDiffPort.FileDiff> diff = fileDiff.diff(sessionId, path);
         if (diff.isEmpty()) {
-            // The session or the file is unknown. This is a genuine miss — the
-            // chip the user clicked names a file this session's turns never
-            // touched — so it is a 404 rather than an empty diff, which would
-            // render as "no changes" and misreport why nothing is shown.
+
             respondJson(exchange, 404, errorBody("not_found", "no diff for " + path));
             return;
         }
@@ -120,16 +117,10 @@ final class GatewayChangesHandler {
             case OVERSIZED -> node.put("kind", "oversized");
             case TEXT -> {
                 node.put("kind", "text");
-                // A created file has no prior version and a deletion leaves
-                // nothing behind; the viewer names both cases from these flags
-                // rather than inferring them from an absent side.
+
                 node.put("before", diff.before());
                 node.put("after", diff.after());
-                // Coarse marks hunks synthesized from a whole-file write rather
-                // than recorded by a patch, so the viewer can say the comparison
-                // is approximate. The hunks themselves are written verbatim:
-                // StructuredPatchHunk carries the same field names the wire
-                // format uses, so its own serialization is already the contract.
+
                 node.put("coarse", diff.coarse());
                 node.set("hunks", JsonUtils.getMapper().valueToTree(diff.hunks()));
             }

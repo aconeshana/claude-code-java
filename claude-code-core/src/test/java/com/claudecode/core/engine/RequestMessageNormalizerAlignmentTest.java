@@ -28,7 +28,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-
 class RequestMessageNormalizerAlignmentTest {
 
     private static UserMessage userBlocks(String id, List<ContentBlock> blocks) {
@@ -36,12 +35,6 @@ class RequestMessageNormalizerAlignmentTest {
             MessageOrigin.USER, null, Instant.now(), null, null);
     }
 
-    /**
-     * A preceding assistant {@code tool_use} turn for the given id, so a
-     * following bare {@code ToolResultBlock} user message is not treated as an
-     * orphaned tool_result by {@link RequestMessageNormalizer#ensureToolResultPairing}
-     * (that pass only pairs against an immediately-preceding assistant turn).
-     */
     private static AssistantMessage assistantToolUse(String messageId, String toolUseId) {
         return new AssistantMessage(messageId, AssistantContent.of(List.of(
             new ToolUseBlock(toolUseId, "Bash", JsonNodeFactory.instance.objectNode()))));

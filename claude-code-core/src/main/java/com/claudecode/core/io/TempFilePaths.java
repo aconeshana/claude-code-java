@@ -4,9 +4,7 @@ import com.claudecode.core.util.HashUtils;
 import java.nio.file.Path;
 import java.util.UUID;
 
-/**
- * Generates (but does not create) temporary paths.
- */
+/** Generates (but does not create) temporary paths. */
 public final class TempFilePaths {
     private TempFilePaths() {}
 

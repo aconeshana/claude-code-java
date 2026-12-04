@@ -176,7 +176,6 @@ class LocalAgentTaskTest {
         assertFalse(controller.isAborted(), "backgrounding must not cancel live execution");
     }
 
-
     @Test
     void kill_abortsInjectedController() {
         TaskStore store = TaskStore.inMemory();

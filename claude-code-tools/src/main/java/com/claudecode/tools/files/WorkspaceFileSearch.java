@@ -23,18 +23,6 @@ import org.apache.commons.lang3.Strings;
 /**
  * Workspace file enumeration and {@code @}-completion ranking, shared by the
  * TUI's typeahead and the gateway's {@code GET /api/file-suggestions} endpoint.
- *
- * <p>The scoring and enumeration live here rather than in either consumer so
- * the two surfaces cannot drift: the TUI's {@code FileSuggestionService}
- * delegates its ranking and file collection here, and the CLI composition
- * root implements {@code GatewayFileSuggestionsPort} over {@link #suggest}.
- * The fallback chain matches the TUI's established behaviour
- * (git ls-files → nested-repo aggregation → {@code rg --files} →
- * {@code Files.walk}).
- *
- * <p>Candidates carry paths only; nothing here reads file contents. Selecting
- * a candidate inserts an {@code @path} token whose submission-time parsing
- * ({@code AtMentionedFilesProvider}) owns the actual read.
  */
 public final class WorkspaceFileSearch {
 
@@ -80,16 +68,6 @@ public final class WorkspaceFileSearch {
             || Strings.CS.contains(query, "/");
     }
 
-    /**
-     * Entries of the directory named by a path-like query, prefix-filtered.
-     *
-     * <p>Each row carries the <em>full</em> path, not the bare entry name: the
-     * client inserts the row verbatim as an {@code @path} mention, so a bare
-     * {@code brand/} would resolve against the workspace root instead of the
-     * walked directory and the model would never see the file. The prefix is
-     * taken from the query as typed, which keeps {@code ~/}, {@code ./} and
-     * absolute forms round-tripping through the backend's own path handling.
-     */
     private List<Candidate> directoryEntries(String query) {
         String home = System.getProperty("user.home", "");
         String resolved = Strings.CS.equals(query, "~")
@@ -114,7 +92,6 @@ public final class WorkspaceFileSearch {
             .toList();
     }
 
-    /** Depth-1 entries of {@code base} whose rendered name starts with {@code prefixLower}. */
     private static List<Candidate> listDirectory(Path base, String prefixLower) {
         try (Stream<Path> stream = Files.list(base)) {
             return stream
@@ -241,12 +218,6 @@ public final class WorkspaceFileSearch {
         return false;
     }
 
-    /**
-     * When {@code base} is not itself a git repo, scan depth-1 and depth-2
-     * subdirectories for {@code .git} roots and aggregate tracked files.
-     * Each path is prefixed with the relative path from {@code base}.
-     * Parallelised via virtual threads with a 3s wall-clock cap.
-     */
     private static List<String> collectFromNestedGitRepos(Path base) {
         List<Path> repos = new ArrayList<>();
         try (Stream<Path> depth1 = Files.list(base)) {

@@ -30,25 +30,11 @@ import org.slf4j.LoggerFactory;
  * accessors ({@link #registry()}, {@link #context()}, {@link #effects()},
  * {@link #llm()}, {@link #goalEvaluator()}, {@link #http()}, {@link #goals()})
  * rather than through setters on the engine itself.
- *
- * <ul>
- *   <li>{@code src/utils/hooks.ts} — {@code executeHooks}: eligible-hook
- *       resolution, parallel execution, per-event default timeouts,
- *       config-async backgrounding, and outcome aggregation.</li>
- *   <li>{@code src/utils/hooks.ts} — the per-event entry points (PreToolUse,
- *       PostToolUse, Stop, SessionStart, PreCompact, Notification, ...) and
- *       their fail-open error handling.</li>
- *   <li>{@code src/utils/hooks/hookEvents.ts} — event-specific input shaping
- *       for the WorktreeCreate / TaskCreated / TaskCompleted probes.</li>
- *   <li>{@code src/utils/hooks/registerFrontmatterHooks.ts} — child agent
- *       dispatcher creation with frontmatter hooks and SubagentStop scoping.</li>
- * </ul>
  */
 public class HookEngine implements HookDispatcher {
 
     private static final Logger LOG = LoggerFactory.getLogger(HookEngine.class);
 
-    /** Default timeout for Stop (SessionEnd) hooks — kept tight because they run during shutdown. */
     private static final int SESSION_END_HOOK_TIMEOUT_MS_DEFAULT = 1500;
 
     private final HookRegistry registry;
@@ -272,11 +258,6 @@ public class HookEngine implements HookDispatcher {
         return executions;
     }
 
-    /**
-     * Config-declared async hooks are fire-and-forget on a background virtual
-     * thread unless force-sync (exit path) is active, in which case they fall
-     * through to synchronous execution so they flush instead of being orphaned.
-     */
     private HookExecution launch(HookCommand command, HookInput input,
                                  long defaultTimeoutMillis, String callbackToolUseId) {
         if (command instanceof BashCommandHook bashHook
@@ -302,10 +283,6 @@ public class HookEngine implements HookDispatcher {
         return SESSION_END_HOOK_TIMEOUT_MS_DEFAULT;
     }
 
-    /**
-     * Runs the event and aggregates into an outcome; any failure is logged and
-     * fails open with {@link HookOutcome#PROCEED} so hooks never break the caller.
-     */
     private HookOutcome guarded(HookEvent event, String subject, Supplier<HookInput> input) {
         try {
             return HookOutcomes.aggregate(executeHooks(event, input.get()));
@@ -315,7 +292,6 @@ public class HookEngine implements HookDispatcher {
         }
     }
 
-    /** Runs the event for its side effects only; failures are logged and swallowed. */
     private void fireAndForget(HookEvent event, String subject, Supplier<HookInput> input) {
         try {
             executeHooks(event, input.get());
@@ -793,7 +769,6 @@ public class HookEngine implements HookDispatcher {
             HookInput.forTaskCompleted(taskId, subject, description, sessionId(), cwd(), permissionMode()));
     }
 
-    /** Collects Block reasons as "{@code <Event> hook feedback:}" lines for task hooks. */
     private List<String> blockFeedback(HookEvent event, String eventLabel, Supplier<HookInput> input) {
         try {
             return executeHooks(event, input.get()).stream()

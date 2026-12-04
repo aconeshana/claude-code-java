@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 /**
  * Verifies {@link RuntimeSettings#loadPrefersReducedMotion} reads {@code prefersReducedMotion}
- * across the layered settings tiers (user → project → local, local wins.
+ * across the layered settings tiers.
  */
 class SettingsReducedMotionTest {
 

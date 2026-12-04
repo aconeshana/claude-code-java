@@ -7,9 +7,7 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 
-/**
- * Command-facing views over tools-owned runtime state.
- */
+/** Command-facing views over tools-owned runtime state. */
 public record ToolingCommandPorts(
     Resources resources,
     Plans plans,

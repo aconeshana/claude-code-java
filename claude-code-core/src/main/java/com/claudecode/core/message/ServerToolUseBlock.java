@@ -11,8 +11,8 @@ import com.fasterxml.jackson.databind.JsonNode;
  * answer with a {@code tool_result}. The matching result arrives inline in
  * the same turn as a {@link WebSearchToolResultBlock}, not a client
  * tool_result round-trip.
- * <p>
- * {@code input} is an empty shell at {@code content_block_start} and fills
+ *
+ * <p>{@code input} is an empty shell at {@code content_block_start} and fills
  * in via {@code input_json_delta} events, same as {@link ToolUseBlock}.
  */
 public record ServerToolUseBlock(

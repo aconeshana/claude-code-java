@@ -1,6 +1,5 @@
 package com.claudecode.services.insights;
 
-
 import org.apache.commons.lang3.Strings;
 
 import com.claudecode.core.serialization.JsonUtils;
@@ -17,7 +16,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** logToSessionMeta / extractToolStats / deduplicateSessionBranches semantics. */
 class SessionMetaExtractorTest {
 
     private static final String SESSION = "11111111-2222-3333-4444-555555555555";

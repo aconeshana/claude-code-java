@@ -8,9 +8,7 @@ import java.util.function.LongSupplier;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Shared session state for Fast Mode preference, request eligibility, and cooldown.
- */
+/** Shared session state for Fast Mode preference, request eligibility, and cooldown. */
 public final class FastModeController {
 
     private final boolean available;

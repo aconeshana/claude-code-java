@@ -22,16 +22,6 @@ import org.apache.commons.lang3.StringUtils;
 /**
  * Captures a successful foreground Bash command's physical {@code pwd -P} and
  * publishes the resulting session cwd before the caller continues.
- *
- * <ul>
- *   <li>appends
- *       {@code pwd -P} to a Claude temp file.</li>
- *   <li>consumes the file synchronously after the
- *       command and updates only foreground/main-session cwd state.</li>
- *   <li>restores
- *       original cwd for maintain mode or when the observed cwd is outside all
- *       allowed working directories.</li>
- * </ul>
  */
 public final class ShellWorkingDirectoryTracker {
 
@@ -57,26 +47,17 @@ public final class ShellWorkingDirectoryTracker {
     sealed interface CwdRecovery {
         /** Directory is intact and usable as-is. */
         record Intact(Path cwd) implements CwdRecovery {}
-        /** Directory was deleted, but recovered cleanly to {@code originalCwd} so execution may proceed. */
+        /**
+ * Directory was deleted, but recovered cleanly to {@code originalCwd} so execution may proceed.
+ */
         record Recovered(Path cwd) implements CwdRecovery {}
-        /** Command must not execute yet (either fell back beyond {@code originalCwd} or no candidate exists). */
+        /**
+ * Command must not execute yet (either fell back beyond {@code originalCwd} or no candidate exists).
+ */
         record Refused(String message) implements CwdRecovery {}
     }
 
-    /**
-     * Verifies {@code context.workingDirectory()} exists before launching a shell subprocess.
-     *
-     * <p>When the directory has been deleted or moved, searches {@code [originalCwd, homeDir, tmpDir]}
-     * in order:
-     * <ul>
-     *   <li>If {@code originalCwd} (index 0) exists, updates the session cwd and proceeds directly.</li>
-     *   <li>If {@code originalCwd} is also gone and recovery falls back to {@code homeDir} or
-     *       {@code tmpDir} (index &gt; 0), updates the session cwd and returns a refusal message asking
-     *       the caller to re-issue the command from the recovered directory.</li>
-     *   <li>If no candidate exists, returns a refusal asking the user to restart from an existing
-     *       directory.</li>
-     * </ul>
-     */
+    /** Verifies {@code context.workingDirectory()} exists before launching a shell subprocess. */
     static CwdRecovery recoverIfMissing(
             ToolExecutionContext context, Function<String, String> envLookup) {
         Path requested = Path.of(context.workingDirectory());
@@ -172,11 +153,7 @@ public final class ShellWorkingDirectoryTracker {
         String shellPath = Platform.IS_WINDOWS
             ? PathUtils.windowsPathToPosixPath(trackingFile.toString())
             : trackingFile.toString();
-        // On Windows git-bash renders pwd -P through its MSYS mount table, which
-        // is not invertible from the Java side (custom mounts like /tmp → D:\Temp
-        // turn the real path into /tmp/... and the converted result points at a
-        // nonexistent location). Git-for-Windows' pwd builtin supports -W, which
-        // prints the Windows form directly.
+
         String pwd = Platform.IS_WINDOWS ? "pwd -W" : "pwd -P";
         return command + " && " + pwd + " >| " + shellQuote(shellPath);
     }

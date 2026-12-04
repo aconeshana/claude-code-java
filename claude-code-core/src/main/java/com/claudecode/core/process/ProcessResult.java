@@ -11,12 +11,10 @@ public record ProcessResult(String stdout, String stderr, int exitCode, boolean 
         return exitCode == 0 && !timedOut;
     }
 
-    /** stdout split into lines (CRLF-aware), matching a reader's line view. */
     public List<String> stdoutLines() {
         return toLines(stdout);
     }
 
-    /** stderr split into lines (CRLF-aware), matching a reader's line view. */
     public List<String> stderrLines() {
         return toLines(stderr);
     }

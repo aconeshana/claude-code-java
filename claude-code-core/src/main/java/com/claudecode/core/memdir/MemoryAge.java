@@ -2,13 +2,7 @@ package com.claudecode.core.memdir;
 
 import java.time.Instant;
 
-/**
- * Memory staleness helpers. Ports.
- * <p>
- * Used to warn the model when it reads an auto-memory file that may be
- * out of date — models reason poorly about raw timestamps but respond to
- * "N days ago" phrasing (see {@link #freshnessText}).
- */
+/** Memory staleness helpers. Ports. */
 public final class MemoryAge {
 
     private static final long DAY_MS = 86_400_000L;
@@ -46,9 +40,7 @@ public final class MemoryAge {
             + "Verify against current code before asserting as fact.";
     }
 
-    /**
-     * Per-memory staleness note wrapped in {@code <system-reminder>} tags.
-     */
+    /** Per-memory staleness note wrapped in {@code <system-reminder>} tags. */
     public static String freshnessNote(long mtimeMs, long nowMs) {
         String text = freshnessText(mtimeMs, nowMs);
         if (text.isEmpty()) return "";

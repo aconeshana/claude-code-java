@@ -4,9 +4,7 @@ import com.claudecode.commands.metadata.CommandMetadata;
 
 import java.util.List;
 
-/**
- * Slash command interface.
- */
+/** Slash command interface. */
 public interface Command {
 
     /** Immutable command identity metadata. */
@@ -40,9 +38,7 @@ public interface Command {
         return true;
     }
 
-    /**
-     * Optional argument hint shown as ghost text after Tab-completing this command.
-     */
+    /** Optional argument hint shown as ghost text after Tab-completing this command. */
     default String argumentHint() {
         return null;
     }
@@ -55,9 +51,7 @@ public interface Command {
         return List.of();
     }
 
-    /**
-     * Whether this command can execute immediately mid-query.
-     */
+    /** Whether this command can execute immediately mid-query. */
     default boolean isImmediate() {
         return false;
     }
@@ -70,9 +64,7 @@ public interface Command {
         return false;
     }
 
-    /**
-     * Whether this command's {@link #execute} may block for a long time on slow I/O (e.g.
-     */
+    /** Whether this command's {@link #execute} may block for a long time on slow I/O. */
     default boolean isLongRunning() {
         return false;
     }

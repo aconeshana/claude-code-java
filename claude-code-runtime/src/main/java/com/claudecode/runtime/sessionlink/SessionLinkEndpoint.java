@@ -61,7 +61,9 @@ public sealed interface SessionLinkEndpoint
         }
     }
 
-    /** Loopback-only TCP endpoint ({@code 127.0.0.1} or {@code ::1}); non-loopback hosts are rejected. */
+    /**
+ * Loopback-only TCP endpoint ({@code 127.0.0.1} or {@code ::1}); non-loopback hosts are rejected.
+ */
     record TcpLoopback(InetSocketAddress address) implements SessionLinkEndpoint {
         public TcpLoopback {
             Objects.requireNonNull(address, "address");
@@ -109,6 +111,7 @@ public sealed interface SessionLinkEndpoint
 
     /**
      * Parses a worker registration endpoint string:
+     *
      * <ul>
      *   <li>{@code tcp://127.0.0.1:<port>} or {@code tcp://[::1]:<port>} (strictly loopback, port 1..65535)</li>
      *   <li>{@code unix://<path>}</li>

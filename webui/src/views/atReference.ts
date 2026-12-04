@@ -1,15 +1,4 @@
-/**
- * The composer's multi-source `@` reference grammar & candidate engine.
- *
- * Supports three context sources in a single prompt (and arbitrary multiple
- * `@` mentions on the same line):
- * - Files:    `@path/to/file.ts` or `@src/my\ file.ts`
- * - Sessions: `@session:<sessionId>`
- * - Agents:   `@agent:<agentIdOrExpert>`
- *
- * File escaping matches the backend `AtMentionedFilesProvider` pattern
- * `(?:^|\s)@((?:[^\s\\]|\\ )+)` verbatim so every picked file round-trips.
- */
+/** The composer's multi-source `@` reference grammar & candidate engine. */
 
 /** The active `@` token under the caret, or null when there is none. */
 export interface AtToken {

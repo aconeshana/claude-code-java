@@ -11,19 +11,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The two lines a user gets when a refused turn was quietly replayed somewhere
  * else.
- *
- * <ul>
- *   <li>the announcement body's
- *       three wordings, chosen by refusal category, and the closing feedback
- *       line they all share.</li>
- *   <li>the {@code model_refusal_fallback} system row the
- *       retry path yields, carrying the wire uuids it took back and the user
- *       turn that was refused.</li>
- * </ul>
- *
- * <p>Asserted whole rather than by fragment: this is the only notice the user
- * gets that their turn ran on a different model, so a drifted space is the whole
- * defect.
  */
 class RefusalFallbackAnnouncementTest {
 

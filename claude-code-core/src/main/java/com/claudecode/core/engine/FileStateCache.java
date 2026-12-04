@@ -12,13 +12,11 @@ public final class FileStateCache {
 
     private static final int MAX_ENTRIES = 100;
 
-
     private static final long MAX_TOTAL_BYTES = 25L * 1024 * 1024;
 
     private final Object lock = new Object();
     private long totalBytes = 0;
 
-    /** Latest explicit Read range per path, kept session-scoped with this cache. */
     private final Map<String, ReadRange> latestReadRanges = new LinkedHashMap<>();
 
     private final Map<String, FileState> cache = Collections.synchronizedMap(
@@ -118,12 +116,6 @@ public final class FileStateCache {
         }
     }
 
-    /**
-     * Evicts least-recently-used entries until both {@link #MAX_ENTRIES} and
-     * {@link #MAX_TOTAL_BYTES} are satisfied. Callers must hold {@link #lock}.
-     * The {@code size > 1} guard keeps a single (possibly oversized) just-added
-     * entry from evicting itself.
-     */
     private void enforceLimits() {
         while (cache.size() > 1
                && (cache.size() > MAX_ENTRIES || totalBytes > MAX_TOTAL_BYTES)) {
@@ -159,16 +151,13 @@ public final class FileStateCache {
         }
     }
 
-
     public Map<String, FileState> entries() {
         synchronized (cache) {
             return new LinkedHashMap<>(cache);
         }
     }
 
-    /**
-     * Merges another cache's entries into this one in place.
-     */
+    /** Merges another cache's entries into this one in place. */
     public void mergeFrom(FileStateCache other) {
         if (other == null) return;
         synchronized (lock) {
@@ -186,9 +175,7 @@ public final class FileStateCache {
         }
     }
 
-    /**
-     * Deep-copies all entries into a new cache.
-     */
+    /** Deep-copies all entries into a new cache. */
     public FileStateCache copy() {
         FileStateCache clone = new FileStateCache();
         synchronized (lock) {
@@ -199,7 +186,6 @@ public final class FileStateCache {
         }
         return clone;
     }
-
 
     public static FileStateCache createFileStateCacheWithSizeLimit() {
         return new FileStateCache();

@@ -14,16 +14,6 @@ import org.slf4j.LoggerFactory;
  * The web gateway (third session endpoint) as seen from the REPL: the startup warmup that feeds
  * the welcome block's quick-entry row, and the explicit {@code /web} command that opens the
  * token-embedded URL in the system browser.
- *
- * <p>Both paths share one in-flight start through {@link GatewaySupervisorPort#startAsync()} so
- * a {@code /web} typed during warmup never binds a second listener. The URL is the only place
- * the token is displayed; it never goes to logs.
- *
- * <p>TS coverage (paths relative to the claude-code repo root):
- * <ul>
- *   <li>Java-side extension (no 197 counterpart): the in-process HTTP+SSE gateway entry and its
- *       welcome-block quick-entry row.</li>
- * </ul>
  */
 public final class WebGatewayFeature implements ReplCommandUiBridge.WebGateway {
 

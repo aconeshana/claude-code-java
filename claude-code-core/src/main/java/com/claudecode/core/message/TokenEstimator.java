@@ -9,12 +9,9 @@ import java.util.Locale;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Estimates token counts for messages.
- */
+/** Estimates token counts for messages. */
 public final class TokenEstimator {
 
-    /** Default bytes/chars per token for rough estimation. */
     private static final int CHARS_PER_TOKEN = 4;
 
     private TokenEstimator() {
@@ -26,11 +23,9 @@ public final class TokenEstimator {
         return INSTANCE;
     }
 
-
     public long estimateTokenCount(List<Message> messages) {
         return roughTokenCountEstimationForMessages(messages, CHARS_PER_TOKEN);
     }
-
 
     public long estimatePostCompactTokenCount(List<Message> messages) {
         long totalTokens = 0;
@@ -49,16 +44,11 @@ public final class TokenEstimator {
         return totalTokens;
     }
 
-    
-
-
     public long tokenCountWithEstimation(List<Message> messages, int charsPerToken) {
         return tokenCountWithEstimation(messages, null, charsPerToken);
     }
 
-    /**
-     * Model-aware context accounting.
-     */
+    /** Model-aware context accounting. */
     @Explanation("Codex-style context accounting for GPT model ids")
     public long tokenCountWithEstimation(
             List<Message> messages, String model, int charsPerToken) {
@@ -174,9 +164,7 @@ public final class TokenEstimator {
         return latestCompatibleSnapshot;
     }
 
-    /**
-     * Rough token count estimate for a single string.
-     */
+    /** Rough token count estimate for a single string. */
     public long estimateTokenCount(String text) {
         if (StringUtils.isEmpty(text)) {
             return 0;
@@ -184,9 +172,7 @@ public final class TokenEstimator {
         return Math.round((double) text.length() / CHARS_PER_TOKEN);
     }
 
-    /**
-     * Extract exact input token count from an API {@link Usage} response.
-     */
+    /** Extract exact input token count from an API {@link Usage} response. */
     public long getExactTokenCount(Usage usage) {
         if (usage == null) {
             return 0;
@@ -297,11 +283,6 @@ public final class TokenEstimator {
         return totalTokens;
     }
 
-    /**
-     * Codex's usage anchor already covers every model-generated item from the
-     * matching response, even when Java persisted that response as multiple
-     * interleaved assistant records. Only genuinely local tail items are added.
-     */
     private long codexTailTokenCount(List<Message> messages, String anchoredResponseId) {
         long totalTokens = 0;
         for (Message message : messages) {

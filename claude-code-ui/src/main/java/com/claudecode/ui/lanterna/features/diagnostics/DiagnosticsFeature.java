@@ -25,7 +25,6 @@ import java.util.function.Supplier;
 /**
  * Read-only diagnostic overlays: {@code /doctor}, {@code /stats}, and {@code /skills}.
  *
- * <p>TS coverage (paths relative to the claude-code repo root):
  * <ul>
  *   <li>{@code commands/doctor/} — {@code /doctor} loading → scrollable report overlay.</li>
  *   <li>{@code commands/stats/} — {@code /stats} usage panel over persisted sessions.</li>

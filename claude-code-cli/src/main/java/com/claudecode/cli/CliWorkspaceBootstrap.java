@@ -49,24 +49,7 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Establishes the process-local workspace before clients, tools, or engines are built.
- *
- * <ul>
- *   <li>canonicalizes the
- *       startup cwd and initializes project identity before path-backed state.</li>
- *   <li>
- *
- *       applies source selection, flag settings, and safe/full environment
- *       overlays in bootstrap order.</li>
- *   <li> main-thread-agent bootstrap and
- *        resolves agent defaults and
- *       text input into immutable launch values.</li>
- *   <li> {@code --worktree} setup plus
- *        startup wiring — creates hooks before worktree
- *       creation and preserves its process-wide hook seams.</li>
- * </ul>
- */
+/** Establishes the process-local workspace before clients, tools, or engines are built. */
 final class CliWorkspaceBootstrap {
 
     private static final Logger log = LoggerFactory.getLogger(CliWorkspaceBootstrap.class);
@@ -97,7 +80,6 @@ final class CliWorkspaceBootstrap {
             return Set.copyOf(out);
         }
     }
-
 
     static SettingSourceSelection parseSettingSources(String raw) {
         if (raw == null) return new SettingSourceSelection(true, true, true);
@@ -256,8 +238,6 @@ final class CliWorkspaceBootstrap {
             || Strings.CS.equals("stream-json", output.inputFormat())
             || rewindFilesOperation;
 
-        // that mode visible to the tools module without coupling it to CLI
-        // classes.
         System.setProperty("claude.code.nonInteractive", Boolean.toString(promptNonInteractive));
         if (promptNonInteractive) {
             // Worktree creation may have changed user.dir. Full settings.env is

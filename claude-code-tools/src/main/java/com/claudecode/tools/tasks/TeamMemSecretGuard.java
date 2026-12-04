@@ -12,24 +12,15 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Client-side secret scanner for team-memory writes.
- */
+/** Client-side secret scanner for team-memory writes. */
 public final class TeamMemSecretGuard {
 
     private static final Logger LOG = LoggerFactory.getLogger(TeamMemSecretGuard.class);
 
-    /**
-     * Trailing boundary used by most gitleaks rules: a backtick, quote,
-     * semicolon, whitespace, an escaped newline, or end-of-string. Keeps the
-     * prefix from matching inside a longer alphanumeric run.
-     */
     private static final String BOUNDARY = "(?:[\\x60'\"\\s;]|\\\\[nr]|$)";
 
-    /** Anthropic key prefix, assembled at runtime so the literal byte sequence isn't present in the class file. */
     private static final String ANT_KEY_PFX = "sk" + "-" + "ant" + "-" + "api";
 
-    /** Max safe length for a key's base64-ish tail we don't want to expand unbounded. */
     private record Rule(String id, String source, String flags) {}
 
     private static final List<Rule> RULES = List.of(

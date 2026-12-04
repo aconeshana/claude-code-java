@@ -2,9 +2,7 @@ package com.claudecode.runtime.sessionhost;
 
 import com.claudecode.core.annotation.Explanation;
 
-/**
- * Reads and changes the live permission mode owned by one application session.
- */
+/** Reads and changes the live permission mode owned by one application session. */
 @Explanation("Session-scoped permission-mode control for semantic remote endpoints")
 public interface SessionHostPermissionController {
 

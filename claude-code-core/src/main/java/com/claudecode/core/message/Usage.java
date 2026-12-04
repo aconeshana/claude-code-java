@@ -10,9 +10,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.util.List;
 
-/**
- * Token usage statistics from an API response.
- */
+/** Token usage statistics from an API response. */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record Usage(
     @JsonProperty("input_tokens") long inputTokens,
@@ -76,9 +74,7 @@ public record Usage(
         if (serverToolUse == null) serverToolUse = ServerToolUse.ZERO;
     }
 
-    /**
-     * Backward-compatible constructor with server-tool counts and.
-     */
+    /** Backward-compatible constructor with server-tool counts and. */
     public Usage(long inputTokens, long outputTokens,
                  long cacheCreationInputTokens, long cacheReadInputTokens,
                  ServerToolUse serverToolUse) {
@@ -143,9 +139,7 @@ public record Usage(
             reportedTotalTokens, normalized);
     }
 
-    /**
-     * Adds another Usage to this one, returning a new Usage with accumulated values.
-     */
+    /** Adds another Usage to this one, returning a new Usage with accumulated values. */
     public Usage add(Usage other) {
         if (other == null) {
             return this;
@@ -171,9 +165,7 @@ public record Usage(
         );
     }
 
-    /**
-     * Applies a newer cumulative streaming usage snapshot.
-     */
+    /** Applies a newer cumulative streaming usage snapshot. */
     public Usage updateCumulative(Usage newer) {
         if (newer == null) return this;
         ServerToolUse currentTools = serverToolUse != null ? serverToolUse : ServerToolUse.ZERO;
@@ -220,9 +212,7 @@ public record Usage(
         return serverToolUse == null ? 0 : serverToolUse.webSearchRequests();
     }
 
-    /**
-     * Returns the total number of tokens (input + output).
-     */
+    /** Returns the total number of tokens (input + output). */
     public long totalTokens() {
         return inputTokens + outputTokens;
     }

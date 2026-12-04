@@ -15,9 +15,7 @@ import com.googlecode.lanterna.input.KeyStroke;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
-/**
- * Inline confirmation for toggling off the current session tag.
- */
+/** Inline confirmation for toggling off the current session tag. */
 public final class TagRemovalDialog extends Panel implements InlineOverlay {
 
     private final Body body = new Body();

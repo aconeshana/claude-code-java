@@ -19,19 +19,6 @@ import org.apache.commons.lang3.Strings;
 /**
  * Moves a skill or an MCP server between the config scopes Claude Code reads them
  * from, and describes beforehand which files that touches.
- *
- * <ul>
- *   <li>Skills live as {@code <root>/<dir>/SKILL.md} under the user root
- *       ({@code ~/.claude/skills}) or the project root ({@code .claude/skills}); a
- *       move relocates the directory. Managed, bundled, plugin, MCP and legacy
- *       {@code commands/} skills, and nested ones found under subdirectories, stay
- *       where they are.</li>
- *   <li>MCP servers move between user and local ({@code ~/.claude.json}) and project
- *       ({@code .mcp.json}) config; see {@link McpConfigWriter#moveServer}.</li>
- * </ul>
- *
- * <p>Names stay the same, so saved switches ({@code skillOverrides},
- * {@code disabledMcpServers}) keep applying after a move.
  */
 final class CapabilityScopeMover {
 
@@ -112,11 +99,6 @@ final class CapabilityScopeMover {
             : projectDir.toAbsolutePath().normalize().resolve(".claude").resolve("skills");
     }
 
-    /**
-     * A linked skill directory moves as a link to the same place; the link is
-     * rewritten absolute, since a relative target would point elsewhere from its
-     * new parent.
-     */
     private static void moveDirectory(Path source, Path destination) throws IOException {
         Files.createDirectories(destination.getParent());
         if (Files.isSymbolicLink(source)) {

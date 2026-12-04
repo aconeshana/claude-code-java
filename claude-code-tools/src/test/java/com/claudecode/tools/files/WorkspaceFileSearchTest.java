@@ -36,12 +36,6 @@ class WorkspaceFileSearchTest {
         }
     }
 
-    /**
-     * A drilled listing returns each row as the <em>full</em> path, not the
-     * bare entry name. The client inserts the row verbatim as an `@path`
-     * mention, so a bare `brand/` would resolve against the workspace root
-     * instead of the walked directory and the model would never see the file.
-     */
     @Test
     void pathLikeQueryListsThatDirectoryPrefixFiltered() throws IOException {
         Path root = Files.createTempDirectory("wfs-dir");
@@ -58,7 +52,6 @@ class WorkspaceFileSearchTest {
         }
     }
 
-    /** A nested drill keeps the whole typed directory prefix on every row. */
     @Test
     void nestedDrillKeepsTheTypedPrefix() throws IOException {
         Path root = Files.createTempDirectory("wfs-nested");
@@ -86,7 +79,6 @@ class WorkspaceFileSearchTest {
         assertThat(WorkspaceFileSearch.isPathLike("README")).isFalse();
     }
 
-    /** The ranking contract both surfaces share. */
     @Test
     void rankingPrefersAnExactLeadingSegmentAndAPrefixBasename() {
         // A query matching the whole first segment outranks a scattered match.

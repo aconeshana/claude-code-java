@@ -4,9 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.Test;
 
-/**
- * Locks the auto-compact circuit-breaker behavior of {@link AutoCompactTrackingState}, which.
- */
+/** Locks the auto-compact circuit-breaker behavior of {@link AutoCompactTrackingState}. */
 class AutoCompactTrackingStateTest {
 
     @Test
@@ -41,7 +39,6 @@ class AutoCompactTrackingStateTest {
     @Test
     void failurePreservesTurnIdentityAndBumpsCount() {
 
-        // so a failed attempt preserves compacted/turnId/turnCounter from the last success.
         AutoCompactTrackingState s =
             AutoCompactTrackingState.initial().withSuccess("t1");
         AutoCompactTrackingState failed = s.withFailure(1);

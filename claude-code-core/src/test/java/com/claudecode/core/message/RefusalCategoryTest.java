@@ -11,9 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The refusal-category classifier and the {@code stop_details} envelope that carries it.
- */
+/** The refusal-category classifier and the {@code stop_details} envelope that carries it. */
 class RefusalCategoryTest {
 
     @Test

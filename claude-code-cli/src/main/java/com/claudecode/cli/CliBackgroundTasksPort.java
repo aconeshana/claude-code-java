@@ -36,7 +36,6 @@ import org.apache.commons.lang3.StringUtils;
  */
 final class CliBackgroundTasksPort implements GatewayBackgroundTasksPort {
 
-    /** Cap shell output reads to the newest 256 KiB so huge logs stay responsive. */
     private static final int MAX_OUTPUT_BYTES = 256 * 1024;
 
     private final TaskRegistry taskRegistry;

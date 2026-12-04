@@ -178,7 +178,6 @@ class SessionLifecycleTest {
         assertEquals("incoming", engine.getSessionId());
     }
 
-    /** Non-final so a single test can override one port inline. */
     private static class RecordingPorts implements SessionLifecycle.Ports {
         private final List<String> events;
         private final DefaultQuerySession engine;

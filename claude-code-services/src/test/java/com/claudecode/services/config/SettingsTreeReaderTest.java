@@ -15,9 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Characterization tests for the strict, BOM-tolerant settings tree boundary.
- */
+/** Characterization tests for the strict, BOM-tolerant settings tree boundary. */
 class SettingsTreeReaderTest {
 
     @TempDir

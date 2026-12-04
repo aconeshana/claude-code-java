@@ -20,18 +20,6 @@ import static org.junit.jupiter.api.Assertions.*;
  * Reproduction test for a user-reported manual-{@code /compact} 400
  * ({@code "message content cannot be empty"}, with repeated
  * {@link MessageConstants#SYNTHETIC_TOOL_RESULT_PLACEHOLDER} occurrences).
- * <p>
- * Exercises {@link DefaultManualCompactStrategy#truncateHeadForPTLRetry} —
- * the head-truncation loop that runs when the summarizer reports
- * {@code PROMPT_TOO_LONG_MARKER} — against a history containing a round with
- * PARALLEL tool calls (one assistant turn, several {@code tool_use} blocks,
- * each with its own separate {@code UserMessage} result — the confirmed real
- * domain shape from {@code ToolExecution}), then feeds the truncated result
- * through the full {@link RequestMessageNormalizer#normalizeForApi} pipeline
- * (the same pipeline the production compact cache-sharing fork request uses,
- * via {@code QueryHelpers.buildRequestMessages}) to check whether truncation
- * can strand a {@code tool_use} without its {@code tool_result} in a way the
- * pairing repair fails to patch, or produce genuinely empty wire content.
  */
 class DefaultManualCompactStrategyPtlPairingTest {
 
@@ -40,7 +28,6 @@ class DefaultManualCompactStrategyPtlPairingTest {
     private final DefaultManualCompactStrategy strategy =
             new DefaultManualCompactStrategy(TokenEstimator.getInstance());
 
-    /** One assistant turn, {@code toolCount} parallel tool_use blocks, one separate result UserMessage each. */
     private static List<Message> parallelToolRound(int roundIdx, int toolCount) {
         List<Message> round = new ArrayList<>();
         round.add(new UserMessage("u-" + roundIdx, MessageContent.ofText("Request " + roundIdx)));
@@ -122,10 +109,6 @@ class DefaultManualCompactStrategyPtlPairingTest {
         List<Message> current = history;
         int groupCount = MessageGrouping.groupByApiRound(current).size();
 
-        // Drive every possible PTL-retry truncation depth, checking the pairing
-        // invariant after each step — this is exactly the sequence
-        // streamCompactSummary drives when the summarizer keeps reporting
-        // PROMPT_TOO_LONG_MARKER.
         for (int i = 0; i < groupCount - 1; i++) {
             current = strategy.truncateHeadForPTLRetry(current);
             List<StreamingClient.StreamRequest.RequestMessage> wire =
@@ -145,11 +128,6 @@ class DefaultManualCompactStrategyPtlPairingTest {
         // parallel tool-call round, so if groupByApiRound ever let a tool_result
         // leak into a later group, this is where it would surface.
 
-        // groupByApiRound's first group is always the lone leading user message
-        // (there is no assistant id yet to anchor a group boundary before it),
-        // so the round-0 tool_use/tool_result group is only removed on the
-        // *second* truncation call — this matches what streamCompactSummary's
-        // retry loop actually drives, one PTL retry at a time.
         List<Message> history = new ArrayList<>(parallelToolRound(0, 5));
         history.addAll(textOnlyRound(1));
 

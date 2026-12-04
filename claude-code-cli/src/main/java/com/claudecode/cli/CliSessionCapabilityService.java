@@ -47,24 +47,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Composition-root controller implementing both {@link SessionCapabilityFilter} (hot-path
+ * Composition-root controller implementing both {@code SessionCapabilityFilter} (hot-path
  * engine/tool/skill filtering) and {@link SessionCapabilityPort} (TUI + WebUI inspection and
  * switching).
- *
- * <p>Each session snapshots the project's saved switches when it starts. A switch is
- * saved and applied to the session that made it; sessions already running keep the
- * snapshot they started with, as separate Claude Code processes would.
- *
- * <ul>
- *   <li>2.1.311 bundle {@code lrt} ({@code /mcp enable|disable}) — MCP server switches
- *       persist in the project entry's {@code disabledMcpServers}, whatever scope the
- *       server is configured in.</li>
- *   <li>2.1.311 bundle {@code IJt} ({@code /skills}) — skill switches persist as
- *       {@code skillOverrides}; see {@link SkillOverrideSettings}.</li>
- * </ul>
- *
- * <p>Skills and MCP servers can also be moved to another config scope; see
- * {@link CapabilityScopeMover}.
  */
 @Explanation("Built-in and per-MCP-tool switches have no Claude Code counterpart; they persist beside disabledMcpServers in ~/.claude.json")
 final class CliSessionCapabilityService implements SessionCapabilityPort {
@@ -562,10 +547,6 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
             "Moved " + what + ".", snapshot(resolvedSessionId, null));
     }
 
-    /**
-     * The loader also holds project skills of other sessions' projects, so a name can
-     * match more than once; the one this project can move wins.
-     */
     private Skill findSkill(String name, Path projectDir) {
         List<Skill> matches = skillLoader.loadAll().stream()
             .filter(skill -> Strings.CS.equals(name, skill.name()))
@@ -582,10 +563,6 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
         boolean write() throws IOException;
     }
 
-    /**
-     * Saves a switch, then applies it to this session's view. Saving first means a
-     * failed write leaves the session agreeing with what is on disk.
-     */
     private static boolean apply(Set<String> disabled, String name, boolean enabled, Persist persist)
             throws IOException {
         boolean saved = persist.write();

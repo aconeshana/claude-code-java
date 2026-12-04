@@ -1,8 +1,6 @@
 package com.claudecode.core.engine;
 
-/**
- * Outcome of a sandbox-eligibility decision for a single bash command.
- */
+/** Outcome of a sandbox-eligibility decision for a single bash command. */
 public record SandboxDecision(DecisionKind kind, String rejectReason) {
 
     public enum DecisionKind {

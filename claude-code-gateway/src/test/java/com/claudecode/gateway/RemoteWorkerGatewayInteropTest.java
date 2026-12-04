@@ -125,12 +125,6 @@ class RemoteWorkerGatewayInteropTest {
         assertThat(received).doesNotContain("turn.cancel");
     }
 
-    /**
-     * A remote session's seat is edited by its owning process, not by this
-     * gateway: the change is forwarded over the link and the owner's answer is
-     * what the caller sees, so the webui and the TUI's own picker edit one
-     * selection.
-     */
     @Test
     @Timeout(20)
     void modelSelectionForARemoteSessionIsForwardedAndAnsweredByItsHost() throws Exception {
@@ -159,11 +153,6 @@ class RemoteWorkerGatewayInteropTest {
         assertThat(received).contains("turn.submit");
     }
 
-    /**
-     * A picture pasted into the webui composer reaches the TUI that hosts the
-     * session: the image block travels over the link as an inline image the
-     * host turns into an {@code [Image #N]} chip, not just the text beside it.
-     */
     @Test
     @Timeout(20)
     void imagesSubmittedToARemoteSessionAreForwardedWithTheText() throws Exception {
@@ -184,10 +173,6 @@ class RemoteWorkerGatewayInteropTest {
         assertThat(payload.path("attachments")).isEmpty();
     }
 
-    /**
-     * The composer lets a picture be sent with no text at all; the turn is
-     * still valid and carries an empty prompt beside the image.
-     */
     @Test
     @Timeout(20)
     void anImageAloneIsAValidTurnForARemoteSession() throws Exception {
@@ -257,7 +242,6 @@ class RemoteWorkerGatewayInteropTest {
         return "http://127.0.0.1:" + server.port() + path;
     }
 
-    /** Plays the TUI side of the link: records every request and answers it. */
     private void answerEveryRequest() {
         try {
             peer = listener.accept();

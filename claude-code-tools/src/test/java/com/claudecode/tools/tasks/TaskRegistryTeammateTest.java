@@ -14,12 +14,6 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * Tests for the in-process teammate handle registry in {@link TaskRegistry}
  * ({@code registerTeammate} / {@code getTeammateHandle} / {@code killTeammate}).
- *
- * <p>matches the existing {@code LocalAgentTask} registry tests: a teammate is
- * just another live handle type. {@code killTeammate} must be a no-op (returning
- * {@code false}) when there is no handle, and must delegate to the handle's
- * {@code kill} — which itself returns {@code false} unless the task is
- * currently {@code RUNNING} (matching {@code killAgent} / {@code killAsyncAgent}).
  */
 class TaskRegistryTeammateTest {
 

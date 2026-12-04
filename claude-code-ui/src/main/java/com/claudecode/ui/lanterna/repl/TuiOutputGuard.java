@@ -27,23 +27,6 @@ import java.util.logging.SimpleFormatter;
 
 /**
  * Protects Lanterna's full-screen buffer from process-global output produced outside the renderer.
- *
- * <p>Two separate hazards are covered. Java-level output is diverted by swapping
- * {@code System.out}/{@code System.err} and the JUL console handlers onto a diagnostic file.
- * Output that never enters a Java stream — GraalVM substrate messages, native libraries, children
- * launched with inherited stdio — is diverted at the descriptor level with {@code dup2}.
- *
- * <p>The descriptor-level half only works if the renderer stops using fd 1 itself, so
- * {@link #openTerminalChannel()} claims a private handle on {@code /dev/tty} and the terminal is
- * built on that instead. Without it the renderer and every foreign writer share one descriptor:
- * a buffered flush can split an escape sequence between its {@code ESC} and the rest, a foreign
- * byte lands in the gap, and the terminal abandons the sequence and prints the remainder as text.
- * Those characters are invisible to Lanterna's delta renderer, which therefore never erases them.
- *
- * <p>Suppresses {@code NoDirectProcessStreamAccess}: reading the process streams is what this
- * class does — it saves them so the renderer can keep reaching the screen after {@code setOut}
- * redirects them away, and it is the guard rather than a writer to them. Every other production
- * type goes through {@code CliOutput} or the logger.
  */
 @SuppressWarnings("PMD.NoDirectProcessStreamAccess")
 public final class TuiOutputGuard implements AutoCloseable {
@@ -52,11 +35,6 @@ public final class TuiOutputGuard implements AutoCloseable {
     private static final String TTY_DEVICE = "/dev/tty";
     private static final int STDOUT_FILENO = 1;
 
-    /**
-     * Matches the capacity Lanterna inherited from {@code System.out} so a full repaint still
-     * coalesces into few writes. Buffering is safe here precisely because the descriptor is
-     * private: a flush that splits a sequence has no other writer to interleave with.
-     */
     private static final int TERMINAL_CHANNEL_BUFFER_BYTES = 1 << 16;
 
     private static volatile PrintStream activeTerminalOut;
@@ -227,13 +205,6 @@ public final class TuiOutputGuard implements AutoCloseable {
         closeTerminalChannel(terminalChannel);
     }
 
-    /**
-     * Process-level stdio redirect for output that never enters Java streams.
-     *
-     * <p>fd 2 is always diverted. fd 1 is diverted only when the renderer holds a private handle
-     * on the terminal, otherwise the redirect would take the screen away from the renderer along
-     * with the foreign writers.
-     */
     @Explanation("Captures GraalVM/native-library stdio that bypasses Java streams")
     private static final class NativeStdioRedirect implements AutoCloseable {
         private static final int STDERR_FILENO = 2;
@@ -296,7 +267,6 @@ public final class TuiOutputGuard implements AutoCloseable {
             restore(redirectedDescriptors, savedDescriptors, redirectedDescriptors.length);
         }
 
-        /** Restores the first {@code count} descriptors, releasing every saved duplicate. */
         private static void restore(int[] targets, int[] saved, int count) {
             for (int index = 0; index < saved.length; index++) {
                 if (saved[index] < 0) continue;
@@ -321,7 +291,6 @@ public final class TuiOutputGuard implements AutoCloseable {
             }
         }
 
-        /** Lazily initialized only on Unix; Windows has no libc dup/open symbols. */
         private static final class UnixCalls {
             private static final Linker LINKER = Linker.nativeLinker();
             private static final SymbolLookup LIBC = LINKER.defaultLookup();

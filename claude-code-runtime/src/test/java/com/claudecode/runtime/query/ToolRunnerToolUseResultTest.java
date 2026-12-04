@@ -17,7 +17,6 @@ import java.util.concurrent.locks.LockSupport;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class ToolRunnerToolUseResultTest {
 
     private static final StreamingClient NOOP_CLIENT = new StreamingClient() {

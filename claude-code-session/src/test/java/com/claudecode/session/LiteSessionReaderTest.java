@@ -46,11 +46,6 @@ class LiteSessionReaderTest {
         assertEquals(0, result.tailOffset(), "a single-window file has nothing left to scan");
     }
 
-    /**
-     * The backward scan that rescues a latching marker (see
-     * {@code SessionCatalog#resolveArchived}) once ordinary appends have pushed it
-     * out of the bounded tail window.
-     */
     @Test
     void latchedMarkerIsFoundBeforeTheTailWindow(@TempDir Path tempDir) throws Exception {
         Path transcript = tempDir.resolve("grown.jsonl");

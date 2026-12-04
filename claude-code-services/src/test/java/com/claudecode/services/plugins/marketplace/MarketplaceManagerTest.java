@@ -1,6 +1,5 @@
 package com.claudecode.services.plugins.marketplace;
 
-
 import org.apache.commons.lang3.Strings;
 
 import com.claudecode.core.serialization.JsonUtils;
@@ -125,18 +124,11 @@ class MarketplaceManagerTest {
 
         PluginOperationException error = assertThrows(PluginOperationException.class,
             () -> manager.add(new MarketplaceSource.Directory(mkt.toString())));
-        assertTrue(Strings.CS.contains(error.getMessage(), 
+        assertTrue(Strings.CS.contains(error.getMessage(),
             "Marketplace name cannot contain spaces. Use kebab-case (e.g., \"my-marketplace\")"),
             error.getMessage());
     }
 
-    /**
-     * The name guard in the cache-target derivation is unreachable through the add
-     * path — {@code MarketplaceNames.validate} rejects separators and {@code ..}
-     * before the manifest is ever cached — so it is exercised directly here. It is
-     * the last line of defense for the recursive delete that follows: a name that
-     * resolves outside the cache directory would let that delete reach beyond it.
-     */
     @Test
     void cacheTargetRejectsANameThatEscapesTheCacheDirectory() {
         Path cacheDir = tempDir.resolve("plugins-root/marketplaces");
@@ -500,12 +492,12 @@ class MarketplaceManagerTest {
 
         PluginOperationException error = assertThrows(PluginOperationException.class,
             () -> manager.add(new MarketplaceSource.Github("owner/repo")));
-        assertTrue(Strings.CS.contains(error.getMessage(), 
+        assertTrue(Strings.CS.contains(error.getMessage(),
             "Marketplace source 'github:owner/repo' (github.com) is blocked by enterprise policy."),
             error.getMessage());
-        assertTrue(Strings.CS.contains(error.getMessage(), 
+        assertTrue(Strings.CS.contains(error.getMessage(),
             "Allowed sources: hostPattern:^github\\.corp\\.com$"), error.getMessage());
-        assertTrue(Strings.CS.contains(error.getMessage(), 
+        assertTrue(Strings.CS.contains(error.getMessage(),
             "Tip: The shorthand \"owner/repo\" assumes github.com."), error.getMessage());
     }
 

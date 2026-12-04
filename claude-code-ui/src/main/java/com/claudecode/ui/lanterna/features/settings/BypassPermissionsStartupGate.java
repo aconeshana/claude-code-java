@@ -9,7 +9,6 @@ import com.googlecode.lanterna.gui2.Component;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 
-
 public final class BypassPermissionsStartupGate implements ReplFeature {
 
     public interface View {

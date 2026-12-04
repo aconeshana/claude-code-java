@@ -10,9 +10,7 @@ import java.util.Objects;
 import java.util.concurrent.locks.LockSupport;
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * Non-blocking terminal escape-sequence framer placed below Lanterna's decoder.
- */
+/** Non-blocking terminal escape-sequence framer placed below Lanterna's decoder. */
 final class EscapeSequenceInputStream extends InputStream {
 
     static final Duration DEFAULT_ESCAPE_TIMEOUT = Duration.ofMillis(50);
@@ -28,7 +26,7 @@ final class EscapeSequenceInputStream extends InputStream {
     private static final int READ_BUFFER_SIZE = 8192;
     private static final int INITIAL_READY_CAPACITY = 1024;
     private static final int MAX_ESCAPE_SEQUENCE_BYTES = 4096;
-    /** Keep the 50 ms ambiguity window, but publish its expiry with sub-ms precision. */
+
     private static final long DEADLINE_POLL_NANOS = 250_000L;
     private static final int ESC = 0x1b;
     private static final int BEL = 0x07;
@@ -160,11 +158,7 @@ final class EscapeSequenceInputStream extends InputStream {
                         accept(buffer[index] & 0xff);
                     }
                 }
-                // PTYs may split one write("model") across adjacent reads.
-                // Drain bytes that are already available before waking the GUI
-                // so ordinary input remains one terminal-poll generation. This
-                // is non-blocking packet coalescing on the reader thread, not a
-                // debounce or UI-thread wait.
+
                 drainAvailableBytes(buffer);
                 synchronized (this) {
                     notifyAll();

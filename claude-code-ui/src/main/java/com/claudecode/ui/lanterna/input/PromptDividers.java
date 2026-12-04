@@ -12,24 +12,9 @@ import org.apache.commons.lang3.Strings;
 /**
  * The horizontal rules framing the prompt: a top divider that can carry a
  * badge, and a plain bottom divider.
- *
- * <p>Both rules share one border color: the bash border while in bash mode,
- * otherwise the {@code /color} session color, otherwise the default prompt
- * border. Two badges compete for the top rule — the {@code /rename} session
- * name (painted inverse in the banner color, right-aligned) and the history
- * navigation label (dim, left-aligned); the session name wins.
- *
- * <ul>
- *   <li>{@code src/components/PromptInput/PromptInput.tsx} — the
- *       {@code borderColor} rule ({@code bashBorder} / session color /
- *       {@code promptBorder}) and the top/bottom border box.</li>
- *   <li>{@code src/components/PromptInput/PromptInputBorder.tsx} — the
- *       right-aligned session-name badge on the top border.</li>
- * </ul>
  */
 final class PromptDividers {
 
-    /** Row-panel: left dashes + optional colored badge + trailing dashes. */
     private final Panel topRow = new Panel(new LinearLayout(Direction.HORIZONTAL).setSpacing(0));
     private final Label topLeft = new Label("");
     private final Label topBadge = new Label("");
@@ -38,11 +23,11 @@ final class PromptDividers {
 
     private int width = 80;
     private boolean bashMode;
-    /** User-set prompt-bar color from {@code /color}; null = default. */
+
     private TextColor sessionColor;
-    /** Session name set by {@code /rename}; null = no banner badge. */
+
     private String sessionName;
-    /** History navigation label ({@code ↑ 3/12}); shown only without a session banner. */
+
     private String historyLabel;
 
     PromptDividers() {
@@ -71,7 +56,9 @@ final class PromptDividers {
         render();
     }
 
-    /** Applies a {@code /color} name; null, {@code default} or an unknown name restores the default. */
+    /**
+ * Applies a {@code /color} name; null, {@code default} or an unknown name restores the default.
+ */
     void setSessionColor(String colorName) {
         sessionColor = colorName == null || Strings.CS.equals("default", colorName)
             ? null : LanternaTheme.agentColor(colorName);

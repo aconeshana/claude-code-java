@@ -21,9 +21,7 @@ import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Built-in read-only tool adapter for the LSP integration module.
- */
+/** Built-in read-only tool adapter for the LSP integration module. */
 @BuiltInTool(
     name = "LSP",
     shouldDefer = true,
@@ -138,7 +136,6 @@ public class LSPTool extends AnnotatedTool<JsonNode, String> {
     public ToolCallResult<String> callWithResult(JsonNode input, ToolExecutionContext context) {
         String result = callInternal(input, context);
 
-        // tool-runner passing the validated args object), so no null re-guard.
         String operation = input.path("operation").asText("");
         String filePath = input.path("filePath").asText("");
         CountSummary counts = summarizeResult(operation, result);
@@ -166,8 +163,6 @@ public class LSPTool extends AnnotatedTool<JsonNode, String> {
             return "Error: invalid file path: " + filePath;
         }
 
-        // before dispatching; match that so a bad path fails cleanly instead of
-        // producing a cryptic downstream error.
         if (!Files.exists(path)) return "Error: file does not exist: " + filePath;
         if (!Files.isRegularFile(path)) return "Error: not a file: " + filePath;
         try {
@@ -192,7 +187,6 @@ public class LSPTool extends AnnotatedTool<JsonNode, String> {
             default -> "Unknown operation: " + operation;
         };
     }
-
 
     private ToolResult mapInvocation(String text, LspInvocation invocation) {
         ObjectNode output = mapper().createObjectNode();
@@ -249,7 +243,6 @@ public class LSPTool extends AnnotatedTool<JsonNode, String> {
         return Strings.CS.startsWith( value, "\\\\") ||Strings.CS.startsWith( value, "//");
     }
 
-
     @Override
     public boolean isEnabled() {
         if (lspService == null) {
@@ -257,7 +250,6 @@ public class LSPTool extends AnnotatedTool<JsonNode, String> {
         }
         return lspService.hasHealthyServer();
     }
-
 
     /** LSP is a read-only code-intelligence query; classify by operation/path. */
     @Override
@@ -267,7 +259,6 @@ public class LSPTool extends AnnotatedTool<JsonNode, String> {
         String path = input.path("filePath").asText("");
         return StringUtils.isBlank(path) ? operation : operation + " " + path;
     }
-
 
     private record LspInvocation(String operation, String result, String filePath,
                                  int resultCount, int fileCount) {}

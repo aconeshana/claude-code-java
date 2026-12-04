@@ -42,7 +42,6 @@ final class PluginMarketplaceAddView {
         this.onBackToList = onBackToList;
     }
 
-
     void open(String initialValue) {
         input.setLength(0);
         error = null;
@@ -72,7 +71,6 @@ final class PluginMarketplaceAddView {
         }
         TextInputs.applyKey(input, key, true);
     }
-
 
     private void submit() {
         String trimmed = input.toString().trim();

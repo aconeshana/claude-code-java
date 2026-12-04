@@ -86,11 +86,7 @@ class RejectedDiffDimmedThemeTest {
 
     @Test
     void dimmedBackgroundDiffersFromNormalPaletteBackground() {
-        // Guard against an accidental no-op: the whole point is that the dimmed path
-        // reads the Theme.diffAddedDimmed/diffRemovedDimmed keys, which differ from
-        // the plain diffAdded/diffRemoved tuples. Compare the raw theme record
-        // (pre-toLC): at 16/256-colors the distinct RGBs fold to the same Indexed
-        // value and the toLC() TextColors would collide.
+
         Theme theme = LanternaTheme.activeTheme();
         assertNotEquals(theme.diffAddedDimmed(), theme.diffAdded(),
             "diffAddedDimmed must not equal diffAdded, else the two-way lookup is moot");

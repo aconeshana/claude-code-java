@@ -1,19 +1,12 @@
 package com.claudecode.services.plugins.marketplace;
 
 import org.apache.commons.lang3.StringUtils;
-/**
- * Plugin version calculation for versioned cache paths and update detection.
- */
+/** Plugin version calculation for versioned cache paths and update detection. */
 final class PluginVersioning {
 
     static final String UNKNOWN_VERSION = "unknown";
 
     private PluginVersioning() {}
-
-
-
-
-
 
     static String calculate(String manifestVersion, String entryVersion, String gitCommitSha) {
         if (StringUtils.isNotEmpty(manifestVersion)) {

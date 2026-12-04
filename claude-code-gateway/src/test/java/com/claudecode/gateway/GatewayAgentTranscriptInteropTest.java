@@ -74,10 +74,7 @@ class GatewayAgentTranscriptInteropTest {
     @Test
     @Timeout(20)
     void projectsSubAgentRowsThroughTheParentSnapshotShape() throws Exception {
-        // A sub-agent's own conversation: a prompt, an assistant step that
-        // calls a tool, and the tool's result — the same row kinds the parent
-        // snapshot serves, so a client renders them with its ordinary row
-        // renderer.
+
         List<Message> transcript = List.of(
             userText("list the files"),
             new AssistantMessage(UUID.randomUUID().toString(), new AssistantContent(
@@ -113,10 +110,7 @@ class GatewayAgentTranscriptInteropTest {
     @Test
     @Timeout(20)
     void subAgentRowsCarryNoTurnNumbering() throws Exception {
-        // A sub-agent's conversation is its own, not a numbered turn of the
-        // parent — so turn/turn_usage stay off its rows even though the rows
-        // are the very ones (prompt, assistant, tool result) that would be
-        // numbered in the parent snapshot.
+
         List<Message> transcript = List.of(
             userText("do the thing"),
             new AssistantMessage(UUID.randomUUID().toString(), new AssistantContent(
@@ -194,7 +188,6 @@ class GatewayAgentTranscriptInteropTest {
             null, null, null, null, null, null, null);
     }
 
-    /** A sink that discards every session event (these tests never emit any). */
     private record NoopSink() implements SessionSink {
         @Override public void onTurnStart(UserInput input) {}
         @Override public void onMessage(SDKMessage msg) {}

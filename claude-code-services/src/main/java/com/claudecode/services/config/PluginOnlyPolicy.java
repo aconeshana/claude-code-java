@@ -6,9 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 import java.util.Set;
 
-/**
- * Runtime enforcement helpers for policy {@code strictPluginOnlyCustomization}.
- */
+/** Runtime enforcement helpers for policy {@code strictPluginOnlyCustomization}. */
 public final class PluginOnlyPolicy {
     private static final Set<String> ADMIN_TRUSTED_SOURCES = Set.of(
         "plugin", "policySettings", "built-in", "builtin", "bundled");

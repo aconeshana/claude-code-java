@@ -50,7 +50,6 @@ public final class StatsCacheStore {
         this.cachePath = cachePath;
     }
 
-
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record PersistedStatsCache(
         int version,
@@ -71,7 +70,6 @@ public final class StatsCacheStore {
         }
     }
 
-
     public static <T> T withLock(Supplier<T> fn) {
         LOCK.lock();
         try {
@@ -80,7 +78,6 @@ public final class StatsCacheStore {
             LOCK.unlock();
         }
     }
-
 
     public PersistedStatsCache load() {
         if (!Files.isReadable(cachePath)) return PersistedStatsCache.empty();
@@ -92,7 +89,6 @@ public final class StatsCacheStore {
                 return PersistedStatsCache.empty();
             }
 
-            // null-safes what it can, guard the rest).
             if (parsed.dailyActivity() == null || parsed.dailyModelTokens() == null) {
                 LOG.debug("Stats cache has invalid structure, returning empty cache");
                 return PersistedStatsCache.empty();
@@ -104,7 +100,6 @@ public final class StatsCacheStore {
         }
     }
 
-    /** Nulls from older/foreign caches → empty collections, version pinned to ours. */
     private static PersistedStatsCache normalize(PersistedStatsCache c) {
         return new PersistedStatsCache(
             STATS_CACHE_VERSION,
@@ -119,7 +114,6 @@ public final class StatsCacheStore {
             c.hourCounts() != null ? c.hourCounts() : Map.of(),
             c.totalSpeculationTimeSavedMs());
     }
-
 
     public void save(PersistedStatsCache cache) {
         try {
@@ -137,7 +131,6 @@ public final class StatsCacheStore {
             LOG.warn("Failed to save stats cache: {}", e.getMessage());
         }
     }
-
 
     public static PersistedStatsCache merge(PersistedStatsCache existing,
                                             StatsAggregator.ProcessedStats newStats,

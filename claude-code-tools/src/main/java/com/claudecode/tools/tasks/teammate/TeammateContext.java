@@ -5,25 +5,18 @@ import com.claudecode.permissions.PermissionMode;
 
 import java.util.concurrent.atomic.AtomicReference;
 
-
 public final class TeammateContext {
 
-    /** The teammate's own agent id (its task id). */
     private final String agentId;
-    /** Team this teammate belongs to (null for a standalone spawn). */
+
     private final String teamId;
-    /**
-     * Permission mode the teammate runs under.
-     */
+
     private final AtomicReference<PermissionMode> permissionMode;
-    /** Whether the teammate is required to obtain plan approval before coding. */
+
     private final AtomicReference<Boolean> planModeRequired;
-    /** Shared abort handle — {@link com.claudecode.tools.tasks.InProcessTeammateTask#stop}
-     * calls {@code abort("shutdown")} on this to unwind the running query loop. */
+
     private final AbortController abortController;
-    /**
-     * Optional human-readable agent name (e.g.
-     */
+
     private final String name;
 
     private TeammateContext(String agentId, String teamId, AtomicReference<PermissionMode> permissionMode,
@@ -43,15 +36,10 @@ public final class TeammateContext {
     public AbortController abortController() { return abortController; }
     public String name() { return name; }
 
-    /**
-     * Updates the teammate's permission mode.
-     */
+    /** Updates the teammate's permission mode. */
     public void setPermissionMode(PermissionMode mode) {
         if (mode != null) permissionMode.set(mode);
     }
-
-
-
 
     public void setPlanModeRequired(boolean required) {
         planModeRequired.set(required);

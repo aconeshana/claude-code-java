@@ -14,9 +14,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Environment / model info sections.
- */
+/** Environment / model info sections. */
 public final class EnvInfoSection {
 
     private EnvInfoSection() {}
@@ -32,9 +30,6 @@ public final class EnvInfoSection {
         };
     }
 
-    /**
-     * Kernel identity string — {@code Darwin}, {@code Linux}, {@code Windows_NT}.
-     */
     private static String osType() {
         return switch (platform()) {
             case "darwin" -> "Darwin";
@@ -47,7 +42,6 @@ public final class EnvInfoSection {
         };
     }
 
-
     public static String getUnameSR() {
         String release = kernelRelease();
         if (Strings.CS.equals("win32", platform())) {
@@ -57,17 +51,11 @@ public final class EnvInfoSection {
         return osType() + " " + release;
     }
 
-
     private static String kernelRelease() {
         if (Strings.CS.equals("win32", platform())) {
             return System.getProperty("os.version", "unknown");
         }
-        // Resolve `uname` through the same environment the rest of the CLI uses
-        // for child processes. A bare "uname" would be located by the JVM's own
-        // PATH, which is the *host's* — settings.env and the process-environment
-        // seam would be ignored, and the answer would follow whichever uname the
-        // host happens to have. ExecutableFinder consults the overlaid snapshot,
-        // so the resolved path is the one this process would actually run.
+
         try {
             String uname = ExecutableFinder.find("uname").map(Path::toString).orElse("uname");
             ProcessBuilder pb = new ProcessBuilder(uname, "-r");
@@ -81,7 +69,6 @@ public final class EnvInfoSection {
         }
         return System.getProperty("os.version", "unknown");
     }
-
 
     public static String getShellInfoLine() {
         String shell = SubprocessEnvironment.get("SHELL");
@@ -98,7 +85,6 @@ public final class EnvInfoSection {
     }
 
     // ── Model lookups ──────────────────────────────────────────────────────
-
 
     public static String getMarketingNameForModel(String modelId) {
         if (modelId == null) return null;
@@ -132,7 +118,6 @@ public final class EnvInfoSection {
         return null;
     }
 
-
     public static String getKnowledgeCutoff(String modelId) {
         if (modelId == null) return null;
         String canonical = modelId.toLowerCase(Locale.ROOT);
@@ -160,7 +145,6 @@ public final class EnvInfoSection {
     }
 
     // ── Env info blocks ────────────────────────────────────────────────────
-
 
     public static String computeEnvInfo(
             String modelId,
@@ -197,7 +181,6 @@ public final class EnvInfoSection {
             + modelDescription + knowledgeCutoffMessage;
     }
 
-
     public static String computeSimpleEnvInfo(
             String modelId,
             String cwd,
@@ -217,7 +200,6 @@ public final class EnvInfoSection {
         String knowledgeCutoffMessage = cutoff != null
             ? "Assistant knowledge cutoff is " + cutoff + "."
             : null;
-
 
         List<Object> items = new ArrayList<>();
         items.add("Primary working directory: " + cwd);
@@ -257,7 +239,6 @@ public final class EnvInfoSection {
         return String.join("\n", lines);
     }
 
-
     @SuppressWarnings("unused")
     public static List<String> enhanceSystemPromptWithEnvDetails(
             List<String> existingSystemPrompt,
@@ -273,7 +254,6 @@ public final class EnvInfoSection {
         out.add(envInfo);
         return out;
     }
-
 
     public static String agentNotes() {
         return """

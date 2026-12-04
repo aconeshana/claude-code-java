@@ -23,7 +23,6 @@ public final class TaskRegistry {
 
     private static volatile TaskRegistry GLOBAL;
 
-
     private static final long TERMINAL_EVICTION_GRACE_MS = 30_000L;
     private static final ScheduledThreadPoolExecutor TERMINAL_EVICTION_TIMER =
         createTerminalEvictionTimer();
@@ -34,7 +33,7 @@ public final class TaskRegistry {
     private final Map<String, LocalAgentTask> agentHandles = new ConcurrentHashMap<>();
 
     private final Map<String, String> agentNames = new ConcurrentHashMap<>();
-    /** Local-agent ids registered as foreground and therefore hidden from /tasks. */
+
     private final Set<String> foregroundAgentIds = ConcurrentHashMap.newKeySet();
     private final Map<String, InProcessTeammateTask> teammateHandles = new ConcurrentHashMap<>();
 
@@ -43,16 +42,13 @@ public final class TaskRegistry {
     private final Map<String, AutoDreamHandle> dreamHandles = new ConcurrentHashMap<>();
     private final Map<String, WorkflowTask> workflowHandles = new ConcurrentHashMap<>();
     private final Map<String, MonitorTaskHandle> monitorHandles = new ConcurrentHashMap<>();
-    /** Web-gateway headless-session close actions keyed by task id. */
+
     private final Map<String, Runnable> webSessionCloseActions = new ConcurrentHashMap<>();
     private final Map<String, Long> terminalEvictionDeadlines = new ConcurrentHashMap<>();
     private final Set<String> notificationClaims = ConcurrentHashMap.newKeySet();
     private final Object notificationBindingLock = new Object();
     private volatile AutoCloseable completionSubscription;
-    // Session message queue, wired once at the composition root (UI) so the
-    // stall watchdog in LocalShellTask can enqueue an interactive-prompt
-    // notification without a tool-level reference to the engine. Null until
-    // wired — the watchdog is a no-op when unset (e.g. in tests).
+
     private volatile MessageQueueManager messageQueue;
 
     public TaskRegistry(TaskStore taskStore) {
@@ -99,10 +95,7 @@ public final class TaskRegistry {
     private void handleTerminalCompletion(TaskState task) {
         if (task == null || !task.status().hasResult()) return;
         if (foregroundAgentIds.contains(task.id())) {
-            // A synchronous Agent tool call owns this result until Ctrl+B has
-            // successfully removed the foreground marker. Its finally block
-            // unregisters the terminal task, so no background notification or
-            // eviction deadline belongs here.
+
             return;
         }
         if (task.notified()) {
@@ -126,7 +119,6 @@ public final class TaskRegistry {
         }
     }
 
-    /** Release objects that own processes, threads, queues, or large transcripts. */
     private void releaseTerminalHandles(String taskId) {
         shellHandles.remove(taskId);
         foregroundShellHandles.remove(taskId);
@@ -140,19 +132,18 @@ public final class TaskRegistry {
     private void scheduleTerminalEviction(String taskId) {
         TaskState task = taskStore.get(taskId).orElse(null);
         if (task == null || !task.status().hasResult() || !task.notified()) return;
-        long deadline = System.currentTimeMillis() + TERMINAL_EVICTION_GRACE_MS;
-        if (terminalEvictionDeadlines.putIfAbsent(taskId, deadline) != null) return;
+        long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TERMINAL_EVICTION_GRACE_MS);
+        if (terminalEvictionDeadlines.putIfAbsent(taskId, deadlineNanos) != null) return;
         TERMINAL_EVICTION_TIMER.schedule(
-            () -> evictEligibleTerminalTasks(System.currentTimeMillis()),
+            () -> evictEligibleTerminalTasks(System.nanoTime()),
             TERMINAL_EVICTION_GRACE_MS, TimeUnit.MILLISECONDS);
     }
 
-
     @Explanation("Keeps a 30-second safety grace before terminal task cleanup")
-    void evictEligibleTerminalTasks(long nowMillis) {
+    void evictEligibleTerminalTasks(long nowNanos) {
         for (Map.Entry<String, Long> entry : terminalEvictionDeadlines.entrySet()) {
             String taskId = entry.getKey();
-            if (entry.getValue() > nowMillis) continue;
+            if (nowNanos != Long.MAX_VALUE && nowNanos - entry.getValue() < 0) continue;
             TaskState task = taskStore.get(taskId).orElse(null);
             if (task == null) {
                 terminalEvictionDeadlines.remove(taskId, entry.getValue());
@@ -165,10 +156,10 @@ public final class TaskRegistry {
             }
             InProcessTeammateTask teammate = teammateHandles.get(taskId);
             if (teammate != null && teammate.hasTranscriptListener()) {
-                long next = System.currentTimeMillis() + TERMINAL_EVICTION_GRACE_MS;
-                if (terminalEvictionDeadlines.replace(taskId, entry.getValue(), next)) {
+                long nextNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TERMINAL_EVICTION_GRACE_MS);
+                if (terminalEvictionDeadlines.replace(taskId, entry.getValue(), nextNanos)) {
                     TERMINAL_EVICTION_TIMER.schedule(
-                        () -> evictEligibleTerminalTasks(System.currentTimeMillis()),
+                        () -> evictEligibleTerminalTasks(System.nanoTime()),
                         TERMINAL_EVICTION_GRACE_MS, TimeUnit.MILLISECONDS);
                 }
                 continue;
@@ -182,9 +173,7 @@ public final class TaskRegistry {
         }
     }
 
-    /**
-     * Process-wide singleton, backed by an <b>in-memory</b> {@link TaskStore}.
-     */
+    /** Process-wide singleton, backed by an <b>in-memory</b> {@link TaskStore}. */
     public static TaskRegistry global() {
         TaskRegistry instance = GLOBAL;
         if (instance == null) {
@@ -223,9 +212,7 @@ public final class TaskRegistry {
         return taskStore;
     }
 
-    /**
-     * Registers a live shell handle for a task already created in {@link #store}.
-     */
+    /** Registers a live shell handle for a task already created in {@link #store}. */
     public void registerShell(LocalShellTask handle) {
         shellHandles.put(handle.getTaskId(), handle);
     }
@@ -283,9 +270,7 @@ public final class TaskRegistry {
         }
     }
 
-    /**
-     * Registers a live agent handle for a task already created in {@link #store}.
-     */
+    /** Registers a live agent handle for a task already created in {@link #store}. */
     public void registerAgent(LocalAgentTask handle) {
         foregroundAgentIds.remove(handle.getTaskId());
         agentHandles.put(handle.getTaskId(), handle);
@@ -347,7 +332,6 @@ public final class TaskRegistry {
             .filter(t -> t.status() == TaskStatus.RUNNING || t.status() == TaskStatus.PENDING)
             .toList();
     }
-
 
     public int backgroundAllForegroundTasks() {
         int transitioned = 0;
@@ -413,16 +397,12 @@ public final class TaskRegistry {
         }
     }
 
-    /**
-     * Queues a plain-text continuation for a running local agent.
-     */
+    /** Queues a plain-text continuation for a running local agent. */
     public boolean queueAgentMessage(String agentId, String message) {
         return queueAgentMessage(agentId, message, null);
     }
 
-    /**
-     * Queues a continuation together with its model-visible sender.
-     */
+    /** Queues a continuation together with its model-visible sender. */
     public boolean queueAgentMessage(String agentId, String message, String from) {
         if (agentId == null || message == null || StringUtils.isBlank(message)) return false;
         Optional<TaskState> task = taskStore.get(agentId);
@@ -585,9 +565,7 @@ public final class TaskRegistry {
         webSessionCloseActions.remove(taskId);
     }
 
-    /**
-     * Delivers a scheduled prompt to the live teammate identified by its agent id.
-     */
+    /** Delivers a scheduled prompt to the live teammate identified by its agent id. */
     public boolean injectUserMessageToActiveTeammate(String agentId, String message) {
         InProcessTeammateTask handle = teammateHandles.get(agentId);
         if (handle == null || !handle.isActive()) return false;
@@ -646,9 +624,7 @@ public final class TaskRegistry {
             .toList();
     }
 
-
     public static final String MAIN_SESSION_AGENT_TYPE = "main-session";
-
 
     public List<TaskState> listPanelAgentTasks(Instant now) {
         return taskStore.list().stream()
@@ -658,7 +634,6 @@ public final class TaskRegistry {
             .toList();
     }
 
-
     public List<TaskState> listPanelWorkflowTasks(Instant now) {
         return taskStore.list().stream()
             .filter(task -> task.type() == TaskType.LOCAL_WORKFLOW)
@@ -667,12 +642,10 @@ public final class TaskRegistry {
             .toList();
     }
 
-
     public boolean isPanelAgentTask(TaskState task) {
         return task.type() == TaskType.LOCAL_AGENT
             && !MAIN_SESSION_AGENT_TYPE.equals(taskStore.agentType(task.id()).orElse(null));
     }
-
 
     public boolean isBackgroundedAgent(String taskId) {
         return !foregroundAgentIds.contains(taskId);
@@ -706,16 +679,13 @@ public final class TaskRegistry {
         return when.isAfter(now); // still within the grace window
     }
 
-
     public void dismissAgent(String taskId) {
         taskStore.setEvictAfter(taskId, Instant.EPOCH);
     }
 
-
     public void dismissWorkflow(String taskId) {
         taskStore.setEvictAfter(taskId, Instant.EPOCH);
     }
-
 
     public List<String> evictExpiredPanelTasks(Instant now, String retainedTaskId) {
         List<String> evicted = new ArrayList<>();
@@ -741,9 +711,7 @@ public final class TaskRegistry {
         return evicted;
     }
 
-    /**
-     * Kills a running shell task.
-     */
+    /** Kills a running shell task. */
     public boolean killShell(String taskId) {
         LocalShellTask handle = shellHandles.get(taskId);
         if (handle != null) return handle.kill();
@@ -751,9 +719,7 @@ public final class TaskRegistry {
         return foreground != null && foreground.kill();
     }
 
-    /**
-     * Kills a running agent task.
-     */
+    /** Kills a running agent task. */
     public boolean killAgent(String taskId) {
         return killAgent(taskId, false);
     }
@@ -773,9 +739,7 @@ public final class TaskRegistry {
         return killed;
     }
 
-    /**
-     * Kills a running in-process teammate.
-     */
+    /** Kills a running in-process teammate. */
     public boolean killTeammate(String taskId) {
         InProcessTeammateTask handle = teammateHandles.get(taskId);
         if (handle == null) {
@@ -784,9 +748,7 @@ public final class TaskRegistry {
         return handle.kill();
     }
 
-    /**
-     * Kills a running task of any supported type by dispatching to the type-specific live handle.
-     */
+    /** Kills a running task of any supported type by dispatching to the type-specific live handle. */
     public boolean killTask(String taskId) {
         Optional<TaskState> taskOpt = taskStore.get(taskId);
         if (taskOpt.isEmpty()) {
@@ -807,11 +769,6 @@ public final class TaskRegistry {
         };
     }
 
-    /**
-     * Closes a web-gateway headless session through its registered close
-     * action. The action owns removing both its own registry entry and the
-     * task's terminal transition.
-     */
     private boolean killWebSession(String taskId) {
         Runnable closeAction = webSessionCloseActions.remove(taskId);
         if (closeAction == null) {

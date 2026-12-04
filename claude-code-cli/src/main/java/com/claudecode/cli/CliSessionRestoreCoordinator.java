@@ -23,13 +23,12 @@ import com.claudecode.session.TranscriptRecorder;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Coordinates startup {@code --resume}/{@code --continue} restoration.
- */
+/** Coordinates startup {@code --resume}/{@code --continue} restoration. */
 final class CliSessionRestoreCoordinator {
 
     private CliSessionRestoreCoordinator() {}
@@ -111,7 +110,7 @@ final class CliSessionRestoreCoordinator {
                 ? Restoration.picker(ambiguous.query())
                 : rejectAmbiguousTitle(request, ambiguous);
             case Target.MissingSessionId missing -> {
-                java.util.Optional<Path> crossProject = new SessionManager(request.cwd())
+                Optional<Path> crossProject = new SessionManager(request.cwd())
                     .findSessionFile(missing.sessionId());
                 if (crossProject.isPresent()) {
                     yield restoreExisting(request, crossProject.get(), missing.sessionId(), false);
@@ -123,7 +122,6 @@ final class CliSessionRestoreCoordinator {
         };
     }
 
-    /** Reports an unreadable transcript using the argument supplied by the user. */
     @Explanation("Naming the transcript argument keeps print-mode failures actionable")
     private static Restoration abortUnreadableTranscript(Request request, String rawValue) {
         return abort(request, "Unable to load transcript from file: " + rawValue);
@@ -137,9 +135,6 @@ final class CliSessionRestoreCoordinator {
         return sessions == null || sessions.isEmpty() ? null : sessions.getFirst().id();
     }
 
-    /**
-     * The picker is a REPL surface, so a non-interactive startup has nowhere to show it.
-     */
     private static Restoration rejectUnresolvable(Request request, String rawValue) {
         String message = "Error: --resume requires a valid session ID or session title when used "
             + "with --print. Usage: claude -p --resume <session-id|title>";
@@ -151,7 +146,6 @@ final class CliSessionRestoreCoordinator {
         throw new CliLaunchAbort(1);
     }
 
-    /** Headless disambiguation listing: the candidate ids are the only way forward. */
     private static Restoration rejectAmbiguousTitle(
             Request request, Target.AmbiguousTitle ambiguous) {
         StringBuilder message = new StringBuilder("Error: --resume \"")
@@ -165,7 +159,6 @@ final class CliSessionRestoreCoordinator {
         request.errorOutput().println(message.toString());
         throw new CliLaunchAbort(1);
     }
-
 
     private static Restoration abort(Request request, String message) {
         CliOutput channel = request.interactiveStartup()
@@ -360,7 +353,6 @@ final class CliSessionRestoreCoordinator {
                 }
             });
     }
-
 
     static void restoreToolResultBudget(
             QuerySession engine,

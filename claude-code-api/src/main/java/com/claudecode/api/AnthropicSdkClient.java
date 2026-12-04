@@ -3,7 +3,6 @@ package com.claudecode.api;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-
 import com.claudecode.core.message.ApiErrorFriendlyText;
 import com.claudecode.core.message.ContentBlock;
 import com.claudecode.core.message.ServerToolUseBlock;
@@ -47,30 +46,7 @@ import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Anthropic API client backed by OkHttp (+ okhttp-sse for streaming).
- * <p>
- * Talks to the Anthropic Messages API and adapts responses to our unified
- * {@link StreamEvent}/{@link ApiMessage} types. Deliberately does not use the
- * official {@code anthropic-java} SDK — this client's primary real-world use
- * is pointing {@code baseUrl} at non-Anthropic (proxy/gateway) endpoints via
- * env vars, where the official SDK's Anthropic-specific request/response
- * modeling would be a poor fit; OkHttp is a generic transport that doesn't
- * assume anything about the endpoint shape.
- *
- * <ul>
- *   <li>request serialization,
- *       {@code addCacheBreakpoints}, beta headers, the {@code ...extraBodyParams}
- *       merge over the finished body (see {@link ExtraBodyParams}), lossless
- *       SSE response mapping used by SDK partial-message output, and propagation
- *       of the response {@code request-id} header into refusal diagnostics.</li>
- *   <li>beta Messages
- *       {@code countTokens} request used by context-usage analysis.</li>
- *   <li>src/services/api/claude.ts — the first-party {@code thinking:{type:"disabled"}}
- *       gate ({@code tJs && !KDr}, 2.1.236 bundle) and the forced {@code tool_choice}
- *       demotion when the field is omitted.</li>
- * </ul>
- */
+/** Anthropic API client backed by OkHttp (+ okhttp-sse for streaming). */
 public class AnthropicSdkClient implements LlmClient {
 
     private static final Logger log = LoggerFactory.getLogger(AnthropicSdkClient.class);
@@ -157,9 +133,7 @@ public class AnthropicSdkClient implements LlmClient {
         return doCreateMessage(request, 0L);
     }
 
-    /**
-     * Non-streaming request with a per-call timeout override.
-     */
+    /** Non-streaming request with a per-call timeout override. */
     @Override
     public ApiMessage createMessage(CreateMessageRequest request, long timeoutMillis) {
         return doCreateMessage(request, timeoutMillis);
@@ -175,8 +149,6 @@ public class AnthropicSdkClient implements LlmClient {
         List<CreateMessageRequest.ToolDefinition> effectiveTools =
             tools == null ? List.of() : tools;
 
-        // when count_tokens receives no conversation messages, including the
-        // empty-MCP-tools case used by /context analysis.
         if (effectiveMessages.isEmpty()) {
             effectiveMessages = List.of(
                 new CreateMessageRequest.RequestMessage("user", "foo"));
@@ -208,7 +180,6 @@ public class AnthropicSdkClient implements LlmClient {
             .tag(RetryRequestPolicy.class, RetryRequestPolicy.forQuerySource("count_tokens"))
             .post(RequestBody.create(root.toString(), JSON))
             .build();
-
 
         // maxRetries=1 instead of the main-loop retry budget. Preserve the
         // shared transport but replace only that interceptor for this call.
@@ -264,12 +235,7 @@ public class AnthropicSdkClient implements LlmClient {
     }
 
     private ApiMessage doCreateMessage(CreateMessageRequest request, long timeoutMillis) {
-        // For non-streaming, build a request with stream=false — every other
-        // field is carried over from the caller's request as-is. This used
-        // to hand-copy a fixed field list that predated thinking/effort/
-        // outputConfig/contextManagement, silently dropping all four for
-        // every non-streaming call (side queries, hook evaluators) even when
-        // the caller explicitly set them.
+
         CreateMessageRequest nonStreamRequest = CreateMessageRequest.builder()
                 .model(request.model())
                 .maxTokens(request.maxTokens())
@@ -351,44 +317,23 @@ public class AnthropicSdkClient implements LlmClient {
         return model;
     }
 
-
     static final String EFFORT_BETA = "effort-2025-11-24";
 
-    /**
-     * Interleaved-thinking beta header.
-     */
+    /** Interleaved-thinking beta header. */
     static final String INTERLEAVED_THINKING_BETA = "interleaved-thinking-2025-05-14";
 
-    /**
-     * Context-management beta header.
-     */
+    /** Context-management beta header. */
     static final String CONTEXT_MANAGEMENT_BETA = "context-management-2025-06-27";
-
 
     static final String TOOL_SEARCH_BETA = "advanced-tool-use-2025-11-20";
 
     /** Structured-output beta required whenever {@code output_config.format} is present. */
     static final String STRUCTURED_OUTPUTS_BETA = "structured-outputs-2025-12-15";
 
-
     static final String EXTENDED_CACHE_TTL_BETA = "extended-cache-ttl-2025-04-11";
-
 
     static final String FAST_MODE_BETA = "fast-mode-2026-02-01";
 
-    /**
-     * HTTP request/response debug toggle. Off by default. Debug output is kept
-     * PII-free: request bodies, credential values, and custom header values are
-     * never logged. Enable by setting either:
-     * <ul>
-     *   <li>env {@code ANTHROPIC_DEBUG=true} (or {@code 1})</li>
-     *   <li>JVM flag {@code -Danthropic.debug=true}</li>
-     * </ul>
-     * Output goes through SLF4J → logback → {@code /tmp/claude-code-java.log}
-     * (configured in {@code claude-code-app/src/main/resources/logback.xml}).
-     * Streaming requests use {@link ApiStreamDiagnostics}; this legacy helper
-     * covers non-streaming and token-counting calls.
-     */
     private void debugLogRequest(Request req, String body) {
         if (!ApiStreamDiagnostics.debugEnabled()) return;
         StringBuilder sb = new StringBuilder(512);
@@ -439,7 +384,6 @@ public class AnthropicSdkClient implements LlmClient {
                 .header("Content-Type", "application/json")
                 .header("anthropic-version", API_VERSION);
 
-        // configureApiKeyHeaders). A gateway/proxy deployment may only set one.
         if (StringUtils.isNotBlank(apiKey)) {
             b.header("x-api-key", apiKey);
         }
@@ -451,14 +395,7 @@ public class AnthropicSdkClient implements LlmClient {
             && ((StringUtils.isNotBlank(request.effort()))
                 || (request.outputConfig() != null && request.outputConfig().effort() != null
                     && !StringUtils.isBlank(request.outputConfig().effort())));
-        // NOTE: OkHttp's Request.Builder#header(name, value) REPLACES any
-        // existing header with that name — unlike java.net.http's
-        // HttpRequest.Builder#header (additive). anthropic-beta can carry
-        // several independent values in the same request (effort +
-        // interleaved-thinking + context-management all at once), so every
-        // branch below must use addHeader, or later branches silently wipe
-        // out earlier ones (regression caught by a live capture where only
-        // the last-set beta header actually made it onto the wire).
+
         if (hasEffort) {
             b.addHeader("anthropic-beta", EFFORT_BETA);
         }
@@ -508,10 +445,7 @@ public class AnthropicSdkClient implements LlmClient {
                 b.header(name, value);
             }
         });
-        // Per-request timeouts aren't a Request concept in OkHttp (timeouts
-        // are client-level) — the bounded-wall-clock side-query case is
-        // handled by doCreateMessage deriving a client via
-        // httpClient.newBuilder().callTimeout(...) instead.
+
         recordTraceIfActive(b, request);
         return b.tag(RetryRequestPolicy.class,
                 RetryRequestPolicy.forQuerySource(request != null ? request.querySource() : null))
@@ -582,11 +516,6 @@ public class AnthropicSdkClient implements LlmClient {
         return serializeWithCacheControl(request, null);
     }
 
-    /**
-     * Drops an explicit {@code thinking:{type:"disabled"}} the model would reject (Bedrock-backed
-     * gateways answer it with a 400). The server then applies its default thinking, so a forced
-     * {@code tool_choice} is demoted to {@code auto} exactly as 2.1.236 does when thinking is active.
-     */
     private static void omitRejectedDisabledThinking(
             ObjectNode root, CreateMessageRequest request, String model) {
         if (request.thinking() == null
@@ -615,7 +544,6 @@ public class AnthropicSdkClient implements LlmClient {
             root.put("model", effectiveModel);
             omitRejectedDisabledThinking(root, request, effectiveModel);
         }
-
 
         // normal (including streaming-recovery) request instead of emitting
         // an explicit false. Keep the internal boolean for transport routing,
@@ -672,22 +600,9 @@ public class AnthropicSdkClient implements LlmClient {
             root.set("system", arr);
         }
 
-
-
-
-
-
-
-
-
-
-
-        //    still walked for nested objects.
         normalizeToolSchemas(root);
         normalizeServerToolResultBlocks(root);
 
-
-        // assistantMessageToMessageParam's exclusion).
         JsonNode messagesNode = root.get("messages");
         if (request.promptCachingEnabled()
                 && messagesNode != null && messagesNode.isArray() && !messagesNode.isEmpty()) {
@@ -726,7 +641,6 @@ public class AnthropicSdkClient implements LlmClient {
             }
         }
 
-
         //    ...extraBodyParams into the request literal: after every computed
         //    field, so the escape hatch wins over anything we built above.
         applyExtraBodyParams(root);
@@ -735,9 +649,6 @@ public class AnthropicSdkClient implements LlmClient {
         return mapper.writeValueAsString(root);
     }
 
-    /**
-     * Merges the {@code CLAUDE_CODE_EXTRA_BODY} escape hatch over the computed body.
-     */
     private static void applyExtraBodyParams(ObjectNode root) {
         applyExtraBodyParams(root, ExtraBodyParams.resolve());
     }
@@ -745,7 +656,6 @@ public class AnthropicSdkClient implements LlmClient {
     /** Pure merge half, split out so tests need not mutate the process environment. */
     static void applyExtraBodyParams(ObjectNode root, ObjectNode extra) {
         if (extra == null || extra.isEmpty()) return;
-
 
         // SDK appends it afterwards based on the call style.
         extra.remove("stream");
@@ -835,7 +745,6 @@ public class AnthropicSdkClient implements LlmClient {
         }
     }
 
-
     private static String attributionHeader(ObjectNode root, String identityPrefix, boolean subagent) {
         String version = SubprocessEnvironment.get("CLAUDE_CODE_COMPAT_VERSION");
         if (StringUtils.isBlank(version)) version = VersionInfo.version();
@@ -847,7 +756,6 @@ public class AnthropicSdkClient implements LlmClient {
             + "; cc_entrypoint=" + entrypoint + ";"
             + (subagent ? " cc_is_subagent=true;" : "");
     }
-
 
     static String resolveEntrypoint(String envEntrypoint, String identityPrefix, boolean subagent) {
         if (StringUtils.isNotBlank(envEntrypoint)) return envEntrypoint;
@@ -891,11 +799,6 @@ public class AnthropicSdkClient implements LlmClient {
         }
         return HashUtils.hashContent("59cf53e54c78" + chars + version).substring(0, 3);
     }
-
-
-
-
-
 
     private static void normalizeAdditionalProperties(ObjectNode node) {
         boolean looksLikeObjectSchema = node.has("properties")

@@ -26,9 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * JSON utility methods for Claude Code, backed by Jackson.
- */
+/** JSON utility methods for Claude Code, backed by Jackson. */
 public final class JsonUtils {
 
     private static final ObjectMapper MAPPER = createMapper();
@@ -99,12 +97,10 @@ public final class JsonUtils {
         }
     }
 
-
     public static String stripBom(String content) {
         return StringUtils.isNotEmpty(content) && content.charAt(0) == '\uFEFF'
             ? content.substring(1) : content;
     }
-
 
     public static JsonNode safeParseJson(String json) {
         if (StringUtils.isEmpty(json)) return null;

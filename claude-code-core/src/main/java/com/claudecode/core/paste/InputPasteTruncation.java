@@ -11,7 +11,6 @@ public final class InputPasteTruncation {
     /** Characters to show at start and end (split evenly between the two). */
     public static final int PREVIEW_LENGTH = 1_000;
 
-
     public record Truncated(String truncatedText, String placeholderContent) {}
 
     /**

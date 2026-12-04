@@ -10,7 +10,6 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import org.apache.commons.lang3.Strings;
 
-
 public final class AutoModeEntryWarningController implements AutoCloseable {
 
     static final long DELAY_MS = 800L;

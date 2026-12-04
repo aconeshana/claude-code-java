@@ -1,14 +1,4 @@
-/**
- * What the changed-files stores make of an answer, and what they keep.
- *
- * These stores are vendored verbatim from upstream, so the only thing worth
- * pinning here is the part upstream's policy cannot cover: this project's
- * gateway authenticates every API route with the launch token, so the answer
- * to a read can be a 401 rather than a record. A 401 must stay retryable —
- * turning it into the kept `'missing'` state would make "the tab has not picked
- * up this launch's token" look exactly like "this turn changed no files", and
- * the card would stay absent for the rest of the connection.
- */
+/** What the changed-files stores make of an answer, and what they keep. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { changesDiffStore, changesSummaryStore } from './changes'
 

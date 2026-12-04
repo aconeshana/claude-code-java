@@ -100,9 +100,7 @@ public record UserInput(
         return toBuilder().interactiveStartupPrompt(true).build();
     }
 
-    /**
-     * Carries commands 2..N of a batched queue drain.
-     */
+    /** Carries commands 2..N of a batched queue drain. */
     public UserInput withAdditionalUserMessages(List<MessageContent> messages) {
         return toBuilder().additionalUserMessages(messages).build();
     }

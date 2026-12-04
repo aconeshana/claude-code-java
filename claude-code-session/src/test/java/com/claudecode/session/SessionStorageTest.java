@@ -980,8 +980,6 @@ class SessionStorageTest {
 
     // ---- Timestamp stamping (regression guard for /branch history clone) ----
 
-
-
     @Test
     void appendMessage_preservesOriginalTimestampWhenMessageAlreadyHasOne() {
         Path file = tempDir.resolve("preserved-ts.jsonl");
@@ -1062,13 +1060,6 @@ class SessionStorageTest {
 
     // ---- Metadata-entry skip list ----
 
-
-    // (mode / permission-mode / file-history-snapshot / agent-name / …) into
-    // the same JSONL. isMetadataEntry must strip every one before Jackson
-    // sees the line — otherwise resume floods the console with "not a valid
-    // subtype" warnings and (worse) loses ordering information around
-    // dropped lines. See  branches ~1159-1215.
-
     @Test
     void isMetadataEntrySkipsAllTsMetadataTypes() {
         String[] metadataTypes = {
@@ -1102,8 +1093,6 @@ class SessionStorageTest {
     @Test
     void readMessagesSilentlySkipsMixedTsMetadataJsonl() throws Exception {
 
-        // with 2 real messages. Java must load exactly the 2 messages and
-        // emit zero warnings for the metadata (all filtered pre-parse).
         Path file = tempDir.resolve("mixed.jsonl");
         List<String> lines = List.of(
             "{\"type\":\"last-prompt\",\"lastPrompt\":\"x\",\"sessionId\":\"s\"}",
@@ -1307,12 +1296,6 @@ class SessionStorageTest {
 
     // ---- Fused single-pass restore read ----
 
-    /**
-     * A transcript mixing every row family the resume pipeline consumes —
-     * conversation messages, content replacements, metric events, and the
-     * mid-turn-injection poison shape — must yield the exact same parts from
-     * the fused single-pass read as from the four independent readers.
-     */
     @Test
     void restoreSnapshotMatchesTheFourIndependentReaders() throws Exception {
         Path file = tempDir.resolve("restore.jsonl");
@@ -1367,13 +1350,6 @@ class SessionStorageTest {
         assertTrue(snapshot.metricTurnIds().isEmpty());
     }
 
-    /**
-     * A row whose message body quotes a metadata {@code type} value before the
-     * row's real {@code type} field must be classified by the real field, not
-     * by the first textual occurrence — the sniff is only trusted for types
-     * this pass consumes, everything else is confirmed by one authoritative
-     * parse.
-     */
     @Test
     void restoreSnapshotClassifiesByRealTypeFieldNotFirstOccurrence() throws Exception {
         Path file = tempDir.resolve("content-first.jsonl");

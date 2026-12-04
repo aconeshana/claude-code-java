@@ -50,24 +50,6 @@ import org.apache.commons.lang3.Strings;
  * Input area for the Lanterna prompt component stack: the composition root that mounts the
  * prompt widgets (queued preview, dividers, {@code ❯} pointer + {@link PromptTextBox},
  * suggestions, status line, hint row, footer) and refreshes them from {@link PromptState}.
- *
- * <p>It owns no key routing itself. Keys go to {@link PromptTextBox}; the footer selection to
- * {@link PromptFooter}; hints to {@link PromptHintBar}; chips, paste, vim and suggestions to
- * their {@code Prompt*} collaborators. What this class keeps is the public REPL-facing API,
- * the {@code *Host} adapters those collaborators call back through, mode/colour/hint refresh,
- * history-entry application, the queued-command preview and the query-change scheduler.
- *
- * <ul>
- *   <li>{@code src/components/PromptInput/PromptInput.tsx} — component layout order (queued
- *       commands, top border, mode indicator + text input, bottom border, suggestions, footer)
- *       and the {@code onInputChange} / {@code setPastedContents} notifications.</li>
- *   <li>{@code src/components/PromptInput/PromptInputModeIndicator.tsx} — the {@code ❯} /
- *       {@code !} pointer, dim while loading, bash colour in bash mode.</li>
- *   <li>{@code src/components/PromptInput/PromptInputQueuedCommands.tsx} — the italic queued
- *       prompt preview above the border.</li>
- *   <li>{@code src/components/PromptInput/PromptInput.tsx} history application — recalled
- *       entries restore their pasted contents and keep their mode with the prefix stripped.</li>
- * </ul>
  */
 public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
 
@@ -75,68 +57,49 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
 
     public enum Mode { NORMAL, BASH }
 
-    /** Mode, text snapshot, REPL flags and draft undo shared with the key pipeline. */
     private final PromptState state = new PromptState();
     private String permMode;
 
     private BooleanSupplier bypassPermissionsModeAvailable = () -> true;
 
     // Vim mode state
-    /** Vim keybinding bridge; owns the state machine, the INSERT label and the re-entrancy fence. */
+
     private final PromptVimAdapter vim = new PromptVimAdapter(new VimHost());
 
     // Child components
     private final Label  promptLabel;
     private final PromptTextBox textBox;
     private final Panel promptRow;
-    /**
-     * Cached visual row count, including.
-     */
+
     private int currentTextRows = 1;
-    /** Width of the editable content region before PromptTextLayout reserves its cursor cell. */
+
     private int inputContentColumns = 80 - PROMPT_INPUT_COLUMN_OVERHEAD;
-    /** Immutable visual projection rebuilt after text or pane-width changes. */
+
     private PromptTextLayout textLayout = PromptTextLayout.create("", inputContentColumns);
 
     private List<HighlightedTextBox.Highlight> currentHighlights = List.of();
     private HighlightedTextBox.Highlight historySearchHighlight;
-    /** Exact-command argument hint painted inline after the caret, never in the footer. */
+
     private volatile String argumentHint;
-    /** Hint row labels + status line; owns hint priority and temporary notifications. */
+
     private final PromptHintBar hintBar;
-    /** Established prompt hint/tasks row; coordinator rows are mounted after it. */
+
     private final Panel hintRow;
-    /**
-     * Every keyboard-selectable control below the text box (≡ button, tasks
-     * pill, coordinator rows, workflow rows, Collaboration) and the single
-     * selection walking between them.
-     */
+
     private final PromptFooter footer;
 
-    /** Top/bottom rules with their shared border color and the session-name/history badges. */
     private final PromptDividers dividers = new PromptDividers();
-    /** Atomic {@code [Image #N]} / pasted-text chip editing over the text box. */
+
     private final PromptChipEditor chips;
-    /** Slash/@/bash-path dropdown between the divider and the hint row, plus its accept/fill rules. */
+
     private final PromptSuggestionBridge suggestions = new PromptSuggestionBridge(new SuggestionHost());
 
-    /** Reactive queued-input preview above the prompt divider; never enters transcript history. */
     private final Panel queuedPreviewPanel;
-    /** Plain lines retained for deterministic headless tests and change-gated rerenders. */
+
     private List<String> queuedPreviewLines = List.of();
 
-    /**
-     * The single outward port for every REPL action / notification this panel
-     * fires — submit, cancel, overlay toggles, permission-mode change,
-     * message-actions navigation, and the query / pasted-content / cursor-style
-     * / focus notifications. Replaces the former bag of ~19 individual
-     * {@code setOnXxx} callback setters. See {@link InputActions} for the
-     * anti-rot invariant (new REPL action → new interface method, NOT a new
-     * {@code onXxx} field + setter).
-     */
     private InputActions actions;
 
-    /** Opt-in keybinding store, kept here only for the history-search shortcut hint. */
     private UserKeybindingsStore keybindingsStore;
 
     // Images are inserted as [Image #N] chips in the textBox; orphaned chips
@@ -147,7 +110,6 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
         chips = new PromptChipEditor(new ChipHost(), pastedContent);
     }
 
-    /** Editor access and prompt actions for the vim bridge. */
     private final class VimHost implements PromptVimAdapter.Host {
         @Override public String text() { return textBox.getText(); }
         @Override public int caret() { return caretCol(); }
@@ -179,7 +141,6 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
         }
     }
 
-    /** Editor access for suggestion fills. */
     private final class SuggestionHost implements PromptSuggestionBridge.Host {
         @Override public String text() { return textBox.getText(); }
         @Override public int caret() { return caretCol(); }
@@ -191,7 +152,6 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
         }
     }
 
-    /** Panel services for the paste flow. */
     private final class PasteHost implements PromptPasteHandler.Host {
         @Override public int terminalRows() { return InputPanel.this.terminalRows(); }
         @Override public Consumer<Runnable> guiInvoker() { return guiInvoker; }
@@ -206,7 +166,6 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
         }
     }
 
-    /** Text-box access for the chip editor plus the panel's post-edit notifications. */
     private final class ChipHost implements PromptChipEditor.Host {
         @Override public String text() { return textBox.getText(); }
         @Override public int caret() { return caretCol(); }
@@ -217,22 +176,12 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
         @Override public void pastedContentsChanged() { firePastedContentsChange(); }
     }
 
-    // Defaults to an unshared identity so a bare `new InputPanel` (tests,
-    // any caller that doesn't wire a session) keeps working; real wiring
-    // replaces this via wireSessionIdentity with the SAME instance the
-    // QuerySession/HookEngine use, so a single switchToSession call is
-    // visible here too without a separate setSessionId sync step.
     private SessionIdentity sessionIdentity = SessionIdentity.newRandom();
 
-    /** Scheduler onto the Lanterna GUI thread — set by LanternaReplScreen. */
     private Consumer<Runnable> guiInvoker;
-    /**
-     * Input bytes already waiting in one PTY read are dispatched separately by
-     * Lanterna, but the suggestion/query consumer only needs their final prompt
-     * state. Keep at most one delivery queued for the current GUI cycle.
-     */
+
     private boolean queryChangeScheduled;
-    /** Invalidates a queued query callback when a batch publishes synchronously. */
+
     private long queryChangeGeneration;
 
     // ── History navigation state ───────────────────────────────────────────── ── History
@@ -302,7 +251,6 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
             }
         });
 
-    /** Move to the real final line/column without synthesizing a re-entrant End key. */
     private void moveCaretToTextEnd() {
         int row = Math.max(0, textBox.getLineCount() - 1);
         textBox.setCaretPosition(row, textBox.getLine(row).length());
@@ -318,17 +266,16 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
             t.setDaemon(true);
             return t;
         });
-    /** Clipboard/bracketed paste classification, pending-paste gate and deferred submit. */
+
     private final PromptPasteHandler paste =
         new PromptPasteHandler(new PasteHost(), pastedContent);
 
-    /**
-     * When true, the panel reports {@code (0,0)} preferred size so its host layout collapses it.
-     */
     private boolean suppressed = false;
 
-    /** Hide / restore the entire prompt bar. Caller must call {@code invalidate()}
-     *  via the parent so SmartLayout re-runs. */
+    /**
+     * Hide / restore the entire prompt bar. Caller must call {@code invalidate()}
+     *  via the parent so SmartLayout re-runs.
+     */
     public void setSuppressed(boolean suppressed) {
         this.suppressed = suppressed;
         invalidate();
@@ -358,8 +305,6 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
 
         // Inline highlights painted over the input text.
 
-        // ultrareview, buddy, tokenBudget, slackChannel, btw); add more
-        // suppliers as their commands are implemented.
         Supplier<List<Highlight>> highlightSupplier = () -> currentHighlights;
         hintBar = new PromptHintBar(ESC_SCHEDULER, this::updateHint);
         footer = new PromptFooter(new FooterHost());
@@ -367,24 +312,11 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
             new PromptHost(), state, ESC_SCHEDULER,
             new PromptTextBox.Collaborators(
                 pastedContent, chips, paste, vim, suggestions, historyController, footer));
-        // Keep the TextBox's explicitPreferredSize.rows in lock-step with the
-        // current lineCount so the wrapping SmartLayout gives us the right
-        // vertical slice after Shift+Enter (add row), Backspace-merge (remove
-        // row), setText("") on submit (reset to 1), paste-inline (grow), etc.
-        //
-        // Rationale: Lanterna's TextBox constructor calls setPreferredSize()
-        // with the initial (80, 1), which becomes explicitPreferredSize.
-        // AbstractComponent.getPreferredSize() short-circuits to that value
-        // and never consults renderer.getPreferredSize() again — so the field
-        // is permanently 1-row tall unless we refresh it ourselves.
+
         textBox.setTextChangeListener((newText, byUser) -> {
             state.setText(newText);
             refreshInputHighlights();
-            // A genuine keystroke edit (typing / backspacing) detaches the line from the history
-            // cursor, so the slash/@ suggestion dropdown resumes — WITHOUT tearing down the
-            // navigation state (index / draft / cache), so Up keeps stepping and Down still
-            // returns to the draft. History-apply uses textBox.setText(...) → byUser=false, so
-            // arrowing through recalled entries stays suppressed.
+
             if (byUser && historyController.hasHistoryCursor()) {
                 historyController.onUserEdit();
             }
@@ -398,20 +330,7 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
 
         promptRow = new Panel(new LinearLayout(Direction.HORIZONTAL));
         promptRow.addComponent(promptLabel);
-        // FILL (stretch to promptRow's height) + CAN_GROW (absorb every column
-        // promptRow has left over after promptLabel) — without CAN_GROW, a
-        // horizontal LinearLayout's FILL only stretches the CROSS axis (rows);
-        // the MAIN axis (columns) stays pinned at the component's own
-        // preferred width forever. textBox's preferred width starts at the
-        // constructor's TerminalSize(80, 1) and is never recomputed to the
-        // real terminal width elsewhere (the textChangeListener below only
-        // ever touches preferred *rows*, carrying the *columns* forward
-        // unchanged) — so without CAN_GROW here, textBox is invisibly capped
-        // at ~80 columns no matter how wide the real terminal is. A pasted
-        // single line wider than that (e.g. a Finder drag-and-drop path with
-        // a CJK filename, where each character costs 2 terminal columns)
-        // scrolls to keep the caret visible and hides its own beginning —
-        // which the real terminal window had plenty of room to show in full.
+
         promptRow.addComponent(textBox,
             LinearLayout.createLayoutData(LinearLayout.Alignment.FILL, LinearLayout.GrowPolicy.CAN_GROW));
 
@@ -438,27 +357,17 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
         // rendered, joined by a literal " · " to whatever precedes it.
         hintRow.addComponent(footer.collaborationSeparatorLabel());
         hintRow.addComponent(footer.collaborationLabel());
-        // Construct before updateHint(): a surviving teammate-view selection
-        // may ask the navigation host to clear this component during initial
-        // projection (full-suite tests expose the same process-lifetime state
-        // that a real session resume can carry).
+
         updateHint();
 
         addComponent(queuedPreviewPanel,
             LinearLayout.createLayoutData(LinearLayout.Alignment.FILL));
         addComponent(dividers.top());
-        // FILL so promptRow (and in turn textBox, via its own FILL+CAN_GROW
-        // layout data above) actually receives InputPanel's real width from
-        // the outer VERTICAL LinearLayout — without it, promptRow is sized to
-        // the sum of its children's own preferred widths (promptLabel +
-        // textBox's pinned ~80 columns), capped well short of a wide terminal.
+
         addComponent(promptRow, LinearLayout.createLayoutData(LinearLayout.Alignment.FILL));
         addComponent(dividers.bottom());
         addComponent(suggestions.component());   // ← below divider, above hint
 
-        // left column). FILL so it receives InputPanel's real width for
-        // truncation — Alignment.FILL stretches the cross-axis (= width in a
-        // VERTICAL layout); see the promptRow note above.
         addComponent(hintBar.statusLine(),
             LinearLayout.createLayoutData(LinearLayout.Alignment.FILL));
         addComponent(hintRow);
@@ -467,7 +376,6 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
         // visual row, below Collaboration rather than above it.
     }
 
-    /** The footer's view of this panel: action port, hint/status refresh, GUI marshalling. */
     private final class FooterHost implements PromptFooter.Host {
         @Override public InputActions actions() { return actions; }
         @Override public void refreshHint() { updateHint(); }
@@ -486,7 +394,6 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
         }
     }
 
-    /** Panel actions the key pipeline needs beyond its injected collaborators. */
     private final class PromptHost implements PromptTextBox.Host {
         @Override public int caretCol() { return InputPanel.this.caretCol(); }
         @Override public PromptTextLayout textLayout() { return textLayout; }
@@ -640,7 +547,9 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
         }
     }
 
-    /** Re-fire the current text+cursor through {@code actions.queryChanged} (called from background threads via invokeLater). */
+    /**
+ * Re-fire the current text+cursor through {@code actions.queryChanged} (called from background threads via invokeLater).
+ */
     public void triggerQueryChange() { fireQueryChange(); }
 
     /** Wire the Lanterna GUI thread invoker so chip insertion off-thread is safe. */
@@ -692,9 +601,7 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
         this.sessionIdentity = sessionIdentity;
     }
 
-    /**
-     * Apply a user-selected prompt-bar color from {@code /color}.
-     */
+    /** Apply a user-selected prompt-bar color from {@code /color}. */
     public void setSessionColor(String colorName) {
         // The session color paints the input's TOP/BOTTOM BORDER, not the
         // prompt pointer: updatePromptColor keeps ❯ in its mode-only color.
@@ -722,14 +629,13 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
         }
     }
 
-    /** Package-private for {@code InputPanel*} tests (was exposed via {@code caretOffsetForTest()}). */
+    /**
+ * Package-private for {@code InputPanel*} tests (was exposed via {@code caretOffsetForTest()}).
+ */
     int caretCol() {
         try {
             if (currentTextRows == 1 && textBox != null) {
-                // The hot path is single-line. TextBoxOffsetAdapter otherwise
-                // asks Lanterna for line count, line content, and full text on
-                // every key; the row-local column is already the absolute
-                // UTF-16 offset in this geometry.
+
                 return Math.max(0, Math.min(
                     textBox.getCaretPosition().getColumn(), state.text().length()));
             }
@@ -740,11 +646,7 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
     }
 
     private void moveCaretTo(int col) {
-        // Use setCaretPosition directly — sending synthetic HOME + ARROW_RIGHT
-        // keystrokes routes back through the textBox's overridden
-        // handleKeyStroke, which calls hopRightOverChip → moveCaretTo and
-        // recurses until StackOverflowError. setCaretPosition bypasses the
-        // input event chain entirely.
+
         TextBoxOffsetAdapter.setOffset(textBox, col);
     }
 
@@ -807,6 +709,7 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
 
     /**
      * Show suggestion items below the input divider.
+     *
      * @param items    list of (primary, description) pairs
      * @param termW    terminal width for column sizing
      */
@@ -852,9 +755,7 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
         return state.isBashMode();
     }
 
-    /**
-     * Show an argument hint as dim text directly after the input caret.
-     */
+    /** Show an argument hint as dim text directly after the input caret. */
     public void setArgumentHint(String hint) {
         argumentHint = StringUtils.isBlank(hint) ? null : hint;
         textBox.invalidate();
@@ -909,11 +810,6 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
 
     public String getText() { return state.text(); }
 
-    /**
-     * Live terminal height, used by the paste chip thresholds: official derives
-     * its newline cap from the current rows, so a two-line paste stays editable
-     * on a tall terminal but folds on a short one.
-     */
     private int terminalRows() {
         var gui = getTextGUI();
         if (gui == null || gui.getScreen() == null) {
@@ -923,9 +819,7 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
         return rows > 0 ? rows : PromptPasteTextPolicy.DEFAULT_TERMINAL_ROWS;
     }
 
-    /**
-     * Set the input text programmatically (e.g., from external editor).
-     */
+    /** Set the input text programmatically (e.g., from external editor). */
     public void setText(String text) {
         PromptChipEditor.Truncation truncated = chips.truncateForInput(text);
         textBox.setText(truncated.text());
@@ -934,9 +828,7 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
         fireQueryChange();
     }
 
-    /**
-     * Restores image pasted contents from a UserMessage (after rewind).
-     */
+    /** Restores image pasted contents from a UserMessage (after rewind). */
     public void restoreImageChips(Map<Integer, PastedContent> images) {
         if (images == null || images.isEmpty()) return;
         restorePastedContents(images);
@@ -947,9 +839,7 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
         restorePastedContents(images != null ? images : Map.of());
     }
 
-    /**
-     * Called by LanternaReplScreen after auto-restore (Esc interrupt) or MessageSelector.
-     */
+    /** Called by LanternaReplScreen after auto-restore (Esc interrupt) or MessageSelector. */
     public void setRestoredText(String text) {
         if (text == null) return;
         state.setModeOverride(InputModes.overrideFromPrefix(text));
@@ -972,9 +862,7 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
         historyController.setPromptHistory(history);
     }
 
-    /**
-     * Set session ID and project for history filtering.
-     */
+    /** Set session ID and project for history filtering. */
     public void setHistoryContext(String sessionId, String project) {
         historyController.setContext(sessionId, project);
     }
@@ -993,9 +881,7 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
         return historyController.isNavigating();
     }
 
-    /**
-     * Reset history navigation state after a submit.
-     */
+    /** Reset history navigation state after a submit. */
     public void resetHistory() {
         historyController.reset();
         textBox.resetDoubleEscapeGate();
@@ -1008,10 +894,6 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
     // History navigation (Up=Ctrl+P / Down=Ctrl+N) + reverse-i-search moved to
     // InputHistoryController.
 
-    /**
-     * Apply a history entry: set text, restore pasted contents, and advance the pasted-content
-     * controller's id sequence.
-     */
     private void applyHistoryEntry(PromptHistory.Entry entry, boolean cursorToStart) {
         String display = entry.display();
         // Strip mode prefix BEFORE checking for newlines — the prefix is
@@ -1042,10 +924,6 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
         applyHistoryEntry(entry, false);
     }
 
-    /**
-     * Replace current pasted contents with the given map, bumping the controller's id sequence past any
-     * incoming id so future Ctrl+V doesn't collide.
-     */
     private void restorePastedContents(Map<Integer, PastedContent> restored) {
         pastedContent.restore(restored);
         firePastedContentsChange();
@@ -1122,16 +1000,6 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
         updateHint();
     }
 
-    /**
-     * Repaints the {@code ❯}/{@code !} pointer and tells the dividers which
-     * border color applies.
-     *
-     * <p>The pointer is dim while loading, {@code bashBorder} in bash mode and
-     * otherwise carries no foreground SGR at all so the terminal palette
-     * default shows through. The plan-mode visual cue lives in the footer chip,
-     * never in the pointer, and the {@code /color} session color paints only the
-     * dividers.
-     */
     private void updatePromptColor() {
         dividers.setBashMode(state.isBashMode());
         TextColor color;
@@ -1156,10 +1024,6 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
         showTemporaryHint(text, LanternaTheme.welcomeDim(), timeoutMs);
     }
 
-    /**
-     * Temporarily replaces the hint row with a notification for {@code timeoutMs}, then restores the
-     * normal hint.
-     */
     private void showTemporaryHint(String text, TextColor color, long timeoutMs) {
         hintBar.showTemporary(text, color, timeoutMs);
     }
@@ -1407,10 +1271,6 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
         paste.begin();
     }
 
-    /**
-     * Recomputes the hint row, the tasks pill and the vim label from current
-     * state. Anything that changes hint-relevant state calls this.
-     */
     private void updateHint() {
         hintBar.render(new PromptHintBar.Context(
             paste.isPending(),

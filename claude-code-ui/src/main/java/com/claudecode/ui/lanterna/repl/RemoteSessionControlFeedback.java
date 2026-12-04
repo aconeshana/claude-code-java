@@ -7,9 +7,7 @@ import com.claudecode.permissions.PermissionMode;
 import com.claudecode.runtime.sessionhost.SessionHostEffortState;
 import java.util.Locale;
 
-/**
- * Formats concise terminal feedback for state changed through an IM endpoint.
- */
+/** Formats concise terminal feedback for state changed through an IM endpoint. */
 @Explanation("Names the remote collaboration source in local TUI feedback")
 final class RemoteSessionControlFeedback {
 

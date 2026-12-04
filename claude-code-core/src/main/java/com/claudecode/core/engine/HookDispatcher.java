@@ -14,8 +14,8 @@ import org.apache.commons.lang3.Strings;
  * Defined in core to avoid a circular dependency with the services module.
  * The concrete implementation lives in
  * {@code com.claudecode.services.hooks.HookEngine}.
- * <p>
- * Methods are no-throw: implementations should swallow and log internal
+ *
+ * <p>Methods are no-throw: implementations should swallow and log internal
  * errors so that hook failures never poison the main query loop. The only
  * signal back to the engine is the boolean return on
  * {@link #dispatchPreToolUse}, which controls whether the tool call should
@@ -37,7 +37,6 @@ public interface HookDispatcher {
 
     /** Clear hooks installed through {@link #installInvocationHooks}. */
     default void clearInvocationHooks() { }
-
 
     record ActiveGoal(String condition, int iterations, long setAtMillis,
                       long tokensAtStart, String lastReason) { }
@@ -78,9 +77,7 @@ public interface HookDispatcher {
      */
     default List<Message> consumeHookMessages() { return List.of(); }
 
-    /**
-     * Outcome surfaced by hook execution.
-     */
+    /** Outcome surfaced by hook execution. */
     record HookOutcome(boolean proceed,
                        String additionalContext,
                        List<String> blockingErrors,
@@ -198,9 +195,7 @@ public interface HookDispatcher {
         return HookOutcome.PROCEED;
     }
 
-    /**
-     * Fired after a tool fails, instead of {@link #dispatchPostToolUseWithOutcome}.
-     */
+    /** Fired after a tool fails, instead of {@link #dispatchPostToolUseWithOutcome}. */
     default HookOutcome dispatchPostToolUseFailureWithOutcome(
             String toolName, JsonNode input, String toolUseId,
             String error, boolean isInterrupt) {
@@ -229,7 +224,6 @@ public interface HookDispatcher {
 
     /** Fired when the user submits a prompt at the REPL. */
     void dispatchUserPromptSubmit(String prompt);
-
 
     default HookOutcome dispatchUserPromptSubmitWithOutcome(String prompt) {
         dispatchUserPromptSubmit(prompt);
@@ -306,17 +300,13 @@ public interface HookDispatcher {
     /** Fired right before Claude concludes its response for the current turn. */
     void dispatchStop(String reason);
 
-    /**
-     * Rich variant of {@link #dispatchStop}: returns blocking errors and additional context.
-     */
+    /** Rich variant of {@link #dispatchStop}: returns blocking errors and additional context. */
     default HookOutcome dispatchStopWithOutcome(String reason) {
         dispatchStop(reason);
         return HookOutcome.PROCEED;
     }
 
-    /**
-     * Stop dispatch carrying the {@code stop_hook_active} flag.
-     */
+    /** Stop dispatch carrying the {@code stop_hook_active} flag. */
     default HookOutcome dispatchStopWithOutcome(String reason, boolean stopHookActive) {
         return dispatchStopWithOutcome(reason);
     }
@@ -335,9 +325,7 @@ public interface HookDispatcher {
         dispatchStop(reason);
     }
 
-    /**
-     * Fired just before compact hooks run and before LLM summarisation.
-     */
+    /** Fired just before compact hooks run and before LLM summarisation. */
     default void dispatchPreCompact(String trigger, String customInstructions) {}
 
     /**
@@ -349,20 +337,15 @@ public interface HookDispatcher {
         return HookOutcome.PROCEED;
     }
 
-    /**
-     * Fired after the compacted conversation has been written back.
-     */
+    /** Fired after the compacted conversation has been written back. */
     default void dispatchPostCompact(String trigger, String compactSummary) {}
-
 
     default HookOutcome dispatchPostCompactWithOutcome(String trigger, String compactSummary) {
         dispatchPostCompact(trigger, compactSummary);
         return HookOutcome.PROCEED;
     }
 
-    /**
-     * Fired once per memory file loaded into the system-prompt tail block.
-     */
+    /** Fired once per memory file loaded into the system-prompt tail block. */
     default void dispatchInstructionsLoaded(String filePath, String memoryType,
                                              String loadReason, List<String> globs) {}
 

@@ -49,31 +49,12 @@ final class GatewaySessionListingProjection {
      * flat fallback over the registry's own listing. {@code perProjectLimit}
      * truncates each project's rows to its most recent sessions (the total
      * stays in {@code session_count}); {@code <= 0} serves every row.
-     *
-     * <p>The catalog only sees sessions that already have a transcript, so the
-     * live sessions are folded in first ({@link LiveSessionMerge}); without
-     * that a session created moments ago carries no row for {@code active} or
-     * {@code headless_open} to land on.
-     *
-     * <p>{@code running} marks a session with a turn in flight right now,
-     * which is a different fact from {@code active} (the TUI's current
-     * session) and {@code headless_open} (a session the client can route to).
-     * It is read from {@link MirrorHub#runningSince}, the same turn clock the
-     * message snapshot serves as {@code running_since}. That clock is
-     * populated only for sessions the hub follows — the active session and
-     * every open headless session — so the flag is authoritative for exactly
-     * the population that already receives {@code active}/{@code
-     * headless_open}, and an on-disk-only history row legitimately reports
-     * not-running. Omitted rather than false, matching the other two flags.
      */
     ObjectNode sessionsBody(int perProjectLimit) {
         ObjectNode body =
             JsonUtils.getMapper().createObjectNode();
         List<SessionHostInfo> remote = remoteSessions();
-        // A headless session this daemon opened publishes its own IM endpoint,
-        // so the pool lists it beside the TUIs. It is hosted here, not by
-        // another process: badging it `remote`/`tui_attached` labelled every
-        // web-hosted session as a live TUI.
+
         Set<String> remoteIds = remote.stream()
             .map(SessionHostInfo::id)
             .filter(id -> !headless.isOpen(id))
@@ -162,36 +143,12 @@ final class GatewaySessionListingProjection {
         return body;
     }
 
-    /**
-     * Whether some live process is hosting this session right now.
-     *
-     * <p>The listing mixes two very different things under one row shape: sessions a
-     * running process owns, and historical transcripts read off disk. Only the former can
-     * answer for in-process state — the permission mode and the model selection are fields
-     * of the hosting engine, not of the transcript — so the client cannot offer controls
-     * for them on the latter. Without this flag the client finds out only by asking, one
-     * round-trip each, and gets {@code null} back.
-     *
-     * <p>The three sources are exactly the ones {@link #liveSessions} collects, so a
-     * session is interactive when it is any of: this gateway's own TUI session, a headless
-     * session it opened, or a session a remote worker registered. {@code running} is
-     * deliberately excluded: a turn being in flight says nothing about whether a host can
-     * still answer, and a session is interactive between turns too.
-     */
     private boolean isInteractive(String sessionId, Set<String> remoteIds) {
         return registry.isCurrent(sessionId)
             || headless.isOpen(sessionId)
             || remoteIds.contains(sessionId);
     }
 
-    /**
-     * The sessions that exist right now regardless of what is on disk: the active TUI session and
-     * every open headless session.
-     *
-     * <p>{@code registry.list()} is deliberately not used here — the CLI implements its activator
-     * listing with the same transcript search the catalog runs, so it is blind to exactly the
-     * sessions this method exists to surface.
-     */
     private List<SessionHostInfo> liveSessions(List<SessionHostInfo> remote) {
         List<SessionHostInfo> live = new ArrayList<>();
         registry.currentActivation()
@@ -208,29 +165,6 @@ final class GatewaySessionListingProjection {
         return live;
     }
 
-    /**
-     * The live sessions whose row the listing must not carry: their transcript
-     * says archived, or this gateway deleted them.
-     *
-     * <p>A handle outlives both. Delete removes the file but the engine keeps
-     * running, and archive appends a marker the {@code SessionHostInfo} record
-     * has no field for — while the catalog filters archived rows out entirely.
-     * Either way the session is live by every test the listing can apply to a
-     * handle, and {@link LiveSessionMerge} would synthesize back the very row
-     * the user just removed.
-     *
-     * <p>The two carry different evidence and must not be collapsed into "the
-     * transcript is missing": a session created before its first write has no
-     * transcript either, and reading that absence as a removal hid every
-     * brand-new session from the listing. Archived is read off the marker the
-     * archive left behind; deleted is the record {@link
-     * com.claudecode.gateway.TranscriptSessionActions} kept when its own delete
-     * succeeded.
-     *
-     * <p>A gateway the standalone wiring did not touch gets its listing back
-     * untouched: it read no transcript to begin with, so a live row is the only
-     * evidence it has that the session exists.
-     */
     private Set<String> discarded(List<SessionHostInfo> live) {
         // Without the transcript reader nothing on disk contradicts a handle,
         // and a refreshed session with no transcript yet is an ordinary state.
@@ -249,8 +183,6 @@ final class GatewaySessionListingProjection {
         return remoteWorkers != null ? remoteWorkers.liveSessions() : List.of();
     }
 
-
-    /** {@code SessionInfo}'s catalog-backed fields (summary, customTitle, ...) are nullable. */
     private static boolean hasText(String value) {
         return StringUtils.isNotEmpty(value);
     }

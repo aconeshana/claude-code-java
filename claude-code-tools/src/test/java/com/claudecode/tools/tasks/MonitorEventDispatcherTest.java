@@ -86,7 +86,7 @@ class MonitorEventDispatcherTest {
         }
 
         assertTrue(stopped.get());
-        assertTrue(Strings.CS.contains(emitted.getLast(), 
+        assertTrue(Strings.CS.contains(emitted.getLast(),
             "[Monitor stopped — too much output (1 events suppressed over 32s). Restart with a more selective source.]"));
         dispatcher.close();
     }
@@ -108,7 +108,7 @@ class MonitorEventDispatcherTest {
         dispatcher.accept("recovered");
         dispatcher.flushNow();
 
-        assertTrue(Strings.CS.contains(emitted.get(10), 
+        assertTrue(Strings.CS.contains(emitted.get(10),
             "[1 events suppressed — output rate too high. Consider using TaskStop to restart this monitor with a more selective filter.]"));
         assertTrue(Strings.CS.contains(emitted.get(11), "<event>recovered</event>"));
         dispatcher.close();

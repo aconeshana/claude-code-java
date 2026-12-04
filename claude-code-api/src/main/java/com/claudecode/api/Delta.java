@@ -6,9 +6,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
-/**
- * Delta types for streaming content block updates.
- */
+/** Delta types for streaming content block updates. */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
         @JsonSubTypes.Type(value = Delta.TextDelta.class, name = "text_delta"),
@@ -21,9 +19,7 @@ public sealed interface Delta permits Delta.TextDelta, Delta.InputJsonDelta, Del
 
     String type();
 
-    /**
-     * Incremental text content.
-     */
+    /** Incremental text content. */
     record TextDelta(
             @JsonProperty("text") String text
     ) implements Delta {
@@ -34,9 +30,7 @@ public sealed interface Delta permits Delta.TextDelta, Delta.InputJsonDelta, Del
         public String type() { return "text_delta"; }
     }
 
-    /**
-     * Incremental JSON input for tool use blocks.
-     */
+    /** Incremental JSON input for tool use blocks. */
     record InputJsonDelta(
             @JsonProperty("partial_json") String partialJson
     ) implements Delta {
@@ -47,9 +41,7 @@ public sealed interface Delta permits Delta.TextDelta, Delta.InputJsonDelta, Del
         public String type() { return "input_json_delta"; }
     }
 
-    /**
-     * Incremental thinking content.
-     */
+    /** Incremental thinking content. */
     record ThinkingDelta(
             @JsonProperty("thinking") String thinking
     ) implements Delta {

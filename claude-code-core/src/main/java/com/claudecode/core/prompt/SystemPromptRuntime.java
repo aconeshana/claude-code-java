@@ -64,9 +64,7 @@ public record SystemPromptRuntime(
             agentListingMessage, List.of(), false);
     }
 
-    /**
-     * Pre-unrestricted shape retained for existing callers.
-     */
+    /** Pre-unrestricted shape retained for existing callers. */
     public SystemPromptRuntime(String languagePreference, boolean hasSkills,
                                OutputStyleConfig outputStyle, boolean isNonInteractiveSession,
                                List<McpInstructionEntry> mcpInstructions,

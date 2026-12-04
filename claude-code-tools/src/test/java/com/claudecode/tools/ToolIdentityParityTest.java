@@ -20,13 +20,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.apache.commons.lang3.Strings;
 
-
 class ToolIdentityParityTest {
 
     private static final Map<String, ToolIdentity> STATIC_IDENTITIES = Map.ofEntries(
         entry("com.claudecode.tools.agent.AgentTool", "Agent", "Task"),
         entry("com.claudecode.tools.questions.AskUserQuestionTool", "AskUserQuestion"),
         entry("com.claudecode.tools.bash.BashTool", "Bash"),
+        entry("com.claudecode.tools.statusline.ConfigureStatusLineTool", "ConfigureStatusLine"),
         entry("com.claudecode.tools.cron.CronCreateTool", "CronCreate"),
         entry("com.claudecode.tools.cron.CronDeleteTool", "CronDelete"),
         entry("com.claudecode.tools.cron.CronListTool", "CronList"),
@@ -77,7 +77,7 @@ class ToolIdentityParityTest {
                 Stream.of(MCPTool.class.getName(), McpAuthTool.class.getName()))
             .collect(Collectors.toSet());
 
-        assertEquals(44, implementations.size());
+        assertEquals(expected.size(), implementations.size());
         assertEquals(expected, implementations.stream().map(Class::getName).collect(Collectors.toSet()));
 
         for (Class<? extends Tool<?, ?>> type : implementations) {

@@ -23,28 +23,10 @@ import java.util.Set;
  * Enumerates every session transcript on disk, across <em>all</em> project
  * directories — the shared data-discovery layer under both {@code /stats}
  * (via {@link StatsAggregator}) and {@code /insights}.
- *
- * <p>Reads the supported {@code ~/.claude/projects/} layout:
- * <pre>
- *   main transcripts
- *   subagent transcripts
- * </pre>
- * Main files are listed before that project's subagent files, matching the compatibility
- * ordering — {@link StatsAggregator} relies on parents preceding subagents so
- * a subagent's tool calls land on an already-created day row.
- *
- * <ul>
- *   <li>{@code getAllSessionFiles}
- *       (cross-project main + subagent enumeration) and
- *       {@code readSessionStartDate} (4&nbsp;KB head peek).</li>
- *   <li>{@code getProjectsDir}
- *       (the default-directory resolution).</li>
- * </ul>
  */
 public final class SessionFileEnumerator {
 
     private static final Logger LOG = LoggerFactory.getLogger(SessionFileEnumerator.class);
-
 
     private static final Set<String> PEEK_TRANSCRIPT_TYPES =
         Set.of("user", "assistant", "attachment", "system", "progress");
@@ -63,9 +45,7 @@ public final class SessionFileEnumerator {
         this.projectsDir = projectsDir;
     }
 
-    /**
-     * All session transcripts across every project: main plus {@code onl}.
-     */
+    /** All session transcripts across every project: main plus {@code onl}. */
     public List<Path> listAllSessionFiles() {
         List<Path> projectDirs = new ArrayList<>();
         try (DirectoryStream<Path> ds = Files.newDirectoryStream(projectsDir, Files::isDirectory)) {
@@ -107,7 +87,6 @@ public final class SessionFileEnumerator {
         }
         return all;
     }
-
 
     public static boolean isSubagentFile(Path sessionFile) {
         Path parent = sessionFile.getParent();

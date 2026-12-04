@@ -31,18 +31,12 @@ public final class WindowInputRouter implements WindowListener {
     private final MessagePanel messagePanel;
     private final Selection selection;
     private final SelectionController selectionController;
-    /** Fired for Ctrl+C (no shift) — the screen owns the priority chain
-     *  (bash-interrupt → API-interrupt → clear-input → double-press-exit),
-     *  shared with the SIGINT signal handler. */
+
     private final Runnable onCtrlC;
-    /** Opt-in keybinding resolver (gate on). Null when customization is disabled. */
+
     private final UserKeybindingsStore keybindingsStore;
     private final Runnable onResize;
 
-    /**
-     * Wheel scroll accel — one per window, tracks last-event timestamp + multiplier across mouse
-     * events.
-     */
     private final MouseScrollHandler.WheelAccelState wheelAccel =
         MouseScrollHandler.newState();
 
@@ -65,22 +59,9 @@ public final class WindowInputRouter implements WindowListener {
 
     @Override
     public void onInput(Window w, KeyStroke key, AtomicBoolean deliver) {
-        // Inline overlays (effort / export / hooks / mcp) get first claim on input
-        // while active — polled ahead of the global key switch so, e.g., ESCAPE closes
-        // the dialog instead of leaking into "clear selection". They are mutually
-        // exclusive, so registration order is only a defensive tie-break; an active
-        // overlay that does not consume the key falls through to the switch. See
-        // InlineOverlay.
+
         if (overlayHost.route(key, deliver)) return;
-        // ── Resolver-driven scroll-key dispatch (opt-in, gate on) ──
-        // When enabled, Scroll-context bindings (PageUp/PageDown/Ctrl+Home/
-        // Ctrl+End/Ctrl+Shift+C + mouse-wheel-derived keys) are routed through
-        // the resolver (defaults + user overrides) instead of the hardcoded
-        // switch below. Mouse wheel and Ctrl+C (Global app:interrupt, not a
-        // Scroll binding) return null from the adapter and fall through. An
-        // unbound key (user set it to null) is consumed so the default never
-        // fires. Everything else (Shift+Arrow selection, Esc-clear, etc.)
-        // falls through unchanged.
+
         if (keybindingsStore != null && keybindingsStore.isEnabled()) {
             KeystrokeParser.Keystroke ks = LanternaKeyAdapter.toKeystroke(key);
             if (ks != null) {
@@ -129,11 +110,7 @@ public final class WindowInputRouter implements WindowListener {
                 }
             }
             case MOUSE_EVENT -> {
-                // Wheel → transcript scroll (with accel). Selection events
-                // (CLICK_DOWN / DRAG / CLICK_RELEASE) are intercepted by
-                // SelectionAwareTextGUI and never arrive here. Whatever else
-                // does (MOVE etc.) is swallowed so it doesn't reach the
-                // focused InputPanel as raw control bytes.
+
                 int delta = MouseScrollHandler.getScrollDelta(key, wheelAccel);
                 if (delta != 0) {
                     messagePanel.scrollUp(delta);
@@ -141,10 +118,7 @@ public final class WindowInputRouter implements WindowListener {
                 deliver.set(false);
             }
             case ESCAPE     -> {
-                // Esc clears an active selection BEFORE InputPanel's
-                // own Esc handler runs (which might abort a query
-                // when isLoading). Without this, Esc after copy never
-                // releases the highlight.
+
                 if (selection.hasSelection()) {
                     selection.clearSelection();
                     messagePanel.invalidate();
@@ -159,13 +133,7 @@ public final class WindowInputRouter implements WindowListener {
                     selectionController.copyToClipboard();
                     deliver.set(false);
                 }
-                // Ctrl+C (no shift) — Lanterna's TRAP behaviour delivers
-                // this here instead of System.exit(1)ing. Route to the
-                // same priority chain as the SIGINT signal handler:
-                //   1. in-flight bash-mode → interrupt
-                //   2. in-flight API turn → interrupt
-                //   3. non-empty input → clear (like Esc)
-                //   4. empty input → double-press-to-exit hint
+
                 else if (ch != null && (ch == 'c' || ch == '\003')
                         && key.isCtrlDown() && !key.isShiftDown()
                         && !key.isAltDown()) {
@@ -192,12 +160,6 @@ public final class WindowInputRouter implements WindowListener {
         }
     }
 
-    /**
-     * Maps a shift-arrow to the selection direction it extends, or {@code null}
-     * when the key is not an arrow.
-     *
-     * <p>Shift+Alt+Left/Right is a word jump; Alt is ignored for Up/Down.
-     */
     private static Selection.FocusDir arrowFocusDir(KeyStroke key) {
         boolean wordJump = key.isAltDown();
         return switch (key.getKeyType()) {
@@ -209,13 +171,6 @@ public final class WindowInputRouter implements WindowListener {
         };
     }
 
-    /**
-     * Fire a resolved Scroll-context action. The caller already owns the key —
-     * any Scroll-context match consumes it — so this is called for its effect
-     * only. Every known action routes to the same call the hardcoded switch
-     * would have made, so default behaviour is unchanged; an unsupported action
-     * name logs and does nothing rather than leaking into the focused panel.
-     */
     private void dispatchScroll(String action) {
         switch (action) {
             case "scroll:pageUp"   -> messagePanel.pageUp();

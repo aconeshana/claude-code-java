@@ -7,18 +7,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 /**
  * Encodes {@link StreamEvent} into Anthropic SSE {@code (type, data)} pairs —
  * the outbound symmetric face of {@link AnthropicSdkClient#parseEvent}.
- *
- * <p>The gateway serves the Messages protocol from live session events, so a
- * turn's block-level projection is serialized back into the same wire shape
- * the product's own client parses. Encoding is a pure function of the event;
- * the {@code rawEvent} payloads carried by client-side events are ignored —
- * gateway events are synthesized without a raw wire original.
- *
- * <ul>
- *   <li>covers the outbound face of the same wire types
- *       {@code AnthropicSdkClient.parseEvent} parses (message_start,
- *       content_block_start/delta/stop, message_delta, message_stop).</li>
- * </ul>
  */
 public final class StreamEventSseCodec {
 

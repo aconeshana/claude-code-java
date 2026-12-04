@@ -2,21 +2,6 @@
  * Per-session context timeline state over the gateway's dsh-context routes
  * (`/api/session/context/{timeline,detail,content}`), feeding the Context
  * tab, the `/context` modal, and the Chat→Context jump.
- *
- * Generation model (mirrors dsh-context's split generation): the slim HEAD
- * is what this store polls — cheap, and its `detailRev` is the cursor the
- * vendored `DetailStore` (vendor/dsh-context/client/timelineSource.ts)
- * trails with a single-flight, debounced detail read. Refresh triggers are
- * mirror frames (`turn.started` / `tool.started` / `tool.completed` /
- * `turn.completed` / `session.idle`) for the addressed session, debounced 300ms, and only
- * while a viewer (tab, modal, jump) is open on that session — closed tabs
- * fetch nothing. A cold session (not attached in this gateway process)
- * answers `timeline: null`; the store marks it `cold` and the UI shows the
- * unavailable note instead of an empty chart.
- *
- * Content (a node's text, the system prompt, the tool schemas) is fetched on
- * demand through the two fetcher factories below and cached per session for
- * the page lifetime (the ledger's content is immutable per seq).
  */
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { create } from 'zustand'
@@ -197,16 +182,6 @@ export const detailFetcher: DetailFetcher = async (sessionId: string): Promise<C
 /**
  * What the chat header's subagent catalog reads: this session's subagent
  * records, trailing the same per-session detail ledger the Context tab uses.
- *
- * `open` registers a viewer, which is what makes the store poll the head at
- * all — the catalog is a viewer in its own right, so a session whose Context
- * tab was never opened still gets its agents. The detail read is the vendored
- * `DetailStore`'s single-flight trailing fetch, shared with the tab and the
- * modal, so a session with both open issues one read, not two.
- *
- * `agents` is `undefined` until a payload carrying the extension lands — the
- * catalog renders its loading note for that case and its empty note only once
- * a read has answered.
  */
 export function useSessionAgents(sessionId: string | null): {
   agents: readonly AgentRecord[] | undefined
@@ -237,20 +212,6 @@ export function useSessionAgents(sessionId: string | null): {
 /**
  * One subagent's record from this session's detail ledger, found by the
  * tool-use id of the call that launched it.
- *
- * This is a **reader**, not a viewer: it registers nothing and requests
- * nothing, so a transcript row can resolve its agent id without becoming a
- * second poller beside the header catalog. The catalog is what keeps the
- * ledger alive for a session — it is mounted for every session the reader has
- * open — and a row that renders before the first read answers simply gets
- * `null` and falls back, then re-renders when the ledger lands.
- *
- * The record's `agentId` is the only authoritative spelling of a sub-agent's
- * identity: it is what the sidechain transcript endpoint is keyed by, and it
- * survives a reload, where the live `tool.progress` frames that also carry it
- * do not (a settled transcript's rows are rebuilt from the snapshot, which
- * carries no progress). The launching tool-use id is a *different* id space
- * and is never a valid substitute.
  */
 export function useAgentRecord(sessionId: string | null, toolUseId: string): AgentRecord | null {
   const key = sessionId ?? ''

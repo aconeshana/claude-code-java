@@ -10,9 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.ArrayList;
 
-/**
- * Consumer-owned boundary for interactive session persistence and statistics.
- */
+/** Consumer-owned boundary for interactive session persistence and statistics. */
 public interface InteractiveSessionPort {
 
     enum StatsDateRange { SEVEN_DAYS, THIRTY_DAYS, ALL }

@@ -33,9 +33,6 @@ final class TerminalController {
 
     // ── Terminal title ──────────────────────────────────────────────────────
 
-    /**
-     * Animation frames for terminal title.
-     */
     private static final String[] TITLE_ANIMATION_FRAMES = {"⠂", "⠐"};
     private static final String TITLE_STATIC_PREFIX = "✳";
     private final AtomicInteger titleAnimationFrame = new AtomicInteger(0);
@@ -43,7 +40,6 @@ final class TerminalController {
     private volatile String title = ProductName.DISPLAY;
     private ScheduledExecutorService titleAnimScheduler;
     private ScheduledFuture<?> titleAnimFuture;
-
 
     void setStaticTitle() {
         emitTitle(TITLE_STATIC_PREFIX);
@@ -63,7 +59,6 @@ final class TerminalController {
             // Non-fatal.
         }
     }
-
 
     void startTitleAnimation() {
         titleAnimating = true;
@@ -97,7 +92,6 @@ final class TerminalController {
         }
     }
 
-    /** Update terminal title with animation prefix when loading. */
     private void updateAnimatedTitle() {
         String prefix = titleAnimating
             ? TITLE_ANIMATION_FRAMES[titleAnimationFrame.get() % TITLE_ANIMATION_FRAMES.length]
@@ -157,13 +151,6 @@ final class TerminalController {
 
     // ── Misc terminal I/O ───────────────────────────────────────────────────
 
-    // OSC 133 shell-integration prompt marks (PromptMarker / 133;A…D) are
-    // intentionally NOT emitted. A brief inline emission once lived in
-    // LanternaReplScreen.initTerminal() and was removed: this is a full-screen
-    // alt-screen TUI with no "prompt row" concept, and iTerm2's click-to-jump
-    // highlight on the mark flashed a stray yellow/gray border on window-edge
-    // clicks. If a future terminal makes it worthwhile, add an emit method here.
-
     /**
      * Check if the terminal supports extended key reporting (Kitty keyboard protocol + xterm
      * modifyOtherKeys).
@@ -189,19 +176,13 @@ final class TerminalController {
             for (int y = 0; y < size.getRows(); y++) {
                 StringBuilder line = new StringBuilder();
                 for (int x = 0; x < size.getColumns(); x++) {
-                    // getFrontCharacter never returns null in Lanterna 3.x — empty
-                    // cells come back as TextCharacter.DEFAULT whose character is a
-                    // blank ' ', so getCharacterString() already yields the space.
-                    // No null guard is needed (and the prior `else` was dead code).
+
                     var tc = screen.getFrontCharacter(x, y);
                     // Apply ANSI colors
                     var fg = tc.getForegroundColor();
                     var bg = tc.getBackgroundColor();
                     var mods = tc.getModifiers();
-                    // getForegroundColor()/getBackgroundColor() are @NotNull in
-                    // Lanterna 3.x — they return TextColor.DEFAULT (== ANSI.DEFAULT)
-                    // for unchanged cells and never null. So the only meaningful
-                    // guard is "is this a non-default color?".
+
                     if (fg != TextColor.ANSI.DEFAULT) {
                         line.append("[3").append(colorIndex(fg)).append('m');
                     }

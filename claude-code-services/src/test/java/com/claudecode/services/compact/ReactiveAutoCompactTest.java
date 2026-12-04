@@ -25,9 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Wire-level assembly tests for the reactive auto-compact path.
- */
+/** Wire-level assembly tests for the reactive auto-compact path. */
 class ReactiveAutoCompactTest {
 
     private static final String MEDIA_API_ERROR =

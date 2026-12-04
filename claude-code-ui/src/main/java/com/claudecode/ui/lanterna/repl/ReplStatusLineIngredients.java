@@ -19,20 +19,6 @@ import org.apache.commons.lang3.StringUtils;
  * Assembles the live {@code StatusLineCommandInput} ingredients (and the built-in HUD effort
  * badge) from the interactive REPL's current state. Pure read-side adapter: no Lanterna types,
  * no mutation.
- *
- * <p>TS coverage (paths relative to the claude-code repo root):
- * <ul>
- *   <li>{@code components/StatusLine.tsx} — the {@code useMemo} that builds the status-line
- *       command JSON payload from session id, transcript path, cwd, model, output style, vim
- *       mode, version, context window, and cost metrics.</li>
- *   <li>{@code utils/model/model.ts} — {@code getMainLoopModel}-style runtime model
- *       resolution (an {@code opusplan} setting shows Opus while plan mode is active).</li>
- * </ul>
- *
- * <p>The {@code sessionMetrics} ingredient has no original counterpart: the session
- * metrics fold and the built-in HUD that consumes it are Java-side additions. It is
- * sourced from the <em>live</em> projection so a mid-turn refresh reflects the step
- * still in flight.
  */
 final class ReplStatusLineIngredients {
 

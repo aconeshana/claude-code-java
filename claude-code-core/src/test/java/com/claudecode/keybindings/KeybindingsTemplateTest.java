@@ -54,11 +54,7 @@ class KeybindingsTemplateTest {
 
     @Test
     void includesRebindableTerminalSignals() throws Exception {
-        // ctrl+z is TERMINAL_RESERVED but rebindable — it should still appear
-        // in user-customizable form (or not appear because DEFAULT_BINDINGS
-        // doesn't bind it). What matters: the filter does NOT strip it.
-        // Since DEFAULT_BINDINGS doesn't actually bind ctrl+z, we instead
-        // verify that a known rebindable key like ctrl+e survives.
+
         String content = KeybindingsTemplate.generate();
         JsonNode root = new ObjectMapper().readTree(content);
         boolean found = false;

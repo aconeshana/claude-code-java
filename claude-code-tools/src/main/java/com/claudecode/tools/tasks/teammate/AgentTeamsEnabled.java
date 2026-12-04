@@ -8,28 +8,17 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.file.Files;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Feature gate for the in-process teammate (agent-teams) subsystem.
- */
+/** Feature gate for the in-process teammate (agent-teams) subsystem. */
 public final class AgentTeamsEnabled {
-
 
     public static final String ENV_EXPERIMENTAL_AGENT_TEAMS = "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS";
     private static final String CLI_FLAG_PROPERTY = "claude.code.agentTeams";
     private static final String KILLSWITCH_PROPERTY = "claude.code.agentTeamsKillswitch";
     private static final String KILLSWITCH_ENV = "CLAUDE_CODE_AGENT_TEAMS_KILLSWITCH";
 
-    /**
-     * Test seam. When non-null, {@link #isEnabled} returns this value instead
-     * of consulting the env var — lets unit tests exercise the opt-in gate both
-     * ways without spawning a subprocess. {@code null} (the default) restores
-     * normal env-var behavior. matches the {@code setGlobalForTest} seam in
-     * {@code TaskRegistry}.
-     */
     private static Boolean testOverride;
 
     private AgentTeamsEnabled() {}
-
 
     public static boolean isEnabled() {
         if (testOverride != null) {
@@ -50,8 +39,6 @@ public final class AgentTeamsEnabled {
             return !EnvUtils.isEnvDefinedFalsy(killswitch);
         }
 
-
-
         // killswitch cannot accidentally expose teammate tools.
         try {
             if (Files.isRegularFile(ClaudePaths.GLOBAL_JSON)) {
@@ -68,7 +55,9 @@ public final class AgentTeamsEnabled {
         return true;
     }
 
-    /** Test seam: force {@link #isEnabled} to a fixed value. Pass {@code null} to restore env-var behavior. */
+    /**
+ * Test seam: force {@link #isEnabled} to a fixed value. Pass {@code null} to restore env-var behavior.
+ */
     public static void setEnabledForTest(Boolean value) {
         testOverride = value;
     }

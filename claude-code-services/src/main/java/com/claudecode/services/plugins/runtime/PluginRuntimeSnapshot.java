@@ -85,7 +85,6 @@ public record PluginRuntimeSnapshot(
             List.of(), List.of(), 0, 0);
     }
 
-
     public int hookCommandCount() {
         return hooks.values().stream()
             .flatMap(List::stream)

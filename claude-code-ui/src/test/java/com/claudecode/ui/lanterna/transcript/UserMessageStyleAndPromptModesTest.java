@@ -56,10 +56,7 @@ class UserMessageStyleAndPromptModesTest {
 
     @Test
     void truncateForDisplay_countsHiddenNewlines() {
-        // 10 lines of 1500 'a' each = 15 010 chars total.
-        // Head=2500 covers ~1.66 lines (1 newline included), tail=2500 covers
-        // ~1.66 lines (1 newline at the very end before the last 1500 chars).
-        // Inner block has 10 newlines minus head/tail counts.
+
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < 10; i++) {
             sb.repeat('a', 1500).append('\n');

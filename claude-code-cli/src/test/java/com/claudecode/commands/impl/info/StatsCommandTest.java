@@ -1,6 +1,5 @@
 package com.claudecode.commands.impl.info;
 
-
 import org.apache.commons.lang3.Strings;
 import com.claudecode.commands.CommandContext;
 import com.claudecode.commands.CommandResult;
@@ -24,7 +23,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-
 
 class StatsCommandTest {
 

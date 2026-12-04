@@ -65,9 +65,7 @@ public interface McpTransport extends AutoCloseable {
             "Transport " + getClass().getSimpleName() + " does not implement sendNotification");
     }
 
-    /**
-     * Returns true if the transport is currently connected and usable.
-     */
+    /** Returns true if the transport is currently connected and usable. */
     boolean isConnected();
 
     /**
@@ -76,11 +74,6 @@ public interface McpTransport extends AutoCloseable {
      * invoked with the {@code params} node and its return value becomes the
      * reply's {@code result}. Multiple calls with the same {@code method}
      * overwrite the previous handler.
-     *
-     * <p>Default implementation is a no-op — a transport without a persistent
-     * inbound stream would ignore the registration and its server requests
-     * would surface as "Method not found" from the dispatcher, matching the
-     * spec. All three shipped transports (stdio / sse / http) override this.
      */
     default void onServerRequest(String method, ServerRequestHandler handler) {
         // no-op for transports without a persistent inbound stream

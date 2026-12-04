@@ -14,9 +14,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class ShellWorkingDirectoryRecoveryTest {
 
@@ -31,7 +29,7 @@ class ShellWorkingDirectoryRecoveryTest {
 
         var intact = assertInstanceOf(ShellWorkingDirectoryTracker.CwdRecovery.Intact.class, result);
         assertEquals(existing, intact.cwd());
-        assertEquals(null, updated.get());
+        assertNull(updated.get());
     }
 
     @Test

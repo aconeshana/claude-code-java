@@ -7,9 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * A single plugin-provided LSP server config (from or a manifest {@code lspServers} field).
- */
+/** A single plugin-provided LSP server config (from or a manifest {@code lspServers} field). */
 public record LspServerSettings(
     String command,
     List<String> args,

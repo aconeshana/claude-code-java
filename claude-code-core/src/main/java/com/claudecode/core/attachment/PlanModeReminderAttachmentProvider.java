@@ -16,22 +16,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Periodic plan-mode reminder injected into ordinary turns.
- *
- * <ul>
- *   <li> —
- *       {@code getPlanModeAttachmentTurnCount},
- *       {@code countPlanModeAttachmentsSinceLastExit}, and
- *       {@code getPlanModeAttachments}.</li>
- *   <li>
- *        sub-agent initial messages are passed directly
- *       into {@code query}, while plan attachments are normally added by the
- *       post-tool {@code getAttachmentMessages} pass; therefore a child skips
- *       this provider on its non-null initial input and receives it on the
- *       subsequent tool-result continuation.</li>
- * </ul>
- */
+/** Periodic plan-mode reminder injected into ordinary turns. */
 public final class PlanModeReminderAttachmentProvider implements AttachmentProvider {
 
     private static final int TURNS_BETWEEN_ATTACHMENTS = 5;

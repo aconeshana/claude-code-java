@@ -3,9 +3,7 @@ package com.claudecode.services.hooks;
 import java.util.List;
 import java.util.regex.Pattern;
 
-/**
- * Effective process-wide policy for HTTP hooks.
- */
+/** Effective process-wide policy for HTTP hooks. */
 public record HttpHookPolicy(
     List<String> allowedUrls,
     List<String> allowedEnvVars
@@ -21,7 +19,6 @@ public record HttpHookPolicy(
         return allowedUrls == null
             || allowedUrls.stream().anyMatch(pattern -> urlMatchesPattern(url, pattern));
     }
-
 
     static boolean urlMatchesPattern(String url, String pattern) {
         if (url == null || pattern == null) return false;

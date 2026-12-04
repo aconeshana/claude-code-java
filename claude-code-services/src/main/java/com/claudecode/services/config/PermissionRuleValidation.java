@@ -20,17 +20,13 @@ final class PermissionRuleValidation {
 
     private PermissionRuleValidation() {}
 
-
     private static final List<String> FILE_PATTERN_TOOLS =
         List.of("Read", "Write", "Edit", "Glob", "NotebookRead", "NotebookEdit");
 
-
     private static final List<String> BASH_PREFIX_TOOLS = List.of("Bash");
-
 
     private static final Pattern WILDCARD_BOUNDARY =
         Pattern.compile("^\\*|\\*$|\\*\\*|/\\*|\\*\\.|\\*\\)");
-
 
     record Result(boolean valid, String error, String suggestion) {
         static final Result VALID = new Result(true, null, null);
@@ -43,7 +39,6 @@ final class PermissionRuleValidation {
             return new Result(false, error, suggestion);
         }
     }
-
 
     static Result validatePermissionRule(String rule) {
         if (rule == null || rule.trim().isEmpty()) {
@@ -66,7 +61,6 @@ final class PermissionRuleValidation {
             return Result.invalid("Empty parentheses",
                 "Either specify a pattern or use just \"" + toolName + "\" without parentheses");
         }
-
 
         // behavior/source arguments are irrelevant here — only toolName/pattern are read.
         PermissionRule parsed = PermissionEngine.permissionRuleFromString(
@@ -128,7 +122,6 @@ final class PermissionRuleValidation {
         return Result.VALID;
     }
 
-
     private static Result customValidation(String toolName, String content) {
         return switch (toolName) {
             case "WebSearch" -> {
@@ -153,7 +146,6 @@ final class PermissionRuleValidation {
         };
     }
 
-
     private static String mcpServerNameFromString(String toolName) {
         if (toolName == null) return null;
         String[] parts = toolName.split("__", -1);
@@ -163,7 +155,6 @@ final class PermissionRuleValidation {
         return parts[1];
     }
 
-
     private static boolean isEscaped(String s, int index) {
         int backslashes = 0;
         for (int j = index - 1; j >= 0 && s.charAt(j) == '\\'; j--) {
@@ -171,7 +162,6 @@ final class PermissionRuleValidation {
         }
         return backslashes % 2 != 0;
     }
-
 
     static int countUnescapedChar(String s, char c) {
         int count = 0;
@@ -182,7 +172,6 @@ final class PermissionRuleValidation {
         }
         return count;
     }
-
 
     private static boolean hasUnescapedEmptyParens(String s) {
         for (int i = 0; i < s.length() - 1; i++) {

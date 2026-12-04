@@ -18,63 +18,15 @@ import org.apache.commons.lang3.StringUtils;
  * The plain list card of the {@code AskUserQuestion} dialog — the {@code else} branch of the
  * bundle's {@code Nys} selector, taken whenever the question is multi-select or no option carries
  * a preview.
- *
- * <ul>
- *   <li>Covers: {@code Nys}'s list branch — its item set is {@code AjE} (the preset options plus
- *       the {@code Other} input row); the {@code Submit}/{@code Next} row and the footer sit
- *       outside that set. The branch renders no option preview at all; previews belong to the
- *       design card {@code d$c}.</li>
- *   <li>Covers: {@code NZr} — the option window size,
- *       {@code min(visibleOptionCount ?? 5, max(1, floor((rows - 8) / per)))} with
- *       {@code per = 2} for {@code compact-vertical} and {@code 1} for {@code compact}. Single
- *       select passes {@code layout:"compact-vertical"} outright; {@code cxl} derives it from
- *       {@code options.some(o => o.description)}. See {@link #visibleItemCount}.</li>
- *   <li>Covers: {@code iRl}/{@code YRl} — the pointer gutter's priority: focused {@code ❯} in
- *       {@code suggestion}, then a dim {@code ↓} on the last visible row while more follow, then a
- *       dim {@code ↑} on the first visible row while more precede. See {@link #gutter}.</li>
- *   <li>Covers: {@code YjT}'s {@code visibleFromIndex}/{@code visibleToIndex} — the window scrolls
- *       by the minimum needed to keep the focused item inside it. See {@link #windowStart}.</li>
- *   <li>Covers: {@code OjE} — the footer the list branch owns: a {@code K_} rule, the
- *       {@code {options.length + 2}. Chat about this} row, a blank line, and the chord hint.</li>
- *   <li>Covers: {@code it}/{@code qr}/{@code $Xe} with the {@code OgS.default} preset — the chord
- *       spellings and their dim {@code " · "} separator. See {@link #hint}.</li>
- *   <li>src/components/permissions/AskUserQuestionPermissionRequest/QuestionView.tsx —
- *       question card layout and the "Other" input option. When the windowed card still exceeds the
- *       overlay height, Ink shows the terminal tail; {@link #tailOffset} is that behaviour's
- *       fixed-viewport equivalent, so the footer is never the part that gets clipped.</li>
- *   <li>src/components/CustomSelect/select.tsx (compact-vertical layout) — option description
- *       word-wrap; released 2.1.197 relies on Ink's default {@code wrap="wrap"}, so descriptions
- *       wrap instead of clipping in narrow terminals.</li>
- *   <li>src/components/CustomSelect/SelectMulti.tsx — the bold {@code Submit}/{@code Next} row
- *       after the Other option, and the Other checkbox that mirrors its text live.</li>
- *   <li>src/components/CustomSelect/select-input-option.tsx — "Other" free-text input as ONE row:
- *       dimmed index + (multi: checkbox) + typed text or dimmed placeholder
- *       ("Type something." single / "Type something" multi — 197 {@code showLabel} defaults false,
- *       so there is no "Other" label and no separate text row), with an inverse-video cursor like
- *       ink-text-input's {@code showCursor}.</li>
- * </ul>
- *
- * <p>Deviations from {@code Nys}, deliberately: the header is our own
- * {@code [Header] (i/n — ←/→ to switch)} line rather than the bundle's {@code d0t} tab strip and
- * {@code wm} title gutter, and the hint omits {@code ctrl+g to edit in X} because no {@code $EDITOR}
- * is spawned anywhere yet (TODO, tracked on {@code AskUserQuestionDialog}).
- *
- * <p>The view is stateless: it paints a {@link QuestionState} and reports how many rows that would
- * take. Key handling and the answer model belong to the host dialog.
  */
 public final class ListQuestionView {
 
-    /** {@code NZr}'s {@code visibleOptionCount} default — {@code Nys} never overrides it. */
     private static final int MAX_VISIBLE_ITEMS = 5;
-    /** {@code bGm} — the rows {@code NZr} reserves for everything that is not an option. */
+
     private static final int RESERVED_ROWS = 8;
-    /** {@code qr}'s separator between {@code it} chords. */
+
     private static final String CHORD_SEPARATOR = " · ";
-    /**
-     * Columns a description line cannot use: the card's one-column left inset, the two-space
-     * indent {@link #drawOptionRow} prepends, and the one-column right inset {@code width - 2}
-     * keeps. Wrapping any wider only hands {@link InlineOverlay#clip} something to cut back off.
-     */
+
     private static final int DESCRIPTION_MARGIN = 4;
 
     private ListQuestionView() {}
@@ -129,9 +81,7 @@ public final class ListQuestionView {
         return totalRows(context, state, descriptionLines(context.question(), context.columns()));
     }
 
-    /**
-     * Paints the card into {@code g}.
-     */
+    /** Paints the card into {@code g}. */
     public static void draw(TextGUIGraphics g, Context context, QuestionState state) {
         g.setBackgroundColor(TextColor.ANSI.DEFAULT);
         g.fill(' ');
@@ -169,12 +119,6 @@ public final class ListQuestionView {
         return rows + (question.multiSelect() ? 1 : 0) + 4;
     }
 
-    /**
-     * SmartLayout clamps the overlay height, so a card whose visible items carry long wrapped
-     * descriptions can still exceed the assigned rows. Ink shows the terminal tail in that case;
-     * anchoring on the tail here keeps the rule, the chat row and the hint — the parts that tell
-     * the user how to get out — on screen.
-     */
     private static int tailOffset(Context context, QuestionState state,
                                   List<List<String>> optionDesc, int height) {
         return Math.max(0, totalRows(context, state, optionDesc) - height);
@@ -194,7 +138,6 @@ public final class ListQuestionView {
         return y + 2;
     }
 
-    /** Paints the {@code [from, to)} slice of {@code AjE}: preset options, then the Other row. */
     private static int drawItems(TextGUIGraphics g, Context context, QuestionState state,
                                  List<List<String>> optionDesc, int width, int height, int y) {
         QuestionPresenter.Question question = context.question();
@@ -252,13 +195,6 @@ public final class ListQuestionView {
         return y;
     }
 
-    /**
-     * 197 {@code select-input-option} with {@code showLabel=false}: the row IS the input — no
-     * "Other" label, no separate text row. Unfocused it shows the typed text or a dimmed
-     * placeholder; focused it shows the scroll window with an inverse-video cursor (an inserted
-     * glyph would both shift the tail and, being East Asian ambiguous width, render as a phantom
-     * double-width space in CJK terminals).
-     */
     private static int drawOtherRow(TextGUIGraphics g, QuestionPresenter.Question question,
                                     QuestionState state, Gutter gutter,
                                     int width, int height, int y) {
@@ -314,11 +250,6 @@ public final class ListQuestionView {
         g.disableModifiers(SGR.REVERSE);
     }
 
-    /**
-     * 197 SelectMulti submit row: pointer + bold label; "Submit" on the last question, "Next"
-     * otherwise. Enter here (not on an option) submits the toggled set. It sits below the option
-     * window rather than inside it, so it never scrolls out of view.
-     */
     private static int drawSubmitRow(TextGUIGraphics g, Context context, QuestionState state,
                                      int y) {
         if (!context.question().multiSelect()) return y;
@@ -333,10 +264,6 @@ public final class ListQuestionView {
         return y + 1;
     }
 
-    /**
-     * {@code OjE}: the rule, the numbered {@code Chat about this} row, a blank line, and the chord
-     * hint. Only the list branch draws this; the design card carries its own footer.
-     */
     private static void drawFooter(TextGUIGraphics g, Context context, QuestionState state,
                                    int width, int y) {
         boolean chatFocused = state.chatFocused();
@@ -374,15 +301,8 @@ public final class ListQuestionView {
 
     // ── helpers ─────────────────────────────────────────────────────────────
 
-    /** One gutter cell: {@code iRl}'s glyph plus the colour that goes with it. */
     private record Gutter(String glyph, TextColor color, boolean focused) {}
 
-    /**
-     * {@code iRl}'s priority, minus the hover state this card has no pointer for: the focused
-     * pointer wins, then the "more below" arrow on the last visible row, then "more above" on the
-     * first. Focusing the chat row takes the pointer off the select, exactly as the design card
-     * does.
-     */
     private static Gutter gutter(QuestionState state, int from, int to, int itemCount, int index) {
         if (!state.chatFocused() && state.focus() == index) {
             return new Gutter(Figures.POINTER + " ", LanternaTheme.suggestion(), true);
@@ -396,7 +316,6 @@ public final class ListQuestionView {
         return new Gutter("  ", LanternaTheme.inputText(), false);
     }
 
-    /** Draws a row only when it falls inside the assigned height (see {@link #tailOffset}). */
     private static void putRow(TextGUIGraphics g, int x, int y, String s) {
         if (y >= 0 && y < g.getSize().getRows()) g.putString(x, y, s);
     }

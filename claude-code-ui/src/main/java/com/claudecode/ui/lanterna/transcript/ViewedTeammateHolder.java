@@ -9,7 +9,6 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class ViewedTeammateHolder {
 
-
     public enum Mode {
         /** No teammate interaction active. */
         NONE,

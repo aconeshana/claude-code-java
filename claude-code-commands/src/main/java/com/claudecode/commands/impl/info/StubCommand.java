@@ -7,9 +7,7 @@ import com.claudecode.commands.CommandResult;
 
 import java.util.List;
 
-/**
- * Base class for stub commands that are not yet implemented.
- */
+/** Base class for stub commands that are not yet implemented. */
 public class StubCommand implements Command {
 
     private final String cmdName;

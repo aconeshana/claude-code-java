@@ -9,9 +9,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
-/**
- * Runtime feature gate.
- */
+/** Runtime feature gate. */
 public final class FeatureGate {
 
     public enum Flag {

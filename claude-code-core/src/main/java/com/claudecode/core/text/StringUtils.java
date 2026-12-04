@@ -3,9 +3,7 @@ package com.claudecode.core.text;
 import java.util.Arrays;
 import java.util.List;
 
-
 public final class StringUtils {
-
 
     public static final int MAX_STRING_LENGTH = 1 << 25;
 
@@ -18,9 +16,7 @@ public final class StringUtils {
         return Character.isLetterOrDigit(c) || c == '_';
     }
 
-    /**
-     * Returns the singular or plural form of {@code word} based on {@code n}.
-     */
+    /** Returns the singular or plural form of {@code word} based on {@code n}. */
     public static String plural(long n, String word) {
         return plural(n, word, word + "s");
     }
@@ -162,9 +158,7 @@ public final class StringUtils {
         }
     }
 
-    /**
-     * Counts occurrences of {@code c} in {@code s} starting at {@code start}.
-     */
+    /** Counts occurrences of {@code c} in {@code s} starting at {@code start}. */
     public static int countChar(String s, char c, int start) {
         int count = 0;
         for (int i = s.indexOf(c, start); i != -1; i = s.indexOf(c, i + 1)) {
@@ -212,17 +206,12 @@ public final class StringUtils {
         return value.substring(0, maxBodyChars) + (suffix == null ? "" : suffix);
     }
 
-    /**
-     * Size of the live-progress tail window, in chars.
-     */
+    /** Size of the live-progress tail window, in chars. */
     public static final int PROGRESS_TAIL_CHARS = 4096;
-
 
     public record ProgressTail(String last5, String last100) {}
 
-    /**
-     * Computes the last-5 / last-100 line tails of {@code window}.
-     */
+    /** Computes the last-5 / last-100 line tails of {@code window}. */
     public static ProgressTail progressTail(String window) {
         if (org.apache.commons.lang3.StringUtils.isEmpty(window)) {
             return new ProgressTail("", "");

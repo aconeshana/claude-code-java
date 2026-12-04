@@ -374,7 +374,6 @@ class PartialCompactTest {
 
         List<Message> post = service.partialCompactAndAssemble(messages, 3, "from", null);
 
-
         assertNotNull(post);
         assertFalse(post.isEmpty());
         // First message is the boundary marker (SystemMessage subtype compact_boundary)

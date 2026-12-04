@@ -17,14 +17,6 @@ import com.sun.net.httpserver.HttpExchange;
  * {@code POST /api/sessions/{id}/rename}, {@code /fork}, {@code /archive},
  * and {@code DELETE /api/sessions/{id}}: the session row menu's mutating
  * actions, delegated to {@link GatewaySessionActionsPort}.
- *
- * <p>All four handlers share one failure vocabulary, because the client
- * renders the three outcomes differently: 400 for a request the user can fix,
- * 404 for a row that is already gone (the webui drops it and moves on), and
- * 500 carrying the underlying message for an operation that failed on a
- * session that exists. Collapsing the last two loses the only signal that
- * tells a user their transcript is intact but unwritable — see
- * {@link GatewaySessionActionsPort.UnknownSessionException}.
  */
 final class GatewaySessionActionsHandler {
 
@@ -156,12 +148,6 @@ final class GatewaySessionActionsHandler {
         respondJson(exchange, 404, errorBody("not_found", "unknown session: " + sessionId));
     }
 
-    /**
-     * The session resolved and the operation failed on it — a full disk or a
-     * read-only transcript, not a missing row. The underlying message is
-     * carried through: answering "unknown session" here would tell the user
-     * their conversation is gone when it is intact and merely unwritable.
-     */
     private static void respondFailed(HttpExchange exchange, String action, String sessionId,
             RuntimeException failure) throws IOException {
         respondJson(exchange, 500, errorBody("api_error", "failed to " + action + " session "

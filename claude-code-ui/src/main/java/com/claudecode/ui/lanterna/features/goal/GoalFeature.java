@@ -19,7 +19,6 @@ import java.util.Objects;
  * The {@code /goal} overlay: the active goal (live token/elapsed counters), the latest
  * successful goal-status attachment, or the empty state.
  *
- * <p>TS coverage (paths relative to the claude-code repo root):
  * <ul>
  *   <li>{@code commands/goal/} — {@code /goal} status view over the active goal hook and the
  *       most recent goal-status attachment in the conversation.</li>

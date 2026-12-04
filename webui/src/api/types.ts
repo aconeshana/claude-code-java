@@ -1,10 +1,5 @@
 /**
- * Wire types for the gateway API (openapi.yaml is the source of truth).
- *
- * Shapes mirror the Java projections:
- * - mirror frames: MirrorHub payloads (every frame's data carries session_id)
- * - snapshot: GatewayMessagesSnapshotHandler's two-level shape
- * - catalog: GatewayServer.sessionsBody's projects[] tree
+ * Wire types for the gateway HTTP + SSE API.
  */
 
 // ---------------------------------------------------------------------------
@@ -108,14 +103,6 @@ export interface ToolResult {
   readonly locations?: readonly string[]
 }
 
-// The changed-files wire types (`WorkspaceDiffHunk`, `WorkspaceFileDiff`,
-// `ChangesSummary`, `ChangedFile`) live in the vendored contract
-// `@vendor/ui-deliverables/changes`, which is where the stores and the viewer
-// that consume them read them from. They were duplicated here while the client
-// fetched these endpoints itself; the vendored `HostReadStore` does the reading
-// now, so a second declaration would only be one more thing to keep in step
-// with the server — the drift that blanked the viewer once already.
-
 export type SnapshotContent =
   | { readonly type: 'text'; readonly text: string }
   | { readonly type: 'thinking'; readonly thinking: string }
@@ -178,13 +165,6 @@ export interface MessagesSnapshot {
 /**
  * GET /api/sessions/{id}/agents/{agentId}/transcript — one sub-agent's own
  * conversation, restored from its sidechain transcript.
- *
- * The rows are the same `SnapshotMessage` union the parent snapshot serves
- * (the gateway projects both through one row builder), so a client reduces
- * them with its ordinary snapshot reducer. There is no `running_since` or
- * `streaming`: a restored sidechain is a settled record, never a live turn.
- * Rows carry no `turn`/`turn_usage` either — a sub-agent's conversation is
- * not a numbered turn of its parent.
  */
 export interface AgentTranscriptSnapshot {
   readonly session_id: string
@@ -1216,9 +1196,4 @@ export interface PluginsSnapshot {
   readonly errors: readonly PluginErrorItem[]
   readonly ui_panels?: readonly PluginUiPanel[]
 }
-
-
-
-
-
 

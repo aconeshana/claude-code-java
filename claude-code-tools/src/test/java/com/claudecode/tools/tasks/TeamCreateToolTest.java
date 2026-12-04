@@ -19,9 +19,7 @@ import java.util.Comparator;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Focused tests for {@link TeamCreateTool} — the "one team per leader" guard.
- */
+/** Focused tests for {@link TeamCreateTool} — the "one team per leader" guard. */
 class TeamCreateToolTest {
 
     private final ObjectMapper mapper = new ObjectMapper();

@@ -7,9 +7,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
 import java.util.Optional;
 
-/**
- * An assistant message in the conversation.
- */
+/** An assistant message in the conversation. */
 public record AssistantMessage(
     @JsonProperty("uuid") String uuid,
     @JsonProperty("message") AssistantContent message,
@@ -32,9 +30,7 @@ public record AssistantMessage(
     public AssistantMessage {
     }
 
-    /**
-     * Convenience constructor.
-     */
+    /** Convenience constructor. */
     public AssistantMessage(String uuid, AssistantContent message) {
         this(uuid, message, false, null, Instant.now(), null, null, null, null, null, null,
             null, null, null, null);

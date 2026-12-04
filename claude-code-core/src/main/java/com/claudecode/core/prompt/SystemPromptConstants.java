@@ -2,9 +2,7 @@ package com.claudecode.core.prompt;
 
 import java.util.List;
 
-/**
- * String constants used across the system prompt assembly pipeline.
- */
+/** String constants used across the system prompt assembly pipeline. */
 public final class SystemPromptConstants {
 
     /**
@@ -21,7 +19,6 @@ public final class SystemPromptConstants {
     /** Non-interactive identity when Claude Code runs inside an Agent SDK preset. */
     public static final String AGENT_SDK_CLI_PRESET_SYSPROMPT_PREFIX =
         "You are Claude Code, Anthropic's official CLI for Claude, running within the Claude Agent SDK.";
-
 
     public static String cliSyspromptPrefix(boolean nonInteractive, boolean hasAppendSystemPrompt) {
         if (!nonInteractive) return CLI_SYSPROMPT_PREFIX;
@@ -45,9 +42,7 @@ public final class SystemPromptConstants {
     public static final String SYSTEM_PROMPT_DYNAMIC_BOUNDARY =
         "__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__";
 
-    /**
-     * Default system prompt for subagents.
-     */
+    /** Default system prompt for subagents. */
     public static final String DEFAULT_AGENT_PROMPT =
         "You are an agent for Claude Code, Anthropic's official CLI for Claude. "
         + "Given the user's message, you should use the tools available to complete "
@@ -55,7 +50,6 @@ public final class SystemPromptConstants {
         + "half-done. When you complete the task, respond with a concise report "
         + "covering what was done and any key findings — the caller will relay this "
         + "to the user, so it only needs the essentials.";
-
 
     public static final String SUMMARIZE_TOOL_RESULTS_SECTION =
         "When working with tool results, write down any important information you "

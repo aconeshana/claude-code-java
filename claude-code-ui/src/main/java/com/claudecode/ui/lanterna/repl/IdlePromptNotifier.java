@@ -6,9 +6,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
-/**
- * One-shot-per-turn interactive idle notification timer.
- */
+/** One-shot-per-turn interactive idle notification timer. */
 final class IdlePromptNotifier implements AutoCloseable {
     private final long thresholdMs;
     private final Runnable notification;

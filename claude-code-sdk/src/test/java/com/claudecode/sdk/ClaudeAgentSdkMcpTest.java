@@ -76,14 +76,7 @@ class ClaudeAgentSdkMcpTest {
         SdkMcpToolDefinition tool = ClaudeAgentSdk.tool(
             "wait", "Wait", OBJECT_SCHEMA,
             (_, context) -> {
-                // Abort callbacks run on close()'s own thread, so this one can
-                // release the handler and then hold close() there until the
-                // handler's result has reached the future. That pins the
-                // interleaving the old close() used to lose by chance: it
-                // signalled the abort before failing the response, so the late
-                // result won and a closed server answered successfully.
-                // Failing the response first makes this unreachable rather
-                // than merely unlikely.
+
                 context.abortController().onAbort(() -> {
                     aborted.countDown();
                     try {
@@ -112,15 +105,7 @@ class ClaudeAgentSdkMcpTest {
 
     @Test
     void aCallPublishedAsTheServerClosesIsStillTerminated() throws Exception {
-        // call() publishes into the registry after handle() has already read
-        // the closed flag, so a close() landing between the two swept a
-        // registry that did not yet hold this call: nothing signalled its
-        // abort, nothing completed its future, and its handler ran on a closed
-        // server regardless. Racing two threads leaves that window to chance —
-        // it is narrow enough that 200 rounds never hit it — so pin the
-        // interleaving instead. call() derives the registry key by calling
-        // asText() on the request id, and does it before the publish, so an id
-        // node that blocks there parks the call in exactly the gap.
+
         CountDownLatch reachedCall = new CountDownLatch(1);
         CountDownLatch releaseCall = new CountDownLatch(1);
         JsonNode blockingId = new TextNode("7") {

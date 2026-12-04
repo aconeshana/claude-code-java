@@ -18,9 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static org.junit.jupiter.api.Assertions.*;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Unit tests for {@link AgentModelPicker}.
- */
+/** Unit tests for {@link AgentModelPicker}. */
 class AgentModelPickerTest {
 
     private static final KeyStroke UP = new KeyStroke(KeyType.ARROW_UP);

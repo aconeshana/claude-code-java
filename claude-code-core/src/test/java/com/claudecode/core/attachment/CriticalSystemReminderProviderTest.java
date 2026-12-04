@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class CriticalSystemReminderProviderTest {
 
     private static AttachmentContext ctxWith(String reminder) {

@@ -47,9 +47,7 @@ import com.claudecode.tools.ToolTexts;
 import com.claudecode.tools.ToolHttpClient;
 import com.claudecode.tools.ValidationResult;
 
-/**
- * Starts a background event monitor over a shell command or WebSocket.
- */
+/** Starts a background event monitor over a shell command or WebSocket. */
 @BuiltInTool(
     name = "Monitor",
     shouldDefer = true,
@@ -314,9 +312,6 @@ public final class MonitorTool extends AnnotatedTool<JsonNode, StructuredToolOut
         return value.chars().allMatch(ch -> ch <= 0x7f);
     }
 
-    /**
-     * Pins the safety-checked DNS answer to the actual WebSocket connection.
-     */
     private WebSocketDestination websocketDestination(URI uri,
                                                         List<InetAddress> addresses) {
         if (addresses.isEmpty()) {

@@ -26,7 +26,6 @@ public final class SelectionController {
 
     private static final Logger log = LoggerFactory.getLogger(SelectionController.class);
 
-
     private static final int MULTI_CLICK_TIMEOUT_MS = 500;
 
     private static final int MULTI_CLICK_DISTANCE   = 1;
@@ -70,9 +69,7 @@ public final class SelectionController {
     /** Read the underlying {@link Selection} — for keyboard handlers to drive. */
     public Selection getSelection() { return selection; }
 
-    /**
-     * Applies the immutable startup setting before the first frame is.
-     */
+    /** Applies the immutable startup setting before the first frame is. */
     public void setCopyOnSelect(boolean enabled) { copyOnSelect = enabled; }
 
     /**
@@ -109,9 +106,7 @@ public final class SelectionController {
         return gui.getScreen().getTerminalSize().getColumns();
     }
 
-    /**
-     * Route a mouse event to the selection state machine.
-     */
+    /** Route a mouse event to the selection state machine. */
     public void handleMouse(MouseAction ma) {
         TerminalSize size = gui.getScreen().getTerminalSize();
         int col = clamp(ma.getPosition().getColumn(), size.getColumns() - 1);
@@ -215,9 +210,7 @@ public final class SelectionController {
         messagePanel.toggleExpandableLogicalMessageAt(localCol, localRow);
     }
 
-    /**
-     * Copy the current selection's text to the system clipboard via OSC 52.
-     */
+    /** Copy the current selection's text to the system clipboard via OSC 52. */
     public void copyToClipboard() {
         if (!selection.hasSelection()) return;
         String text = selection.getSelectedText(this::screenRowText);
@@ -230,9 +223,6 @@ public final class SelectionController {
         if (copyOnSelect) copyToClipboard();
     }
 
-    /**
-     * Start (or update) the autoscroll timer for drag-past-the-edge.
-     */
     private void startAutoscroll(int dir) {
         if (autoscrollTask != null && !autoscrollTask.isCancelled()
                 && autoscrollDir == dir) {

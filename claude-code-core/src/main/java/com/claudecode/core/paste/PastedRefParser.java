@@ -24,7 +24,6 @@ public final class PastedRefParser {
         return "[Image #" + id + "]";
     }
 
-
     public static int getPastedTextRefNumLines(String text) {
         if (StringUtils.isEmpty(text)) return 0;
         int count = 0;
@@ -33,7 +32,6 @@ public final class PastedRefParser {
             if (c == '\r' || c == '\n') count++;
         }
 
-        // so \r\n counts once. We over-counted by 1 for each CRLF; subtract.
         for (int i = 0; i < text.length() - 1; i++) {
             if (text.charAt(i) == '\r' && text.charAt(i + 1) == '\n') count--;
         }
@@ -64,9 +62,7 @@ public final class PastedRefParser {
         return out;
     }
 
-    /**
-     * Replace {@code [Pasted text #N]} placeholders with their actual content.
-     */
+    /** Replace {@code [Pasted text #N]} placeholders with their actual content. */
     public static String expandPastedTextRefs(String input, Map<Integer, ? extends PastedContentLike> pastedContents) {
         if (StringUtils.isEmpty(input)) return input;
         List<Ref> refs = parseReferences(input);
@@ -82,12 +78,6 @@ public final class PastedRefParser {
         }
         return sb.toString();
     }
-
-
-
-
-
-
 
     public static boolean isValidImagePaste(PastedContentLike c) {
         return c != null && Strings.CS.equals("image", c.type()) && c.content() != null && !c.content().isEmpty();

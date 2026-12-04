@@ -12,9 +12,7 @@ import com.claudecode.core.process.SubprocessEnvironment;
 import java.util.Locale;
 import java.util.Set;
 
-/**
- * /effort — set or display the reasoning-effort level used on the next API request.
- */
+/** /effort — set or display the reasoning-effort level used on the next API request. */
 @SlashCommand(
     name = "effort",
     description = "Set effort level for model usage"
@@ -79,15 +77,10 @@ public class EffortCommand implements AnnotatedCommand {
         return CommandResult.of(setLevel(context, normalized));
     }
 
-    /**
-     * The 236 bundle's {@code Cte} gate, evaluated against this session: dynamic
-     * workflows must be on and the active model must allow {@code xhigh}.
-     */
     private boolean ultracodeAvailable(CommandContext context) {
         return EffortHelpers.isUltracodeAvailable(
             context.session().model(), context.session().workflowsEnabled(), null);
     }
-
 
     private String showCurrent(CommandContext context) {
         String envOverride = getEffortEnvOverride();
@@ -121,7 +114,6 @@ public class EffortCommand implements AnnotatedCommand {
             + " (" + getEffortValueDescription(effective) + ")";
     }
 
-
     private String setLevel(CommandContext context, String level) {
         String persistable = toPersistableEffort(level);
         if (persistable != null) {
@@ -150,14 +142,11 @@ public class EffortCommand implements AnnotatedCommand {
                 + " overrides this session — clear it and " + level + " takes over";
         }
 
-
-
         String suffix = persistable == null
             ? " (this session only)"
             : " (saved as your default for new sessions)";
         return effortLevelToSymbol(level) + " Set effort level to " + level + suffix + ": " + getEffortValueDescription(level);
     }
-
 
     private String clearLevel(CommandContext context) {
         try {
@@ -177,22 +166,17 @@ public class EffortCommand implements AnnotatedCommand {
         return "Effort level set to auto";
     }
 
-
-
     private static String getEffortEnvOverride() {
         return EffortHelpers.getEffortEnvOverride();
     }
-
 
     private static String toPersistableEffort(String value) {
         return EffortHelpers.toPersistableEffort(value);
     }
 
-
     static String getEffortValueDescription(String level) {
         return EffortHelpers.getEffortValueDescription(level);
     }
-
 
     static String effortLevelToSymbol(String level) {
         return EffortHelpers.effortLevelToSymbol(level);

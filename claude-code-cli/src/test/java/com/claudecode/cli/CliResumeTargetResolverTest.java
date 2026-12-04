@@ -19,7 +19,6 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-
 class CliResumeTargetResolverTest {
 
     private static final String ALPHA = "11111111-1111-4111-8111-111111111111";
@@ -54,10 +53,6 @@ class CliResumeTargetResolverTest {
         assertEquals(new Target.MissingSessionId(ABSENT_ID), miss);
     }
 
-    /**
-     * {@code searchSessionsByCustomTitle} lower-cases and trims both sides, so the value a user
-     * copies out of the picker resolves regardless of the casing and padding it arrives with.
-     */
     @Test
     void aSingleTitleMatchIsExactButNeitherCaseNorWhitespaceSensitive() throws IOException {
         Path log = writeSession("/repo", ALPHA, "Refactor the parser", 1_000L);
@@ -75,10 +70,6 @@ class CliResumeTargetResolverTest {
             "the title search is exact, never a prefix or substring");
     }
 
-    /**
-     * The matched log's own path is what gets resumed. Deriving it from the launch cwd instead
-     * would resolve a sibling worktree's title to a file that does not exist there.
-     */
     @Test
     void aTitleMayResolveToASiblingWorktreesLog() throws IOException {
         writeSession("/repo/main", ALPHA, "Main branch work", 1_000L);
@@ -94,7 +85,6 @@ class CliResumeTargetResolverTest {
             "the resumed log must not be rewritten into the launch cwd's project directory");
     }
 
-    /** Newest first, because the disambiguation listing is what the user picks from. */
     @Test
     void severalSessionsSharingATitleBecomeAnAmbiguousTargetNewestFirst() throws IOException {
         writeSession("/repo", ALPHA, "Nightly run", 1_000L);
@@ -140,7 +130,6 @@ class CliResumeTargetResolverTest {
             CliResumeTargetResolver.resolve(missing, search("/repo"), Mode.INTERACTIVE));
     }
 
-
     @Test
     void aRelativeJsonlNameFallsThroughToTheTitleSearch() throws IOException {
         Path log = writeSession("/repo", ALPHA, "notes.jsonl", 1_000L);
@@ -151,11 +140,6 @@ class CliResumeTargetResolverTest {
             CliResumeTargetResolver.resolve("other.jsonl", search("/repo"), Mode.INTERACTIVE));
     }
 
-    /**
-     * The print entry point's {@code parseSessionIdentifier} asks only for a case-insensitive
-     *  suffix, dropping both the absoluteness requirement and the exact casing. The
-     * very same argument is therefore a transcript there and a title candidate interactively.
-     */
     @Test
     void printModeReadsALooserTranscriptSuffixThanInteractiveStartup() throws IOException {
         writeSession("/repo", ALPHA, "notes.jsonl", 1_000L);
@@ -172,12 +156,6 @@ class CliResumeTargetResolverTest {
             "interactive startup matches the suffix case-sensitively");
     }
 
-    /**
-     * Interactive startup passes  as its session id
-     * override, while the print branch reads the id off the transcript's own last entry. A log
-     * that was renamed or exported keeps its recorded identity under {@code --print} and loses it
-     * to the file name interactively.
-     */
     @Test
     void printModeTakesTheSessionIdFromTheTranscriptRatherThanItsFileName() throws IOException {
         Path exported = home.resolve("exported.jsonl");
@@ -196,7 +174,6 @@ class CliResumeTargetResolverTest {
             "a non-UUID file name supplies no override, whatever the file records");
     }
 
-    /** Nothing recorded, so the file name is all that is left to identify the transcript by. */
     @Test
     void printModeFallsBackToTheFileNameWhenTheTranscriptRecordsNoSessionId() throws IOException {
         Path named = home.resolve(ALPHA + ".jsonl");

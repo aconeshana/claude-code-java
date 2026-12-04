@@ -4,7 +4,6 @@ import com.claudecode.keybindings.KeystrokeParser;
 import com.googlecode.lanterna.input.KeyStroke;
 import com.googlecode.lanterna.input.KeyType;
 
-
 public final class LanternaKeyAdapter {
 
     private LanternaKeyAdapter() {}

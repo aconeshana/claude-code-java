@@ -66,7 +66,6 @@ class CliSessionRestoreCoordinatorTest {
         assertNull(CliSessionRestoreCoordinator.latestSessionId(null));
     }
 
-
     @Test
     void anAbsentFlagRestoresNothingAtAll() {
         Launch launch = new Launch(true);
@@ -93,9 +92,6 @@ class CliSessionRestoreCoordinatorTest {
         launch.assertSilent();
     }
 
-    /**
-     * The picker is a REPL surface.
-     */
     @Test
     void nonInteractiveStartupRejectsAValuelessResume() {
         Launch launch = new Launch(false);
@@ -106,9 +102,6 @@ class CliSessionRestoreCoordinatorTest {
         assertEquals("", launch.notices());
     }
 
-    /**
-     * An unresolvable title is not fatal interactively.
-     */
     @Test
     void anUnknownTitleSeedsThePickersSearchBoxInsteadOfFailing() {
         Launch launch = new Launch(true);
@@ -144,7 +137,6 @@ class CliSessionRestoreCoordinatorTest {
         launch.assertSilent();
     }
 
-    /** Headless has no picker, so the candidate ids themselves are the only way forward. */
     @Test
     void headlessListsEveryCandidateOfAnAmbiguousTitleWithItsModifiedTime() {
         Launch launch = new Launch(false);
@@ -159,11 +151,6 @@ class CliSessionRestoreCoordinatorTest {
             """, launch.errors());
     }
 
-    /**
-     * A well-formed UUID with no log behind it is fatal in both modes — the picker is not a
-     * fallback for it, because the user named one specific session. Interactive startup keeps
-     * the notice on stdout.
-     */
     @Test
     void aMissingSessionIdAbortsInBothModesOnTheirRespectiveChannels() {
         String expected = "No conversation found with session ID: " + ALPHA + "\n";
@@ -194,9 +181,6 @@ class CliSessionRestoreCoordinatorTest {
         assertEquals("", headless.notices());
     }
 
-    /**
-     * A transcript named outright needs neither the picker nor the title search, so.
-     */
     @Test
     void aNamedTranscriptIsLoadedInBothModesRatherThanRejectedHeadlessly() throws Exception {
         Path transcript = transcripts.resolve(ALPHA + ".jsonl");
@@ -221,7 +205,6 @@ class CliSessionRestoreCoordinatorTest {
                 BETA, Instant.parse("2026-01-01T00:00:00Z"))));
     }
 
-    /** One launch's two output channels, so every assertion can tell them apart. */
     private static final class Launch {
         private final StringWriter notices = new StringWriter();
         private final StringWriter errors = new StringWriter();

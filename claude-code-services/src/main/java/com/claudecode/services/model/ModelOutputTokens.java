@@ -9,11 +9,8 @@ import com.claudecode.core.process.SubprocessEnvironment;
 
 import java.util.Locale;
 
-/**
- * Per-model output-token bounds and the {@code CLAUDE_CODE_MAX_OUTPUT_TOKENS} resolver.
- */
+/** Per-model output-token bounds and the {@code CLAUDE_CODE_MAX_OUTPUT_TOKENS} resolver. */
 public final class ModelOutputTokens {
-
 
     private static final long DEFAULT_TOKENS = 32_000;
     private static final long DEFAULT_UPPER_LIMIT = 64_000;
@@ -25,18 +22,13 @@ public final class ModelOutputTokens {
     /** Default + upper-limit output tokens for a model. */
     public record Bounds(long defaultTokens, long upperLimit) {}
 
-    /**
-     * Per-model output-token bounds.
-     */
+    /** Per-model output-token bounds. */
     public static Bounds getModelMaxOutputTokens(String model) {
         String m = model == null ? "" : model.toLowerCase(Locale.ROOT);
         if (Strings.CS.contains(m, "opus-5") || Strings.CS.contains(m, "opus-4-6")) {
             return new Bounds(64_000, 128_000);
         } else if (Strings.CS.contains(m, "sonnet-5-5") || Strings.CS.contains(m, "haiku-5-5")) {
-            // Generation 5.5 raises its non-Opus families to the 128K ceiling
-            // the Opus line already had. Deliberately narrower than "sonnet-5":
-            // generation-5 sonnet is out of scope for this bump and keeps the
-            // bounds it had before.
+
             return new Bounds(64_000, 128_000);
         } else if (Strings.CS.contains(m, "sonnet-4-6")) {
             return new Bounds(32_000, 128_000);
@@ -74,13 +66,9 @@ public final class ModelOutputTokens {
             ENV_VAR, SubprocessEnvironment.get(ENV_VAR), defaultTokens, b.upperLimit()).effective();
     }
 
-
     public static long resolveMaxOutputTokens(String model, long cliFallback) {
         return resolveMaxOutputTokens(model, cliFallback, FeatureFlagRegistry.allOff(), true);
     }
-
-
-
 
     public static long resolveMaxOutputTokens(String model, long cliFallback,
                                                FeatureFlagRegistry flags,

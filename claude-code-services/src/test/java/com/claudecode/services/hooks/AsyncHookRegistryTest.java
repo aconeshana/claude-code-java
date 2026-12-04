@@ -14,9 +14,7 @@ import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 
-/**
- * Characterizes the per-session async-hook lifecycle.
- */
+/** Characterizes the per-session async-hook lifecycle. */
 class AsyncHookRegistryTest {
 
     @Test

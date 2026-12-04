@@ -39,26 +39,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * A turn the model's own safeguards refused is replayed against another model
  * rather than handed back to the user as a dead end.
- *
- * <ul>
- *   <li>the {@code fallback_request} branch: the refused
- *       rows are tombstoned, the loop model becomes the refusal fallback target,
- *       the turn is retried, and — on the main thread only — an announcement row
- *       names both the fallback and the wire uuids that were withdrawn.</li>
- *   <li>the ordering of
- *       {@code Ida}'s suppression reasons, which is what makes a subagent and a
- *       host that cannot ask both retry silently.</li>
- * </ul>
- *
- * <p>Only the models whose safeguards do the flagging have a target, so these
- * tests start from the fable family; a refusal from any other model has nowhere
- * to go and ends the turn.
  */
 class QueryLoopRefusalFallbackTest {
 
     private static final String FLAGGING_MODEL = ModelCatalog.FABLE.modelId();
 
-    /** Records which model each request asked for, in order. */
     private static final class RecordingDeps implements QueryDeps {
         private final List<String> requestedModels = new ArrayList<>();
         private final List<List<StreamingClient.StreamingEvent>> remaining;
@@ -639,7 +624,6 @@ class QueryLoopRefusalFallbackTest {
 
             run(engine, deps);
 
-
             assertTrue(engine.getMutableMessages().stream()
                     .anyMatch(m -> m instanceof AssistantMessage a && a.isApiErrorMessage()),
                 "expected the refusal error row: " + engine.getMutableMessages());
@@ -660,7 +644,6 @@ class QueryLoopRefusalFallbackTest {
         }
     }
 
-    /** Answers the dialog the way a test wants and remembers what it was shown. */
     private static final class RecordingPrompt implements RefusalFallbackPrompt {
         private final RefusalFallbackDecision.Choice answer;
         private final List<Request> asked = new ArrayList<>();
@@ -676,7 +659,6 @@ class QueryLoopRefusalFallbackTest {
         }
     }
 
-    /** Collects what the loop persisted, in order, so it can be replayed. */
     private static final class RecordingTranscript implements TranscriptSink {
         private final List<Message> recorded = new ArrayList<>();
 

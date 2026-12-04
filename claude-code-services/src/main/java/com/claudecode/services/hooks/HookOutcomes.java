@@ -11,16 +11,6 @@ import org.apache.commons.lang3.Strings;
 /**
  * Pure aggregation of per-hook results into the {@link HookDispatcher.HookOutcome}
  * contract consumed by the query loop.
- *
- * <ul>
- *   <li>{@code src/utils/hooks.ts} — outcome aggregation across parallel hook
- *       results (blocking errors, additional context, prevent-continuation,
- *       hook-specific output).</li>
- *   <li>{@code src/utils/hooks.ts} — PreCompact / PostCompact success-message
- *       shaping from individual hook stdout.</li>
- *   <li>{@code src/utils/hooks/hookHelpers.ts} — hook display-name derivation
- *       ({@code hookEvent:matchQuery}).</li>
- * </ul>
  */
 final class HookOutcomes {
 

@@ -8,9 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Keystroke + chord parser/formatter.
- */
+/** Keystroke + chord parser/formatter. */
 public final class KeystrokeParser {
 
     private KeystrokeParser() {}
@@ -72,9 +70,7 @@ public final class KeystrokeParser {
         return new Keystroke(key, ctrl, alt, shift, meta, superMod);
     }
 
-    /**
-     * Parses {@code "ctrl+k ctrl+s"} into a multi-keystroke chord.
-     */
+    /** Parses {@code "ctrl+k ctrl+s"} into a multi-keystroke chord. */
     public static Chord parseChord(String input) {
         if (Strings.CS.equals(" ", input)) {
             return new Chord(List.of(parseKeystroke("space")));
@@ -159,9 +155,7 @@ public final class KeystrokeParser {
         };
     }
 
-    /**
-     * Auto-detects the current display platform from {@code os.name}.
-     */
+    /** Auto-detects the current display platform from {@code os.name}. */
     public static DisplayPlatform currentPlatform() {
         return switch (Platform.CURRENT) {
             case DARWIN -> DisplayPlatform.MACOS;

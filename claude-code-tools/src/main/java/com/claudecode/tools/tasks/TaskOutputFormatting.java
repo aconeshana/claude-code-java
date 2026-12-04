@@ -12,16 +12,13 @@ import java.util.function.Function;
  */
 public final class TaskOutputFormatting {
 
-
     public static final int TASK_MAX_OUTPUT_UPPER_LIMIT = 160_000;
 
     public static final int TASK_MAX_OUTPUT_DEFAULT = 32_000;
 
-
     public record Formatted(String content, boolean wasTruncated) {}
 
     private TaskOutputFormatting() {}
-
 
     public static int getMaxTaskOutputLength() {
         return getMaxTaskOutputLength(SubprocessEnvironment::get);
@@ -40,7 +37,6 @@ public final class TaskOutputFormatting {
             TASK_MAX_OUTPUT_DEFAULT,
             TASK_MAX_OUTPUT_UPPER_LIMIT).effective();
     }
-
 
     public static Formatted formatTaskOutput(String output, Path outputFile,
                                              Function<String, String> envLookup) {

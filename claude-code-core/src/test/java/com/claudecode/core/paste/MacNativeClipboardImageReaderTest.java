@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
-/** macOS FFM clipboard smoke test; it never mutates the system clipboard. */
 @EnabledOnOs(OS.MAC)
 class MacNativeClipboardImageReaderTest {
 

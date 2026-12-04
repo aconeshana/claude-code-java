@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.text.Normalizer;
 
-
 public final class CwdState {
 
     private static volatile Path originalCwd;
@@ -38,7 +37,6 @@ public final class CwdState {
         }
         return Path.of(Normalizer.normalize(normalized.toString(), Normalizer.Form.NFC));
     }
-
 
     public static Path getOriginalCwd() {
         return originalCwd;

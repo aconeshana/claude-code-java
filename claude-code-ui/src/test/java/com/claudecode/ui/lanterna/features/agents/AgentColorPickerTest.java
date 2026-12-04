@@ -12,9 +12,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static org.junit.jupiter.api.Assertions.*;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Unit tests for {@link AgentColorPicker}.
- */
+/** Unit tests for {@link AgentColorPicker}. */
 class AgentColorPickerTest {
 
     private static final KeyStroke UP = new KeyStroke(KeyType.ARROW_UP);

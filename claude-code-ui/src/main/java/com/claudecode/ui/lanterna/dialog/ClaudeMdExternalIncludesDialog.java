@@ -53,7 +53,6 @@ public final class ClaudeMdExternalIncludesDialog extends Panel implements Inlin
         "Yes, allow external imports", "No, disable external imports", false,
         ConfirmationPrompt.Choice.CONFIRM, this::onConfirmationChanged);
 
-
     private static final long DOUBLE_PRESS_TIMEOUT_MS = 800L;
 
     public ClaudeMdExternalIncludesDialog() {
@@ -117,17 +116,16 @@ public final class ClaudeMdExternalIncludesDialog extends Panel implements Inlin
 
     private void handleExitPress(char ch) {
         if (pendingExitKey != null && pendingExitKey == ch
-                && System.currentTimeMillis() - pendingExitTime <= DOUBLE_PRESS_TIMEOUT_MS) {
+                && System.nanoTime() - pendingExitTime <= DOUBLE_PRESS_TIMEOUT_MS * 1_000_000L) {
             resolve(onExit);
         } else {
             armExitPending(ch);
         }
     }
 
-    /** Arms (or re-arms) the pending-exit state and schedules its auto-revert after the timeout. */
     private void armExitPending(char ch) {
         pendingExitKey = ch;
-        pendingExitTime = System.currentTimeMillis();
+        pendingExitTime = System.nanoTime();
         invalidate();
         long armedAt = pendingExitTime;
         Thread.startVirtualThread(() -> {

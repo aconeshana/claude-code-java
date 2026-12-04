@@ -34,9 +34,7 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * MCP transport over subprocess stdin/stdout using JSON-RPC 2.0.
- */
+/** MCP transport over subprocess stdin/stdout using JSON-RPC 2.0. */
 public class StdioTransport implements McpTransport {
 
     private static final Logger LOG = LoggerFactory.getLogger(StdioTransport.class);
@@ -47,15 +45,12 @@ public class StdioTransport implements McpTransport {
     private BufferedReader reader;
     private final AtomicInteger requestId = new AtomicInteger(0);
 
-    /** In-flight request futures keyed by outbound JSON-RPC id. */
     private final Map<Integer, CompletableFuture<JsonNode>> pending = new ConcurrentHashMap<>();
     private final Map<String, ServerRequestHandler> serverRequestHandlers = new ConcurrentHashMap<>();
     private final Map<String, NotificationHandler> notificationHandlers = new ConcurrentHashMap<>();
 
-    /** Set by {@link #close} so the reader loop's terminal IOException stays quiet. */
     private volatile boolean closed = false;
 
-    /** Recent stderr lines captured from the subprocess for crash diagnostics. */
     private static final int MAX_STDERR_LINES = 20;
     private static final int MAX_STDERR_CHARS = 2048;
     private final Deque<String> recentStderr = new ArrayDeque<>();
@@ -126,12 +121,6 @@ public class StdioTransport implements McpTransport {
         return message.toString();
     }
 
-    /**
-     * The PATH resolution that maps a bare command name to a .cmd/.bat shim.
-     * Commands naming the shim explicitly (npx.cmd, an absolute path) launch
-     * fine — CreateProcess auto-spawns cmd.exe for them — so only the bare-name
-     * failure gets the hint.
-     */
     private static String cmdShim(String command, Function<String, Optional<Path>> finder) {
         if (StringUtils.isBlank(command)) return null;
         return finder.apply(command)
@@ -143,7 +132,6 @@ public class StdioTransport implements McpTransport {
             .orElse(null);
     }
 
-    /** Reader-thread body — the only consumer of the server's stdout. */
     private void readLoop() {
         try {
             String line;
@@ -174,7 +162,6 @@ public class StdioTransport implements McpTransport {
         }
     }
 
-    /** Keeps the server from blocking on a full stderr pipe; surfaces its logs at debug and retains recent lines for crash errors. */
     private void drainStderr() {
         try (BufferedReader err = new BufferedReader(
                 new InputStreamReader(process.getErrorStream(), StandardCharsets.UTF_8))) {
@@ -241,7 +228,6 @@ public class StdioTransport implements McpTransport {
         }
     }
 
-    /** Reply sender for server-initiated requests (see {@link McpMessageDispatcher}). */
     private void writeReply(ObjectNode reply) {
         try {
             writeLine(JsonUtils.getMapper().writeValueAsString(reply));
@@ -250,13 +236,11 @@ public class StdioTransport implements McpTransport {
         }
     }
 
-    /** Single choke point for stdin writes — serialized so lines never interleave. */
     private synchronized void writeLine(String line) throws IOException {
         writer.write(line);
         writer.newLine();
         writer.flush();
     }
-
 
     private long requestTimeoutMs(String method) {
         if (requestTimeoutOverrideMs > 0) return requestTimeoutOverrideMs;

@@ -7,7 +7,6 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class PastedRefParserTest {
 
     private record Content(int id, String type, String content) implements PastedRefParser.PastedContentLike {}

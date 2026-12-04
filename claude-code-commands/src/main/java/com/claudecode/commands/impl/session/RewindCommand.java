@@ -5,9 +5,7 @@ import com.claudecode.commands.metadata.SlashCommand;
 import com.claudecode.commands.CommandContext;
 import com.claudecode.commands.CommandResult;
 
-/**
- * /rewind — restore the conversation to an earlier user message.
- */
+/** /rewind — restore the conversation to an earlier user message. */
 @SlashCommand(
     name = "rewind",
     description = "Restore the code and/or conversation to a previous point",

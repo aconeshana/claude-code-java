@@ -11,9 +11,7 @@ import com.claudecode.core.text.UnicodeSanitizer;
 
 import java.util.Set;
 
-/**
- * /tag — toggle a searchable tag on the current session.
- */
+/** /tag — toggle a searchable tag on the current session. */
 @SlashCommand(
     name = "tag",
     description = "Toggle a searchable tag on the current session"

@@ -222,7 +222,6 @@ final class BuiltInClaudeHudRenderer {
         return StringUtils.isBlank(name) ? "/" : name;
     }
 
-    /** Drop terminal control bytes from values sourced from settings/processes. */
     private static String sanitize(String value) {
         StringBuilder out = new StringBuilder(value.length());
         for (int i = 0; i < value.length(); i++) {

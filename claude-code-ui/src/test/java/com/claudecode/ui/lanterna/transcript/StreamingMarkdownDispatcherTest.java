@@ -23,7 +23,6 @@ import org.apache.commons.lang3.Strings;
 
 class StreamingMarkdownDispatcherTest {
 
-    /** Platform-dispatched row gutter: ⏺ on macOS, ● elsewhere. See {@link Figures#BLACK_CIRCLE}. */
     private static final String DOT = Figures.BLACK_CIRCLE + " ";
 
     @Test
@@ -68,7 +67,6 @@ class StreamingMarkdownDispatcherTest {
         assertSame(stableHeading, panel.snapshotStyledLines().getFirst(),
             "a completed heading must not be rebuilt when the paragraph tail grows");
     }
-
 
     @Test
     void laterDeltasParseOnlyTheUnstableMarkdownSuffix() {
@@ -183,8 +181,6 @@ class StreamingMarkdownDispatcherTest {
         dispatcher.renderThinking(new ThinkingBlock("**reasoning** and `code`"), panel,
             RenderingContext.NORMAL);
 
-        // 197's Fzn puts a minWidth:2 dim+italic glyph beside the body — no label word
-        // and no gap row, so the very first row already carries the reasoning text.
         List<MessagePanel.StyledLine> rows = panel.displayRowsForTest(100);
         MessagePanel.StyledLine first = rows.getFirst();
         assertEquals("∴ ", first.segments().getFirst().text());
@@ -219,11 +215,7 @@ class StreamingMarkdownDispatcherTest {
 
     @Test
     void toolStreamingStart_closesVisibilityButKeepsRollbackWindowOpen() {
-        // 197 clears streamingText on EVERY content_block_start (2.1.197 bundle:
-        // a?.(()=>null) before the content_block.type dispatch), so a tool_use block
-        // start ends the visible-text phase and the spinner returns for the whole
-        // tool execution — blocking Bash included. The dispatcher's rollback window
-        // (streamedThisTurn) must nevertheless stay open until the RESULT commits.
+
         LanternaMessageDispatcher dispatcher = new LanternaMessageDispatcher();
         MessagePanel panel = new MessagePanel();
         List<Boolean> windows = new ArrayList<>();
@@ -250,11 +242,7 @@ class StreamingMarkdownDispatcherTest {
 
     @Test
     void stragglerDeltaAfterToolStart_doesNotReopenVisibility() {
-        // Some providers emit a trailing text delta (a newline, a late batched flush)
-        // AFTER tool_streaming_start. 197's streamingText stays null for the whole
-        // tool execution (content_block_start cleared it and no text can stream until
-        // the result), so such deltas must not re-open the visible-text phase —
-        // otherwise the spinner vanishes for the entire blocking command.
+
         LanternaMessageDispatcher dispatcher = new LanternaMessageDispatcher();
         MessagePanel panel = new MessagePanel();
         List<Boolean> windows = new ArrayList<>();
@@ -280,11 +268,7 @@ class StreamingMarkdownDispatcherTest {
 
     @Test
     void whitespaceOnlyDeltaNeverOpensWindowNorErasesToolHeader() {
-        // Regression: a stray "\n" delta opened the rollback window before
-        // tool_streaming_start; the next delta's re-render truncated the panel to
-        // the stream snapshots and erased the freshly drawn tool header (observed
-        // with an OpenAI-compatible provider: Bash(sleep N) header vanished, only
-        // the ⎿ result body remained).
+
         LanternaMessageDispatcher dispatcher = new LanternaMessageDispatcher();
         MessagePanel panel = new MessagePanel();
         List<Boolean> windows = new ArrayList<>();

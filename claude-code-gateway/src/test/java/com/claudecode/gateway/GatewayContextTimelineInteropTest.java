@@ -261,19 +261,6 @@ class GatewayContextTimelineInteropTest {
             false, null, time);
     }
 
-    /**
-     * A failing handler must answer 500. {@code com.sun.net.httpserver} turns an
-     * escaping throwable into a socket closed without a byte written, which the
-     * browser reports as {@code ERR_EMPTY_RESPONSE} and {@code fetch()} rejects
-     * as a bare {@code TypeError} — indistinguishable from a stopped gateway, so
-     * none of the webui's per-request error rendering runs.
-     *
-     * <p>An {@code Error} rather than an exception, because that is what the
-     * failure this guards against is: in a native image a handler reaching an
-     * unregistered reflective type throws {@code
-     * MissingReflectionRegistrationError}, which is how this very route began
-     * returning empty responses.
-     */
     @Test
     @Timeout(20)
     void aHandlerFailingWithAnErrorAnswers500RatherThanDroppingTheConnection() throws Exception {
@@ -294,7 +281,6 @@ class GatewayContextTimelineInteropTest {
         }
     }
 
-    /** A port double serving one live session (the active TUI id) and nothing else. */
     private static final class FakePort implements GatewaySessionContextPort {
         private final String liveId;
         List<Message> messages = List.of();

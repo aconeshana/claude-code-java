@@ -33,7 +33,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-
 public final class ProviderTestCommandPorts {
     private ProviderTestCommandPorts() { }
 

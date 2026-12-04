@@ -11,24 +11,6 @@ import java.util.List;
 /**
  * Projects the model-supplied {@code AskUserQuestion} input into render-ready
  * {@link DisplayQuestion}s, scrubbing every string that is about to reach the terminal.
- *
- * <p>Authority is the {@code 2.1.236} bundle; the primitives this class composes live in
- * {@link DisplaySanitizer}, whose Javadoc records their bundle formulas. Pure functions, no
- * Lanterna dependency.
- *
- * <ul>
- *   <li>Covers: {@code w2g} — the whole projection. See {@link #sanitize(List)}.</li>
- *   <li>Covers: {@code A2g} — the design-variant predicate that selects between the two
- *       renderers, and gates whether {@code annotations} carry preview/notes. See
- *       {@link #isDesignVariant(DisplayQuestion)}.</li>
- *   <li>Covers: {@code E2g} — resolving a picked option's raw value to the sanitized label that
- *       is written into {@code answers}. See {@link #answerValueFor(DisplayQuestion, String)}.</li>
- *   <li>Covers: {@code jHe} / {@code Bcr} — the header projection and its blank test. See
- *       {@link #sanitizeHeader(String)}.</li>
- *   <li>Covers: {@code w2g}'s inline {@code _le} key function, which differs from the default
- *       {@code ZCf}: option labels get no 256-code-unit cap, no 48-column cap, and no JSON
- *       quoting. See {@link #labelKey(String)}.</li>
- * </ul>
  */
 public final class QuestionSanitizer {
 

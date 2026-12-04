@@ -4,13 +4,6 @@ package com.claudecode.tools.agent;
  * Factory interface for creating and running sub-agent instances.
  * Implementations create a new QuerySession with restricted tool set
  * and independent message history.
- *
- * <ul>
- *   <li>the detached async
- *       lifecycle starts synchronously through the child stream's first await;
- *       {@link #supportsFirstModelRequestSignal} lets the Java launcher retain
- *       that startup ordering without waiting for the child to complete.</li>
- * </ul>
  */
 public interface SubAgentFactory {
 

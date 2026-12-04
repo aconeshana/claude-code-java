@@ -37,9 +37,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.BiFunction;
 
-/**
- * Restarts a completed local sub-agent from its persisted sidechain transcript.
- */
+/** Restarts a completed local sub-agent from its persisted sidechain transcript. */
 public final class AgentContinuationService {
 
     private final SubAgentFactory subAgentFactory;

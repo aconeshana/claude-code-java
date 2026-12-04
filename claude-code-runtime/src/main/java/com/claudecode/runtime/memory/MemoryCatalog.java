@@ -3,9 +3,7 @@ package com.claudecode.runtime.memory;
 import java.nio.file.Path;
 import java.util.List;
 
-/**
- * Memory settings/catalog port consumed by interactive presentation layers.
- */
+/** Memory settings/catalog port consumed by interactive presentation layers. */
 public interface MemoryCatalog {
 
     enum Scope { USER, PROJECT, LOCAL, MANAGED }

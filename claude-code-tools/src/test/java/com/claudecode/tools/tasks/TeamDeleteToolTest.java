@@ -16,7 +16,6 @@ import java.nio.file.Files;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class TeamDeleteToolTest {
 
     private final ObjectMapper mapper = new ObjectMapper();
@@ -55,7 +54,6 @@ class TeamDeleteToolTest {
         assertEquals("No team name found, nothing to clean up", json.get("message").asText());
         assertFalse(json.has("team_name"));
     }
-
 
     @Test
     void schemaHasNoTeamNameParam() {

@@ -8,7 +8,6 @@ import com.claudecode.core.message.AttachmentPayload;
 
 import java.util.List;
 
-
 final class SubAgentListingAttachmentProvider implements AttachmentProvider {
 
     private final AgentListingDeltaAttachmentProvider delegate =

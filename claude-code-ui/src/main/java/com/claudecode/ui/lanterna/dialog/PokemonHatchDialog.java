@@ -16,9 +16,7 @@ import com.googlecode.lanterna.input.KeyStroke;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
-/**
- * Inline confirmation before replacing the persisted welcome Pokémon.
- */
+/** Inline confirmation before replacing the persisted welcome Pokémon. */
 @Explanation("Protects Pokémon progress behind an explicit hatch confirmation.")
 public final class PokemonHatchDialog extends Panel implements InlineOverlay {
 

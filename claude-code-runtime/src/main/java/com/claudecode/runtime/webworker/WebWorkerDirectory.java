@@ -23,18 +23,6 @@ import org.slf4j.LoggerFactory;
  * The {@code ~/.claude/web-workers/} directory: one registration file per live Session Link
  * endpoint, written by the owning process itself and read by the standalone {@code claude web}
  * supervisor.
- *
- * <p>An interactive TUI publishes one process-wide entry. The Web daemon's headless sessions each
- * publish their own entry naming the session they serve, so a Web UI session is discoverable and
- * IM-attachable exactly like a terminal one; see {@link WebWorkerRegistration#sessionId()}.
- *
- * <p>Registration is deliberately advisory. A process that dies without running
- * {@link Registration#close()} leaves its file behind, so {@link #scan()} treats a registration
- * whose pid is no longer alive as stale, deletes it, and never reports it. The directory itself is
- * created 0700 and each file 0600, because every registration carries a live authentication token.
- *
- * <p>Writes go through a temporary sibling and an atomic move so a supervisor
- * polling this directory never observes a half-written JSON document.
  */
 @Explanation("Cross-process discovery of Session Link endpoints for the claude web supervisor")
 public record WebWorkerDirectory(Path directory) {
@@ -45,9 +33,7 @@ public record WebWorkerDirectory(Path directory) {
         this.directory = directory.toAbsolutePath().normalize();
     }
 
-    /**
-     * The directory this instance manages.
-     */
+    /** The directory this instance manages. */
     @Override
     public Path directory() {
         return directory;
@@ -106,15 +92,6 @@ public record WebWorkerDirectory(Path directory) {
         return List.copyOf(live);
     }
 
-    /**
-     * The file this registration is published under.
-     *
-     * <p>A process-wide endpoint is keyed by pid alone. A per-session endpoint
-     * must not overwrite it: several headless sessions share the pid, and the
-     * TUI that hosts them publishes its own process-wide entry beside them. The
-     * session id is part of the key so they are all distinct files, and the
-     * pid prefix keeps them scannable as one family.
-     */
     private Path fileFor(WebWorkerRegistration registration) {
         if (!registration.perSession()) {
             return directory.resolve(registration.pid() + ".json");
@@ -123,7 +100,6 @@ public record WebWorkerDirectory(Path directory) {
             registration.pid() + "-" + sanitize(registration.sessionId()) + ".json");
     }
 
-    /** A session id is a filename component here; anything path-like is flattened. */
     private static String sanitize(String sessionId) {
         StringBuilder safe = new StringBuilder(sessionId.length());
         for (int i = 0; i < sessionId.length(); i++) {
@@ -178,9 +154,7 @@ public record WebWorkerDirectory(Path directory) {
         }
     }
 
-    /**
-     * An owned registration file, deleted on close.
-     */
+    /** An owned registration file, deleted on close. */
     public static final class Registration implements AutoCloseable {
 
         private final Path file;

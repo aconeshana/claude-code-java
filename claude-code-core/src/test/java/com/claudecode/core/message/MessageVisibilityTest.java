@@ -6,14 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
-/**
- * Regression coverage for user-message visibility.
- *
- * <ul>
- *   <li>transcript-only
- *       user messages stay hidden in the normal view and visible in transcript mode.</li>
- * </ul>
- */
+/** Regression coverage for user-message visibility. */
 class MessageVisibilityTest {
 
     @Test

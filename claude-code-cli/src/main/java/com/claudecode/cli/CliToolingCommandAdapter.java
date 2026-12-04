@@ -11,9 +11,7 @@ import com.claudecode.tools.tasks.teammate.TeammateContextHolder;
 
 import java.nio.file.Path;
 
-/**
- * CLI leaf mappings for tools-owned command capabilities.
- */
+/** CLI leaf mappings for tools-owned command capabilities. */
 final class CliToolingCommandAdapter {
     private CliToolingCommandAdapter() { }
 

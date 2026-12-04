@@ -11,9 +11,7 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Cryptographically random Claude-style word slug generator.
- */
+/** Cryptographically random Claude-style word slug generator. */
 public final class WordSlugGenerator {
 
     private static final String RESOURCE = "/claude-code-word-slugs.txt";

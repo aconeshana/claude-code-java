@@ -13,9 +13,7 @@ import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 import java.util.Base64;
 
-/**
- * In-process macOS clipboard image reader.
- */
+/** In-process macOS clipboard image reader. */
 final class MacNativeClipboardImageReader {
 
     private static final String APP_KIT =

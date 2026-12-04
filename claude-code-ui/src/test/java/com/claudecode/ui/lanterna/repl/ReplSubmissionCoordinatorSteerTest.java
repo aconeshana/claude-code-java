@@ -39,7 +39,6 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class ReplSubmissionCoordinatorSteerTest {
 
-    /** Streams exactly one assistant tool_use for "Gated" so the turn executes it. */
     private static final StreamingClient TOOL_USE_CLIENT = new StreamingClient() {
         @Override
         public Iterator<StreamingClient.StreamingEvent> createStream(StreamingClient.StreamRequest request) {
@@ -60,7 +59,6 @@ class ReplSubmissionCoordinatorSteerTest {
         public String getModel() { return "test-model"; }
     };
 
-    /** Executor whose one tool blocks forever until the test aborts the turn. */
     private static final class GatedExecutor implements ToolExecutor {
         final AtomicInteger calls = new AtomicInteger();
 

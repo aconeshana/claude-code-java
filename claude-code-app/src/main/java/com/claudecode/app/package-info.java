@@ -1,4 +1,2 @@
-/**
- * Application assembly and packaging.
- */
+/** Application assembly and packaging. */
 package com.claudecode.app;

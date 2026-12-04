@@ -3,7 +3,6 @@ package com.claudecode.services.plugins.marketplace;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-
 import static com.claudecode.core.io.FileUtils.deleteRecursively;
 
 import com.claudecode.http.HttpCalls;
@@ -145,7 +144,6 @@ public final class MarketplaceManager {
         return readCachedMarketplace(Path.of(entry.installLocation()));
     }
 
-
     public void remove(String name) {
         KnownMarketplaces config = knownStore.load();
         if (!config.contains(name)) {
@@ -167,11 +165,7 @@ public final class MarketplaceManager {
 
             for (String id : removedIds) {
                 deleteRecursively(directories.pluginDataDir(id));
-                // No installation remains for this plugin afterwards — the same
-                // "last scope gone" condition PluginInstaller.uninstall uses to
-                // justify dropping its stored options. Leaving them behind keeps
-                // orphaned (possibly credentialed) config in the user tier, and
-                // re-adding the marketplace would read them back.
+
                 settings.removePluginConfig(id);
             }
         }
@@ -219,10 +213,7 @@ public final class MarketplaceManager {
                 }
                 case MarketplaceSource.Url url ->
                     cacheFromUrl(url.url(), installLocation, url.headers(), onProgress);
-                // Local sources are the user's own files: refresh re-validates the
-                // existing cache instead of re-fetching it. File and Directory are
-                // both local and differ only in how they were added, so they share
-                // one branch.
+
                 case MarketplaceSource.File _, MarketplaceSource.Directory _ -> {
                     onProgress.accept("Validating local marketplace");
                     readCachedMarketplace(installLocation);
@@ -240,20 +231,6 @@ public final class MarketplaceManager {
         }
     }
 
-    /**
-     * Refuses a refresh whose recorded install location falls outside the cache
-     * directory.
-     *
-     * <p>Unlike a freshly derived target, this path comes back from
-     * {@code known_marketplaces.json}, so it may have been written by another
-     * platform or edited by hand and can point at the user's own project. The
-     * refresh is about to run git operations and, on some paths, a recursive
-     * delete there, so a location that is not the cache directory itself or
-     * inside it is rejected rather than acted on. (gh-32793, gh-32661)
-     *
-     * <p>Local sources are exempt: their install location is the user's own
-     * directory by design.
-     */
     private void requireCachedInstallLocation(String name, KnownMarketplaces.Entry entry,
                                               MarketplaceSource source, Path installLocation) {
         if (source.isLocal()) return;
@@ -267,7 +244,6 @@ public final class MarketplaceManager {
             + "to known_marketplaces.json. "
             + "Run: claude plugin marketplace remove \"" + name + "\" and re-add it.");
     }
-
 
     public void setAutoUpdate(String name, boolean autoUpdate) {
         KnownMarketplaces config = knownStore.load();
@@ -449,7 +425,6 @@ public final class MarketplaceManager {
             : finalCachePath;
     }
 
-
     static String tempCacheNameFor(MarketplaceSource source) {
         return switch (source) {
             case MarketplaceSource.Github github -> github.repo().replace("/", "-");
@@ -491,9 +466,7 @@ public final class MarketplaceManager {
         onProgress.accept("Clone complete, validating marketplace…");
     }
 
-    /**
-     * Redacts userinfo in http(s) URLs (e.g.
-     */
+    /** Redacts userinfo in http(s) URLs. */
     static String redactUrlCredentials(String urlString) {
         try {
             URI uri = URI.create(urlString);
@@ -543,7 +516,6 @@ public final class MarketplaceManager {
         return git.run(cwd, List.of("pull", "origin", "HEAD"));
     }
 
-
     static String enhanceCloneError(GitExecutor.GitResult result, String gitUrl) {
         String stderr = result.stderr() == null ? "" : result.stderr();
         if (Strings.CS.contains(stderr, "timed out") && result.code() == -1) {
@@ -591,7 +563,6 @@ public final class MarketplaceManager {
     }
 
     // ── URL download ──────────────────────────────────────────────────────────
-
 
     void cacheFromUrl(String url, Path cachePath, Map<String, String> headers,
                       Consumer<String> onProgress) {
@@ -683,10 +654,6 @@ public final class MarketplaceManager {
         }
         return manifest;
     }
-
-
-
-
 
     static String validateManifest(MarketplaceManifest manifest) {
         String nameError = MarketplaceNames.validate(manifest.name());

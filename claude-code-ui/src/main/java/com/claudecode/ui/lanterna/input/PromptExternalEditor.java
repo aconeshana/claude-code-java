@@ -19,21 +19,6 @@ import org.slf4j.LoggerFactory;
 /**
  * Ctrl+G on the prompt: hands the terminal to {@code $VISUAL} / {@code $EDITOR} (platform fallback otherwise)
  * to compose a longer prompt, then restores the TUI and loads the edited text into the prompt.
- *
- * <p>The Lanterna screen is stopped <em>synchronously</em> before the child launches — a queued
- * stop plus a fixed sleep can start the editor while Lanterna still owns the terminal. Mouse
- * reporting is disabled across the handoff through the injected terminal hooks so the editor
- * never receives SGR mouse sequences.
- *
- * <p>Distinct from {@link ExternalEditorLauncher}, which edits an arbitrary file (memory /
- * plan) and returns a hint string; this one round-trips the prompt text itself.
- *
- * <p>TS coverage (paths relative to the claude-code repo root):
- * <ul>
- *   <li>{@code utils/externalEditor.ts} — editor resolution ($VISUAL → $EDITOR → default),
- *       temp-file round trip, trailing-newline strip.</li>
- *   <li>{@code components/PromptInput/} — Ctrl+G external-editor keybinding action.</li>
- * </ul>
  */
 public final class PromptExternalEditor {
 

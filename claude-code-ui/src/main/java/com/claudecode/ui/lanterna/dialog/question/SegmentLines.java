@@ -22,7 +22,6 @@ final class SegmentLines {
 
     private SegmentLines() {}
 
-    /** A single grapheme-ish unit carrying the style of the segment it came from. */
     private record Cell(String text, int width, Segment style) {}
 
     /** Total display width of a line. */

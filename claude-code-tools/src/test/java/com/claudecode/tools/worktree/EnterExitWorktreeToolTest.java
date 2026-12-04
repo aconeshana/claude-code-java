@@ -281,8 +281,6 @@ class EnterExitWorktreeToolTest {
         String worktreePath = System.getProperty("user.dir");
         Files.writeString(Path.of(worktreePath, "dirty.txt"), "uncommitted\n");
 
-
-
         ValidationResult validation =
             exitTool.validateInput(exitInput("remove", null), ctx(Path.of(worktreePath), "sess-1"));
         assertInstanceOf(ValidationResult.Invalid.class, validation);

@@ -148,7 +148,6 @@ public final class ChangedFilesProvider implements AttachmentProvider {
         return Math.round((double) content.length() / bytesPerToken) > MAX_TEXT_TOKENS;
     }
 
-
     private static String getSnippetForTwoFileDiff(String oldContent, String newContent) {
         List<StructuredPatchHunk> hunks = DiffHunks.compute(oldContent, newContent, DIFF_CONTEXT);
         if (hunks.isEmpty()) {

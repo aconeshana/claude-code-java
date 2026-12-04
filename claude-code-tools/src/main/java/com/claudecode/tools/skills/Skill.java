@@ -8,9 +8,7 @@ import java.util.Map;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Represents a loaded skill with its metadata and content.
- */
+/** Represents a loaded skill with its metadata and content. */
 public record Skill(
     String name,
     String description,
@@ -28,15 +26,12 @@ public record Skill(
     Map<String, Object> frontmatter
 ) {
 
-    /**
-     * Original leaf name for a dynamically scoped nested skill.
-     */
+    /** Original leaf name for a dynamically scoped nested skill. */
     public String unqualifiedName() {
         if (frontmatter == null) return name;
         Object value = frontmatter.get("unqualifiedName");
         return value instanceof String text && !StringUtils.isBlank(text) ? text : name;
     }
-
 
     public boolean disableModelInvocation() {
         return booleanFrontmatter("disableModelInvocation")
@@ -80,7 +75,6 @@ public record Skill(
         return commandDescription();
     }
 
-
     public boolean userInvocable() {
         if (frontmatter == null || !frontmatter.containsKey("userInvocable")) return true;
         return booleanFrontmatter("userInvocable");
@@ -90,7 +84,6 @@ public record Skill(
     public boolean commandProjection() {
         return booleanFrontmatter("commandProjection");
     }
-
 
     public List<String> argumentNames() {
         if (frontmatter == null) return List.of();

@@ -25,11 +25,6 @@ public class TodoStore {
 
     private static final Logger LOG = LoggerFactory.getLogger(TodoStore.class);
 
-    /**
-     * Optional user-configured {@code TaskCreated}/{@code TaskCompleted} hook seam.
-     * Null when unwired (tests, or a build without hook wiring) → hooks are a no-op.
-     * Injected by the composition root ({@code ClaudeCodeCli}). See {@link TaskLifecycleHooks}.
-     */
     private static volatile TaskLifecycleHooks taskLifecycleHooks;
 
     /** Wires the {@code TaskCreated}/{@code TaskCompleted} hook seam (composition root only). */
@@ -44,7 +39,6 @@ public class TodoStore {
 
     private final Path tasksDir;
 
-    /** In-memory match keyed by task ID — read path stays O(1), like {@link TaskStore}. */
     private Map<String, Task> tasks = new LinkedHashMap<>();
 
     public TodoStore(String taskListId) {
@@ -64,7 +58,6 @@ public class TodoStore {
     public static TodoStore inMemory() {
         return new TodoStore();
     }
-
 
     public synchronized Task create(String subject, String description, String activeForm, Map<String, Object> metadata) {
         if (tasksDir == null) {
@@ -283,8 +276,6 @@ public class TodoStore {
         });
         return from.isPresent() && to.isPresent();
     }
-
-
 
     private String nextId() {
         if (tasksDir == null) {

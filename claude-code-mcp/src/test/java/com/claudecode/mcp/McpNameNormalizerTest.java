@@ -9,7 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-
 class McpNameNormalizerTest {
 
     // ── generic segment normalisation ────────────────────────────────────────
@@ -41,10 +40,7 @@ class McpNameNormalizerTest {
 
     @Test
     void normalize_claudeAiPrefix_collapsesConsecutiveUnderscores() {
-        // "claude.ai foo/bar/baz" → substitute → "claude_ai_foo_bar_baz"
-        // (double substitution from ".", " ", and "/") → collapse → same shape
-        // (already single underscores after collapse). Test the collapse path
-        // by giving input that generates runs of _ from adjacent bad chars.
+
         assertEquals("claude_ai_agent_x",
             McpNameNormalizer.normalize("claude.ai agent  x"),
             "double space between tokens must collapse to a single underscore under claude.ai path");

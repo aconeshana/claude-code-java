@@ -2,9 +2,7 @@ package com.claudecode.mcp.oauth;
 
 import java.util.Optional;
 
-/**
- * Platform-agnostic storage abstraction for MCP OAuth tokens + DCR client credentials.
- */
+/** Platform-agnostic storage abstraction for MCP OAuth tokens + DCR client credentials. */
 public interface SecureStorage {
 
     /** Human-readable name of this backend, e.g. {@code "keychain"} or {@code "plaintext"}. */
@@ -21,6 +19,8 @@ public interface SecureStorage {
      */
     Optional<String> update(SecureStorageData data);
 
-    /** Deletes the store. Returns true if the backing file/keychain entry is gone (or was already gone). */
+    /**
+ * Deletes the store. Returns true if the backing file/keychain entry is gone (or was already gone).
+ */
     boolean delete();
 }

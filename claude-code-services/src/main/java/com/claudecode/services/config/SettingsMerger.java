@@ -7,9 +7,7 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * Immutable low-level merge operations for layered settings JSON trees.
- */
+/** Immutable low-level merge operations for layered settings JSON trees. */
 final class SettingsMerger {
 
     private SettingsMerger() {}
@@ -32,7 +30,6 @@ final class SettingsMerger {
         return result;
     }
 
-    /** matches lodash's default deep merge when an existing array meets an object source. */
     private static JsonNode mergeValue(JsonNode base, JsonNode override) {
         JsonNode customized = customize(base, override);
         if (customized != null) return customized;
@@ -80,7 +77,6 @@ final class SettingsMerger {
         appendUnique(result, override);
         return result;
     }
-
 
     static JsonNode customize(JsonNode base, JsonNode override) {
         if (base != null && override != null && base.isArray() && override.isArray()) {

@@ -29,7 +29,6 @@ public sealed interface PermissionUpdate permits
 
     Destination destination();
 
-
     enum Destination {
         USER_SETTINGS("userSettings"),
         PROJECT_SETTINGS("projectSettings"),
@@ -48,7 +47,6 @@ public sealed interface PermissionUpdate permits
         }
     }
 
-
     enum Behavior {
         ALLOW("allow"), DENY("deny"), ASK("ask");
 
@@ -62,7 +60,6 @@ public sealed interface PermissionUpdate permits
             return wireValue;
         }
     }
-
 
     record RuleValue(String toolName, String ruleContent) {
         public RuleValue {

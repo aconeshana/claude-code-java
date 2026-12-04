@@ -17,7 +17,6 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class AskUserQuestion197Test {
 
     private static final ObjectMapper M = new ObjectMapper();

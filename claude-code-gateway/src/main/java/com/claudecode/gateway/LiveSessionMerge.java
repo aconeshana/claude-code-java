@@ -15,24 +15,7 @@ import java.util.Set;
 import java.util.function.UnaryOperator;
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * Folds the live sessions into the filesystem-backed catalog listing.
- *
- * <p>The catalog discovers sessions by globbing transcripts, and a transcript is only written on
- * the first append. A session that was just created — the TUI's own session at startup, or one the
- * web client just opened — therefore has no catalog row at all, so the sessions endpoint has
- * nowhere to stamp {@code active} or {@code headless_open} and the client ends up selecting an
- * arbitrary historical session instead of the one the user is looking at.
- *
- * <p>Rows synthesized here carry only what the registry knows. They are deliberately not enriched:
- * {@code customTitle} and {@code firstPrompt} live in the transcript that does not exist yet.
- *
- * <p>The same applies to a live session that <em>does</em> have a catalog row: the catalog's copy
- * is a snapshot taken when the transcript was globbed, so its {@code message_count} freezes while
- * the session keeps growing. {@link #reconcile} overlays the live counts onto that row.
- *
- * @see GatewayServer#sessionsBody(int)
- */
+/** Folds the live sessions into the filesystem-backed catalog listing. */
 @Explanation("The gateway's session listing must include sessions that have no transcript yet")
 final class LiveSessionMerge {
 
@@ -40,14 +23,6 @@ final class LiveSessionMerge {
 
     /**
      * Returns {@code catalogProjects} with every live session that has no catalog row folded in.
-     *
-     * <p>A live session whose directory already has a project row is prepended to that project's
-     * rows; the rest are grouped into synthesized projects placed ahead of the catalog's own, since
-     * a live session is by definition the most recently active one.
-     *
-     * <p>Only the live directories are passed through {@code canonicalize}: the catalog's project
-     * paths are already canonical, and the operator may touch the filesystem, so running it over a
-     * long project history would cost a syscall per project for no gain.
      *
      * @param canonicalize maps a working directory onto the catalog's project-path form; the
      *                     identity operator is correct when the catalog is not canonicalizing
@@ -63,15 +38,6 @@ final class LiveSessionMerge {
     /**
      * The same fold with the live sessions that must stay off the listing.
      *
-     * <p>A live handle outlives the transcript it belongs to: deleting a session
-     * removes the file but the engine that ran it is still open, and archiving
-     * one appends a marker the handle knows nothing about. Those sessions are
-     * live by every measure this fold can take on its own, so its synthesizing
-     * half would rebuild the row the user just removed — the catalog drops it,
-     * and then a live-shaped copy appears in its place. {@code discarded} is
-     * the caller's reading of the transcripts, which the fold deliberately
-     * cannot take itself: it is a pure function over two listings.
-     *
      * @param discarded ids whose transcript is gone, or says archived
      */
     static List<ProjectEntry> merge(
@@ -85,10 +51,7 @@ final class LiveSessionMerge {
             // the difference between "live" and "live and still listed".
             live = live.stream().filter(info -> !discarded.contains(info.id())).toList();
         }
-        // A live session that already has a catalog row must still take the live row's counts:
-        // the catalog reads the transcript once, so its message_count stops advancing the moment
-        // the session keeps growing in a process the catalog cannot see. Overlay first, or the
-        // freshly-lived numbers are discarded along with the duplicate.
+
         Map<String, SessionEntry> liveById = indexLive(live);
         List<ProjectEntry> catalog = reconcile(catalogProjects, liveById);
         Map<String, List<SessionEntry>> pending = groupByProject(catalog, live, canonicalize);
@@ -115,11 +78,6 @@ final class LiveSessionMerge {
         return byId;
     }
 
-    /**
-     * Replaces each catalog row whose session is live with the live row, keeping the catalog's
-     * custom title and first prompt — those are not in {@link SessionHostInfo}, and dropping them
-     * would make a running session lose its name in the picker while it runs.
-     */
     private static List<ProjectEntry> reconcile(
             List<ProjectEntry> catalogProjects, Map<String, SessionEntry> liveById) {
         if (liveById.isEmpty()) return catalogProjects;
@@ -155,7 +113,6 @@ final class LiveSessionMerge {
         return reconciled;
     }
 
-    /** Live sessions with no catalog row, keyed by their canonical project path. */
     private static Map<String, List<SessionEntry>> groupByProject(
             List<ProjectEntry> catalogProjects,
             List<SessionHostInfo> live,
@@ -212,7 +169,6 @@ final class LiveSessionMerge {
         return latest;
     }
 
-    /** The catalog labels a project by its directory name; a synthesized row must match. */
     private static String projectName(String projectPath) {
         try {
             Path name = Path.of(projectPath).getFileName();

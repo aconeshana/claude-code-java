@@ -23,14 +23,6 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class CostCalculator {
 
-    /**
-     * Per-model instance cache for {@link #forModel(String)} — instances are
-     * immutable, so callers that resolve pricing on every request (e.g.
-     * {@code QueryEngine.getCostCalculator} after a {@code /model} switch)
-     * share one calculator per model string instead of reallocating. Sonnet 5
-     * bypasses this cache because its introductory price changes on a fixed
-     * date.
-     */
     private static final Map<String, CostCalculator> BY_MODEL = new ConcurrentHashMap<>();
 
     // Default pricing for Claude Sonnet (per million tokens)
@@ -42,10 +34,6 @@ public class CostCalculator {
     private static final double WEB_SEARCH_COST_PER_REQUEST = 0.01;
     private static final LocalDate SONNET_5_INTRO_PRICE_END = LocalDate.of(2026, 8, 31);
 
-    /**
-     * Claude Haiku 5.5 is the only current model priced by prompt length: a
-     * request whose prompt exceeds this many tokens pays the higher prices.
-     */
     private static final long HAIKU_55_LONG_PROMPT_THRESHOLD = 100_000L;
 
     private static final CostCalculator COST_TIER_10_50 =
@@ -73,17 +61,6 @@ public class CostCalculator {
     private static final CostCalculator COST_HAIKU_55_LONG =
         new CostCalculator(0.50, 2.50, 0.625, 0.05);
 
-    /**
-     * Claude Haiku 5.5's length-tiered pricing.
-     *
-     * <p>Anthropic prices Haiku 5.5 by prompt length: a request whose prompt is
-     * over 100,000 tokens pays the higher set of prices. The prompt length
-     * counts <em>all</em> of the request's input tokens — including cache reads
-     * and cache writes, not just the uncached {@code input_tokens}. Each request
-     * is priced on its own, so a request over the threshold pays the higher
-     * prices across every category (input, output, and both cache directions)
-     * even when part of its prompt was a cache hit.
-     */
     private static final class LengthTieredCostCalculator extends CostCalculator {
 
         private final CostCalculator shortPrompt;
@@ -134,9 +111,7 @@ public class CostCalculator {
         this.cacheReadCostPerM = cacheReadCostPerM;
     }
 
-    /**
-     * Calculates the USD cost for the given token usage.
-     */
+    /** Calculates the USD cost for the given token usage. */
     public double calculateCost(Usage usage) {
         if (usage == null) {
             return 0.0;
@@ -169,12 +144,7 @@ public class CostCalculator {
         // defaults as the request path before selecting a pricing tier.
         String normalized = ModelNames.parseUserSpecifiedModel(model.trim())
             .toLowerCase(Locale.ROOT);
-        // Sonnet 5 has time-limited introductory pricing, so it must not be
-        // cached solely by model name across the 2026-09-01 price boundary.
-        // Only the generation-5 Sonnet ever carried that promotion; Sonnet 5.5
-        // launched at its permanent $2/$10 and must resolve through the normal
-        // table. containsVersion("sonnet","5") is prefix-shaped and would
-        // otherwise swallow "sonnet-5-5".
+
         if (isSonnetFive(normalized)) {
             return sonnetFivePricing(pricingDate);
         }
@@ -234,12 +204,6 @@ public class CostCalculator {
         return COST_TIER_5_25;
     }
 
-    /**
-     * True only for the generation-5 Sonnet that carried introductory pricing.
-     * "sonnet-5" is a substring of "sonnet-5-5", so the 5.5 generation (which
-     * launched at its permanent price) is explicitly excluded here; otherwise
-     * it would inherit a promotion it never had.
-     */
     private static boolean isSonnetFive(String model) {
         return containsVersion(model, "sonnet", "5")
             && !containsVersion(model, "sonnet", "5-5");

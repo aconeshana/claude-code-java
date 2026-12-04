@@ -173,7 +173,6 @@ final class QueryHelpers {
         ));
     }
 
-
     private static String buildExecutionDiagnostic(List<Message> messages, String stopReason) {
         Message result = null;
         for (int i = messages.size() - 1; i >= 0; i--) {
@@ -206,9 +205,7 @@ final class QueryHelpers {
         };
     }
 
-    /**
-     * Fires StopFailure hooks on failure exit paths.
-     */
+    /** Fires StopFailure hooks on failure exit paths. */
     public static void dispatchStopFailure(DefaultQuerySession engine) {
         dispatchStopFailure(engine, SDKMessage.Result.ERROR_DURING_EXECUTION);
     }
@@ -315,23 +312,9 @@ final class QueryHelpers {
                 continue;
             }
 
-            // command's raw text in the appropriate "you were interrupted"
-            // preamble. The attachment-service 'queued_commands' provider is
-            // intentionally NOT registered (QueryLoop already drains the same
-            // queue here) to avoid double-emitting.
-            //
-            // Two distinct messages, mirroring query.ts's split between the raw
-            // 'attachment' stored in history/transcript and wrapCommandText's
-            // wire-only wrapping applied at request-serialization time: the API
-            // gets the wrapped text so the model reacts to it immediately, but the
-            // UI/transcript must show only what the user actually typed — see
-            // feedback-echo-vs-api-content-two-streams.md.
             Instant now = Instant.now();
             String wrapped = AttachmentRenderer.wrapQueuedCommandText(cmd.text(), cmd.mode(), cmd.originKind());
-            // MessageOrigin.SYSTEM: the drained row is an in-turn injection, not a
-            // human-submitted prompt — it never opens its own metrics turn, and the
-            // transcript stamping relies on this origin to withhold promptSource
-            // (a 'typed' stamp would poison the metrics restore coverage check).
+
             UserMessage apiMsg = new UserMessage(
                 UUID.randomUUID().toString(),
                 MessageContent.ofText(wrapped),
@@ -365,15 +348,6 @@ final class QueryHelpers {
         return myAgentId == null ? mainAgentDrainFilter() : subAgentDrainFilter(myAgentId);
     }
 
-    /**
-     * Main agent: next-priority work, either non-slash user prompts or notifications.
-     *
-     * <p>The {@code cmd.agentId() == null} test here is the same nullness the
-     * caller's own id carries, but the two are independent facts, not one condition
-     * stated twice — a sub-agent whose id were ever absent must not fall into the
-     * main branch. That is why role dispatch lives in {@link #midTurnDrainFilter}
-     * rather than being merged into this test.
-     */
     private static Predicate<QueuedCommand> mainAgentDrainFilter() {
         return cmd -> (cmd.priority() != null ? cmd.priority() : QueuePriority.NEXT).order()
                     <= QueuePriority.NEXT.order()
@@ -386,15 +360,10 @@ final class QueryHelpers {
                         && cmd.orphanedPermission() != null));
     }
 
-    /**
-     * Sub-agent: only task notifications addressed to this agent. No priority
-     * ceiling (so LATER is reachable), and never user prompts.
-     */
     private static Predicate<QueuedCommand> subAgentDrainFilter(String myAgentId) {
         return cmd -> Strings.CS.equals("task-notification", cmd.mode())
             && Objects.equals(cmd.agentId(), myAgentId);
     }
-
 
     public static String handleFallback(DefaultQuerySession engine, FallbackTriggeredError fte, Consumer<SDKMessage> emit) {
         String fallback = engine.getConfig().fallbackModel();
@@ -427,7 +396,6 @@ final class QueryHelpers {
     // Request message building + CLAUDE.md context (Phase 4/8).
     // ------------------------------------------------------------------------
 
-
     public static List<StreamingClient.StreamRequest.RequestMessage> buildRequestMessages(
             DefaultQuerySession engine, String claudeMdUserContext) {
         return buildRequestMessages(engine, engine.getMessages(), claudeMdUserContext);
@@ -443,7 +411,6 @@ final class QueryHelpers {
         return buildRequestMessages(engine, conversationMessages, claudeMdUserContext,
             engine.getConfig().model(), List.of());
     }
-
 
     public static List<StreamingClient.StreamRequest.RequestMessage> buildRequestMessages(
             DefaultQuerySession engine, List<Message> conversationMessages, String claudeMdUserContext,
@@ -518,12 +485,6 @@ final class QueryHelpers {
         }
         normalizationInput.addAll(conversationForNormalization);
 
-        // Normalize the conversation for the API: strip meta image/document blocks
-        // for too-large errors, map to wire turns, strip tool_reference when tool
-        // search is off, and merge consecutive user turns. (ApiMessageFormatter is
-        // the pure mapper; RequestMessageNormalizer owns all the policy steps — see
-        // its class doc. The CLAUDE.md context turn prepended above is fused into
-        // the following user turn by that merge step.)
       boolean toolSearchEnabled = ToolSearchGate.isEnabled(model);
       Set<String> availableToolNames = availableToolDefinitions.stream()
           .map(StreamingClient.StreamRequest.ToolDef::name)
@@ -598,7 +559,6 @@ final class QueryHelpers {
         return preserveAtMentionedImageReadSeam(requestMessages);
     }
 
-
     static List<StreamingClient.StreamRequest.RequestMessage>
             preserveAtMentionedImageReadSeam(
                 List<StreamingClient.StreamRequest.RequestMessage> messages) {
@@ -664,10 +624,7 @@ final class QueryHelpers {
         if (!(message instanceof AttachmentMessage attachment)) return false;
         return switch (attachment.payload()) {
             case AgentListingDeltaAttachment listing -> listing.isInitial();
-            // MCP instructions are emitted between Agent and Skill by
-            // buildAttachments. Before the first assistant turn they are the
-            // initial snapshot and must be promoted with the other inventory
-            // blocks so currentDate cannot split this cache prefix.
+
             case McpInstructionsDeltaAttachment _ -> true;
             case SkillListingAttachment listing -> listing.isInitial();
 
@@ -683,7 +640,6 @@ final class QueryHelpers {
             default -> false;
         };
     }
-
 
     @SuppressWarnings("unchecked")
     private static List<StreamingClient.StreamRequest.RequestMessage>
@@ -762,11 +718,6 @@ final class QueryHelpers {
             }
         }
 
-        // The app-layer supplier already applies --setting-sources, explicit
-        // --add-dir paths, and the memory scanner's scope rules.  Its blank
-        // result therefore means "no CLAUDE.md is enabled" rather than "read
-        // the files again".  Keep the filesystem path only for legacy callers
-        // that did not wire a supplier at all.
         if (!supplierPresent) {
             List<String> sections = new ArrayList<>();
 
@@ -868,7 +819,7 @@ final class QueryHelpers {
     /**
      * Builds the auto-memory system-prompt section (types, save protocol, recall
      * caveats) plus the truncated MEMORY.md content — matches
-     *. Returns {@code null} when the
+     * . Returns {@code null} when the
      * auto-memory feature is disabled or no prompt is produced.
      */
     public static String loadMemoryPrompt(DefaultQuerySession engine) {
@@ -892,9 +843,7 @@ final class QueryHelpers {
         }
     }
 
-    /**
-     * Truncation applied to UserPromptSubmit hook output before injection.
-     */
+    /** Truncation applied to UserPromptSubmit hook output before injection. */
     public static final int MAX_HOOK_OUTPUT_LENGTH = 10_000;
 
     public static String truncateHookOutput(String content) {

@@ -21,6 +21,8 @@ private def parseContinueReason (j : Json) : Except String ContinueReason := do
       pure (.maxOutputTokensRecovery attempt)
   | "prompt_too_long_recovery" => pure .promptTooLongRecovery
   | "stop_hook_reentry" => pure .stopHookReentry
+  | "model_fallback" => pure .modelFallback
+  | "refusal_fallback" => pure .refusalFallback
   | other => throw s!"Unknown ContinueReason kind: {other}"
 
 private def parseTerminalReason (j : Json) : Except String TerminalReason := do
@@ -66,6 +68,7 @@ private def parseState (j : Json) : Except String LoopState := do
     hasStructuredOutput := ← j.getObjValAs? Bool "hasStructuredOutput"
     structuredOutputCalls := ← j.getObjValAs? Nat "structuredOutputCalls"
     hasAttemptedReactiveCompact := ← j.getObjValAs? Bool "hasAttemptedReactiveCompact"
+    fallbackActive := ← j.getObjValAs? Bool "fallbackActive"
     lastContinue := lastContinue
   }
 
@@ -76,6 +79,10 @@ private def parseEvent (j : Json) : Except String StepEvent := do
   | "budget_exceeded" => pure .budgetExceeded
   | "blocking_limit_reached" => pure .blockingLimitReached
   | "stream_error" => pure .streamError
+  | "model_fallback_attempt" =>
+      let avail ← j.getObjValAs? Bool "targetAvailable"
+      pure (.modelFallbackAttempt avail)
+  | "refusal_fallback_retry" => pure .refusalFallbackRetry
   | "reactive_compact_attempt" =>
       let succeeded ← j.getObjValAs? Bool "succeeded"
       pure (.reactiveCompactAttempt succeeded)

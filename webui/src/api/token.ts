@@ -1,11 +1,5 @@
 /**
- * Launch token capture.
- *
- * The /web command prints `http://127.0.0.1:<port>/?token=<hex>`; the webui
- * captures the token from that landing URL into sessionStorage so API calls
- * (fetch with a Bearer header) and the SSE subscription (EventSource with
- * ?token=, since it cannot carry headers) both reach the gateway for the
- * rest of the tab's lifetime.
+ *Launch-token capture (`?token=<hex>` → `sessionStorage`) and same-origin tab sync.
  */
 
 const STORAGE_KEY = 'gateway-token'

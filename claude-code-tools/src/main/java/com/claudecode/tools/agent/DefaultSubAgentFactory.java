@@ -58,9 +58,7 @@ import com.claudecode.tools.plan.PlanFiles;
 import com.claudecode.tools.tasks.TaskRegistry;
 import com.claudecode.tools.worktree.WorktreeInfo;
 
-/**
- * Default implementation of SubAgentFactory.
- */
+/** Default implementation of SubAgentFactory. */
 public class DefaultSubAgentFactory implements SubAgentFactory {
 
     private static final Logger log = LoggerFactory.getLogger(DefaultSubAgentFactory.class);
@@ -104,14 +102,13 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
 
     /**
      * Production constructor that also wires a {@link SubAgentLifecycleListener} (core interface) fired
-     * once each sub-agent invocation ends — used to release per-agent resources in higher layers (e.g.
+     * once each sub-agent invocation ends — used to release per-agent resources in higher layers.
      */
     public DefaultSubAgentFactory(StreamingClient llmClient, ToolExecutor toolExecutor,
                                   String workingDirectory, SubAgentProgressSummarizer summarizer,
                                   SessionIdentity sessionIdentity, SubAgentLifecycleListener lifecycleListener) {
         this(llmClient, toolExecutor, workingDirectory, summarizer, sessionIdentity, lifecycleListener, (Path) null, null, null);
     }
-
 
     public DefaultSubAgentFactory(StreamingClient llmClient, ToolExecutor toolExecutor,
                                   String workingDirectory, SubAgentProgressSummarizer summarizer,
@@ -345,10 +342,7 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
         String model = resolvedSubAgentModel(request.model());
         double budgetUsd = request.budgetUsd();
         int maxTurns = request.maxTurns() != null ? request.maxTurns() : 0;
-        // An empty allow-list means "all tools" for the Agent tool. The query
-        // config still needs the effective names for attachment gates (notably
-        // Skill listing); derive them from the registry rather than leaving the
-        // list empty and accidentally suppressing those attachments.
+
         String resolvedCwd = cwdOverride != null ? cwdOverride : resolveWorkingDirectory(request);
         String parentSessionId = request.parentContext() != null
             ? request.parentContext().sessionId() : null;
@@ -376,9 +370,6 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
             .model(model)
             .systemPrompt(buildSystemPrompt(request))
 
-            // criticalSystemReminder_EXPERIMENTAL) — re-injected as a
-            // system-reminder by CriticalSystemReminderProvider via the engine's
-            // AttachmentContext. Null = no reminder.
             .criticalSystemReminder(request.criticalSystemReminder())
             // Claude 4 sub-agents use the model-family default (32k for
             // Haiku/Sonnet 4, 64k for Opus 4.6), not the old 4096 fallback.
@@ -388,7 +379,6 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
             .tools(effectiveToolNames)
             .toolExecutor(restrictedExecutor)
             .workingDirectory(resolvedCwd)
-
 
             // TaskRegistry.killAgent abort the sub-engine's query loop.
             .abortController(request.abortController() != null ? request.abortController() : new AbortController())
@@ -411,7 +401,6 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
                 ? null : SubAgentToolRestrictions.normalizedMaxDepth(request.subagentMaxDepthSnapshot()))
             .messageQueue(request.parentQueue())
 
-            // from an interactive CLI on the CLI prompt profile.
             .promptRuntimeSupplier(() -> new SystemPromptRuntime(
                 null,
                 skillListingSupplier != null && hasSkills(),
@@ -496,9 +485,6 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
             return List.of();
         }
     }
-
-
-
 
     private static int defaultSubAgentMaxTokens(String model) {
         String m = model == null ? "" : model.toLowerCase(Locale.ROOT);
@@ -603,7 +589,6 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
         // no progressCallback (e.g. headless).
         // The sub-engine's own ToolExecution will stamp toolUseId onto each
 
-        // sets the parent's toolUseID on re-emitted bash_progress ticks).
         ToolExecutionContext.ProgressSink baseSink = flatteningProgressSink(progressCallback);
         ToolExecutionContext.ProgressSink nestedSink = (baseSink == ToolExecutionContext.ProgressSink.NOOP)
             ? baseSink
@@ -614,31 +599,17 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
         // Give the sub-agent its own scoped compact service when one is wired in (composition root
         // injects SubAgentCompactServiceImpl).
 
-        // guard: sub-agents run the same query() loop, so they get auto-compact
-        // + micro-compact too. The supplier is late-bound (engineBox[0]) because
-        // the FileStateCache only exists once the QuerySession is built, exactly
-        // like the main-thread engine::getFileStateCache wiring in ClaudeCodeCli.
-        // When no factory is supplied (legacy/test callers) we fall back to the
-        // single-arg ctor, matching the prior "no compaction in sub-agents" path.
         String model = resolvedSubAgentModel(effectiveRequest.model());
         final QuerySession[] engineBox = new QuerySession[1];
         MessageCompactor subCompact = compactFactory != null
             ? compactFactory.createForSubAgent(agentId, sessionIdentity,
                 () -> engineBox[0].forks().getFileStateCache(),
-                // Both fork shapes are delegated rather than forwarded through a
-                // single method reference: `buildWithoutTools` has a delegating
-                // default on CacheSharingForkBuilder, so a one-method lambda
-                // silently builds the tool-less fallback with the full catalog
-                // still declared and the retry can never succeed.
+
                 new CacheSharingForkBuilder() {
                     @Override
                     public StreamingClient.StreamRequest build(
                             List<Message> messages, String prompt, String querySource) {
-                        // Compaction forks the sub-agent's own session, so it
-                        // carries that session's system prompt and tool catalog —
-                        // a sub-agent that has called a tool would otherwise
-                        // compact into a request whose tool_use blocks have no
-                        // declared tools.
+
                         return engineBox[0].forks()
                             .buildCacheSharingRequest(messages, prompt, querySource);
                     }
@@ -677,10 +648,6 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
                 : (sessionIdentity != null ? sessionIdentity.get() : null);
             if (StringUtils.isNotBlank(effectiveSid)) {
 
-                // query() starts.  The child dispatcher is created before the
-                // first transcript write, so establish the sidechain turn id
-                // here as well; SubagentStop and the child user JSONL row then
-                // share the exact same UUID.
                 sidechainRecorder.recordPromptStart(effectiveSid, null);
             }
             if (effectiveRequest.fork() && StringUtils.isNotBlank(effectiveSid)
@@ -752,10 +719,6 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
             ? "subagent-" + UUID.randomUUID().toString().substring(0, 8)
             : null;
 
-
-        // when enabled. The summarizer is injected (core interface); it's a no-op
-        // (returns a no-op stopper) when disabled or null. Snapshot progress
-        // (effectively final) for the lambda — the live value is racy to read.
         Runnable stopSummarization = null;
         if (agentSummarizer != null) {
             stopSummarization = agentSummarizer.startSummarization(
@@ -896,11 +859,7 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
                         && containsAgentProgressContent(user.message().message().blocks())) {
                     progressCallback.onAgentMessage(user.message(), sdkTaskId);
                 }
-                // AgentTool emits the initial child prompt synchronously next to
-                // task_started so it deterministically precedes the parent tool
-                // result. QuerySession exposes that same prompt as a replay user;
-                // skip the duplicate here and forward only live child users such
-                // as tool results and interruption feedback.
+
                 if (asyncParentQueue != null && user.message() != null && !user.isReplay()
                         && !user.message().isMeta()) {
                     asyncParentQueue.enqueueSdkEvent(new SDKMessage.User(
@@ -925,20 +884,10 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
                     structuredOutput = result.structuredOutput();
                 }
                 emitProgress(progressCallback, "Finalizing...", 95);
-                // NOTE: the sub-agent's text output is accumulated from the
-                // streaming SDKMessage.Assistant messages above — NOT from
-                // result.messages here. result.messages is the full
-                // conversation and contains the SAME assistant turns already
-                // streamed, so re-appending it would duplicate the entire output
-                // (a pre-existing bug). Usage is still taken from the final
-                // result when present.
+
             }
         }
 
-        // Custom/test streaming clients may finish without exposing the
-        // internal usage-finalized marker to this consumer. At the iterator
-        // boundary the child conversation is final, so publish the retained
-        // background terminal assistant from its updated envelope.
         if (pendingPlainAssistantUuid != null && asyncParentQueue != null) {
             AssistantMessage finalized = findAssistantMessage(
                 subEngine, pendingPlainAssistantUuid);
@@ -954,11 +903,6 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
 
         if (stopSummarization != null) stopSummarization.run();
 
-
-        // recordable message yielded by query. TranscriptRecorder deliberately
-        // queues writes, so establish the equivalent normal-return durability
-        // boundary here. Without it, the child can report completion while its
-        // final JSONL row (and lock acquisition) is still racing caller teardown.
         if (sidechainRecorder != null && sessionIdentity != null
                 && !sidechainRecorder.awaitPendingWrites(sessionIdentity.get(), 5_000)) {
             log.warn("Timed out waiting for sub-agent {} transcript writes", agentId);
@@ -1002,7 +946,6 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
                     + ", Cost: " + FormatUtils.formatCost(cost)
                 : "Stopped: " + termination.name().toLowerCase(Locale.ROOT),
             100);
-
 
         // blocks across all assistant messages in the conversation (the old code
         // left this at 0 because the local turnCount was never incremented).
@@ -1088,7 +1031,6 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
             block instanceof ToolUseBlock || block instanceof ToolResultBlock);
     }
 
-
     private static String activityDescription(ToolUseBlock toolUse, String fallback) {
         if (toolUse == null) return fallback;
         JsonNode input = toolUse.input();
@@ -1132,9 +1074,6 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
         String messageUuid, ToolUseBlock toolUse, int toolUseCount
     ) {}
 
-    /**
-     * Signals async startup only after the transport has established the first child stream.
-     */
     private static StreamingClient withFirstModelRequestSignal(
             StreamingClient delegate, Runnable signal, Runnable awaitParentResult) {
         if (signal == null) return delegate;
@@ -1157,7 +1096,6 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
 
     private record FinalAssistantResult(String output, Usage usage) {}
 
-    /** matches LocalAgentTask.getTokenCountFromTracker: latest input/cache + summed outputs. */
     private static long progressTokenCount(List<Message> messages) {
         long latestInput = 0L;
         long cumulativeOutput = 0L;
@@ -1174,7 +1112,6 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
         }
         return latestInput + cumulativeOutput;
     }
-
 
     private static FinalAssistantResult finalizeAssistantResult(
             List<Message> messages, String terminalError) {
@@ -1283,11 +1220,6 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
         }
     }
 
-
-    /**
-     * Counts the number of {@code tool_use} blocks across all assistant messages in the sub-agent's
-     * conversation.
-     */
     private static int countToolUses(List<Message> messages) {
         int count = 0;
         for (Message m : messages) {
@@ -1301,7 +1233,6 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
         }
         return count;
     }
-
 
     Object buildAgentPrompt(SubAgentRequest request) {
         return promptAssembler().buildAgentPrompt(request, resolveWorkingDirectory(request));
@@ -1337,7 +1268,6 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
             effectiveToolNames, request.agentId());
         return createRestrictedToolExecutor(request, effectiveToolNames, context);
     }
-
 
     private ToolExecutor createRestrictedToolExecutor(
             SubAgentRequest request, List<String> effectiveToolNames,

@@ -5,23 +5,6 @@ import type { IconProps } from '@primitives'
 /**
  * The "poco Harness" brand wordmark.
  *
- * Two halves with different provenance, both traceable:
- *
- * - **"poco"** is set in the same geometric-sans face as upstream's `deepseek`
- *   wordmark. `p` is upstream's own glyph, reused verbatim. `o` and `c` do not
- *   exist upstream and are constructed from upstream `e`'s curves -- not from
- *   the `d`/`p` bowls, which are stem-attached and read narrower than a
- *   free-standing round letter. The counter is a uniform 0.600 scale of the
- *   outer contour and the Bezier handles sit at 0.281 of the radius, both
- *   lifted from `e` rather than guessed, so the ring walls match it to within
- *   0.02% by pixel area. `o` carries its counter as a second subpath wound the
- *   other way, so it renders the same under nonzero and evenodd. Advances are
- *   upstream's 12.03 pitch.
- * - **the `HARNESS` badge** is upstream geometry kept verbatim -- rounded rect,
- *   seven letter paths, inverted-label fill. Only the wrapping `<g>` moves it,
- *   because "poco" is four letters where `deepseek` was eight. The paths
- *   themselves are untouched so they still diff clean against upstream.
- *
  * @param props.size - rendered height in px (default 24); width follows the art.
  * @param props.className - extra class for layout placement.
  * @returns the decorative wordmark svg.

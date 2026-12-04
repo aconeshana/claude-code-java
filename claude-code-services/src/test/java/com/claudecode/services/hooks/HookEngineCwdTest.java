@@ -46,7 +46,6 @@ class HookEngineCwdTest {
         }
     }
 
-    /** A hook that writes the subprocess's physical cwd to {@code out}. */
     private static HooksSettings pwdCaptureHook(Path out) {
         BashCommandHook hook = new BashCommandHook(
             "pwd -P > " + out.toAbsolutePath(),

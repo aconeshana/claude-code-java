@@ -3,9 +3,7 @@ package com.claudecode.core.engine;
 import java.util.List;
 import java.util.function.Supplier;
 
-/**
- * Scoped process-history context for a {@code /btw} fork.
- */
+/** Scoped process-history context for a {@code /btw} fork. */
 public final class SideQuestionContext {
     public record Exchange(String question, String response) { }
 

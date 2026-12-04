@@ -28,10 +28,6 @@ import org.junit.jupiter.api.Test;
  * notification, bridged from the task store into the SHARED session queue, is
  * finally delivered to the owning sub-agent's engine loop (and never to the
  * coordinator) — even though it is {@code LATER} priority (Option 1 / Route A).
- *
- * <p>Wires the same pieces production does: a shared {@link MessageQueueManager},
- * {@link TaskRegistry#global} (with a sub-owned task), and a
- * {@link TaskNotificationBridge} pointed at that shared queue.
  */
 class AgentRoutingIntegrationTest {
 
@@ -42,7 +38,6 @@ class AgentRoutingIntegrationTest {
         @Override public String getModel() { return "test-model"; }
     };
 
-    /** A real DefaultQuerySession carrying a given agentId + shared queue. */
     private static final class TestEngine extends DefaultQuerySession {
         TestEngine(String agentId, MessageQueueManager queue) {
             super(QuerySessionSpec.builder()

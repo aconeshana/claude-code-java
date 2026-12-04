@@ -23,9 +23,7 @@ import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
 
-/**
- * Picocli subcommand tree that backs {@code claude mcp <add|remove|list>}.
- */
+/** Picocli subcommand tree that backs {@code claude mcp <add|remove|list>}. */
 @Command(
     name = "mcp",
     description = "Manage Model Context Protocol (MCP) server registrations",
@@ -41,9 +39,6 @@ import picocli.CommandLine.Parameters;
 )
 public class McpCliCommand extends McpOutputCommand implements Callable<Integer> {
 
-    /**
-     * Order in which {@code remove} enumerates scopes when {@code --scope} is omitted.
-     */
     private static final McpServerScope[] SCOPE_DETECT_ORDER = {
         McpServerScope.LOCAL, McpServerScope.PROJECT, McpServerScope.USER
     };
@@ -75,9 +70,7 @@ public class McpCliCommand extends McpOutputCommand implements Callable<Integer>
         };
     }
 
-    /**
-     * Normalises {@code --transport} to one of {stdio, sse, http}.
-     */
+    /** Normalises {@code --transport} to one of {stdio, sse, http}. */
     static String normaliseTransport(String raw) {
         if (StringUtils.isBlank(raw)) return "stdio";
         String t = raw.trim().toLowerCase(Locale.ROOT);
@@ -87,7 +80,6 @@ public class McpCliCommand extends McpOutputCommand implements Callable<Integer>
                 "Invalid --transport '" + raw + "'. Expected: stdio, sse, or http.");
         };
     }
-
 
     static Map.Entry<String, String> parseHeader(String entry) {
         int colon = entry.indexOf(':');
@@ -270,10 +262,6 @@ public class McpCliCommand extends McpOutputCommand implements Callable<Integer>
                     return removeFrom(target, cwd, /* quoteName= */ false);
                 }
 
-                // No --scope: a name may legitimately be registered in several
-                // scopes at once. The merged config records only the winning
-                // scope, so deleting that one would silently leave the others
-                // behind — enumerate each scope's own file instead.
                 java.util.List<McpServerScope> matches = new ArrayList<>();
                 for (McpServerScope candidate : SCOPE_DETECT_ORDER) {
                     if (McpConfigLoader.loadScope(cwd, candidate).containsKey(name)) {
@@ -309,7 +297,6 @@ public class McpCliCommand extends McpOutputCommand implements Callable<Integer>
                 return 1;
             }
         }
-
 
         private int removeFrom(McpServerScope target, Path cwd, boolean quoteName)
             throws IOException {
@@ -359,7 +346,6 @@ public class McpCliCommand extends McpOutputCommand implements Callable<Integer>
             }
             return 0;
         }
-
 
         private static String describe(String name, McpServerConfig s) {
             String type = s.transportType();

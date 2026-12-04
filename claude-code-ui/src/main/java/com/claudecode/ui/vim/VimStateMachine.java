@@ -10,9 +10,7 @@ import java.util.function.Predicate;
 import com.claudecode.core.text.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Vim-style state machine for terminal input handling.
- */
+/** Vim-style state machine for terminal input handling. */
 public class VimStateMachine {
 
     private VimMode mode = VimMode.INSERT;
@@ -43,8 +41,6 @@ public class VimStateMachine {
     private final Deque<UndoState> redoStack = new ArrayDeque<>();
     private static final int MAX_UNDO_DEPTH = 1000;
 
-
-
     // register is covered by yankRegister, which every operator populates.
 
     // Repeat find
@@ -59,8 +55,6 @@ public class VimStateMachine {
     // its column across lines of differing length (matches vim).
     private int preferredColumn;
 
-
-    // OperatorContext.setRegister(content, linewise)).
     private String yankRegister = "";
     private boolean yankLinewise = false;
 
@@ -126,9 +120,7 @@ public class VimStateMachine {
         return true;
     }
 
-    /**
-     * Process a key press and return the resulting action.
-     */
+    /** Process a key press and return the resulting action. */
     public VimAction processKey(char key) {
         return switch (mode) {
             case INSERT -> processInsertMode(key);
@@ -235,10 +227,6 @@ public class VimStateMachine {
             return VimAction.bufferChanged();
         }
 
-        // Pending operator handling — MUST precede the i/a/A/I mode switches,
-        // otherwise i/a would be misread as "enter insert" while an operator is
-        // pending (e.g. "di"" would drop into INSERT and type the quote instead
-        // of being parsed as a text-object scope).
         if (pendingOperator != null) {
             return processOperatorPending(key);
         }
@@ -518,7 +506,6 @@ public class VimStateMachine {
         return VimAction.none();
     }
 
-
     private VimAction applyOperatorMotion(VimOperator op, VimMotion motion, int count) {
         String text = buffer.toString();
         int start = cursor;
@@ -597,10 +584,6 @@ public class VimStateMachine {
         return VimAction.bufferChanged();
     }
 
-    /**
-     * Consume the key following a {@code g} prefix (gg / gj / gk), with or
-     * without a pending operator (dgg, dG is the single-char G path).
-     */
     private VimAction processGoto(char key) {
         pendingGoto = false;
         VimMotion motion;
@@ -640,9 +623,7 @@ public class VimStateMachine {
         return VimAction.cursorMoved(cursor);
     }
 
-    /**
-     * Process a character for find (f/F/t/T) commands.
-     */
+    /** Process a character for find (f/F/t/T) commands. */
     public VimAction processFindChar(char target) {
         if (pendingFind == 0) {
             return VimAction.none();
@@ -735,9 +716,7 @@ public class VimStateMachine {
         executeFind(target, forward, till);
     }
 
-    /**
-     * Process a text object target character.
-     */
+    /** Process a text object target character. */
     public VimAction processTextObjectTarget(VimOperator op, VimTextObject.Scope scope, char targetChar) {
         VimTextObject.Target target = VimTextObject.Target.fromChar(targetChar);
         if (target == null) {
@@ -799,9 +778,6 @@ public class VimStateMachine {
         return findDelimiterRange(text, open, close, around);
     }
 
-    /**
-     * Find a word-like object range.
-     */
     private int[] findWordRange(String text, boolean around, boolean bigWord) {
         if (cursor >= text.length()) return null;
         Predicate<Character> isWord = bigWord
@@ -842,9 +818,6 @@ public class VimStateMachine {
         return new int[]{start, end};
     }
 
-    /**
-     * Find a delimiter-pair range.
-     */
     private int[] findDelimiterRange(String text, char open, char close, boolean around) {
         if (open == close) {
             return findQuoteRange(text, open, around);
@@ -886,10 +859,6 @@ public class VimStateMachine {
         }
     }
 
-    /**
-     * Quote-pair range: collect all quote positions on the (single-line) buffer,
-     * pair them 0-1/2-3/..., and return the pair containing the cursor.
-     */
     private int[] findQuoteRange(String text, char quote, boolean around) {
         List<Integer> positions = new ArrayList<>();
         for (int i = 0; i < text.length(); i++) {
@@ -911,10 +880,6 @@ public class VimStateMachine {
         preferredColumn = colOf(text, cursor);
     }
 
-    /**
-     * Pure single-step motion: returns the offset after applying {@code motion} starting from {@code
-     * from}.
-     */
     private int stepMotion(int from, VimMotion motion) {
         String text = buffer.toString();
         return switch (motion) {
@@ -1032,9 +997,7 @@ public class VimStateMachine {
         return i;
     }
 
-    /**
-     * A non-word, non-whitespace character.
-     */
+    /** A non-word, non-whitespace character. */
     static boolean isPunctuation(char c) {
         return !StringUtils.isWordChar(c) && !Character.isWhitespace(c);
     }
@@ -1092,11 +1055,6 @@ public class VimStateMachine {
         return start + c;
     }
 
-
-
-    /**
-     * Offset of the start of the next grapheme cluster after {@code off}.
-     */
     private static int nextOffset(String text, int off) {
         if (off >= text.length()) return text.length();
         BreakIterator it = BreakIterator.getCharacterInstance();
@@ -1105,9 +1063,6 @@ public class VimStateMachine {
         return n == BreakIterator.DONE ? text.length() : n;
     }
 
-    /**
-     * Offset of the start of the grapheme cluster before {@code off}.
-     */
     private static int prevOffset(String text, int off) {
         if (off <= 0) return 0;
         BreakIterator it = BreakIterator.getCharacterInstance();
@@ -1116,9 +1071,6 @@ public class VimStateMachine {
         return p == BreakIterator.DONE ? 0 : p;
     }
 
-    /**
-     * Length (in code units) of the last grapheme cluster of {@code text}.
-     */
     private static int lastGraphemeLength(String text) {
         if (text.isEmpty()) return 0;
         BreakIterator it = BreakIterator.getCharacterInstance();
@@ -1128,9 +1080,6 @@ public class VimStateMachine {
         return end - start;
     }
 
-    /**
-     * Offset of the start of logical line {@code lineIndex} within a split line array.
-     */
     private static int getLineStartOffset(List<String> lines, int lineIndex) {
         int off = 0;
         for (int i = 0; i < lineIndex && i < lines.size(); i++) {
@@ -1139,9 +1088,6 @@ public class VimStateMachine {
         return off;
     }
 
-    /**
-     * Paste the linewise yank register as whole lines, splicing the line array.
-     */
     private void pasteLinewise(boolean after, int count) {
         String content = Strings.CS.endsWith(yankRegister, "\n")
                 ? yankRegister.substring(0, yankRegister.length() - 1)
@@ -1161,18 +1107,12 @@ public class VimStateMachine {
         preferredColumn = 0;
     }
 
-    /**
-     * Whether a motion is inclusive (its landing position is part of the operated range).
-     */
     private static boolean isInclusiveMotion(VimMotion motion) {
         return motion == VimMotion.WORD_END
                 || motion == VimMotion.WORD_BIG_END
                 || motion == VimMotion.LINE_END;
     }
 
-    /**
-     * Whether a motion is linewise (the operator acts on full lines).
-     */
     private static boolean isLinewiseMotion(VimMotion motion) {
         return motion == VimMotion.DOWN
                 || motion == VimMotion.UP
@@ -1209,9 +1149,7 @@ public class VimStateMachine {
         pendingGoto = false;
     }
 
-    /**
-     * Reset the state machine.
-     */
+    /** Reset the state machine. */
     public void reset() {
         mode = VimMode.INSERT;
         pendingOperator = null;
@@ -1230,9 +1168,6 @@ public class VimStateMachine {
         lastChange = "";
     }
 
-    /**
-     * Snapshot of buffer + cursor for undo/redo.
-     */
     private record UndoState(String text, int cursor) {
     }
 }

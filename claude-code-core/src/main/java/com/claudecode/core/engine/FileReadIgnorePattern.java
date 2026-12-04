@@ -8,7 +8,6 @@ import org.apache.commons.lang3.Strings;
  */
 public record FileReadIgnorePattern(String relativePattern, String rootPath) {
 
-
     public static FileReadIgnorePattern anywhere(String relativePattern) {
         return new FileReadIgnorePattern(stripDotSlash(relativePattern), null);
     }

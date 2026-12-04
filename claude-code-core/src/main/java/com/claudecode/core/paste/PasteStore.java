@@ -15,7 +15,6 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 
-
 public final class PasteStore {
 
     private static final int MAX_MEMORY_FALLBACK_CHARS = 10_000_000;
@@ -29,24 +28,18 @@ public final class PasteStore {
 
     // ── Public API ────────────────────────────────────────────────────────────
 
-    /**
-     * Computes the storage key for a paste.
-     */
+    /** Computes the storage key for a paste. */
     public static String hashPastedText(String content) {
         return HashUtils.hashContent(content).substring(0, 16);
     }
 
-    /**
-     * Stores content at {@code paste-cache/{hash}.txt}.
-     */
+    /** Stores content at {@code paste-cache/{hash}.txt}. */
     public static void storePastedText(String hash, String content) {
         pendingWrites.put(hash, content);
         writeStagedPastedText(hash, content, getPasteStoreDir());
     }
 
-    /**
-     * Stages content synchronously, then writes it on a virtual thread.
-     */
+    /** Stages content synchronously, then writes it on a virtual thread. */
     public static void storePastedTextAsync(String hash, String content) {
         storePastedTextAsync(hash, content, getPasteStoreDir(), command ->
             Thread.ofVirtual().name("paste-store-write").start(command));
@@ -76,9 +69,7 @@ public final class PasteStore {
         }
     }
 
-    /**
-     * Retrieves stored content by hash.
-     */
+    /** Retrieves stored content by hash. */
     public static String retrievePastedText(String hash) {
         return retrievePastedText(hash, getPasteStoreDir());
     }

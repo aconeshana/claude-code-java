@@ -1,6 +1,5 @@
 package com.claudecode.services.doctor;
 
-
 import com.claudecode.mcp.McpConfigWarning;
 import com.claudecode.permissions.UnreachableRule;
 
@@ -38,12 +37,10 @@ public record DiagnosticReport(
         String appVersion
     ) {}
 
-
     public record SettingsValidationError(String file, String path, String message) {}
 
     /** {@code status} is one of {@code "valid"}, {@code "capped"}, {@code "invalid"}. */
     public record EnvVarCheck(String name, long effective, String status, String message) {}
-
 
     public record AgentParseError(String path, String error) {}
 
@@ -57,12 +54,10 @@ public record DiagnosticReport(
 
     public record FileSize(String path, long chars) {}
 
-
     public record AgentDescriptionsWarning(long totalTokens, long thresholdTokens,
                                            List<AgentTokens> topAgents, int moreCount) {}
 
     public record AgentTokens(String name, long tokens) {}
-
 
     public record McpToolsWarning(long totalTokens, long thresholdTokens,
                                   List<ServerTokens> byServer, int moreCount) {}

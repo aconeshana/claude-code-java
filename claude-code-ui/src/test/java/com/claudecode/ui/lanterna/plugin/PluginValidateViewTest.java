@@ -19,7 +19,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.claudecode.ui.lanterna.components.StyledText;
 
-
 class PluginValidateViewTest {
 
     @TempDir
@@ -67,7 +66,7 @@ class PluginValidateViewTest {
         assertFalse(view.resultSuccess());
         List<String> lines = StyledText.plain(view.buildLines());
         assertTrue(lines.contains("✖ Found 1 error:"));
-        assertTrue(lines.stream().anyMatch(l -> Strings.CS.contains(l, 
+        assertTrue(lines.stream().anyMatch(l -> Strings.CS.contains(l,
             "❯ name: Plugin name cannot contain spaces. Use kebab-case (e.g., \"my-plugin\")")));
         assertTrue(lines.contains("✖ Validation failed"));
     }

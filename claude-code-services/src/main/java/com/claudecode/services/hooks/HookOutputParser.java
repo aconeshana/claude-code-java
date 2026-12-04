@@ -8,9 +8,7 @@ import java.util.Locale;
 import java.util.Optional;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Stateless parser for generic and strict prompt/agent hook output.
- */
+/** Stateless parser for generic and strict prompt/agent hook output. */
 final class HookOutputParser {
 
     HookResult parse(String output) {
@@ -154,7 +152,6 @@ final class HookOutputParser {
         return existing == null ? next : existing + "; " + next;
     }
 
-
     static String terminalSequenceRejection(String sequence) {
         if (org.apache.commons.lang3.StringUtils.isEmpty(sequence)) return "is empty";
         int offset = 0;
@@ -222,7 +219,6 @@ final class HookOutputParser {
         }
         return new PromptDecision(true, true, null, null);
     }
-
 
     JsonNode readJson(String output) {
         return readJsonWithPlainText(output).node();

@@ -10,9 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
 
-/**
- * Session-scoped selection of one optional IM collaboration channel.
- */
+/** Session-scoped selection of one optional IM collaboration channel. */
 @Explanation("Lets one terminal session opt into one configured IM channel")
 public final class SessionCollaborationController {
 

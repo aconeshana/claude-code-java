@@ -17,13 +17,10 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.ThreadLocalRandom;
 
-/**
- * OkHttp {@link Interceptor} implementing exponential-backoff retry.
- */
+/** OkHttp {@link Interceptor} implementing exponential-backoff retry. */
 public class RetryInterceptor implements Interceptor {
 
     private static final Logger log = LoggerFactory.getLogger(RetryInterceptor.class);
-
 
     static final long BASE_DELAY_MS = 500;
 
@@ -35,7 +32,6 @@ public class RetryInterceptor implements Interceptor {
 
     private final int maxRetries;
     private final Duration baseDelay;
-
 
     public RetryInterceptor(int maxRetries) {
         this(maxRetries, Duration.ofMillis(BASE_DELAY_MS));
@@ -69,7 +65,6 @@ public class RetryInterceptor implements Interceptor {
             } catch (IOException e) {
                 // Connection-level failure — no Response, no status code.
 
-                // APIConnectionError, unconditionally retryable).
                 if (attempt >= budget) {
                     throw e;
                 }
@@ -114,7 +109,6 @@ public class RetryInterceptor implements Interceptor {
             attempt++;
         }
     }
-
 
     boolean isRetryable(int status) {
         return status == 408 || status == 409 || status == 429 || (status >= 500 && status < 600);

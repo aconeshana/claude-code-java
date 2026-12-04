@@ -1,11 +1,8 @@
 package com.claudecode.core.model;
 
-/**
- * Bare permission-mode identity for core's internal branches (e.g.
- */
+/** Bare permission-mode identity for core's internal branches. */
 public enum PermissionModeKind {
     DEFAULT, PLAN, ACCEPT_EDITS, BYPASS_PERMISSIONS, DONT_ASK, AUTO;
-
 
     public String wireValue() {
         return switch (this) {

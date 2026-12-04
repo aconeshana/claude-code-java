@@ -41,31 +41,6 @@ import org.apache.commons.lang3.Strings;
  * skill), bash-mode input/output, local command output, MCP channel messages, background
  * task notifications, compact summaries, pasted-image chips and the {@code Current Plan}
  * block. Tool-result blocks are handed back to the dispatcher's result chain.
- *
- * <p>Owns the live-turn echo suppression: {@code executeQuery} paints the prompt and its
- * {@code [Image #N]} chips synchronously, so the SDK's echo of the same user message must
- * be dropped exactly once, and image chips already painted must not be repeated.
- *
- * <ul>
- *   <li>{@code src/components/messages/UserTextMessage.tsx},
- *       {@code UserCommandMessage.tsx} — {@code ❯} echo, {@code /command args} and
- *       {@code Skill(name)} display.</li>
- *   <li>{@code src/components/messages/UserBashInputMessage.tsx},
- *       {@code UserBashOutputMessage.tsx} — {@code !} banner and indented stdout/stderr.</li>
- *   <li>{@code src/components/messages/UserLocalCommandOutputMessage.tsx} — local command
- *       output, cloud-launch {@code ◆} rows and the {@code Current Plan} layout.</li>
- *   <li>{@code src/components/messages/UserChannelMessage.tsx} — {@code ↩ [server · user]}
- *       preview truncated to 60 chars.</li>
- *   <li>{@code src/components/messages/CompactSummaryMessage.tsx} — summarized-conversation
- *       header and metadata rows.</li>
- *   <li>{@code src/components/messages/UserImageMessage.tsx} — {@code [Image #N]} chip
- *       hyperlinked to the cached file.</li>
- *   <li>{@code src/components/messages/TaskNotificationMessage.tsx} — background
- *       agent completion summary coloured by status.</li>
- *   <li>{@code src/components/messages/UserTextMessage.tsx} — a user-origin
- *       {@code [Request interrupted by user]} text renders {@code InterruptedByUser}
- *       (authoritative logic from the 2.1.236 bundle).</li>
- * </ul>
  */
 final class UserMessageRenderer {
 
@@ -90,18 +65,13 @@ final class UserMessageRenderer {
         suppressNextUserEcho = false;
     }
 
-    /** Parses {@code <channel source="..." [attrs]>content</channel>} — compiled once. */
     private static final Pattern CHANNEL_RE = Pattern.compile(
         "<channel\\s+source=\"([^\"]+)\"([^>]*)>\\n?([\\s\\S]*?)\\n?</channel>",
         Pattern.CASE_INSENSITIVE
     );
-    /** Extracts the optional {@code user} attribute from the channel tag's attribute string. */
+
     private static final Pattern CHANNEL_USER_ATTR_RE = Pattern.compile("\\buser=\"([^\"]+)\"");
 
-    /**
-     * Paste ids whose {@code [Image #N]} tag has already been rendered synchronously in the current
-     * live turn's echo pass (see {@code LanternaReplScreen.renderInlineImages}).
-     */
     private final Set<Integer> imagesRenderedInlineThisTurn = new HashSet<>();
 
     /**
@@ -113,21 +83,13 @@ final class UserMessageRenderer {
         if (pasteIds != null) imagesRenderedInlineThisTurn.addAll(pasteIds);
     }
 
-    /**
-     * One-shot flag: when true, the next {@link SDKMessage.User} event whose content is user-authored
-     * (text + images, no {@link ToolResultBlock}) is dropped instead of rendered — because {@code
-     * executeQuery} already painted both the {@code ❯ text} echo and any inline {@code ⎿ [Image #N]}
-     * lines synchronously.
-     */
     private boolean suppressNextUserEcho = false;
 
     void suppressNextEcho() {
         this.suppressNextUserEcho = true;
     }
 
-    /**
-     * User messages carry tool results and optional command metadata.
-     */
+    /** User messages carry tool results and optional command metadata. */
     void render(SDKMessage.User msg, MessagePanel panel) {
         if (msg.message() == null || msg.message().message() == null) return;
         // Meta messages are model-facing only. Transcript-only messages (notably
@@ -149,7 +111,6 @@ final class UserMessageRenderer {
         if (mc.blocks() == null) {
             // Text-shaped content — the {"text": ...} shape every plain prompt
 
-
             if (suppressNextUserEcho) {
                 suppressNextUserEcho = false;
                 panel.bindLatestUnboundUserSourceUuid(msg.message().uuid());
@@ -162,10 +123,7 @@ final class UserMessageRenderer {
                 msg.message().uuid(), msg.message().uuid(), text, start, panel);
             return;
         }
-        // One-shot echo suppression: skip the outgoing live-turn user message
-        // that executeQuery already painted synchronously. Only applies when
-        // ALL blocks are user-authored (text/image) — a tool_result carrier
-        // still needs to render (tool feedback in the agentic loop).
+
         if (suppressNextUserEcho) {
             boolean hasToolResult = mc.blocks().stream()
                 .anyMatch(ToolResultBlock.class::isInstance);
@@ -193,18 +151,13 @@ final class UserMessageRenderer {
                     msg.message().uuid(), text, start, panel);
             } else if (block instanceof ImageBlock) {
 
-
                 // "[Image #N]" chip below the ❯ query line, hyperlinked to the
                 // locally-cached PNG so iTerm/Kitty/etc. Cmd+click can open it.
                 Integer imageId = (imagePasteIds != null
                         && imageBlockIndex < imagePasteIds.size())
                     ? imagePasteIds.get(imageBlockIndex) : null;
                 imageBlockIndex++;
-                // Skip if executeQuery already painted this [Image #N] line
-                // synchronously in the echo pass — otherwise we'd double the
-                // ⎿ line once ImageResizer completes and the SDK User event
-                // finally flows through the stream. See
-                // imagesRenderedInlineThisTurn's field doc.
+
                 if (imageId != null && imagesRenderedInlineThisTurn.contains(imageId)) {
                     continue;
                 }
@@ -289,10 +242,7 @@ final class UserMessageRenderer {
 
     void renderImage(Integer imageId, MessagePanel panel) {
         String label = imageId != null ? "[Image #" + imageId + "]" : "[Image]";
-        // Attach the hyperlink via Segment.hyperlink so the Screen's diff loop
-        // emits the OSC 8 sequence. Embedding raw ESC ] 8 ; ; URL ESC \ in the
-        // segment text would render as literal characters — drawSegments does
-        // not parse ANSI escapes out of segment text (only drawLine does).
+
         String url = null;
         if (imageId != null && Ansi.supportsHyperlinks()) {
             String path = ImageStore.getStoredImagePath(imageId);
@@ -329,23 +279,15 @@ final class UserMessageRenderer {
                 XmlTagUtils.extractTag(text, XmlConstants.COMMAND_MESSAGE_TAG).orElse(null));
     }
 
-    /**
-     * Renders a TextBlock in a user message that may contain command metadata.
-     */
+    /** Renders a TextBlock in a user message that may contain command metadata. */
     void renderTextBlock(String text, MessagePanel panel) {
         if (text == null) return;
 
-        // Background Agent/Task completion — the XML is an internal model-facing protocol, not
-        // user-authored terminal content. The underscore spelling covers sessions persisted
-        // before the builder adopted the official hyphen tags; replaying those must not
-        // leak raw XML either.
         if (Strings.CS.contains(text, "<" + XmlConstants.TASK_NOTIFICATION_TAG)
                 || Strings.CS.contains(text, "<task_notification")) {
             renderAgentNotification(text, panel);
             return;
         }
-
-
 
         // <bash-input>/<bash-stdout>/<bash-stderr> UserMessages appended by
         // processBashCommand (LanternaReplScreen.handleBashModeInput in Java).
@@ -359,24 +301,16 @@ final class UserMessageRenderer {
             return;
         }
 
-
         if (Strings.CS.startsWith(text, "<" + XmlConstants.LOCAL_COMMAND_STDOUT_TAG)
                 || Strings.CS.startsWith(text, "<" + XmlConstants.LOCAL_COMMAND_STDERR_TAG)) {
             renderLocalCommandOutput(text, panel);
             return;
         }
 
-
-        // <InterruptedByUser/> here. In Java the live turn already paints that
-        // line from TurnOutcome (LanternaSessionSink), so the streamed message
-        // is swallowed; session replay paints it in
-        // SessionController.replayLoadedMessages instead. Rendering here too
-        // would double the line on every live interrupt.
         if (MessageConstants.INTERRUPT_MESSAGE.equals(text)
                 || MessageConstants.INTERRUPT_MESSAGE_FOR_TOOL_USE.equals(text)) {
             return;
         }
-
 
         if (Strings.CS.startsWith(text, "<" + ChannelMessageWrapper.CHANNEL_TAG)) {
             renderChannelMessage(text, panel);
@@ -420,7 +354,6 @@ final class UserMessageRenderer {
             default -> LanternaTheme.inputText();
         };
 
-
         panel.appendMixed(List.of());
         panel.appendMixed(List.of(
             new MessagePanel.Segment(BLACK_CIRCLE, statusColor),
@@ -438,9 +371,6 @@ final class UserMessageRenderer {
         ));
     }
 
-    /**
-     * Render a {@code <bash-stdout>…</bash-stdout><bash-stderr>…</bash-stderr>} UserMessage.
-     */
     private void renderBashOutput(String text, MessagePanel panel) {
         String stdout = XmlTagUtils.extractTag(text, XmlConstants.BASH_STDOUT_TAG).orElse(null);
         String stderr = XmlTagUtils.extractTag(text, XmlConstants.BASH_STDERR_TAG).orElse(null);
@@ -471,9 +401,6 @@ final class UserMessageRenderer {
         }
     }
 
-    /**
-     * Render {@code <local-command-stdout>} / {@code <local-command-stderr>} user message.
-     */
     private void renderLocalCommandOutput(String text, MessagePanel panel) {
         String stdout = XmlTagUtils.extractTag(text, XmlConstants.LOCAL_COMMAND_STDOUT_TAG).orElse(null);
         String stderr = XmlTagUtils.extractTag(text, XmlConstants.LOCAL_COMMAND_STDERR_TAG).orElse(null);
@@ -496,9 +423,6 @@ final class UserMessageRenderer {
         }
     }
 
-    /**
-     * Render a channel message pushed by an MCP server via {@code notifications/claude/channel}.
-     */
     private void renderChannelMessage(String text, MessagePanel panel) {
         Matcher m = CHANNEL_RE.matcher(text);
         if (!m.find()) {
@@ -607,11 +531,9 @@ final class UserMessageRenderer {
         String header = nl == -1 ? body : body.substring(0, nl);
         String rest = nl == -1 ? "" : body.substring(nl + 1).trim();
 
-
         int sep = header.indexOf(" · ");
         String label = sep == -1 ? header : header.substring(0, sep);
         String suffix = sep == -1 ? "" : header.substring(sep);
-
 
         List<MessagePanel.Segment> line1 = new ArrayList<>();
         line1.add(new MessagePanel.Segment(diamond + " ", LanternaTheme.welcomeDim()));

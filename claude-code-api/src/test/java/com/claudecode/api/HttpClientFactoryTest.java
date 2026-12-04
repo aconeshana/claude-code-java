@@ -134,10 +134,7 @@ class HttpClientFactoryTest {
 
     @Test
     void byteWatchdogReadsTheRemoteIdleValueOnTheProductionPath() {
-        // A8S consults nt("tengu_byte_stream_idle_timeout_ms", r): the cached
-        // remote value is the middle tier, above providerDefault and below the
-        // explicit CLAUDE_BYTE_STREAM_IDLE_TIMEOUT_MS. The production overload
-        // must feed that lookup through, rather than passing a literal null.
+
         Long remote = ApiTimeouts.remoteByteIdleMs();
         assumeTrue(remote != null && remote > 0,
             "the shared GrowthBook cache carries no numeric byte-idle value");
@@ -181,10 +178,6 @@ class HttpClientFactoryTest {
     @Test
     void nonStreamingFallbackTimeoutMirrorsTsDefaults() {
 
-        // fallback and the streaming path share one ceiling, remote sessions
-        // drop to 120s to stay under CCR's container idle-kill, everything else
-        // gets 300s — deliberately under the API's 10-minute non-streaming
-        // boundary so a wedged backend yields a clean client-side timeout.
         assertEquals(Duration.ofSeconds(300),
             ApiTimeouts.resolveNonStreamingFallbackTimeout(null, null));
         assertEquals(Duration.ofSeconds(120),

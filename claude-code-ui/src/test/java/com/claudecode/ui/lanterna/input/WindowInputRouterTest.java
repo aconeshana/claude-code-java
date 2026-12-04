@@ -33,12 +33,7 @@ class WindowInputRouterTest {
 
     @Test
     void theWheelStillScrollsTheTranscriptWhileAModalOverlayHoldsTheKeyboard() {
-        // The released client keeps scrolling the transcript behind a pending AskUserQuestion
-        // card: the wheel is a terminal gesture, not a keybinding. The overlay host therefore
-        // declines wheel events so this router reaches its own MOUSE_EVENT branch.
-        // Each direction gets its own router: MouseScrollHandler defers an immediate reversal as
-        // a trackpad bounce, which would swallow the second event for reasons unrelated to the
-        // overlay.
+
         RecordingPanel up = new RecordingPanel();
         GreedyOverlay overUp = new GreedyOverlay();
         routerOver(up, overUp).onInput(null, wheel(MouseActionType.SCROLL_UP),
@@ -80,7 +75,6 @@ class WindowInputRouterTest {
         return new MouseAction(type, 0, new TerminalPosition(4, 4));
     }
 
-    /** Records scroll requests instead of laying out a real transcript. */
     private static final class RecordingPanel extends MessagePanel {
         private int scrolls;
         private int lastDelta;
@@ -92,7 +86,6 @@ class WindowInputRouterTest {
         }
     }
 
-    /** An always-active overlay that swallows every key it is given. */
     private static final class GreedyOverlay implements InlineOverlay {
         private final AtomicInteger keys = new AtomicInteger();
 

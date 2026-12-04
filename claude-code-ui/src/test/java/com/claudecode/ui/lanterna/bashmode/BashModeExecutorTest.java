@@ -51,14 +51,6 @@ class BashModeExecutorTest {
                 return SudoPasswordInteraction.Result.provided("secret".toCharArray());
             });
 
-        // This path resolves the trusted sudo from the filesystem rather than
-        // taking it as an argument, so the absolute path is the host's business:
-        // Debian/Ubuntu symlink /usr/bin/sudo into /usr/lib, and some CI images
-        // put the real file elsewhere entirely. Pinning it here made the test
-        // assert the capture host instead of the product contract — that the
-        // executable is resolved without consulting PATH and is driven with the
-        // non-interactive prompt. Skip when no trusted sudo exists at all, which
-        // is a supported outcome (rejection) rather than a failure.
         Assumptions.assumeTrue(result instanceof SudoCommandAdapter.Result.Prepared,
             "no trusted system sudo on this host: " + result);
 

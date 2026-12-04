@@ -8,22 +8,7 @@ import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Runtime-facing scalar access to the effective settings snapshot.
- *
- * <p>Reads belong here unconditionally: defaults, tier precedence and legacy
- * fallbacks want one home. A {@code saveXxx} belongs here only when something
- * in the runtime consumes it — a domain port implementation
- * ({@code saveAutoMemoryEnabled}, {@code saveAutoDreamEnabled}) or a callback
- * handed to a stateful domain object ({@code saveFastModeEnabled} is passed to
- * {@code FastModeController} as its persistence hook).
- *
- * <p>Plain settings.json rows surfaced by {@code /config} and the settings
- * panel are written through {@code SettingsManagementPort}, which targets an
- * injected settings path. Adding a {@code saveXxx} for those here produces a
- * method nothing calls — it writes the default path and silently ignores the
- * injected one.
- */
+/** Runtime-facing scalar access to the effective settings snapshot. */
 public final class RuntimeSettings {
 
     private RuntimeSettings() {}
@@ -32,7 +17,6 @@ public final class RuntimeSettings {
     public static boolean loadAutoCompactEnabled() {
         return GlobalConfigStore.getBoolean("autoCompactEnabled", true);
     }
-
 
     public static long loadMessageIdleNotifThresholdMs() {
         return Math.max(1, GlobalConfigStore.getInt("messageIdleNotifThresholdMs", 60_000));
@@ -58,10 +42,6 @@ public final class RuntimeSettings {
     public static boolean loadFastModePerSessionOptIn() {
         return booleanSetting("fastModePerSessionOptIn", false);
     }
-
-    
-
-
 
     public static boolean loadSwitchModelsOnFlagEnabled() {
         return booleanSetting("switchModelsOnFlag", true);
@@ -142,14 +122,6 @@ public final class RuntimeSettings {
      * Optional per-scenario model override for one-shot side queries. A blank
      * scenario value falls back to the global {@code sideQueryModel}, so the
      * global key stays the single default and per-scenario keys only narrow it.
-     *
-     * <p>Known scenario keys (Java-side extensions; 236 resolves each consumer
-     * to its own model family and has no settings override):
-     * {@code sessionTitleModel}, {@code renameModel}, {@code toolSummaryModel}.
-     * FORKED_PREFIX consumers (away summary, agent summary, compact) are
-     * deliberately NOT configurable per scenario — a model differing from the
-     * main loop forfeits the prefix cache-read discount, so the fork keeps the
-     * small-fast chain unconditionally.
      */
     public static String loadScenarioModel(String scenarioKey) {
         if (StringUtils.isBlank(scenarioKey)) return loadSideQueryModel();
@@ -181,7 +153,6 @@ public final class RuntimeSettings {
     public static void saveAutoMemoryEnabled(boolean enabled) {
         SettingsEditor.writeUserBoolean("autoMemoryEnabled", enabled);
     }
-
 
     public static boolean isAutoDreamEnabled() {
         return AutoDreamFeatureGate.enabled(optionalBooleanSetting("autoDreamEnabled"));
@@ -217,9 +188,7 @@ public final class RuntimeSettings {
         return integerSetting("cleanupPeriodDays", 30);
     }
 
-    /**
-     * User-global maximum ordinary sub-agent nesting depth.
-     */
+    /** User-global maximum ordinary sub-agent nesting depth. */
     @Explanation("Makes the Java depth cap configurable while retaining a default of five")
     public static int loadSubagentMaxDepth() {
         JsonNode user = SettingsSources.settingsForSource(

@@ -3,7 +3,6 @@ package com.claudecode.services.insights;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-
 import com.claudecode.core.config.ClaudePaths;
 import com.claudecode.core.util.UuidUtils;
 import com.claudecode.core.serialization.JsonUtils;
@@ -24,12 +23,11 @@ import java.util.Set;
 
 /**
  * Filesystem layer of {@code /insights}: discovers session transcripts across every project
- * directory and reads/writes the per-session JSON caches under {@code ~/.claude/usage-data/} (, .
+ * directory and reads/writes the per-session JSON caches under {@code ~/.claude/usage-data/}.
  */
 public final class InsightsStore {
 
     private static final Logger LOG = LoggerFactory.getLogger(InsightsStore.class);
-
 
     private static final Set<PosixFilePermission> OWNER_RW =
         Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE);
@@ -49,10 +47,7 @@ public final class InsightsStore {
         this.projectsDir = projectsDir;
     }
 
-
     public record LiteSessionInfo(String sessionId, Path path, long mtime, long size) {}
-
-
 
     public Path dataDir() {
         return dataDir;
@@ -65,8 +60,6 @@ public final class InsightsStore {
     public Path sessionMetaDir() {
         return dataDir.resolve("session-meta");
     }
-
-
 
     /**
      * Scans every project directory for  transcripts using
@@ -90,7 +83,6 @@ public final class InsightsStore {
         return allSessions;
     }
 
-
     private static void collectSessionFiles(Path projectDir, List<LiteSessionInfo> out) {
         try (DirectoryStream<Path> ds = Files.newDirectoryStream(projectDir, Files::isRegularFile)) {
             for (Path file : ds) {
@@ -112,8 +104,6 @@ public final class InsightsStore {
         }
     }
 
-
-
     /** Cached {@link SessionMeta} for {@code sessionId}, or null when absent/unreadable. */
     public SessionMeta loadCachedSessionMeta(String sessionId) {
         Path metaPath = sessionMetaDir().resolve(sessionId + ".json");
@@ -125,14 +115,10 @@ public final class InsightsStore {
         }
     }
 
-    /**
-     * Persists {@code meta} to; failures are silent.
-     */
+    /** Persists {@code meta} to; failures are silent. */
     public void saveSessionMeta(SessionMeta meta) {
         writeCacheFile(sessionMetaDir(), meta.sessionId(), meta);
     }
-
-
 
     /**
      * Cached {@link SessionFacets} for {@code sessionId}, or null when absent, unreadable, or invalid.
@@ -157,9 +143,7 @@ public final class InsightsStore {
         return parsed;
     }
 
-    /**
-     * Persists {@code facets} to; failures are silent.
-     */
+    /** Persists {@code facets} to; failures are silent. */
     public void saveFacets(SessionFacets facets) {
         writeCacheFile(facetsDir(), facets.sessionId(), facets);
     }
@@ -181,7 +165,6 @@ public final class InsightsStore {
             LOG.debug("Failed to write cache file {}: {}", target, e.getMessage());
         }
     }
-
 
     private static void restrictToOwner(Path file) {
         try {

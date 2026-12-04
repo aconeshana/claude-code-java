@@ -28,9 +28,7 @@ public record SkillListingAttachment(
         this(content, skillCount, isInitial, names, List.of());
     }
 
-    /**
-     * Backward-compatible constructor for pre-names payloads.
-     */
+    /** Backward-compatible constructor for pre-names payloads. */
     public SkillListingAttachment(String content, int skillCount, boolean isInitial) {
         this(content, skillCount, isInitial, List.of(), List.of());
     }

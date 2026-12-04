@@ -3,7 +3,6 @@ package com.claudecode.core.message;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
-
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record GoalStatusAttachment(
     boolean met,

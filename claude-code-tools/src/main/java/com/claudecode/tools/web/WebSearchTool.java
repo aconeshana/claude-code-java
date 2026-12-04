@@ -59,7 +59,7 @@ public class WebSearchTool extends AnnotatedTool<JsonNode, String> {
     private static final JsonNode SCHEMA = buildSchema();
     private static final Pattern MONTH_YEAR_LINE = Pattern.compile(
         "(?m)(The current month is )[^.]+(?=\\. You MUST use this year)");
-    /** Extracts a complete query from streamed server-tool input JSON. */
+
     private static final Pattern STREAMED_QUERY = Pattern.compile(
         "\"query\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
     private static final DateTimeFormatter MONTH_YEAR_FORMAT =
@@ -78,7 +78,6 @@ public class WebSearchTool extends AnnotatedTool<JsonNode, String> {
         this(null, ToolHttpClient.standard());
     }
 
-
     public WebSearchTool(StreamingClient llmClient) {
         this(llmClient, ToolHttpClient.standard());
     }
@@ -95,7 +94,6 @@ public class WebSearchTool extends AnnotatedTool<JsonNode, String> {
             SubprocessEnvironment.get("CLAUDE_CODE_OVERRIDE_DATE"));
     }
 
-
     @Override
     public String description(JsonNode input, ToolExecutionContext context) {
         String query = input == null ? "" : input.path("query").asText("");
@@ -107,7 +105,6 @@ public class WebSearchTool extends AnnotatedTool<JsonNode, String> {
         return "search the web for current information";
     }
 
-
     @Override
     public String prompt(ToolExecutionContext context) {
         String monthYear = localMonthYear(Instant.now(), ZoneId.systemDefault(),
@@ -115,7 +112,6 @@ public class WebSearchTool extends AnnotatedTool<JsonNode, String> {
         return ToolTexts.render(ToolTexts.prompt("WebSearch", "template"),
             Map.of("MONTH_YEAR", monthYear));
     }
-
 
     @Override
     public boolean isEnabled() {
@@ -139,7 +135,6 @@ public class WebSearchTool extends AnnotatedTool<JsonNode, String> {
             .replaceFirst(match -> match.group(1) + monthYear);
     }
 
-    /** matches {@code new Date(override).toLocaleString('en-US',...)} for ISO dates. */
     static String localMonthYear(Instant now, ZoneId zone, String overrideDate) {
         ZonedDateTime date = now.atZone(zone);
         if (StringUtils.isNotBlank(overrideDate)) {
@@ -188,10 +183,8 @@ public class WebSearchTool extends AnnotatedTool<JsonNode, String> {
                 new SearchInvocation(query, List.of("Error: Missing query"), 0.0));
         }
 
-
         // z.string.min(2), but the Java tool contract carries only metadata,
 
-        // schema-level validation that would otherwise block the call).
         if (query.length() < 2) {
             return mapped("Error: Query must be at least 2 characters",
                 new SearchInvocation(query, List.of("Error: Query must be at least 2 characters"), 0.0));
@@ -217,7 +210,6 @@ public class WebSearchTool extends AnnotatedTool<JsonNode, String> {
         }
         return mapped(output, capture.invocation);
     }
-
 
     @Override
     public PermissionDecision checkPermissions(JsonNode input, ToolPermissionContext permCtx) {
@@ -252,7 +244,6 @@ public class WebSearchTool extends AnnotatedTool<JsonNode, String> {
         }
         return searchWithAnthropicWebSearch(query, denyDomains, allowedDomains, context, capture);
     }
-
 
     private String searchWithAnthropicWebSearch(String query, List<String> denyDomains, List<String> allowedDomains,
                                                  ToolExecutionContext context, InvocationCapture capture) {
@@ -293,7 +284,6 @@ public class WebSearchTool extends AnnotatedTool<JsonNode, String> {
                     } else if (Strings.CS.equals("server_tool_use", start.type())
                             && start.id() != null) {
 
-                        // so the UI can show query_update before the result arrives.
                         serverToolInputs.put(start.id(), new StringBuilder());
                         serverToolIdsByIndex.put(start.index(), start.id());
                     } else if (Strings.CS.equals("web_search_tool_result", start.type())
@@ -383,7 +373,6 @@ public class WebSearchTool extends AnnotatedTool<JsonNode, String> {
         }
     }
 
-
     private ToolCallResult<String> mapped(String text, SearchInvocation invocation) {
         ObjectNode data = mapper().createObjectNode();
         data.put("query", invocation.query());
@@ -395,7 +384,6 @@ public class WebSearchTool extends AnnotatedTool<JsonNode, String> {
         return new ToolCallResult<>(text,
             ToolResult.success(text).withToolUseResult(data));
     }
-
 
     String formatAnthropicSearchResults(String query, Map<Integer, StringBuilder> textBlocks,
                                         Map<Integer, WebSearchToolResultBlock> searchResults) {
@@ -469,7 +457,6 @@ public class WebSearchTool extends AnnotatedTool<JsonNode, String> {
         }
     }
 
-
     private static final String SOURCES_REMINDER =
         """
 
@@ -516,7 +503,6 @@ public class WebSearchTool extends AnnotatedTool<JsonNode, String> {
         return domains;
     }
 
-
     private List<String> extractAllowedDomains(JsonNode input) {
         List<String> domains = new ArrayList<>();
         if (input.has("allowed_domains") && input.get("allowed_domains").isArray()) {
@@ -534,7 +520,6 @@ public class WebSearchTool extends AnnotatedTool<JsonNode, String> {
         return "";
     }
 
-    /** There is no per-domain permission rule: WebSearch has no URL input. */
     private String extractDomain(String url) {
         try {
             URI uri = URI.create(url);
@@ -550,19 +535,14 @@ public class WebSearchTool extends AnnotatedTool<JsonNode, String> {
         return "";
     }
 
-
-
     @Override
     public Object toAutoClassifierInput(JsonNode input) {
         return input == null ? "" : input.path("query").asText("");
     }
 
-
-
     private static JsonNode buildSchema() {
 
         // { query(required, min 2), allowed_domains(array), blocked_domains(array) },
-
 
         // the model-facing contract (extractSource() below still honors it
         // as an internal default, just not settable via the tool_use input

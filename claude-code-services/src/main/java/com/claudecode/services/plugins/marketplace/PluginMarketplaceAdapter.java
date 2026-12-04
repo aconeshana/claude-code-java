@@ -20,9 +20,7 @@ import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/**
- * Services implementation of the runtime plugin-marketplace port.
- */
+/** Services implementation of the runtime plugin-marketplace port. */
 public final class PluginMarketplaceAdapter implements PluginMarketplacePort {
 
     private final MarketplaceManager marketplaces;
@@ -739,7 +737,6 @@ public final class PluginMarketplaceAdapter implements PluginMarketplacePort {
             case PluginError.GenericError _ -> null;
         };
     }
-
 
     private ErrorView errorView(PluginError error) {
         String source = error.source() == null ? "unknown" : error.source();

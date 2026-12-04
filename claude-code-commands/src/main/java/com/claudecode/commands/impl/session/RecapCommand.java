@@ -11,34 +11,13 @@ import com.claudecode.core.message.Message;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * {@code /recap} — generate a one-line session recap.
- *
- * <p>Mirrors the {@code recap} local command of the authoritative 2.1.236
- * bundle ({@code type:"local"}, {@code supportsNonInteractive:true},
- * {@code description:"Generate a one-line session recap now"}, dispatched via
- * the shared away-summary execution path). Generation is delegated to a
- * {@link RecapPort} wired by the composition root so the command module stays
- * decoupled from the model-facing {@code AwaySummaryService}. Of the five
- * terminal states of 236 ({@code ok / api-error / no-turn / aborted / failed}),
- * api-error is collapsed onto {@code failed}; {@code aborted} is reached through
- * {@link #cancelInFlight()}, the counterpart of the {@code abortController}
- * 236 passes to {@code BlT}.
- *
- * <p>TS coverage:
- * <ul>
- *   <li>{@code src/commands/recap.ts} (236 binary chunk {@code Bbm}, command
- *       def {@code UlT} + handler {@code BlT}) — the command does not exist in
- *       the decompiled TS tree; the binary is the only source</li>
- * </ul>
- */
+/** {@code /recap} — generate a one-line session recap. */
 @SlashCommand(
     name = "recap",
     description = "Generate a one-line session recap now"
 )
 public class RecapCommand implements AnnotatedCommand {
 
-    /** Signal of the execution currently in flight, or {@code null} when idle. */
     private final AtomicReference<AbortController> inFlight = new AtomicReference<>();
 
     @Override

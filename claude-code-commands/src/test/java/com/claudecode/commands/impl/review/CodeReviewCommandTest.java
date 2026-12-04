@@ -132,17 +132,14 @@ class CodeReviewCommandTest {
             () -> assertEquals("high", CodeReviewCommand.resolveLevel("xhigh", "claude-sonnet-4-6")),
             // Unknown models keep the typed level (no catalog to gate it).
             () -> assertEquals("xhigh", CodeReviewCommand.resolveLevel("xhigh", "claude-fable-5")),
-            // No explicit level: the model's catalog default; unknown non-custom
-            // models fall back to EffortHelpers' "high", not 236's "medium".
+
             () -> assertEquals("high", CodeReviewCommand.resolveLevel(null, "claude-sonnet-4-6")),
             () -> assertEquals("high", CodeReviewCommand.resolveLevel(null, "claude-fable-5")));
     }
 
     @Test
     void invocationThreadsTheResolvedLevelAsEffort() {
-        // 236's getEffort: the resolved level (post capability clamp) rides the
-        // query's output_config.effort — frozen on the wire as low→low,
-        // max→max, xhigh→high (clamped for sonnet-4-6).
+
         CodeReviewCommand command = new CodeReviewCommand();
         CommandContext sonnet = CommandContext.builder(
             "claude-sonnet-4-6", List::of, () -> { }, _ -> { },

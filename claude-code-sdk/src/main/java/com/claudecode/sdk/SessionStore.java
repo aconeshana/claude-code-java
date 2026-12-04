@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * External transcript persistence boundary used by SDK resume and matching.
-{@code SessionStore}.</li></ul>
+ * {@code SessionStore}.</li></ul>
  */
 public interface SessionStore {
     List<JsonNode> load(SessionStoreKey key) throws Exception;

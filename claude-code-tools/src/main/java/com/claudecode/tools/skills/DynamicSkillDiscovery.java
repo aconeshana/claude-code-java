@@ -13,9 +13,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Session-scoped nested skill discovery used by Read/Write/Edit.
- */
+/** Session-scoped nested skill discovery used by Read/Write/Edit. */
 public final class DynamicSkillDiscovery {
 
     private static final Logger LOG = LoggerFactory.getLogger(DynamicSkillDiscovery.class);

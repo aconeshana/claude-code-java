@@ -16,10 +16,10 @@ info:
     implementation then aligns to it.
 servers:
   - url: http://127.0.0.1:{port}
-    description: Loopback gateway launched by the /web command (token required)
+    description: Loopback gateway launched by `claude web` (launch token required; LAN model proxy uses `sk-poco-*` keys)
     variables:
       port:
-        default: '0'
+        default: '19845'
 security:
   - bearerToken: []
   - queryToken: []
@@ -193,6 +193,74 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/WebProjectsListing' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Sessions]
+      summary: Register or update a web project entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path: { type: string }
+                name: { type: string }
+                additional_directories:
+                  type: array
+                  items: { type: string }
+      responses:
+        '200':
+          description: Updated web project listing
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebProjectsListing' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      tags: [Sessions]
+      summary: Rename or update additional directories of a web project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path: { type: string }
+                name: { type: string }
+                additional_directories:
+                  type: array
+                  items: { type: string }
+      responses:
+        '200':
+          description: Updated web project listing
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebProjectsListing' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    delete:
+      tags: [Sessions]
+      summary: Unregister a web project (and optionally purge its sessions)
+      parameters:
+        - name: path
+          in: query
+          required: true
+          schema: { type: string }
+        - name: delete_sessions
+          in: query
+          required: false
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Updated web project listing
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebProjectsListing' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /api/sessions/open:
     post:
@@ -717,6 +785,58 @@ paths:
         '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /api/schedule/{id}:
+    put:
+      tags: [Schedule]
+      summary: Replace or update a scheduled task
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Updated scheduled task entry
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Schedule]
+      summary: Partially update a scheduled task
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Updated scheduled task entry
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
     delete:
       tags: [Schedule]
       summary: Remove one scheduled task
@@ -848,6 +968,28 @@ paths:
     post:
       tags: [Models]
       summary: Update a LAN gateway key's name, enabled state, or allowed models
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LanGatewayKeySaveRequest' }
+      responses:
+        '200':
+          description: Updated LAN gateway snapshot
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LanGatewayStatus' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Models]
+      summary: Partially update a LAN gateway key's name, enabled state, or allowed models
       parameters:
         - name: id
           in: path
@@ -2009,6 +2151,488 @@ paths:
         '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /api/models/discover:
+    post:
+      tags: [Models]
+      summary: Probe an upstream provider endpoint (/v1/models or /v1beta/models) for available model IDs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Discovered upstream models
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/models/batch:
+    post:
+      tags: [Models]
+      summary: Save multiple custom model definitions in one batch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Updated custom model catalogue
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/sessions/{sessionId}/agents/{agentId}/prompt:
+    post:
+      tags: [Sessions]
+      summary: Send a follow-up prompt to a running or resumable sub-agent
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: agentId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [prompt]
+              properties:
+                prompt: { type: string }
+      responses:
+        '200':
+          description: Prompt accepted by sub-agent
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/sessions/{sessionId}/agents/{agentId}/stop:
+    post:
+      tags: [Sessions]
+      summary: Stop a running sub-agent
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: agentId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Sub-agent stop acknowledged
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/sessions/{sessionId}/rewind/preview:
+    get:
+      tags: [Sessions]
+      summary: Preview file and transcript changes before rewinding a session to a message boundary
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: messageId
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Rewind diff preview
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/UnknownSession' }
+  /api/sessions/{sessionId}/rewind:
+    post:
+      tags: [Sessions]
+      summary: Rewind conversation and/or workspace files to an earlier message boundary
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Rewind result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/UnknownSession' }
+  /api/shells:
+    get:
+      tags: [Sessions]
+      summary: List background shell tasks visible to the gateway
+      parameters:
+        - $ref: '#/components/parameters/ContextSessionId'
+      responses:
+        '200':
+          description: Background shell task summaries
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/shells/{taskId}:
+    get:
+      tags: [Sessions]
+      summary: Inspect status and buffered output of one background shell task
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Background shell detail and output tail
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/shells/{taskId}/stop:
+    post:
+      tags: [Sessions]
+      summary: Terminate a running background shell task
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Background shell stop acknowledged
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/runtime/keepalive:
+    get:
+      tags: [Settings]
+      summary: Read runtime keepalive (prevent system idle sleep) status
+      responses:
+        '200':
+          description: Current keepalive status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enabled: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Settings]
+      summary: Toggle runtime keepalive state
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: Updated keepalive status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enabled: { type: boolean }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/runtime/restart:
+    post:
+      tags: [Settings]
+      summary: Trigger graceful restart of the standalone gateway runtime
+      responses:
+        '200':
+          description: Restart scheduled
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/schedule/{id}/run:
+    post:
+      tags: [Schedule]
+      summary: Immediately trigger an on-demand execution of a scheduled task
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Scheduled task run triggered
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/projects/customizations:
+    get:
+      tags: [Sessions]
+      summary: Inspect CLAUDE.md, rules, skills, agents, and MCP customizations for a project path
+      parameters:
+        - name: path
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Project customization inventory
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/workspace-tree:
+    get:
+      tags: [Sessions]
+      summary: List directory entries inside a session's workspace root
+      parameters:
+        - $ref: '#/components/parameters/ContextSessionId'
+        - name: path
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: Directory listing for the workspace Explorer tree
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/plugins/{pluginId}/ui:
+    get:
+      tags: [Settings]
+      summary: Serve root HTML/asset entrypoint of a plugin's bundled UI panel
+      parameters:
+        - name: pluginId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Plugin UI entrypoint asset
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/plugins/{pluginId}/ui/{subPath}:
+    get:
+      tags: [Settings]
+      summary: Serve nested static asset of a plugin's bundled UI panel
+      parameters:
+        - name: pluginId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: subPath
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Plugin UI static asset
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/messages/count_tokens:
+    post:
+      tags: [Protocol]
+      summary: Stateless LAN model proxy token counting (Anthropic Messages wire format)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Token count estimate
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  input_tokens: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/models:
+    get:
+      tags: [Protocol]
+      summary: Stateless LAN model proxy OpenAI-compatible model listing
+      responses:
+        '200':
+          description: Shared models exposed to the caller's sk-poco-* key
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/models/{modelId}:
+    get:
+      tags: [Protocol]
+      summary: Stateless LAN model proxy single OpenAI-compatible model metadata
+      parameters:
+        - name: modelId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OpenAI model card object
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1beta/models:
+    get:
+      tags: [Protocol]
+      summary: Stateless LAN model proxy Google Gemini model listing
+      responses:
+        '200':
+          description: Gemini models array exposed to the caller's sk-poco-* key
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1beta/models/{model}:generateContent:
+    post:
+      tags: [Protocol]
+      summary: Stateless LAN model proxy Gemini non-streaming inference
+      parameters:
+        - name: model
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Gemini GenerateContentResponse JSON
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1beta/models/{model}:streamGenerateContent:
+    post:
+      tags: [Protocol]
+      summary: Stateless LAN model proxy Gemini streaming inference (SSE)
+      parameters:
+        - name: model
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Gemini SSE stream of GenerateContentResponse chunks
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1beta/models/{model}:countTokens:
+    post:
+      tags: [Protocol]
+      summary: Stateless LAN model proxy Gemini token counting
+      parameters:
+        - name: model
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Gemini totalTokens response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalTokens: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 components:
   securitySchemes:
     bearerToken:
@@ -2369,6 +2993,7 @@ components:
             - connection.ready
             - session.activated
             - sessions.changed
+            - cc_connect.changed
             - turn.started
             - output.text
             - output.thinking
@@ -2383,6 +3008,7 @@ components:
             - session.idle
             - permission.asked
             - permission.resolved
+            - permission.mode
             - sudo.asked
             - sudo.resolved
             - task_board
@@ -2406,9 +3032,19 @@ components:
             - $ref: '#/components/schemas/FrameSessionOnly'
             - $ref: '#/components/schemas/PermissionAsk'
             - $ref: '#/components/schemas/FramePermissionResolved'
+            - $ref: '#/components/schemas/FramePermissionMode'
             - $ref: '#/components/schemas/SudoAsk'
             - $ref: '#/components/schemas/FrameSudoResolved'
             - $ref: '#/components/schemas/SessionTaskBoardResponse'
+    FramePermissionMode:
+      type: object
+      description: Live permission mode update broadcast when a session's permission mode changes on any attached surface
+      required: [session_id, permission_mode]
+      properties:
+        session_id: { type: string }
+        permission_mode:
+          type: object
+          additionalProperties: true
     FrameConnectionReady:
       type: object
       description: Initial SSE handshake payload emitted on GET /api/events subscription (empty object, no session_id)

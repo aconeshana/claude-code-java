@@ -3,9 +3,7 @@ package com.claudecode.services.hooks;
 import java.util.Optional;
 import com.fasterxml.jackson.databind.JsonNode;
 
-/**
- * Result of executing a hook command.
- */
+/** Result of executing a hook command. */
 public sealed interface HookResult
     permits HookResult.Allow, HookResult.Block, HookResult.Message,
             HookResult.PreventContinuation, HookResult.Skip,

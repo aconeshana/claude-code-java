@@ -38,7 +38,6 @@ class SystemPromptServiceTest {
 
         String prompt = service.buildSystemPrompt(config);
 
-
         assertTrue(Strings.CS.contains(prompt, "You are an interactive agent"),
             "intro identity line missing");
         assertTrue(Strings.CS.contains(prompt, "Dual-use security tools"),

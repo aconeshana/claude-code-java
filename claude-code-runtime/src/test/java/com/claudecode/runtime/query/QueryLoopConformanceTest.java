@@ -2,6 +2,7 @@ package com.claudecode.runtime.query;
 
 import com.claudecode.core.attachment.FeatureFlag;
 import com.claudecode.core.attachment.FeatureFlagRegistry;
+import com.claudecode.core.engine.FallbackTriggeredError;
 import com.claudecode.core.engine.HookDispatcher;
 import com.claudecode.core.engine.MessageCompactor;
 import com.claudecode.core.engine.StreamingClient;
@@ -12,6 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -26,17 +28,12 @@ import org.slf4j.LoggerFactory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Conformance test suite bridging the JVM {@link QueryLoop} runtime and the
  * Lean 4 formal specification in {@code formal/AgentLoop/Step.lean}.
- *
- * <p>Drives the real {@link QueryLoop} through adversarial control-flow scenarios
- * (tool-use maxTurns, max_output_tokens escalation + recovery exhaustion, stop-hook
- * re-entry and prevention, mid-stream abort, budget exhaustion, blocking-limit guard,
- * and single-shot reactive compaction), writes the observed transitions to JSONL, and
- * validates every transition against the Lean 4 {@code trace-verifier} executable.
  */
 class QueryLoopConformanceTest {
 
@@ -86,6 +83,9 @@ class QueryLoopConformanceTest {
         runAbortDuringStreaming(allJsonLines);
         runBudgetExceededPreTurn(allJsonLines);
         runReactiveCompactSingleShotThenStreamError(allJsonLines);
+        runModelFallbackSingleShotThenStreamError(allJsonLines);
+        runRefusalFallbackRetryThenNormalEnd(allJsonLines);
+        runRefusalEditPromptAborts(allJsonLines);
 
         assertFalse(allJsonLines.isEmpty(), "Expected recorded QueryLoop transitions");
 
@@ -94,6 +94,26 @@ class QueryLoopConformanceTest {
         Files.write(traceFile, allJsonLines);
 
         verifyWithLeanTraceVerifierIfAvailable(traceFile, allJsonLines.size());
+    }
+
+    @Test
+    void modelFallbackIsSingleShotAndNeverLoopsInfinitelyWhenFallbackAlsoFails() {
+        List<String> sink = new ArrayList<>();
+        var observer = new RecordingTraceObserver("model_fallback_single_shot", sink);
+        var engine = newEngine(QuerySessionSpec.builder().maxTurns(5), null, null);
+        engine.getConfig().setFallbackModel("fallback-model");
+        AtomicInteger calls = new AtomicInteger();
+        var params = paramsFor(engine, observer, req -> {
+            if (calls.incrementAndGet() > 5) {
+                throw new IllegalStateException("Unbounded model fallback loop detected after 5 calls");
+            }
+            throw new FallbackTriggeredError(req.model(), "fallback-model");
+        }, null);
+
+        assertTimeoutPreemptively(Duration.ofSeconds(3), () -> drain(new QueryLoop(engine, params)));
+        assertEquals(2, calls.get(), "Fallback must fire at most once (primary -> fallback -> terminate)");
+        assertEquals(2, observer.outcomes().size(), "Both fallback retry and terminal error must emit trace transitions");
+        assertSingleTerminal(observer, Terminal.StreamError.class);
     }
 
     private void runSingleTurnNormalEnd(List<String> sink) {
@@ -319,6 +339,109 @@ class QueryLoopConformanceTest {
         // Attempt 2: already attempted reactive compact -> Terminal.StreamError
         assertEquals(2, observer.outcomes().size());
         assertSingleTerminal(observer, Terminal.StreamError.class);
+    }
+
+    private void runModelFallbackSingleShotThenStreamError(List<String> sink) {
+        var observer = new RecordingTraceObserver("model_fallback_single_shot_then_error", sink);
+        var engine = newEngine(QuerySessionSpec.builder().maxTurns(5), null, null);
+        engine.getConfig().setFallbackModel("fallback-model");
+        var params = paramsFor(engine, observer, req -> {
+            throw new FallbackTriggeredError(req.model(), "fallback-model");
+        }, null);
+
+        drain(new QueryLoop(engine, params));
+        assertEquals(2, observer.outcomes().size());
+        assertSingleTerminal(observer, Terminal.StreamError.class);
+    }
+
+    private void runRefusalFallbackRetryThenNormalEnd(List<String> sink) {
+        var observer = new RecordingTraceObserver("refusal_fallback_retry_then_normal", sink);
+        String flaggingModel = "claude-sonnet-4-6-eap";
+        var engine = newEngine(
+            QuerySessionSpec.builder().maxTurns(5).model(flaggingModel), null, null);
+        engine.getConfig().setSwitchModelsOnFlag(false);
+        engine.setRefusalFallbackPrompt(_ -> RefusalFallbackDecision.Choice.RETRY_FALLBACK);
+        AtomicInteger call = new AtomicInteger();
+        QueryDeps deps = new QueryDeps() {
+            @Override
+            public Iterator<StreamingClient.StreamingEvent> callModel(StreamingClient.StreamRequest request) {
+                if (call.incrementAndGet() == 1) {
+                    return List.<StreamingClient.StreamingEvent>of(
+                        new StreamingClient.StreamingEvent.MessageStartEvent(
+                            "msg-refused", flaggingModel, List.of(), new Usage(10, 0, 0, 0)),
+                        new StreamingClient.StreamingEvent.ContentBlockStartEvent(0, "text", null, null),
+                        new StreamingClient.StreamingEvent.ContentBlockDeltaEvent(
+                            0, "text_delta", "I cannot help with that"),
+                        new StreamingClient.StreamingEvent.ContentBlockStopEvent(0),
+                        new StreamingClient.StreamingEvent.MessageDeltaEvent(
+                            "refusal", null, new Usage(0, 5, 0, 0), null, new StopDetails("cyber", "refused")),
+                        new StreamingClient.StreamingEvent.MessageStopEvent()
+                    ).iterator();
+                }
+                return endTurnEvents("Answered on fallback Opus").iterator();
+            }
+
+            @Override
+            public MessageCompactor.MicrocompactResult microcompact(List<Message> messages) {
+                return new MessageCompactor.MicrocompactResult(messages);
+            }
+
+            @Override
+            public boolean shouldAutoCompact(List<Message> messages, String model, String querySource) {
+                return false;
+            }
+
+            @Override
+            public AutoCompactResult autocompact(List<Message> messages, String model, String querySource,
+                                                 AutoCompactTrackingState tracking, String customInstructions,
+                                                 long snipTokensFreed) {
+                return new AutoCompactResult(null, null);
+            }
+
+            @Override
+            public String uuid() {
+                return UUID.randomUUID().toString();
+            }
+
+            @Override
+            public LoopTraceObserver traceObserver() {
+                return observer;
+            }
+        };
+        var params = QueryParams.builder()
+            .messages(engine.getMutableMessages())
+            .systemPrompt("Be helpful")
+            .model(flaggingModel)
+            .deps(deps)
+            .build();
+
+        drain(new QueryLoop(engine, params));
+        assertEquals(2, observer.outcomes().size());
+        assertSingleTerminal(observer, Terminal.Normal.class);
+    }
+
+    private void runRefusalEditPromptAborts(List<String> sink) {
+        var observer = new RecordingTraceObserver("refusal_edit_prompt_aborts", sink);
+        String flaggingModel = "claude-sonnet-4-6-eap";
+        var engine = newEngine(
+            QuerySessionSpec.builder().maxTurns(5).model(flaggingModel), null, null);
+        engine.getConfig().setSwitchModelsOnFlag(false);
+        engine.setRefusalFallbackPrompt(_ -> RefusalFallbackDecision.Choice.EDIT_PROMPT);
+        var params = paramsFor(engine, observer, _ -> List.<StreamingClient.StreamingEvent>of(
+            new StreamingClient.StreamingEvent.MessageStartEvent(
+                "msg-refused-edit", flaggingModel, List.of(), new Usage(10, 0, 0, 0)),
+            new StreamingClient.StreamingEvent.ContentBlockStartEvent(0, "text", null, null),
+            new StreamingClient.StreamingEvent.ContentBlockDeltaEvent(
+                0, "text_delta", "I cannot help with that"),
+            new StreamingClient.StreamingEvent.ContentBlockStopEvent(0),
+            new StreamingClient.StreamingEvent.MessageDeltaEvent(
+                "refusal", null, new Usage(0, 5, 0, 0), null, new StopDetails("cyber", "refused")),
+            new StreamingClient.StreamingEvent.MessageStopEvent()
+        ).iterator(), null);
+
+        drain(new QueryLoop(engine, params));
+        assertEquals(1, observer.outcomes().size());
+        assertSingleTerminal(observer, Terminal.Aborted.class);
     }
 
     private static void verifyWithLeanTraceVerifierIfAvailable(Path traceFile, int count) throws Exception {

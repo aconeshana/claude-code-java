@@ -4,6 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.claudecode.core.engine.StreamingClient;
+import com.claudecode.core.message.AssistantContent;
+import com.claudecode.core.message.AssistantMessage;
+import com.claudecode.core.message.TextBlock;
+import com.claudecode.core.message.Usage;
 import com.claudecode.core.model.CustomModelCatalog;
 import com.claudecode.core.model.ModelCatalog;
 import com.claudecode.core.model.CustomModelConfig;
@@ -30,23 +34,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * The model projection the gateway and webui read from a headless session.
- *
- * <p>Regression cover for the webui model list disagreeing with the TUI's: this
- * factory used to call the {@code includeBuiltIns}-blind overload of
- * {@code SessionHostModelOptions.build}, so a session on a custom endpoint
- * advertised the official Fable/Opus/Sonnet/Haiku families <em>and</em> a
- * {@code Default (recommended)} row beside the custom catalogue — the same
- * model rendered twice in the composer's picker. The TUI path
- * ({@code SessionHostPublisher}) passed the gate all along; the two projections
- * must stay identical.
- */
+/** The model projection the gateway and webui read from a headless session. */
 class CliHeadlessSessionModelTest {
 
     private static final String MODEL = "claude-sonnet-5";
 
-    /** A custom endpoint whose name shadows an official family, as a relaying gateway's does. */
     private static final CustomModelConfig SHADOWING_CUSTOM = new CustomModelConfig(
         "anthropic.claude-sonnet-5", ModelApiProtocol.ANTHROPIC,
         "https://gateway.example.test", null, Map.of());
@@ -64,7 +56,6 @@ class CliHeadlessSessionModelTest {
         TaskRegistry.resetGlobalForTest();
     }
 
-    /** A minimal streaming client: no turn is ever submitted here. */
     private static final class EmptyStreamingClient implements StreamingClient {
         @Override
         public Iterator<StreamingClient.StreamingEvent> createStream(
@@ -83,7 +74,6 @@ class CliHeadlessSessionModelTest {
         }
     }
 
-    /** A read-only catalogue over a fixed list; the projection never writes. */
     private record FixedCatalog(List<CustomModelConfig> models) implements CustomModelCatalog {
         @Override public List<CustomModelConfig> list() { return models; }
 
@@ -158,11 +148,6 @@ class CliHeadlessSessionModelTest {
             .isEqualTo("anthropic.claude-sonnet-5");
     }
 
-    /**
-     * {@code "default"} is no longer a listed choice, but a Session Link client
-     * round-tripping an older {@code current} still sends it and must keep
-     * clearing the preference rather than being rejected.
-     */
     @Test
     void theLegacyDefaultInputStillClearsThePreference() {
         GatewayHeadlessSessions.Opened opened = openSession(true, List.of(SHADOWING_CUSTOM));
@@ -190,16 +175,16 @@ class CliHeadlessSessionModelTest {
             new EmptyStreamingClient(), new ToolRegistry(), new DefaultQuerySessionFactory(),
             new PermissionGate(ToolPermissionContext.of(project)),
             "anthropic.claude-sonnet-5", new FixedCatalog(List.of(SHADOWING_CUSTOM)), false);
-        var proxyReply = new com.claudecode.core.message.AssistantMessage(
+        var proxyReply = new AssistantMessage(
             "a-1",
-            com.claudecode.core.message.AssistantContent.apiResponse(
-                "msg-1", List.of(new com.claudecode.core.message.TextBlock("hi")),
-                com.claudecode.core.message.Usage.EMPTY, "ks-llm-v2", "end_turn", null));
-        var syntheticReply = new com.claudecode.core.message.AssistantMessage(
+            AssistantContent.apiResponse(
+                "msg-1", List.of(new TextBlock("hi")),
+                Usage.EMPTY, "ks-llm-v2", "end_turn", null));
+        var syntheticReply = new AssistantMessage(
             "a-2",
-            com.claudecode.core.message.AssistantContent.apiResponse(
-                "msg-2", List.of(new com.claudecode.core.message.TextBlock("err")),
-                com.claudecode.core.message.Usage.EMPTY, "<synthetic>", "end_turn", null));
+            AssistantContent.apiResponse(
+                "msg-2", List.of(new TextBlock("err")),
+                Usage.EMPTY, "<synthetic>", "end_turn", null));
 
         var assembled = factory.assemble("resumed-alias", project.toString(),
             List.of(proxyReply, syntheticReply));
@@ -213,16 +198,16 @@ class CliHeadlessSessionModelTest {
     void resumingRestoresConfiguredCustomModel() {
         CustomModelConfig glm = new CustomModelConfig(
             "glm-5.3", SHADOWING_CUSTOM.protocol(),
-            "https://example.invalid/v1", "k", java.util.Map.of());
+            "https://example.invalid/v1", "k", Map.of());
         CliHeadlessSessionFactory factory = new CliHeadlessSessionFactory(
             new EmptyStreamingClient(), new ToolRegistry(), new DefaultQuerySessionFactory(),
             new PermissionGate(ToolPermissionContext.of(project)),
             "anthropic.claude-sonnet-5", new FixedCatalog(List.of(SHADOWING_CUSTOM, glm)), false);
-        var reply = new com.claudecode.core.message.AssistantMessage(
+        var reply = new AssistantMessage(
             "a-1",
-            com.claudecode.core.message.AssistantContent.apiResponse(
-                "msg-1", List.of(new com.claudecode.core.message.TextBlock("hi")),
-                com.claudecode.core.message.Usage.EMPTY, "glm-5.3", "end_turn", null));
+            AssistantContent.apiResponse(
+                "msg-1", List.of(new TextBlock("hi")),
+                Usage.EMPTY, "glm-5.3", "end_turn", null));
 
         var assembled = factory.assemble("resumed-glm", project.toString(), List.of(reply));
 

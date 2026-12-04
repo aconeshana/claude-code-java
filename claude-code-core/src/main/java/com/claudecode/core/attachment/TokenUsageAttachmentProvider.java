@@ -6,9 +6,7 @@ import com.claudecode.core.message.AttachmentPayload;
 import com.claudecode.core.message.TokenUsageAttachment;
 import com.claudecode.core.message.UsageSnapshot;
 
-/**
- * Conversation token-usage reminder.
- */
+/** Conversation token-usage reminder. */
 public final class TokenUsageAttachmentProvider implements AttachmentProvider {
 
     private final boolean enabled;

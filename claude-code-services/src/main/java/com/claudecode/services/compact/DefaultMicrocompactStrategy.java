@@ -18,11 +18,8 @@ final class DefaultMicrocompactStrategy implements MicrocompactStrategy {
 
     private static final Logger log = LoggerFactory.getLogger(DefaultMicrocompactStrategy.class);
 
-
     static final String TIME_BASED_MC_CLEARED_MESSAGE = "[Old tool result content cleared]";
 
-    /** Must match {@code LlmClientAdapter.PROMPT_CACHE_SOURCE} — the tracking
-     *  key the cache-break detector files main-loop state under. */
     private static final String PROMPT_CACHE_SOURCE = "repl_main_thread";
 
     @Override
@@ -43,7 +40,6 @@ final class DefaultMicrocompactStrategy implements MicrocompactStrategy {
         return apply(messages);
     }
 
-
     MessageCompactor.MicrocompactResult maybeTimeBasedMicrocompact(
             List<Message> messages, TimeBasedMcConfig config, Instant now) {
         Double gapMinutes = evaluateTimeBasedTrigger(messages, config, now);
@@ -52,7 +48,6 @@ final class DefaultMicrocompactStrategy implements MicrocompactStrategy {
         }
 
         List<String> compactableIds = new ArrayList<>(collectCompactableToolIds(messages));
-
 
         int keepRecent = Math.max(1, config.keepRecent());
         Set<String> keepSet = new HashSet<>(
@@ -106,7 +101,6 @@ final class DefaultMicrocompactStrategy implements MicrocompactStrategy {
             }
         }
 
-
         if (charsSaved == 0) {
             return null;
         }
@@ -120,7 +114,6 @@ final class DefaultMicrocompactStrategy implements MicrocompactStrategy {
 
         return new MessageCompactor.MicrocompactResult(result);
     }
-
 
     Double evaluateTimeBasedTrigger(List<Message> messages, TimeBasedMcConfig config, Instant now) {
         if (!config.enabled()) {

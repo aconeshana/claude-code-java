@@ -7,9 +7,7 @@ import com.claudecode.core.serialization.JsonUtils;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
-/**
- * Classifies a raw API error response into one of the curated messages.
- */
+/** Classifies a raw API error response into one of the curated messages. */
 public final class ApiErrorFriendlyText {
 
     private static final String PREFIX = "API Error";
@@ -60,11 +58,6 @@ public final class ApiErrorFriendlyText {
             + (detail != null ? detail : "this may be a temporary capacity issue — check status.anthropic.com");
     }
 
-    /**
-     * Extracts the nested {@code error.message} or top-level {@code message} field.
-     * Returns {@code null} on any parse failure — deliberately no raw-body fallback
-     * (see class Javadoc).
-     */
     private static String extractMessage(String body) {
         if (StringUtils.isBlank(body)) return null;
         try {

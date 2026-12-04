@@ -8,33 +8,9 @@ import type { CatalogProject, CatalogSession, MirrorFrame } from '../api/types'
 import { useConversations } from './conversations'
 import { useProjects } from './projects'
 
-/**
- * Session catalog + selection state.
- *
- * The catalog tree (projects → sessions) mirrors the TUI /resume picker;
- * `active` marks the TUI's current session and `headless_open` marks the
- * gateway's parallel headless sessions. Selecting a TUI-history session that
- * is not open re-opens it as a headless session (snapshot-restored), which
- * is the web flow's equivalent of /resume. Every other way a host-less
- * session ends up on screen (a reload, the TUI moving on or exiting, a fork)
- * gets the same open through `ensureHost`: no session is view-only here.
- *
- * Until the user picks a session here, the view follows the TUI: a
- * `session.activated` frame with LOCAL origin (a /resume or /clear on the
- * terminal side) moves the selection along with it. The first deliberate
- * choice in this client ends that — see `followActive`.
- */
+/** Session catalog + selection state. */
 
-/**
- * One session's live activity, as the sidebar's status dot needs it.
- *
- * `running` is a turn in flight. `completed` is upstream's `completionUnread`:
- * a session that finished running while you were not looking at it — the green
- * "come see the result" reminder — cleared the moment the session is selected.
- * Both are observed from mirror frames rather than derived from the catalog,
- * because a stateless catalog pull cannot see the running→stopped transition
- * that defines `completed`.
- */
+/** One session's live activity, as the sidebar's status dot needs it. */
 export interface SessionActivity {
   readonly running: boolean
   readonly completed: boolean
@@ -101,12 +77,6 @@ export const useSessions = create<SessionsStore>((set, get) => ({
     set({ loading: true })
     try {
       const catalog = await fetchCatalog(get().perPage ?? undefined)
-      // The poll replaces `projects` wholesale, so the local activity map must
-      // survive it. What the catalog is allowed to change: seed `running` for
-      // a session this client has never observed (a page opened mid-turn). It
-      // may never lower a running flag the stream reported, nor clear a
-      // completed reminder — the poll is a lagging snapshot, and treating its
-      // silence as "stopped" would flicker the dot off every 10 seconds.
       set((state) => ({
         projects: catalog.projects,
         activity: seedRunning(state.activity, catalog.projects),
@@ -156,13 +126,6 @@ export const useSessions = create<SessionsStore>((set, get) => ({
   },
 
   async select(sessionId: string) {
-    // The guard exists to swallow redundant snapshot reloads when the same
-    // row is clicked again — NOT to swallow a click that would repair a
-    // broken state. Keying it on the id alone strands the UI whenever the
-    // id was latched without its snapshot landing (a fork whose row had not
-    // appeared yet, or a snapshot fetch that failed): the sidebar highlights
-    // nothing, the chat pane shows something else, and a re-click is a
-    // no-op. Requiring a loaded conversation makes the repair click work.
     const alreadyLoaded = useConversations.getState().conversations[sessionId] != null
     // Opening a session is the "I have seen it" gesture, so its completed
     // reminder clears here — BEFORE the redundant-click guard below, which
@@ -212,13 +175,6 @@ export const useSessions = create<SessionsStore>((set, get) => ({
       return
     }
     if (frame.event !== 'session.activated') return
-    // REMOTE is this client's own open/create echoing back; those paths have
-    // already selected, and re-selecting would race their in-flight `select`
-    // and undo the user's choice right after they made it.
-    // Lowercase: the gateway sends `event.origin().name().toLowerCase()`, so
-    // the wire value is `local`/`remote`. An uppercase comparison here matched
-    // nothing and silently disabled every TUI-side switch (the frames were
-    // accepted, reduced, and then dropped on this line).
     if (frame.data.origin !== 'local') return
     if (!get().followActive) return
     const target = frame.data.session_id
@@ -302,12 +258,6 @@ export const useSessions = create<SessionsStore>((set, get) => ({
   async forkSession(sessionId: string, title?: string) {
     try {
       const forked = await forkSessionApi(sessionId, title)
-      // A fork adds a row the client cannot synthesize faithfully (the
-      // gateway owns its summary, counts and mtime), so this is the one
-      // mutation that still refetches. Selecting from the fork response
-      // rather than from the refreshed tree keeps the chat pane correct
-      // even when a refresh races the child .jsonl write and misses it;
-      // `select` no longer depends on the row being present.
       await get().refresh()
       await get().select(forked.session_id)
     } catch (failure) {
@@ -371,20 +321,7 @@ export const useSessions = create<SessionsStore>((set, get) => ({
   },
 }))
 
-/**
- * Whether a live process is hosting `sessionId`, as the catalog last reported
- * it.
- *
- * <p>A session with no host is a transcript on disk: its engine is gone, so the
- * permission mode and the model selection have nobody to answer for them. The
- * composer uses this to decide whether to offer those controls yet, rather than
- * asking and rendering empty menus when the answer comes back null. It is not a
- * read-only verdict — `ensureHost` gives such a session a host on demand.
- *
- * <p>An unknown id returns `true` — the catalog is the only authority here, and
- * a session we cannot see yet (just created, row not landed) must not be
- * declared undrivable on no evidence.
- */
+/** Whether a live process is hosting `sessionId`, as the catalog last reported it. */
 export function isInteractive(
   projects: readonly CatalogProject[], sessionId: string | null | undefined,
 ): boolean {
@@ -443,21 +380,7 @@ function messageOf(failure: unknown): string {
 /** The idle activity entry, reused so untouched sessions compare by identity. */
 const IDLE: SessionActivity = { running: false, completed: false }
 
-/**
- * Folds one mirror frame into the activity map.
- *
- * A single frame event is the unit here, so this reports whether it consumed
- * the frame rather than leaving the caller to re-test the event name.
- *
- * `turn.started` opens a turn and drops any standing reminder (a new run
- * supersedes "come look at the last one"). The three stop events are treated
- * as one trigger deliberately: `running` must fall on whichever arrives, not
- * only on the one a given terminal path happens to publish.
- *
- * The stop transition sets `completed` only for a session that is NOT the one
- * on screen — upstream's `isMain` rule, "running finished while not
- * selected". Looking at the session you already had open is not news.
- */
+/** Folds one mirror frame into the activity map. */
 function applyTurnActivity(
   get: () => SessionsStore, set: (partial: Partial<SessionsStore>) => void, frame: MirrorFrame,
 ): boolean {

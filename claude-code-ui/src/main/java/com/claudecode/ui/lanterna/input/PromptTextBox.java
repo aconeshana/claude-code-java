@@ -37,31 +37,6 @@ import org.slf4j.LoggerFactory;
  * folds an unbracketed paste flood into a chip, the readline {@code rl_*} actions, the
  * resolver-driven {@code chat:*} / {@code messageActions:*} dispatch and push-to-talk hold
  * detection.
- *
- * <p>Collaborators arrive through {@link Collaborators}; shared draft state through
- * {@link PromptState}; everything else it needs from the panel is the small {@link Host}.
- * The stage order in {@link #handleKeyStrokeRouted} is observable UI behaviour, not an
- * implementation detail.
- *
- * <ul>
- *   <li>{@code src/components/PromptInput/PromptInput.tsx} — {@code handleInput} ordering:
- *       submit on Enter, Shift/Alt+Enter newline, {@code !} bash-mode entry, Escape priority
- *       (cancel while loading, double-Esc clear, double-Esc message selector), ↑/↓ moving
- *       within multiline text before history, Shift+↑ message actions, ← on an empty prompt
- *       opening agents, Ctrl+B background tasks, Ctrl+S stash, Ctrl+_ undo; and paste
- *       discrimination — a stdin chunk carrying text plus a terminator is a paste flood and
- *       folds into a chip whatever drain delivered it, while a lone Enter submits.</li>
- *   <li>{@code src/hooks/useTextInput.ts} — Ctrl/Meta readline mapping (a/e/f/b/k/u/w/y/d,
- *       Alt+b/f/d/y) and the modifier-arrow aliases some terminals send.</li>
- *   <li>{@code src/keybindings/} — context-ordered resolution ({@code MessageActions},
- *       {@code Footer}, {@code HistorySearch}, {@code Autocomplete}, {@code Chat},
- *       {@code Global}) with {@code chat:submit} / {@code chat:cancel} deliberately left to
- *       the native handlers so their stateful flows still run.</li>
- *   <li>2.1.197 bundle voice handler — push-to-talk hold detection from terminal
- *       auto-repeat: 120 ms reset window, 5-event hold threshold.</li>
- *   <li>{@code chat:killAgents} — double-press confirmation within 3 s before stopping
- *       background agents.</li>
- * </ul>
  */
 final class PromptTextBox extends HighlightedTextBox {
 
@@ -97,21 +72,13 @@ final class PromptTextBox extends HighlightedTextBox {
     ) {}
 
     private static final Logger log = LoggerFactory.getLogger(PromptTextBox.class);
-    /** High-volume key protocol tracing is opt-in even when general DEBUG is enabled. */
+
     private static final boolean KEY_DIAGNOSTICS =
         Boolean.getBoolean("claude.ui.keyDiagnostics");
 
     static final long HINT_TIMEOUT_MS = 1000;
     private static final long DOUBLE_PRESS_TIMEOUT_MS = 800;
 
-    // ── Push-to-talk hold detection (terminal auto-repeat accumulator) ──
-    // A terminal has no distinct key-release events, so a sustained hold
-    // surfaces as a stream of repeated single-character KeyStroke events.
-    // Faithful to the 197 bundle (voice handler: qYo=120ms reset window,
-    // zRf=5 hold threshold), we accumulate consecutive space events within
-    // the reset window and only classify the burst as a HOLD once it crosses
-    // the threshold; an ordinary single tap (accumulation never reaching the
-    // floor) is a plain space.
     private static final long PTT_RESET_WINDOW_MS = 120;
     private static final int PTT_HOLD_THRESHOLD = 5;
     private int pttAccumulated;
@@ -130,22 +97,14 @@ final class PromptTextBox extends HighlightedTextBox {
     private final PromptSuggestionBridge suggestions;
     private final InputHistoryController historyController;
     private final PromptFooter footer;
-    /**
-     * Pure Emacs/readline editing layer (cursor/word motion + kill/yank ring). Captures
-     * {@code super::handleKeyStroke} for faithful cross-row caret motion.
-     */
+
     private final ReadlineEngine engine;
-    /** Shared resolver bridge owns pending-chord state and timeout semantics. */
+
     private final ContextKeybindingDispatcher keybindingDispatcher =
         new ContextKeybindingDispatcher();
 
-    /** The panel's single outward action port; null in headless tests. */
     private InputActions actions;
-    /**
-     * Opt-in keybinding store (gate on). When non-null and enabled, matched Chat/Global keys
-     * are routed through {@link #dispatchViaResolver} instead of the hardcoded readline
-     * switch. Null in headless / when customization is disabled.
-     */
+
     private UserKeybindingsStore keybindingsStore;
 
     // ── Double-Escape gate ────────────────────────────────────────────────
@@ -210,11 +169,7 @@ final class PromptTextBox extends HighlightedTextBox {
     public Result handleKeyStroke(KeyStroke key) {
         if (key.getKeyType() != KeyType.ENTER) paste.cancelDeferredSubmit();
         if (pendingBatchEnter && key.getKeyType() != KeyType.ENTER) {
-            // Input followed the swallowed ENTER inside the same batch, so
-            // the ENTER was a paste newline — materialize the line split
-            // right before this keystroke applies. Batched text runs
-            // materialize it in bufferPlainText instead (they bypass this
-            // method).
+
             pendingBatchEnter = false;
             super.handleKeyStroke(new KeyStroke(KeyType.ENTER));
         }
@@ -266,11 +221,7 @@ final class PromptTextBox extends HighlightedTextBox {
     }
 
     private Result handleKeyStrokeRouted(KeyStroke key) {
-        // [DIAG] per-keystroke key-protocol probe (debug-level). Enable by setting
-        // this class to DEBUG in logback to diagnose key encoding / Shift+Enter
-        // issues or unrecognised key bindings (e.g. Ctrl+V arriving as plain 'v'
-        // instead of ctrlDown=true) — supersedes the old dedicated
-        // {@code -Danthropic.debug}/{@code ANTHROPIC_DEBUG}-gated CHARACTER-only log.
+
         if (KEY_DIAGNOSTICS && log.isDebugEnabled()) {
             KeyType kt = key.getKeyType();
             String charInfo = (kt == KeyType.CHARACTER && key.getCharacter() != null)
@@ -287,10 +238,7 @@ final class PromptTextBox extends HighlightedTextBox {
             log.debug("[key-up] handleKeyStroke ARROW_UP, row={}, lineCount={}, isSearching={}, suggVisible={}, vim={}",
                 getCaretPosition().getRow(), getLineCount(), historyController.isSearching(), suggestions.isVisible(), vim.isEnabled());
         }
-        // Re-entrancy fence: if vim is forwarding a key via
-        // textBox.handleKeyStroke(key) we must NOT re-route through
-        // handleVimKey — that would recurse on the same key. Send
-        // it straight to the Lanterna TextBox parent.
+
         if (vim.isForwarding()) {
             return super.handleKeyStroke(key);
         }
@@ -300,11 +248,7 @@ final class PromptTextBox extends HighlightedTextBox {
             if (actions != null) actions.focusChanged(fek.isFocused());
             return Result.HANDLED;
         }
-        // Mouse events — let them bubble to the window listener which
-        // routes scrolls to messagePanel. We must NOT consume here:
-        // InputPanel is the focused component so events arrive here
-        // first, and returning HANDLED would short-circuit the
-        // window-level handler in LanternaReplScreen.
+
         if (key instanceof MouseAction) {
             return Result.UNHANDLED;
         }
@@ -316,10 +260,7 @@ final class PromptTextBox extends HighlightedTextBox {
             KillRing.INSTANCE.resetYankState();
             return handleDefaultTextBoxKeyStroke(key);
         }
-        // Ordered pre-editor protocol. A non-null result terminates routing;
-        // null means only that the next stage must see the same keystroke.
-        // Keep these stages in this order: their precedence is observable UI
-        // behavior, not an implementation detail.
+
         Result preEditorResult = tryHandleMessageActionsKeyStroke(key);
         if (preEditorResult != null) return preEditorResult;
         preEditorResult = tryHandleTeammateKeyStroke(key);
@@ -339,14 +280,7 @@ final class PromptTextBox extends HighlightedTextBox {
         Result editorResult = tryExitBashModeAtInputStart(key);
         if (editorResult != null) return editorResult;
         if (vim.isEnabled()) {
-            // Ctrl/Alt modifier combos bypass vim and use the
-            // readline path. claude-code's global bindings (Ctrl+V
-            // imagePaste, Ctrl+A home, Ctrl+P history, Ctrl+R search,
-            // Alt+B/F word-wise nav) take priority over vim semantics
-            // even inside INSERT mode — keystrokeToChar would have
-            // dropped the ctrl flag and inserted a literal 'v' for
-            // Ctrl+V. Plain (unmodified) keys still go through vim
-            // so hjkl, escape→NORMAL, etc. work as expected.
+
             if (!key.isCtrlDown() && !key.isAltDown()) {
                 return vim.handleKey(key);
             }
@@ -408,39 +342,16 @@ final class PromptTextBox extends HighlightedTextBox {
     private int bufferedBackspaces;
     private int bufferedBackspaceCaret;
     private DraftUndoBuffer.Snapshot bufferedBackspaceStart;
-    /**
-     * Printable characters seen during the current GUI input batch (one PTY
-     * drain). A batch that carries plain characters before a plain ENTER
-     * may be an unbracketed-paste flood (tmux {@code paste-buffer}, CRLF
-     * clipboards) — the twin of Ink receiving the whole flood as one stdin
-     * chunk — so such an ENTER's meaning is deferred: see
-     * {@link #pendingBatchEnter}.
-     */
+
     private int plainInputCharsThisBatch;
 
-    /**
-     * A plain ENTER swallowed earlier in this batch, whose meaning is still
-     * unresolved. If further input follows in the same batch the ENTER was
-     * a paste newline (materialized as a line split just in time); if the
-     * batch ends with the ENTER still pending, it was a terminal one-line
-     * submit and the batch end performs it. This matches official 197,
-     * which discriminates a paste by what the stdin chunk contains, not by
-     * which drain delivered it.
-     */
     private boolean pendingBatchEnter;
 
-    /**
-     * Prompt text and caret at the start of this batch. Everything the batch
-     * inserts lands contiguously at {@code batchStartCaret}, so the batch's
-     * own text — the only thing a paste-flood fold may consume — is the
-     * delta between then and the batch end.
-     */
     private int batchStartCaret;
     private int batchStartLength;
 
     // ── GUI input batching (one PTY drain) ────────────────────────────
 
-    /** Nesting guard owned by the GUI host's terminal-drain cycle. */
     private int guiInputBatchDepth;
 
     boolean isInGuiInputBatch() { return guiInputBatchDepth > 0; }
@@ -468,19 +379,10 @@ final class PromptTextBox extends HighlightedTextBox {
     void endGuiInputBatch() {
         if (guiInputBatchDepth == 0) return;
         if (guiInputBatchDepth == 1) {
-            // Replace or close an already-visible dropdown before the first
-            // input frame so it can never be paired with a newer prompt. When
-            // no dropdown exists yet, commit the prompt first and let the same
-            // GUI cycle build/show new suggestions afterwards; this preserves
-            // immediate echo for a whole `/config` terminal write. File
-            // discovery remains asynchronous inside SuggestionController.
+
             boolean replaceVisibleSuggestions = suggestions.isVisible();
             if (pendingBatchEnter) {
-                // The batch ended right after the swallowed ENTER — nothing
-                // followed it. Official folds a whole stdin chunk including its
-                // trailing newline, so a batch that is a flood folds and the
-                // swallowed ENTER goes into the chip; anything smaller was a
-                // terminal one-line submit, so commit and submit it.
+
                 pendingBatchEnter = false;
                 flushBufferedPlainInput(replaceVisibleSuggestions);
                 flushBufferedBackspaces(replaceVisibleSuggestions);
@@ -562,14 +464,6 @@ final class PromptTextBox extends HighlightedTextBox {
         else host.fireQueryChange();
     }
 
-    /**
-     * The text this batch inserted, or {@code ""} when it cannot be
-     * recovered. Everything a batch inserts lands contiguously at
-     * {@link #batchStartCaret}, so the run is the length delta ending at
-     * the caret. A caret that no longer sits at the end of that run means
-     * the batch also moved it (arrow keys, mouse) — folding a guess would
-     * be wrong, so report nothing to fold.
-     */
     private String batchText() {
         int inserted = state.text().length() - batchStartLength;
         if (inserted <= 0) return "";
@@ -581,13 +475,6 @@ final class PromptTextBox extends HighlightedTextBox {
     /**
      * Folds one GUI input batch's text into a {@code [Pasted text #N +X
      * lines]} chip — the same end state the bracketed path produces.
-     *
-     * <p>Only this batch's own text is judged, because official folds per
-     * stdin chunk: a long prompt typed one drain at a time never clears the
-     * threshold, whereas a genuine flood arrives in a single batch. A flood
-     * too large for one drain folds once per drain, which is what official
-     * 2.1.236 does too. Only the batch's own text is replaced, so anything
-     * typed before the flood survives.
      *
      * @return true when the batch was folded into a chip
      */
@@ -684,10 +571,6 @@ final class PromptTextBox extends HighlightedTextBox {
         else host.fireQueryChange();
     }
 
-    /**
-     * Message-actions overlay is the first modal key surface after terminal
-     * focus/mouse events. It consumes every key while active.
-     */
     private Result tryHandleMessageActionsKeyStroke(KeyStroke key) {
         if (!state.isMessageActionsActive()) return null;
         if (customKeybindingsEnabled()) {
@@ -741,19 +624,10 @@ final class PromptTextBox extends HighlightedTextBox {
         return Result.HANDLED;
     }
 
-    /**
-     * Teammate navigation owns only its navigation keys; all other keys fall
-     * through to the footer and editor stages below.
-     */
     private Result tryHandleTeammateKeyStroke(KeyStroke key) {
         return footer.handleTeammateKey(key);
     }
 
-    /**
-     * While a footer stop owns focus, Footer/Global bindings precede the
-     * footer's native navigation. A null result deliberately falls through
-     * to global Ctrl/Alt handling.
-     */
     private Result tryHandleFooterKeyStroke(KeyStroke key) {
         if (!footer.isAnySelected()) return null;
         if (customKeybindingsEnabled()) {
@@ -765,7 +639,6 @@ final class PromptTextBox extends HighlightedTextBox {
         return footer.handleSelectedKey(key);
     }
 
-    /** History search is an overlay, so its resolver and native handler run before paste or text editing. */
     private Result tryHandleHistorySearchKeyStroke(KeyStroke key) {
         if (!historyController.isSearching()) return null;
         if (customKeybindingsEnabled()) {
@@ -781,16 +654,8 @@ final class PromptTextBox extends HighlightedTextBox {
         return null;
     }
 
-    /**
-     * Bracketed paste precedes mode cycling because a paste event must never
-     * be interpreted as ordinary printable input.
-     */
     private Result tryHandlePasteOrModeCycleKeyStroke(KeyStroke key) {
-        // Bracketed paste — terminal wrapped the paste with \e[200~ ... \e[201~
-        // and Lanterna's BracketedPastePattern decoded it into a
-        // PasteKeyStroke carrying the verbatim text. Preferred over Ctrl+V
-        // clipboard probing because the terminal knows what the user actually
-        // pasted without us shelling out to pbpaste/xclip.
+
         if (key.getKeyType() == KeyType.PASTE && key instanceof PasteKeyStroke pks) {
             paste.handleBracketedPaste(pks.getPastedText());
             return Result.HANDLED;
@@ -810,10 +675,6 @@ final class PromptTextBox extends HighlightedTextBox {
         return null;
     }
 
-    /**
-     * Autocomplete consumes its navigation and Escape before normal bindings or request cancellation.
-     * A mid-input command ghost keeps the same context active without a dropdown.
-     */
     private Result tryHandleAutocompleteKeyStroke(KeyStroke key) {
         if (!suggestions.isVisible() && !suggestions.hasGhost()) return null;
         if (customKeybindingsEnabled()) {
@@ -825,10 +686,6 @@ final class PromptTextBox extends HighlightedTextBox {
         return suggestions.isVisible() ? suggestions.handleKey(key) : suggestions.handleGhostKey(key);
     }
 
-    /**
-     * Resolver-driven Chat/Global dispatch is opt-in and deliberately leaves
-     * Enter/Escape to their stateful native handlers below.
-     */
     private Result tryHandleConfiguredKeybindingKeyStroke(KeyStroke key) {
         // Matched Chat/Global keys use user overrides; unmatched keys retain
         // the readline fallback. Bash typing bypasses the resolver entirely.
@@ -864,11 +721,6 @@ final class PromptTextBox extends HighlightedTextBox {
         return keybindingsStore != null && keybindingsStore.isEnabled();
     }
 
-    /**
-     * At the start of an empty bash-mode input, destructive/editing keys
-     * return to prompt mode. Escape intentionally returns null after that
-     * transition so the normal double-Escape protocol still runs.
-     */
     private Result tryExitBashModeAtInputStart(KeyStroke key) {
         if (state.modeOverride() != Mode.BASH || host.caretCol() != 0) return null;
         KeyType keyType = key.getKeyType();
@@ -887,11 +739,6 @@ final class PromptTextBox extends HighlightedTextBox {
         return null;
     }
 
-    /**
-     * Readline/Emacs shortcuts match useTextInput's Ctrl/Meta mapping.
-     * The kill/yank reset side effects deliberately run for every key that
-     * reaches this phase, including a key with no matching shortcut.
-     */
     private Result tryHandleReadlineKeyStroke(KeyStroke key) {
         if (!ReadlineEngine.isKillKey(key)) KillRing.INSTANCE.resetAccumulation();
         if (!ReadlineEngine.isYankKey(key)) KillRing.INSTANCE.resetYankState();
@@ -971,11 +818,6 @@ final class PromptTextBox extends HighlightedTextBox {
         return null;
     }
 
-    /**
-     * Image and pasted-text chips are atomic cursor tokens. This stage runs
-     * after modifier readline shortcuts but before ordinary arrow/history
-     * routing, matching the compatibility Cursor token semantics.
-     */
     private Result tryHandleChipEditingKeyStroke(KeyStroke key) {
         if (key.getKeyType() == KeyType.ARROW_LEFT
                 && !key.isCtrlDown() && !key.isAltDown()
@@ -1004,10 +846,6 @@ final class PromptTextBox extends HighlightedTextBox {
         return null;
     }
 
-    /**
-     * Shift arrows activate overlay/task navigation; plain vertical arrows
-     * first move within multiline text and only then fall back to history.
-     */
     private Result tryHandlePromptNavigationKeyStroke(KeyStroke key) {
         if (key.getKeyType() == KeyType.ARROW_UP && key.isShiftDown()
                 && !key.isCtrlDown() && !key.isAltDown()) {
@@ -1039,7 +877,6 @@ final class PromptTextBox extends HighlightedTextBox {
         return tryHandleSubmitKeyStroke(new KeyStroke(KeyType.ENTER));
     }
 
-    /** Handles Shift/Alt Enter newline insertion and the ordinary submit flow. */
     private Result tryHandleSubmitKeyStroke(KeyStroke key) {
         // Forward a real unmodified ENTER so Lanterna's MULTI_LINE TextBox
         // performs its split-line-at-caret path instead of inserting a glyph.
@@ -1060,16 +897,7 @@ final class PromptTextBox extends HighlightedTextBox {
         if (key.getKeyType() != KeyType.ENTER || key.isShiftDown()) return null;
         if (paste.deferSubmitIfPending()) return Result.HANDLED;
         if (guiInputBatchDepth > 0 && plainInputCharsThisBatch > 0) {
-            // Unbracketed paste flood: this ENTER shares one PTY drain with
-            // pasted text (tmux paste-buffer turns \n into \r; CRLF
-            // clipboards send raw \r), so it may be a paste newline rather
-            // than a submit — official 197 discriminates by what the stdin
-            // chunk contains, not by which drain delivered it. Swallow it
-            // for now: further input in this batch materializes it as a
-            // line split (paste newline); the batch end submits it instead
-            // when nothing followed (a terminal one-line submit — the TTY
-            // driver coalesces those for fast typists and scripted drivers
-            // alike).
+
             pendingBatchEnter = true;
             return Result.HANDLED;
         }
@@ -1120,11 +948,6 @@ final class PromptTextBox extends HighlightedTextBox {
         host.resetMode();
     }
 
-    /**
-     * Escape priority: loading cancel, idle non-empty double-clear, then
-     * idle empty double-open-selector. Returning null is reserved solely
-     * for a non-Escape key.
-     */
     private Result tryHandleEscapeKeyStroke(KeyStroke key) {
         if (key.getKeyType() != KeyType.ESCAPE) return null;
         if (state.isLoading()) {
@@ -1187,14 +1010,12 @@ final class PromptTextBox extends HighlightedTextBox {
         return Result.HANDLED;
     }
 
-    /** Any non-Escape key cancels a pending double-Escape gate. */
     private void resetDoubleEscapeGateAfterNonEscapeKey() {
         if (!escOnce) return;
         escOnce = false;
         if (escTimer != null) { escTimer.cancel(false); escTimer = null; }
     }
 
-    /** Inserts the deferred separator after an image chip before forwarding printable input. */
     private void insertLazySpaceAfterChip(KeyStroke key) {
         boolean isPrintable = key.getKeyType() == KeyType.CHARACTER
             && key.getCharacter() != null
@@ -1205,7 +1026,6 @@ final class PromptTextBox extends HighlightedTextBox {
         }
     }
 
-    /** Enters bash mode when an unmodified leading {@code !} is typed. */
     private Result tryEnterBashMode(KeyStroke key) {
         if (key.getKeyType() != KeyType.CHARACTER
                 || key.getCharacter() == null
@@ -1222,25 +1042,14 @@ final class PromptTextBox extends HighlightedTextBox {
         return Result.HANDLED;
     }
 
-    /** Final TextBox fallback, including the panel's mode/query notifications. */
     private Result handleDefaultTextBoxKeyStroke(KeyStroke key) {
         Result result = super.handleKeyStroke(key);
-        // Ordinary plain-character input is already guaranteed NORMAL by
-        // canUsePlainCharacterFastPath(). Avoid re-reading the complete
-        // prompt merely to prove the mode did not change on every byte of
-        // a PTY burst. All fallback keys retain the full mode transition.
+
         if (!canUsePlainCharacterFastPath(key)) host.updateMode();
         host.fireQueryChange();
         return result;
     }
 
-    // ── Readline helpers ────────────────────────────────────────────
-    // Pure cursor/word/kill-yank editing lives in ReadlineEngine (see
-    // the `engine` field). The methods below stay in the panel because
-    // they depend on panel state (transcript / EOF / history / overlay
-    // actions) — they delegate to the engine only for editing.
-
-    /** Ctrl+E: end-of-line (default) or transcript show-all when in transcript mode. */
     private Result rl_ctrlE() {
         if (state.isTranscriptMode() && actions != null) {
             actions.transcriptShowAll();
@@ -1281,33 +1090,21 @@ final class PromptTextBox extends HighlightedTextBox {
         return historyController.down();
     }
 
-    /**
-     * Ctrl+L — redraw screen (clears visual artifacts).
-     */
     private Result rl_redrawScreen() {
         if (actions != null) actions.redrawScreen();
         return Result.HANDLED;
     }
 
-    /**
-     * Ctrl+O — toggle transcript mode.
-     */
     private Result rl_toggleTranscript() {
         if (actions != null) actions.toggleTranscript();
         return Result.HANDLED;
     }
 
-    /**
-     * Ctrl+G — open external editor.
-     */
     private Result rl_externalEditor() {
         if (actions != null) actions.externalEditor();
         return Result.HANDLED;
     }
 
-    /**
-     * Ctrl+S — push/pop the current prompt.
-     */
     private Result rl_stash() {
         String input = getText();
         if (input.trim().isEmpty() && stashedPrompt != null) {
@@ -1335,9 +1132,6 @@ final class PromptTextBox extends HighlightedTextBox {
         return Result.HANDLED;
     }
 
-    /**
-     * Ctrl+_ — restore the previous prompt draft.
-     */
     private void rl_undo() {
         DraftUndoBuffer.Snapshot previous = state.draftUndo().undo();
         if (previous == null) return;
@@ -1375,7 +1169,6 @@ final class PromptTextBox extends HighlightedTextBox {
         return Result.HANDLED;
     }
 
-    /** Ctrl+V — unified clipboard paste. */
     private Result rl_imagePaste() {
         paste.handleClipboardPaste();
         return Result.HANDLED;
@@ -1383,21 +1176,11 @@ final class PromptTextBox extends HighlightedTextBox {
 
     // ── Resolver-driven dispatch (opt-in keybinding customization) ──
 
-    /**
-     * Resolve {@code key} against the user keybinding store (Chat + Global contexts) and fire the
-     * matched action.
-     */
     private Result dispatchViaResolver(KeyStroke key) {
         return dispatchViaResolver(key, List.of("Chat", "Global"),
             this::dispatchChatAction);
     }
 
-    /**
-     * Resolve one key against an explicit active-context set. The dispatcher
-     * owns chord state; this prompt-specific bridge only maps a resolved
-     * action back to its UI policy and preserves deliberate fall-through for
-     * submit/cancel.
-     */
     private Result dispatchViaResolver(KeyStroke key, List<String> contexts,
                                        Function<String, Boolean> dispatcher) {
         ContextKeybindingDispatcher.Result resolved =
@@ -1417,20 +1200,6 @@ final class PromptTextBox extends HighlightedTextBox {
         };
     }
 
-    /**
-     * Push-to-talk fast path for the bound {@code voice:pushToTalk} action.
-     * <p>
-     * A terminal has no distinct key-release events, so a held space
-     * surfaces as a stream of repeated single-space events which we
-     * accumulate across the {@link #PTT_RESET_WINDOW_MS} burst window (see
-     * the reserved-voice state above). Once the accumulation crosses
-     * {@link #PTT_HOLD_THRESHOLD} the burst is classified as a HOLD; a
-     * single tap stays short of the floor and is a plain space. We forward
-     * the classification to the (currently no-op) voice port, which
-     * consumes the key only while recording is active; otherwise — and for
-     * taps — the space falls through to the input so normal typing is
-     * unaffected.
-     */
     private Result voicePushToTalk() {
         boolean held = accumulatePushToTalk();
         boolean consume = actions != null && actions.handlePushToTalk(held);
@@ -1523,15 +1292,6 @@ final class PromptTextBox extends HighlightedTextBox {
         return true;
     }
 
-    /**
-     * Fire a resolved Chat/Global action. Returns {@code true} if the key was
-     * consumed. Enter/Escape ({@code chat:submit}/{@code chat:cancel}) are
-     * intentionally NOT consumed here — they are returned so the existing
-     * submit/cancel logic (teammate injection, image-only submit, double-press
-     * timers) runs. Every other known action routes to the same method the
-     * hardcoded switch would have called, so default behaviour is unchanged;
-     * unknown actions are consumed (no-op) so they don't leak into typed input.
-     */
     private boolean dispatchChatAction(String action) {
         switch (action) {
             case "chat:submit", "chat:cancel" -> { return false; }

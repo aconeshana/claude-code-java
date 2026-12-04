@@ -131,13 +131,6 @@ class SessionOperationsServiceTest {
         assertNull(entries.getFirst().get("teamName"));
     }
 
-    /**
-     * Not-found is its own exception type, not something a caller infers from
-     * {@code RuntimeException}. A boundary mapping failures onto status codes
-     * needs the two apart, and cannot get there by inspection: a write that
-     * fails on a session that exists surfaces as an unchecked I/O wrapper,
-     * which is a {@code RuntimeException} exactly like a lookup miss.
-     */
     @Test
     void mutatingAnUnresolvableSessionFailsAsNotFound() {
         SessionOperationsService service = new SessionOperationsService(tempDir.resolve(".claude"));
@@ -152,13 +145,6 @@ class SessionOperationsServiceTest {
             () -> service.forkSession(SOURCE, (String) null, null, "title"));
     }
 
-    /**
-     * Deletion answers {@code false} rather than throwing for an absent
-     * session, which is what makes it idempotent: two clients listing the same
-     * catalog race, and the loser deleting an already-deleted row got the
-     * outcome it asked for. It previously resolved-or-threw, so the {@code
-     * false} return was unreachable and the caller's not-found branch dead.
-     */
     @Test
     void deletingAnAbsentSessionAnswersFalseRatherThanThrowing() throws Exception {
         Path project = tempDir.resolve("project");

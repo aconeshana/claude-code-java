@@ -12,9 +12,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Tests for multi-model backend clients, prompt caching, and thinking mode.
- */
+/** Tests for multi-model backend clients, prompt caching, and thinking mode. */
 class MultiModelBackendTest {
 
     // --- OpenAiCompatClient ---

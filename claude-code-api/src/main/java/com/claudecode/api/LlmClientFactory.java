@@ -11,9 +11,7 @@ public final class LlmClientFactory {
 
     private LlmClientFactory() {}
 
-    /**
-     * Creates an LlmClient for the given configuration.
-     */
+    /** Creates an LlmClient for the given configuration. */
     public static LlmClient create(ApiConfig config) {
         return switch (config.provider()) {
             case ANTHROPIC -> new AnthropicSdkClient(config.anthropic());

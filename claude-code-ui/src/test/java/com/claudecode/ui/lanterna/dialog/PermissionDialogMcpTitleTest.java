@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class PermissionDialogMcpTitleTest {
 
     @Test
@@ -16,7 +15,6 @@ class PermissionDialogMcpTitleTest {
 
     @Test
     void title_mcpTool_withDoubleUnderscoreInToolName_survivesRoundTrip() {
-
 
         assertEquals("srv - a__b (MCP)",
             PermissionDialog.toolTitle("mcp__srv__a__b"));

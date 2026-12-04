@@ -14,9 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Persistent delisted-plugin notifications.
- */
+/** Persistent delisted-plugin notifications. */
 final class FlaggedPluginStore {
 
     private static final Logger LOG = LoggerFactory.getLogger(FlaggedPluginStore.class);

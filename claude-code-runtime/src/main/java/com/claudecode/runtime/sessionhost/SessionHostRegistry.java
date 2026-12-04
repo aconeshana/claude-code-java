@@ -16,9 +16,7 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * Authoritative registry for the application instance's active semantic session.
- */
+/** Authoritative registry for the application instance's active semantic session. */
 @Explanation("Coordinates one application session across terminal and IM endpoints")
 public final class SessionHostRegistry {
 
@@ -109,10 +107,7 @@ public final class SessionHostRegistry {
         List<SessionHostInfo> listed = activator.list();
         Optional<SessionHostInfo> active = current().map(SessionHostSession::info);
         if (active.isEmpty()) return List.copyOf(listed);
-        // The activator reads the catalog, whose message count is whatever the transcript held
-        // when it was globbed. The active session's own info is the only live count, so it must
-        // replace the listed row rather than sit next to it — a duplicate would let consumers
-        // pick the stale copy and report a frozen count for a session that is being used.
+
         String activeId = active.get().id();
         List<SessionHostInfo> withActive = new ArrayList<>(listed.size() + 1);
         withActive.add(active.get());

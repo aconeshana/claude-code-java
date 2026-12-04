@@ -166,16 +166,6 @@ class LiveSessionMergeTest {
 
     // -------------------------------------------------------------- BUG-15
 
-    /**
-     * Deleting a headless session must not bring it back.
-     *
-     * <p>Delete removes the transcript but not the open handle, so the next
-     * listing still reports the session as live and this fold — whose whole job
-     * is to synthesize a row for every live session the catalog does not know —
-     * rebuilds the row the user just deleted. A transcript that is gone is the
-     * one durable signal that separates "created a moment ago, never written"
-     * from "written and then deleted", and it must win over the handle.
-     */
     @Test
     void doesNotResurrectALiveSessionWhoseTranscriptIsGone() {
         List<ProjectEntry> merged = LiveSessionMerge.merge(
@@ -189,10 +179,6 @@ class LiveSessionMergeTest {
         assertEquals(1, merged.getFirst().sessionCount());
     }
 
-    /**
-     * The same fold against an empty catalog: a deleted session must not
-     * synthesize a project of its own either.
-     */
     @Test
     void doesNotSynthesizeAProjectForADeletedSession() {
         assertTrue(
@@ -200,13 +186,6 @@ class LiveSessionMergeTest {
                 Set.of("deleted-1")).isEmpty());
     }
 
-    /**
-     * Archiving is the second half of the same defect, but its evidence is the
-     * opposite one: the transcript is still there and carries the marker, while
-     * the live handle knows nothing about it. A live fold must therefore be
-     * told which live sessions the transcripts call archived, and drop those
-     * rows the catalog already dropped.
-     */
     @Test
     void doesNotResurrectASessionWhoseTranscriptIsArchived() {
         List<ProjectEntry> merged = LiveSessionMerge.merge(

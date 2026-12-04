@@ -9,7 +9,7 @@ import java.util.UUID;
 
 /**
  * Structured user input envelope for streaming queries.
-{@code SDKUserMessage}.</li></ul>
+ * {@code SDKUserMessage}.</li></ul>
  */
 public record SDKUserMessage(JsonNode content, String uuid, Instant timestamp) {
     public SDKUserMessage {

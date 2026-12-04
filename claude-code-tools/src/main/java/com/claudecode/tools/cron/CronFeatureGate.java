@@ -11,9 +11,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.file.Files;
 import java.util.Map;
 
-/**
- * Resolves cron-system availability, durable-cron behavior, and scheduler tuning.
- */
+/** Resolves cron-system availability, durable-cron behavior, and scheduler tuning. */
 public final class CronFeatureGate {
 
     private static final String DURABLE = "tengu_kairos_cron_durable";

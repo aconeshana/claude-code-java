@@ -27,10 +27,10 @@
 ```mermaid
 flowchart TB
     subgraph BrowserPlane["浏览器前端平面 (webui/ React + Vite)"]
-        UI_Chat["对话流与 Composer<br/>(/ / @ 补全 · 思考强度滑块 · 附件上传)"]
-        UI_Left["左侧导航栏<br/>(多项目会话树 · 常驻定时任务工作台)"]
-        UI_Right["右侧多标签停靠栏<br/>(Git Diff · 工作区文件树/预览 · Shell · Subagent · Todo · Context)"]
-        UI_Settings["设置中心<br/>(权限 · 自定义模型与批量发现 · 局域网网关 · 保活与热重载)"]
+        UI_Chat["对话流 · Todo 看板 · Composer<br/>(/ / @ 补全 · 思考强度滑块 · 附件上传)"]
+        UI_Left["左侧导航栏<br/>(多项目会话树 · 会话搜索与重命名/分叉/归档)"]
+        UI_Right["右侧多标签停靠栏 (ui-dockkit)<br/>(Guide · 工作区文件树/预览 · Review Diff · Subagent · Shell)"]
+        UI_Settings["设置与观测面板<br/>(通用 · 权限 · 模型发现 · 定时任务 · 插件 · 协作 · 局域网网关 · Context · Trajectory)"]
         UI_Client["API 层 (client.ts + events.ts)<br/>Bearer Launch Token + EventSource(/api/events)"]
         UI_Chat & UI_Left & UI_Right & UI_Settings --> UI_Client
     end
@@ -144,7 +144,9 @@ sequenceDiagram
 
 ---
 
-## 4. 前后端全量交互 API 参考手册
+## 4. 双平面安全隔离与 API 契约源
+
+全量 HTTP 路由与 `MirrorFrame` SSE 事件 Schema 由根目录 [openapi.yaml](../openapi.yaml) 定义，并由 `GatewayOpenApiContractTest` 与 `GatewayServer` / `MirrorHub` 源码做 1:1 自动化契约校验。
 
 ### 4.1 鉴权模型与双平面安全隔离
 
@@ -155,84 +157,10 @@ sequenceDiagram
 | **Web UI 管理与会话平面** | 源地址为本机直连回环（`127.0.0.1` / `::1`，且无代理转发头）且未携带 `sk-poco-*` 密钥 | `Authorization: Bearer <launch-token>`（SSE 订阅允许 `?token=<launch-token>`），配合 `Host` 头 DNS Rebinding 校验 | `/api/**`、静态页面 `/` & `/webui/**`、以及驱动本地/TUI 会话的 `POST /v1/{messages,chat/completions,responses}` |
 | **局域网无状态模型代理平面** | 源地址非本机回环，**或**任意请求头/参数携带 `sk-poco-*` 密钥 | `Authorization: Bearer sk-poco-*`、`x-api-key: sk-poco-*`、`x-goog-api-key: sk-poco-*` 或 `?key=sk-poco-*`（外加可选 CIDR 白名单与 Key 级模型白名单） | **仅限无状态 LLM 转发路由**（`/v1`、`/v1/models`、`/v1beta/models`、`/v1/messages`、`/v1/chat/completions`、`/v1/responses`、`/v1beta/models/{m}:*`）；访问任何 `/api/**` 或 `/webui/**` 一律返回 `403 Forbidden`，且绝不触发宿主 `SessionHost` 或本地工具 |
 
----
+### 4.2 SSE 事件流分帧规则（`GET /api/events`）
 
-### 4.2 实时事件流接口（SSE 读链路）
-
-| 方法与路径 | 用途 | 核心机制与事件帧类型 |
-| :--- | :--- | :--- |
-| `GET /api/events?token=<token>` | 全局会话实时镜像流（`MirrorHub`） | • **带单调递增 `id` 的可重放日志帧**（断线重连通过 `Last-Event-ID` 自动补齐）：<br/>  `turn.started`、`output.text`、`output.thinking`、`tool.started`、`tool.progress`、`tool.completed`、`permission.asked`、`permission.resolved`、`sudo.asked`、`sudo.resolved`、`permission.mode`、`session.activated`、`session.error`、`session.idle`、`turn.cancelled`、`turn.completed`、`task_board`<br/>• **无游标瞬态帧（`id = 0`，仅实时推送不入环）**：<br/>  `output.text.delta`、`output.thinking.delta`、`sessions.changed`（当后台有 TUI 进程新启动或退出时通知侧边栏刷新目录） |
-
----
-
-### 4.3 对话轮次提交与中断接口（写链路）
-
-| 方法与路径 | 前端调用函数 | 说明 |
-| :--- | :--- | :--- |
-| `POST /v1/messages` | `submitTurn(sessionId, content)` | Web UI 主用发消息入口。`metadata.session_id` 缺省时投递给当前活跃 TUI 会话，指定时投递给对应远端 TUI 或已打开的 Headless 会话；`content` 支持纯文本或含 Base64 图片/PDF 文档的内容块数组。若目标会话正忙，支持根据设置执行排队（Queue）或插话引导（Steer）。 |
-| `POST /v1/chat/completions`<br/>`POST /v1/responses` | 外部本地集成可用 | 同样挂载在会话网关平面（持 Launch Token 时），支持用标准 OpenAI Chat / Responses 协议驱动本地会话轮次。 |
-| `POST /api/session/cancel` | `cancelTurn({ session_id })` | 中断目标会话正在执行的轮次（等价于在终端按下 `Ctrl+C` 的 `user-cancel`）。 |
-
----
-
-### 4.4 会话目录、历史快照、生命周期与子代理（Sub-agent）API
-
-| 方法与路径 | 前端调用函数 | 说明 |
-| :--- | :--- | :--- |
-| `GET /api/sessions?per_project=<n>` | `fetchCatalog(perPage)` | 返回按工作目录聚合的二级项目→会话树（融合磁盘 JSONL 历史、进程内 Headless 会话与所有跨进程在线 TUI 会话的实时运行态）。 |
-| `POST /api/sessions/open` | `openHeadlessSession(sessionId, projectPath)` | 在网关进程内打开或新建一个无头 `QuerySession`（`session_id` 为空则在该项目路径下新建会话）。 |
-| `POST /api/sessions/close` | `closeHeadlessSession(sessionId)` | 关闭并释放网关进程内指定的无头会话实例（不删除磁盘记录）。 |
-| `GET /api/sessions/{id}/messages` | `fetchSnapshot(sessionId)` | 读取指定会话的完整历史消息快照（若当前正在流式输出中，一并附带未定稿的 `streamingDraft` 与运行起始时间戳）。 |
-| `POST /api/sessions/{id}/rename` | `renameSession(id, title)` | 原地重命名会话标题（追加写入 JSONL 元数据）。 |
-| `POST /api/sessions/{id}/fork` | `forkSession(id, title?)` | 从已完成轮次分叉（Fork）出一条新会话。 |
-| `POST /api/sessions/{id}/archive` | `archiveSession(id)` | 归档隐藏会话。 |
-| `DELETE /api/sessions/{id}` | `deleteSession(id)` | 永久删除会话主 JSONL 及其附属 sidecar 目录。 |
-| `GET /api/sessions/{id}/agents/{agentId}/transcript` | `fetchAgentTranscript(id, agentId)` | 读取某个子代理（Sub-agent）独立的 sidechain 对话记录快照。 |
-| `POST /api/sessions/{id}/agents/{agentId}/prompt` | `promptAgent(id, agentId, prompt)` | 向运行中或已完成的子代理继续追加指令（排队注入或从 sidechain 唤醒续跑）。 |
-| `POST /api/sessions/{id}/agents/{agentId}/stop` | `stopAgent(id, agentId)` | 单独停止指定的运行中子代理。 |
-
----
-
-### 4.5 单会话上下文、模型/思考强度、权限模式与交互裁决 API
-
-| 方法与路径 | 前端调用函数 | 说明 |
-| :--- | :--- | :--- |
-| `GET /api/session/context?session_id=` | `fetchSessionContext(sessionId)` | 获取目标会话当前选中的模型、可选模型列表、思考强度档位（`effort`）以及上下文 Token 占用统计。 |
-| `POST /api/session/context` | `selectSessionContext({ session_id, model?, effort? })` | 实时切换目标会话的模型或思考强度（若该会话属于远端 TUI，通过 Unix Socket 同步更新 TUI 底栏状态）。 |
-| `GET /api/session/context/timeline`<br/>`GET /api/session/context/detail`<br/>`GET /api/session/context/content`<br/>`GET /api/session/context/overview` | `fetchContextTimeline`<br/>`fetchContextDetail`<br/>`fetchContextContent`<br/>`fetchContextOverview` | 供右侧栏 / 设置中的 Context 可视化面板按轮次钻取系统提示词、工具 Schema 定义、单步消息负载与多会话上下文总览。 |
-| `GET /api/session/permission-mode?session_id=` | `fetchPermissionMode(sessionId)` | 读取目标会话当前的权限模式（`default` / `plan` / `acceptEdits` / `auto` / `dontAsk` / `bypassPermissions`）及可选项。 |
-| `POST /api/session/permission-mode` | `selectPermissionMode({ session_id, mode })` | 实时切换目标会话权限模式，并通过 `permission.mode` 帧广播给所有终端与浏览器标签页。 |
-| `GET /api/session/tasks?session_id=` | `fetchSessionTasks(sessionId)` | 冷启动加载目标会话的 Todo 任务看板（运行期增量通过 `task_board` SSE 帧同步）。 |
-| `POST /api/permissions/respond` | `respondPermission(request)` | 审批工具权限请求或回答 `AskUserQuestion` 多选/单选/自由输入卡片（按 `request_id` 幂等消卡）。 |
-| `POST /api/sudo/respond` | `respondSudo(request)` | 提交或拒绝本地 `sudo` 密码交互请求。 |
-
----
-
-### 4.6 工作区文件、Git 变更对比、后台 Shell 与输入补全 API
-
-| 方法与路径 | 前端调用函数 | 说明 |
-| :--- | :--- | :--- |
-| `GET /api/workspace-tree?session_id=&path=` | `fetchWorkspaceTree(sessionId, dir)` | 右侧停靠栏「文件」标签页按需展开会话所属工作区目录的直接子项。 |
-| `GET /api/workspace-file?session_id=&path=` | `fetchWorkspaceFile(sessionId, path)` | 预览工作区文件内容（自动识别文本、二进制或超大文件，严格限制在会话工作区根目录内防路径穿越）。 |
-| `GET /api/changes.summary?session_id=`<br/>`GET /api/changes.diff?session_id=&path=` | `readAuthorized(...)`（`HostReadStore`） | 右侧停靠栏「变更」标签页读取会话工作区的 Git 改动文件摘要与逐文件 Diff。 |
-| `GET /api/shells`<br/>`GET /api/shells/{taskId}`<br/>`POST /api/shells/{taskId}/stop` | `fetchShells()`<br/>`fetchShellOutput(taskId)`<br/>`stopShell(taskId)` | 列出后台运行的 Bash Shell 任务、查看实时截取的标准输出/退出码，以及终止后台进程。 |
-| `GET /api/commands` | `fetchComposerCommands()` | 获取输入框 `/` 菜单与 `+` 菜单的斜杠命令目录（含全局 `~/.claude/skills` 与项目级 `.claude/skills` 技能）。 |
-| `GET /api/file-suggestions?q=<query>` | `fetchFileSuggestions(query)` | 获取输入框 `@` 文件路径补全候选（复用 TUI 同款模糊打分排序器）。 |
-| `GET /api/spinner-verbs` | `fetchSpinnerVerbs()` | 获取运行状态行的动态动词词库，保持 Web UI 与 TUI 视觉反馈一致。 |
-
----
-
-### 4.7 全局设置、自定义模型、常驻定时任务与局域网模型网关 API
-
-| 领域 | 方法与路径 | 前端调用函数 | 说明 |
-| :--- | :--- | :--- | :--- |
-| **多层级设置** | `GET /api/settings`<br/>`POST /api/settings` | `fetchSettingsSnapshot()`<br/>`writeUserSettingValue` / `writePermissionMode` / `replacePermissionRules` / `addAdditionalDirectories` / `removeAdditionalDirectories` | 读取带 `user` / `project` / `local` 来源归属的合并配置快照；按 `op` 写入配置并返回刷新后的完整快照。 |
-| **自定义模型目录** | `GET /api/models`<br/>`POST /api/models`<br/>`DELETE /api/models/{name}`<br/>`POST /api/models/discover`<br/>`POST /api/models/batch` | `fetchCustomModels()`<br/>`saveCustomModel(...)`<br/>`removeCustomModel(name)`<br/>`discoverProviderModels(...)`<br/>`batchSaveCustomModels(...)` | 管理 `$CLAUDE_CONFIG_DIR/model.json`（支持 `anthropic` / `chat` / `responses` / `gemini` 四种协议），并支持服务端探测提供商 `/v1/models` 或 `/v1beta/models` 一键批量勾选导入。 |
-| **常驻定时任务** | `GET /api/schedule`<br/>`POST /api/schedule`<br/>`PUT /api/schedule/{id}`<br/>`PATCH /api/schedule/{id}`<br/>`DELETE /api/schedule/{id}`<br/>`POST /api/schedule/{id}/run` | `fetchScheduleTasks()`<br/>`addScheduleTask(...)`<br/>`updateScheduleTask(...)`<br/>`toggleScheduleTask(id, enabled)`<br/>`removeScheduleTask(id)`<br/>`runScheduleTask(id)` | 读写 `$CLAUDE_CONFIG_DIR/scheduled_tasks.json`，支持配置 Cron、独立工作目录、每次新建/复用会话、单任务模型与思考强度覆盖、成功自动归档及立即手动触发。 |
-| **运行时控制** | `GET /api/runtime/keepalive`<br/>`POST /api/runtime/keepalive`<br/>`POST /api/runtime/restart` | `fetchKeepaliveState()`<br/>`setKeepaliveEnabled(enabled)`<br/>`restartGatewayRuntime()` | 控制宿主系统级防休眠保活，以及不断开当前浏览器连接原地热重载配置、模型目录与定时任务。 |
-| **CC Connector 外部协作** | `GET /api/cc-connect`<br/>`POST /api/cc-connect/attach`<br/>`POST /api/cc-connect/detach`<br/>`GET /api/cc-connect/logs`<br/>`POST /api/cc-connect/setup`<br/>`POST /api/cc-connect/setup/cancel` | `fetchCcConnectStatus()`<br/>`attachCcConnect(...)`<br/>`detachCcConnect(...)`<br/>`fetchCcConnectLogs(pid)`<br/>`runCcConnectSetup(...)`<br/>`cancelCcConnectSetup()` | 在 Web 守护进程内按在线 TUI PID 统一托管 `cc-connect`（飞书/IM 外部协作 sidecar），支持在 Web UI 选定监听目标、查看日志与飞书配置向导；TUI 底栏开启外部协作亦通过此链路自动拉起并上报 Web 守护进程（状态通过 `cc_connect.changed` SSE 实时双向同步）。 |
-| **局域网网关管理面** | `GET /api/lan-gateway`<br/>`POST /api/lan-gateway`<br/>`POST /api/lan-gateway/keys`<br/>`POST\|PATCH\|DELETE /api/lan-gateway/keys/{id}`<br/>`GET\|DELETE /api/lan-gateway/calls` | `fetchLanGatewayStatus()`<br/>`updateLanGatewaySettings(...)`<br/>`createLanGatewayKey(...)`<br/>`updateLanGatewayKey(...)`<br/>`deleteLanGatewayKey(id)`<br/>`fetchLanGatewayCalls()` / `clearLanGatewayCalls()` | 在线热切换 `127.0.0.1:19845 ↔ 0.0.0.0:19845`、自动识别物理网卡/mDNS/Tailscale 地址（过滤 Clash `198.18.0.0/15` 虚拟网卡）、管理 `sk-poco-*` 设备密钥与模型白名单、查看最近代理调用遥测（TTFT、耗时、Token、协议转换方向）。 |
-| **局域网网关数据面** | `GET /v1` · `GET /v1/models` · `GET /v1/models/{id}` · `GET /v1beta/models`<br/>`POST /v1/messages` · `POST /v1/messages/count_tokens`<br/>`POST /v1/chat/completions` · `POST /v1/responses`<br/>`POST /v1beta/models/{m}:generateContent`<br/>`POST /v1beta/models/{m}:streamGenerateContent`<br/>`POST /v1beta/models/{m}:countTokens` | 供局域网其它机器的 Claude Code / JCC / Codex / OpenAI SDK / Gemini CLI 调用 | 持 `sk-poco-*` 密钥进入无状态跨协议流式转发平面，支持 `4 × 4` 全协议互转、Claude 家族档位替身映射（Tier Stand-in）以及 `X-Poco-Gateway-Hop` 自环检测（`508 Loop Detected`）。 |
+- **单调递增 `id > 0` 的环形日志可重放帧**（支持 `Last-Event-ID` 断线无损续传）：定稿轮次、文本/思考块、工具启停与进度、权限/sudo 审批请求与消卡、会话激活/空闲/错误与任务看板帧。
+- **瞬态帧（`id = 0`，仅实时广播不入环）**：`connection.ready`、`output.text.delta`、`output.thinking.delta`、`sessions.changed`、`cc_connect.changed`。
 
 ---
 

@@ -8,22 +8,7 @@ import java.net.URI;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Application-wide OkHttp transport substrate shared by higher-level clients.
- *
- * <ul>
- *   <li>provides the pooled, fallback-capable
- *       HTTP transport used beneath the Java Anthropic client.</li>
- *   <li>provides shared transport resources
- *       beneath retries; retry policy itself remains owned by the API module.</li>
- *   <li>applies HTTP(S)/ALL proxy environment
- *       variables and NO_PROXY bypass rules to every derived client.</li>
- * </ul>
- *
- * <p>Derived clients should use {@code shared.newBuilder} so they retain the
- * common connection pool and dispatcher while adding only their domain-specific
- * timeouts, authentication, interceptors, or event-stream behavior.</p>
- */
+/** Application-wide OkHttp transport substrate shared by higher-level clients. */
 public final class SharedHttpClient {
 
     private static volatile boolean initialized;

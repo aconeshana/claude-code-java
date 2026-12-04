@@ -15,7 +15,6 @@ import java.util.concurrent.TimeUnit;
 
 final class SmokeLaunch {
 
-    /** Generous on purpose: a cold start on a loaded machine is slow, whereas a hang is not. */
     private static final Duration TIMEOUT = Duration.ofSeconds(90);
 
     private final Path emptyStdin;

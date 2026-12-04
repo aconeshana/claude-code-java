@@ -12,9 +12,7 @@ import com.claudecode.core.process.SubprocessEnvironment;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Opens plugin homepage/repository URLs with the platform default browser.
- */
+/** Opens plugin homepage/repository URLs with the platform default browser. */
 final class ExternalUrlOpener {
 
     @FunctionalInterface

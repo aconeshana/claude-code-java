@@ -20,16 +20,6 @@ import org.slf4j.LoggerFactory;
 /**
  * Discovery record of the one global web gateway ({@code ~/.claude/web-gateway.json}).
  *
- * <p>The record carries the gateway's URL with its access token, so it is written
- * 0600. A record whose owning pid has exited is stale and is deleted on read, which
- * keeps a crashed gateway from blocking every later {@code /web}.
- *
- * <p>The version is what lets a later {@code claude web} say whose code a browser
- * is actually running: a second invocation reuses a live gateway rather than
- * starting its own, so without this field the two outcomes are indistinguishable.
- * {@code startedAtMillis} is the only source for an uptime, and both are for
- * display only — never for a decision.
- *
  * @param version        the product version that wrote this record; {@link #UNKNOWN_VERSION}
  *                       when the file predates the field
  * @param startedAtMillis when that gateway began serving, or {@code 0} when unknown

@@ -13,9 +13,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/**
- * Shared feature instances for one interactive REPL session.
- */
+/** Shared feature instances for one interactive REPL session. */
 public record ReplFeatureRuntime(
     PermissionGate permissionGate,
     ToolRegistry toolRegistry,

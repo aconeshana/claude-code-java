@@ -272,8 +272,6 @@ class WorktreeServiceTest {
             () -> WorktreeService.getOrCreateWorktree(repo.toString(), "../escape"));
     }
 
-
-
     @Test
     void getOrCreateWorktree_fetchesOriginDefaultBranch_whenNotYetResolvableLocally(@TempDir Path root) throws Exception {
         assumeTrue(gitAvailable(), "git executable not available");
@@ -532,7 +530,6 @@ class WorktreeServiceTest {
 
     // ── WorktreeCreate / WorktreeRemove hook fallback (non-git VCS) ────────────
 
-    /** Fake hook seam: "creates" a worktree dir under {@code base}, records removals. */
     private static final class FakeHooks implements WorktreeHooks {
         final Path base;
         boolean hasHook = true;

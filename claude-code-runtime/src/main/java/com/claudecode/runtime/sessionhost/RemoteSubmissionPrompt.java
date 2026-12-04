@@ -13,14 +13,6 @@ import java.util.Map;
  * Assembles one {@link SessionHostSubmission} into the prompt text plus the
  * pasted-contents map every engine front end consumes.
  *
- * <p>Inline images become numbered {@code PastedContent} chips referenced
- * from the prompt as {@code [Image #N]} — the same shape the TUI input panel
- * produces for pasted screenshots, so the engine's image wiring (resize,
- * disk persistence, model-visible blocks) is identical for remote turns.
- * File attachments are handed to the owning endpoint for persistence; each
- * persisted path is appended to the prompt as an {@code Attached file:}
- * line the model can read.
- *
  * @param prompt   the display text with image refs and attachment lines
  * @param pasted   the numbered image chips, keyed by chip id
  */

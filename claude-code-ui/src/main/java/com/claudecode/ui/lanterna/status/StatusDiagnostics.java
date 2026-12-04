@@ -15,7 +15,6 @@ public final class StatusDiagnostics {
 
     private StatusDiagnostics() {}
 
-
     public static List<String> from(DoctorReport report) {
         if (report == null) return List.of();
         List<String> out = new ArrayList<>();

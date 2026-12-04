@@ -2,6 +2,7 @@ package com.claudecode.services.hooks;
 
 import com.claudecode.api.ApiException;
 import com.claudecode.api.CreateMessageRequest;
+import com.claudecode.core.annotation.CacheTier;
 import com.claudecode.api.PromptTooLongException;
 import com.claudecode.core.engine.ApiMessageFormatter;
 import com.claudecode.core.engine.RequestMessageNormalizer;
@@ -28,17 +29,6 @@ import org.slf4j.LoggerFactory;
  * against the live transcript with a one-shot structured side query, budgeting
  * the transcript to a fraction of the evaluator model's context window and
  * retrying at half budget on {@link PromptTooLongException}.
- *
- * <ul>
- *   <li>{@code src/utils/hooks/execPromptHook.ts} — Stop-hook evaluator system
- *       prompt, {@code {ok, reason, impossible}} json_schema, schema
- *       validation, and ConditionMet / NotMet / Impossible mapping.</li>
- *   <li>{@code src/utils/hooks/execPromptHook.ts} — transcript truncation by
- *       assistant-response groups with the omitted-prefix notice and the
- *       prompt-too-long retry.</li>
- *   <li>{@code src/utils/hooks/apiQueryHookHelper.ts} — evaluator request
- *       parameters (effort, tools, metadata, disabled thinking, no caching).</li>
- * </ul>
  */
 final class StopConditionEvaluator {
 
@@ -194,6 +184,7 @@ final class StopConditionEvaluator {
         }
     }
 
+    @CacheTier(CacheTier.Tier.ONE_SHOT)
     private String query(SideQuery sideQuery, String model, String condition,
                          List<CreateMessageRequest.RequestMessage> transcript,
                          JsonNode format, long timeoutMillis) {
@@ -211,7 +202,6 @@ final class StopConditionEvaluator {
             .systemPrompt(systemPrompt)
             .messages(messages)
             .maxTokens(Math.toIntExact(ModelOutputTokens.getMaxOutputTokensForModel(model)))
-            // tier: ONE_SHOT (see promptCachingEnabled below)
             .timeoutMillis(timeoutMillis)
             .thinking(CreateMessageRequest.ThinkingConfig.disabled())
             .outputConfig(new CreateMessageRequest.OutputConfig(currentEffort(), format))

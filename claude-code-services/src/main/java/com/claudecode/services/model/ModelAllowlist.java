@@ -10,9 +10,7 @@ import java.util.Locale;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Evaluates the settings-backed {@code availableModels} organization allowlist.
- */
+/** Evaluates the settings-backed {@code availableModels} organization allowlist. */
 public final class ModelAllowlist {
 
     private static final List<String> MODEL_FAMILY_ALIASES = List.of("sonnet", "opus", "haiku", "fable");
@@ -111,7 +109,6 @@ public final class ModelAllowlist {
         return MODEL_FAMILY_ALIASES.contains(value);
     }
 
-    /** Resolves settings.modelOverrides values back to their canonical key. */
     private static String resolveOverriddenModel(String model) {
         JsonNode overrides = RuntimeSettings.loadEffectiveSetting("modelOverrides");
         if (overrides == null || !overrides.isObject()) return model;

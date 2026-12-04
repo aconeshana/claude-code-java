@@ -112,12 +112,6 @@ describe('sessionContext store', () => {
   })
 
   it('repeated refreshes of the same session never rewrite the target', async () => {
-    // A no-op sessionId write would hand every subscriber a fresh state
-    // object before the answer even arrives — and any effect keyed on this
-    // store would re-run and refresh again, closing a render loop that
-    // storms the gateway with GETs. The pre-request write must happen only
-    // on a real target move; the answer's write lands exactly once per
-    // refresh.
     const sessionIdWrites: Array<string | null> = []
     let lastSeen: string | null = useSessionContext.getState().sessionId
     const unsubscribe = useSessionContext.subscribe((state) => {

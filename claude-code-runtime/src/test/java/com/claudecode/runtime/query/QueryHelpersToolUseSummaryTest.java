@@ -179,14 +179,6 @@ class QueryHelpersToolUseSummaryTest {
         return messages;
     }
 
-    /**
-     * The test JVM never has {@code CLAUDE_CODE_EMIT_TOOL_USE_SUMMARIES} set,
-     * so this exercises the real default-off path end-to-end even though a
-     * {@link ToolBatchSummarizer} is wired — a regression guard against the
-     * feature silently defaulting to on. The "on" path's fire→consume
-     * mechanics are covered by {@link #shouldFireToolUseSummary} above plus
-     * manual verification (see plan's validation section).
-     */
     @Test
     void toolUseSummaryNeverEmitted_whenEnvVarUnset() {
         var turn1Events = List.<StreamingClient.StreamingEvent>of(

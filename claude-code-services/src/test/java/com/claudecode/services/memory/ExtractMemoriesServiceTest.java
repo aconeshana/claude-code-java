@@ -19,7 +19,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class ExtractMemoriesServiceTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();

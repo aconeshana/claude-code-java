@@ -5,9 +5,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.util.List;
 
-/**
- * Merged settings together with the diagnostics collected while loading them.
- */
+/** Merged settings together with the diagnostics collected while loading them. */
 public record SettingsWithErrors(ObjectNode settings, List<SettingsValidationError> errors) {
     public SettingsWithErrors {
         settings = settings == null

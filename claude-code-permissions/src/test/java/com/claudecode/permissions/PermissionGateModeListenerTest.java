@@ -7,7 +7,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 /**
  * The shared-holder broadcast: a gate is read and written by more than one
  * surface (the TUI composer and a gateway-hosted web session), each keeping

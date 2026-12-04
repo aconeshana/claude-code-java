@@ -6,7 +6,6 @@ import com.claudecode.core.message.Message;
 
 import java.util.List;
 
-
 public final class GoalStatusHistory {
 
     private GoalStatusHistory() { }

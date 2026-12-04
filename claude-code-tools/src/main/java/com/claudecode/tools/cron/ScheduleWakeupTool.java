@@ -16,9 +16,7 @@ import com.claudecode.tools.AnnotatedTool;
 import com.claudecode.tools.BuiltInTool;
 import com.claudecode.tools.ToolTexts;
 
-/**
- * Dynamic /loop self-pacing tool from Claude Code.
- */
+/** Dynamic /loop self-pacing tool from Claude Code. */
 @BuiltInTool(
     name = "ScheduleWakeup",
     shouldDefer = true,

@@ -10,9 +10,7 @@ import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * System-prompt builder for the built-in {@code claude-code-guide} agent.
- */
+/** System-prompt builder for the built-in {@code claude-code-guide} agent. */
 public final class ClaudeCodeGuideAgentPrompt {
 
     record Command(String name, String description) {}
@@ -35,14 +33,11 @@ public final class ClaudeCodeGuideAgentPrompt {
         }
     }
 
-
     public static final String CLAUDE_CODE_DOCS_MAP_URL =
         "https://code.claude.com/docs/en/claude_code_docs_map.md";
 
-
     public static final String CDP_DOCS_MAP_URL =
         "https://platform.claude.com/llms.txt";
-
 
     public static final String AGENT_TYPE = "claude-code-guide";
 
@@ -61,7 +56,6 @@ public final class ClaudeCodeGuideAgentPrompt {
     public static String build(boolean isUsing3PServices) {
         return build(isUsing3PServices, Context.empty());
     }
-
 
     static String build(boolean isUsing3PServices, Context context) {
         String basePromptWithFeedback = buildBasePrompt() + "\n"
@@ -103,7 +97,6 @@ public final class ClaudeCodeGuideAgentPrompt {
         }
         sections.add(out.toString());
     }
-
 
     static String buildBasePrompt() {
         String localSearchHint = "Read, `find`, and `grep`";
@@ -188,7 +181,6 @@ public final class ClaudeCodeGuideAgentPrompt {
             + "guidance.";
     }
 
-
     static String buildFeedbackGuideline(boolean isUsing3PServices) {
         if (isUsing3PServices) {
             return "- When you cannot find an answer or the feature doesn't exist, "
@@ -208,7 +200,6 @@ public final class ClaudeCodeGuideAgentPrompt {
         }
     }
 
-    /** Matches {@code JSON.stringify(value, null, 2)} punctuation and indentation. */
     private static final class JavaScriptPrettyPrinter extends DefaultPrettyPrinter {
         JavaScriptPrettyPrinter() {
             DefaultIndenter indenter = new DefaultIndenter("  ", "\n");

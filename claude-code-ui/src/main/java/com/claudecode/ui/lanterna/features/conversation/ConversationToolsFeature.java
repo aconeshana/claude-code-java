@@ -40,20 +40,6 @@ import org.apache.commons.lang3.StringUtils;
 /**
  * Conversation-level utility commands rendered as inline overlays: {@code /help}, {@code /diff},
  * {@code /export}, {@code /copy}, {@code /context}, and the tag-removal confirmation.
- *
- * <p>Each launcher hops to the GUI thread, suppresses the prompt bar while its overlay is open,
- * and echoes a dim dismissal or result line into the transcript when it closes.
- *
- * <p>TS coverage (paths relative to the claude-code repo root):
- * <ul>
- *   <li>{@code commands/help/Help.tsx} — the {@code /help} overlay contents (built-in vs custom
- *       command lists, shortcut labels).</li>
- *   <li>{@code commands/diff/} — {@code /diff} git + per-turn diff collection and overlay.</li>
- *   <li>{@code commands/export/} — {@code /export} clipboard/file picker, default filename
- *       seeded from the first user prompt ({@code extractFirstPrompt}).</li>
- *   <li>{@code commands/copy/} — {@code /copy} code-block picker and OSC 52 clipboard write.</li>
- *   <li>{@code commands/context/} — {@code /context} usage visualization rendering.</li>
- * </ul>
  */
 public final class ConversationToolsFeature implements ReplCommandUiBridge.Conversation, ReplFeature {
 
@@ -191,11 +177,6 @@ public final class ConversationToolsFeature implements ReplCommandUiBridge.Conve
         }
     }
 
-    /**
-     * matches {@code ExportCommand.extractFirstPrompt} — first user message
-     * text, first line, max 50 chars. Used to seed the default filename in the
-     * picker. Returns empty string if no usable prompt found.
-     */
     private String extractFirstPromptFromHistory() {
         var messages = queryEngine.conversation().getMessages();
         for (var msg : messages) {
@@ -238,7 +219,6 @@ public final class ConversationToolsFeature implements ReplCommandUiBridge.Conve
         });
     }
 
-    /** Executes a {@code /copy} selection and echoes the result. */
     private void handleCopyDialogResult(
             String fullText,
             List<CopyCommand.CodeBlock> codeBlocks,

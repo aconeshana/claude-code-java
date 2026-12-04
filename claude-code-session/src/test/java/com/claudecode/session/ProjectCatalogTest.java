@@ -40,7 +40,6 @@ class ProjectCatalogTest {
         return new SessionManager(base, projectPath).projectDirectory();
     }
 
-    /** Writes a minimal picker-visible transcript with full control over cwd/mtime. */
     private String writeRawSession(String storageProject, String id, String contentCwd,
                                    long mtimeMs) throws Exception {
         Path dir = dirOf(storageProject);
@@ -148,11 +147,7 @@ class ProjectCatalogTest {
 
     @Test
     void movedFileReEnrichesOnlyThatFileAndKeepsCarriedRows() throws Exception {
-        // Two sessions; the second one's file then moves (mtime+size) while
-        // the first stays untouched. The incremental pass must keep the first
-        // session's cached row even when its transcript becomes unparseable
-        // (a cache-carried row, not a re-read), while the moved file is
-        // re-enriched from disk.
+
         writeRawSession("/proj/a", uuid(1), "/proj/a", 1000);
         writeRawSession("/proj/a", uuid(2), "/proj/a", 2000);
         ProjectCatalog catalog = catalog("/proj/a");

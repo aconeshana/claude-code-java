@@ -15,9 +15,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Unit tests for {@link AgentFileWriter}.
- */
+/** Unit tests for {@link AgentFileWriter}. */
 class AgentFileWriterTest {
 
     @Test

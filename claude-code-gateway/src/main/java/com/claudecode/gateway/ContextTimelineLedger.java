@@ -30,35 +30,12 @@ import org.apache.commons.lang3.Strings;
  * {@code /api/session/context/{timeline,detail,content,overview}} routes:
  * one {@link ContextTimelineFold} per live session, kept current by
  * subscribing to the session's semantic hub the way {@link MirrorHub} does.
- *
- * <p>Covers dsh-context's host composition around its fold:
- * <ul>
- *   <li>{@code src/host/timeline.ts} — the projection unit lifecycle: one
- *       fold state per session, created on attach, advanced per event,
- *       revision-stamped for the client's latest-wins cursor.</li>
- *   <li>{@code src/host/detail.ts} — the on-demand detail payload
- *       ({@code rev + head + collections}) served off the live fold.</li>
- *   <li>{@code src/host/headers.ts} — the request-header epoch metadata
- *       (system tokens + per-tool prices); the content rides the
- *       {@code content?kind=system|tool} route on demand.</li>
- *   <li>{@code src/client/overview.ts} (host share) — the cross-session
- *       aggregate the Context Dashboard renders: every live session's head
- *       plus its activity ledger.</li>
- * </ul>
- *
- * <p>Only live sessions (the active TUI session and open headless sessions)
- * own a ledger. Each hub callback re-syncs the fold from the port's message
- * list, so compaction's in-place rewrite is observed before the replaced
- * rows are gone; a GET re-syncs too, so a quiet session never serves a
- * stale head. Transcript-only ids have no fold and answer {@code null}.
  */
 @Explanation("Gateway-side stateful ledger; dsh keeps the fold in the harness's projection registry")
 public final class ContextTimelineLedger {
 
-    /** Refresh cadence for the header epoch (the port assembles the prompt on each call). */
     private static final long HEADERS_TTL_MS = 15_000;
 
-    /** One live session's fold plus its header epoch cache and run state. */
     private static final class Entry {
         /** Monitor guarding this entry's mutable fold/header state. */
         final Object lock = new Object();
@@ -74,9 +51,9 @@ public final class ContextTimelineLedger {
     private final GatewaySessionContextPort port;
     private final Map<String, Entry> entries = new ConcurrentHashMap<>();
     private final Map<String, AutoCloseable> subscriptions = new HashMap<>();
-    /** The TUI session {@link #activated} last attached; guarded by {@code this}. */
+
     private String activeAttached;
-    /** Ids attached through {@link #attach} (open headless sessions); guarded by {@code this}. */
+
     private final Set<String> headlessAttached = new HashSet<>();
 
     public ContextTimelineLedger(SessionHostRegistry registry, GatewaySessionContextPort port) {
@@ -272,12 +249,6 @@ public final class ContextTimelineLedger {
 
     private record Resolved(String id, Entry entry) {}
 
-    /**
-     * Resolves the addressed session to its ledger: a blank id is the active
-     * TUI session; a known live id is its entry (created on first sight when
-     * the port still serves live rows for it — a session attached before the
-     * ledger existed). Cold ids resolve to nothing.
-     */
     private Optional<Resolved> resolve(String sessionId) {
         String id = StringUtils.isBlank(sessionId) ? activeId() : sessionId;
         if (id == null) return Optional.empty();
@@ -301,26 +272,10 @@ public final class ContextTimelineLedger {
             .orElse(null);
     }
 
-    /**
-     * Re-folds the session's live rows; the envelope and route ride along.
-     *
-     * <p>Every port read happens before the entry monitor is taken: the
-     * session hub delivers into this ledger on the engine thread, so a port
-     * implementation that ever takes an engine lock must never be called
-     * while an entry is held (engine → entry vs entry → engine).
-     */
     private void sync(String id, Entry entry) {
         sync(id, entry, true);
     }
 
-    /**
-     * Hub-driven re-fold: rows and route only. The envelope comes from the
-     * port's {@code /context} breakdown, whose refresh issues a count-tokens
-     * call per system-prompt section, tool and memory file; firing it on
-     * every hub event would put that burst on the wire of every TUI session,
-     * webui or not. A gateway read ({@link #timeline}, {@link #detail},
-     * {@link #content}, {@link #overview}) still refreshes it.
-     */
     private void syncRows(String id, Entry entry) {
         sync(id, entry, false);
     }
@@ -330,11 +285,7 @@ public final class ContextTimelineLedger {
         Optional<GatewaySessionContextPort.ContextBreakdown> breakdown;
         Optional<String> model;
         try {
-            // The engine's list is an unsynchronized live view: copy once so
-            // the fold sees one snapshot. A concurrent compaction rewrite
-            // (clear + addAll) can still throw here or hand back its empty
-            // midpoint; both are skipped and the hub's own callback, on the
-            // engine thread, re-folds from the settled list.
+
             List<Message> live = port.messages(id).orElse(null);
             rows = live == null ? null : List.copyOf(live);
             breakdown = withBreakdown ? port.breakdown(id) : Optional.empty();
@@ -386,7 +337,6 @@ public final class ContextTimelineLedger {
         }
     }
 
-    /** Builds the head under the entry monitor from a metrics snapshot read outside it. */
     private ObjectNode head(Entry entry, SessionMetricsSnapshot metrics) {
         Long contextWindow = null;
         String model = entry.fold.model();
@@ -404,7 +354,6 @@ public final class ContextTimelineLedger {
         return head;
     }
 
-    /** The header epoch list (dsh {@code ContextHeaders}), priced by JSON length. */
     private ObjectNode headersBody(Entry entry) {
         ObjectNode result = JsonUtils.getMapper().createObjectNode();
         ArrayNode headers = result.putArray("headers");
@@ -435,11 +384,6 @@ public final class ContextTimelineLedger {
         return result;
     }
 
-    /**
-     * A sub-agent's progress names its id while the launching call is still
-     * open; the fold keeps it so a running record can be opened. A map lookup
-     * under the entry monitor — no re-fold on the high-rate progress path.
-     */
     private void agentStarted(String sessionId, SDKMessage.Progress progress) {
         var message = progress.message();
         if (message == null || message.data() == null || message.data().agentId() == null) return;

@@ -11,9 +11,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 
-/**
- * Characterization tests for the prompt-facing chord dispatcher.
- */
+/** Characterization tests for the prompt-facing chord dispatcher. */
 class ContextKeybindingDispatcherTest {
 
     private static final KeyStroke CTRL_X = new KeyStroke('x', true, false);

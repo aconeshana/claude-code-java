@@ -1,6 +1,5 @@
 package com.claudecode.services.doctor;
 
-
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
@@ -47,7 +46,6 @@ import java.util.stream.Collectors;
  */
 public final class DoctorDiagnosticsCollector {
 
-
     static final long CLAUDE_MD_CHAR_THRESHOLD = 40_000;
 
     static final long AGENT_DESCRIPTIONS_TOKEN_THRESHOLD = 15_000;
@@ -55,7 +53,6 @@ public final class DoctorDiagnosticsCollector {
     static final long MCP_TOOLS_TOKEN_THRESHOLD = 25_000;
 
     private final TokenEstimator tokenEstimator = TokenEstimator.getInstance();
-
 
     public record Inputs(
         Path cwd,
@@ -122,10 +119,6 @@ public final class DoctorDiagnosticsCollector {
             resolveAppVersion());
     }
 
-    /**
-     * App version from the shared build-version resolver — the same source as {@code
-     * LogoPanel.appVersion} / {@code VersionCommand}.
-     */
     private static String resolveAppVersion() {
         return VersionInfo.version();
     }
@@ -134,7 +127,6 @@ public final class DoctorDiagnosticsCollector {
         if (cwd == null) return List.of();
         return McpConfigLoader.loadConfig(cwd).diagnostics();
     }
-
 
     private List<DiagnosticReport.SettingsValidationError> collectInvalidSettings(Inputs inputs) {
         String cwd = inputs.cwd() != null ? inputs.cwd().toString() : System.getProperty("user.dir");
@@ -148,7 +140,6 @@ public final class DoctorDiagnosticsCollector {
     }
 
     private List<DiagnosticReport.EnvVarCheck> collectEnvVarChecks() {
-
 
         ModelOutputTokens.Bounds tokenBounds = ModelOutputTokens.getModelMaxOutputTokens("claude-opus-4-6");
         List<DiagnosticReport.EnvVarCheck> out = new ArrayList<>();
@@ -185,7 +176,6 @@ public final class DoctorDiagnosticsCollector {
             manager.globPatternWarnings(config));
     }
 
-
     static List<String> formatSandboxDiagnostics(
             boolean supported, boolean enabled, boolean available,
             String unavailableReason, List<String> warnings) {
@@ -208,7 +198,6 @@ public final class DoctorDiagnosticsCollector {
         return List.copyOf(out);
     }
 
-
     private List<DiagnosticReport.AgentParseError> collectAgentParseErrors(Inputs inputs) {
         try {
             String cwd = inputs.cwd() != null ? inputs.cwd().toString() : null;
@@ -219,7 +208,6 @@ public final class DoctorDiagnosticsCollector {
             return List.of();
         }
     }
-
 
     private List<String> collectPluginErrors(Inputs inputs) {
         if (inputs.pluginErrors() == null) return List.of();
@@ -234,7 +222,6 @@ public final class DoctorDiagnosticsCollector {
         return out;
     }
 
-
     static String formatPluginError(PluginError e) {
         String source = StringUtils.isEmpty(e.source()) ? "unknown" : e.source();
         String plugin = StringUtils.isNotEmpty(e.plugin()) ? " [" + e.plugin() + "]" : "";
@@ -247,7 +234,6 @@ public final class DoctorDiagnosticsCollector {
             checkAgentDescriptions(inputs),
             checkMcpTools(inputs));
     }
-
 
     private DiagnosticReport.ClaudeMdWarning checkClaudeMdFiles(Inputs inputs) {
         if (inputs.cwd() == null || inputs.homeDir() == null || inputs.configHome() == null) return null;
@@ -265,7 +251,6 @@ public final class DoctorDiagnosticsCollector {
         if (large.isEmpty()) return null;
         return new DiagnosticReport.ClaudeMdWarning(large, CLAUDE_MD_CHAR_THRESHOLD);
     }
-
 
     private DiagnosticReport.AgentDescriptionsWarning checkAgentDescriptions(Inputs inputs) {
         String cwd = inputs.cwd() != null ? inputs.cwd().toString() : null;
@@ -295,7 +280,6 @@ public final class DoctorDiagnosticsCollector {
     private static String describeAgent(BuiltInAgentDefinitions.AgentDefinition agent) {
         return agent.agentType() + ": " + agent.whenToUse();
     }
-
 
     private DiagnosticReport.McpToolsWarning checkMcpTools(Inputs inputs) {
         if (inputs.liveTools() == null) return null;

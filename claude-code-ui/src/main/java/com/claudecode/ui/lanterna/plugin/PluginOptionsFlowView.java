@@ -66,7 +66,6 @@ final class PluginOptionsFlowView {
         return fields.isEmpty();
     }
 
-
     private String initialFor(String key) {
         ConfigOption option = schema.get(key);
         if (option != null && Boolean.TRUE.equals(option.sensitive())) {
@@ -96,7 +95,6 @@ final class PluginOptionsFlowView {
         TextInputs.applyKey(currentInput, key, false);
     }
 
-
     private void nextField() {
         if (currentFieldIndex < fields.size() - 1) {
             collected.put(fields.get(currentFieldIndex), currentInput.toString());
@@ -104,7 +102,6 @@ final class PluginOptionsFlowView {
             currentInput = new StringBuilder(initialFor(fields.get(currentFieldIndex)));
         }
     }
-
 
     private void confirm() {
         if (fields.isEmpty()) {
@@ -139,7 +136,6 @@ final class PluginOptionsFlowView {
         this.error = error;
     }
 
-
     private Map<String, Object> buildFinalValues() {
         Map<String, Object> finalValues = new LinkedHashMap<>();
         for (String fieldKey : fields) {
@@ -167,7 +163,6 @@ final class PluginOptionsFlowView {
         }
         return finalValues;
     }
-
 
     private String firstMissingRequired(Map<String, Object> finalValues) {
         for (String fieldKey : fields) {

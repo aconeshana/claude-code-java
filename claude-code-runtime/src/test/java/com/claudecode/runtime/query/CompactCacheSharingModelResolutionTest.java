@@ -24,7 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 class CompactCacheSharingModelResolutionTest {
 
-    /** Never invoked directly by this test — only needed to satisfy the builder. */
     private record NoopClient() implements StreamingClient {
         @Override
         public Iterator<StreamingEvent> createStream(StreamRequest request) {

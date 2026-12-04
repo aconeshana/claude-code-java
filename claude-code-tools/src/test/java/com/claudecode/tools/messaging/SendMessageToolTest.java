@@ -129,11 +129,6 @@ class SendMessageToolTest {
         assertEquals(data.toString(), ((TextBlock) mapped.content().getFirst()).text());
     }
 
-    /**
-     * Fix 5 (HIGH): {@code to: "*"} must actually broadcast, not return a false
-     * "Message sent" success. The broadcast delivers to every live teammate inbox
-     * (except the sender) and reports the recipient count.
-     */
     @Test
     void broadcastDeliversToAllTeammates() throws JsonProcessingException {
         TeammateMailbox mb = TeammateMailbox.instance();
@@ -164,9 +159,6 @@ class SendMessageToolTest {
         }
     }
 
-    /**
-     * Fix 7 (LOW): a string message without a summary must be rejected.
-     */
     @Test
     void stringMessageWithoutSummaryIsRejected() {
         SendMessageTool tool = new SendMessageTool();
@@ -287,9 +279,6 @@ class SendMessageToolTest {
         }
     }
 
-    /**
-     * Fix 6 (MED): a structured object message must not be rejected as missing.
-     */
     @Test
     void objectMessageIsAccepted() throws JsonProcessingException {
         TeammateMailbox mb = TeammateMailbox.instance();

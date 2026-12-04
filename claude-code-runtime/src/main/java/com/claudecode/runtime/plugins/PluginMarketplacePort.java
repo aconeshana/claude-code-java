@@ -10,9 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
-/**
- * Application port for the interactive plugin marketplace.
- */
+/** Application port for the interactive plugin marketplace. */
 public interface PluginMarketplacePort {
 
     enum Scope {
@@ -117,7 +115,6 @@ public interface PluginMarketplacePort {
     boolean isEnabledAtProjectScope(String pluginId);
 
     void disableLocally(String pluginId);
-
 
     String updateAvailabilityError(String pluginId);
 

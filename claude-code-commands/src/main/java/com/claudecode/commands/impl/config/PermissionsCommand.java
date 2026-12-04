@@ -16,7 +16,7 @@ import java.util.List;
 /**
  * {@code /permissions} — opens the interactive rule-management panel ({@code PermissionsPanel} in
  * claude-code-ui: Allow / Ask / Deny / Workspace tabs) when a dialog launcher is wired; otherwise
- * falls back to a plain-text listing read from the live {@link PermissionGate} (bridge / headless /
+ * falls back to a plain-text listing read from {@link PermissionCommandPort} (bridge / headless /
  * tests).
  */
 @SlashCommand(
@@ -44,13 +44,6 @@ public class PermissionsCommand implements AnnotatedCommand {
             Use /config set defaultPermissionMode <mode> to change the permission mode.""");
     }
 
-    /**
-     * Plain-text rendering of the live {@link PermissionGate} state — the
-     * bridge/headless counterpart to {@code PermissionsPanel}'s Allow/Ask/Deny/
-     * Workspace tabs. Replaces the previous hardcoded placeholder text (which
-     * never reflected real rules) now that {@link PermissionGate#currentContext()}
-     * is the actual source of truth wired throughout this command context.
-     */
     private CommandResult showPermissions(CommandContext context) {
         StringBuilder sb = new StringBuilder();
         sb.append("Tool Permissions\n");

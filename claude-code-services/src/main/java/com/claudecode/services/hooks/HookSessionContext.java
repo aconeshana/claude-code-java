@@ -14,16 +14,6 @@ import org.slf4j.LoggerFactory;
  * directory, live permission mode, current prompt id, and the conversation
  * view used by Stop-family hooks. One instance per dispatcher; a child agent
  * dispatcher gets its own scoped copy.
- *
- * <ul>
- *   <li>{@code src/utils/hooks.ts} — the common {@code session_id}, {@code cwd},
- *       {@code permission_mode} fields of every hook input.</li>
- *   <li>{@code src/utils/hooks.ts} — {@code last_assistant_message} extraction
- *       for Stop / StopFailure inputs.</li>
- *   <li>{@code src/utils/hooks/registerFrontmatterHooks.ts} — the
- *       {@code agent_id} / {@code agent_type} / transcript scope of a child
- *       agent's SubagentStop input.</li>
- * </ul>
  */
 public final class HookSessionContext {
 
@@ -38,16 +28,8 @@ public final class HookSessionContext {
         String effort
     ) {}
 
-    /**
-     * Shared session-id holder — included in every hook input as {@code session_id}. Composition
-     * roots that also construct a {@code QuerySession} for the same session pass its
-     * {@code sessionIdentity()} so a single {@code switchToSession} call is visible to both.
-     */
     private final SessionIdentity sessionIdentity;
-    /**
-     * When non-null, hooks always run in (and report) this fixed directory — used by tests that pin
-     * a temp dir and by child agent dispatchers. {@code null} follows the live JVM cwd.
-     */
+
     private final String fixedWorkingDirectory;
     private final SubAgentScope subAgent;
 

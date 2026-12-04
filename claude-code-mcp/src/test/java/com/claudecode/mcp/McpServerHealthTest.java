@@ -3,10 +3,10 @@ package com.claudecode.mcp;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.commons.lang3.Strings;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
-
 
 class McpServerHealthTest {
 
@@ -81,7 +81,7 @@ class McpServerHealthTest {
         McpServerHealth.HealthResult result = McpServerHealth.check(manager, disabledCfg);
 
         assertEquals(McpServerHealth.DISABLED, result.status());
-        assertFalse(result.status().contains("Failed to connect"));
+        assertFalse(Strings.CS.contains(result.status(), "Failed to connect"));
         assertNull(result.issue());
     }
 

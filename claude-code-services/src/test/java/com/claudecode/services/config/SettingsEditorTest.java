@@ -21,9 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Contract tests for the editable settings persistence boundary.
- */
+/** Contract tests for the editable settings persistence boundary. */
 class SettingsEditorTest {
 
     @TempDir

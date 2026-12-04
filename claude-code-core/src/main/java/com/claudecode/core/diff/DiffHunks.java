@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-
 public final class DiffHunks {
 
     private static final int CONTEXT_LINES = 3;
@@ -41,7 +40,6 @@ public final class DiffHunks {
             .replaceAll(run -> Matcher.quoteReplacement("  ".repeat(run.end() - run.start())));
     }
 
-
     public static List<StructuredPatchHunk> compute(String oldContent, String newContent, int contextLines) {
         List<String> oldLines = splitLines(oldContent);
         List<String> newLines = splitLines(newContent);
@@ -49,9 +47,7 @@ public final class DiffHunks {
         return groupIntoHunks(ops, contextLines);
     }
 
-    /**
-     * Line-change counts for the process cost tracker.
-     */
+    /** Line-change counts for the process cost tracker. */
     public static long[] countLinesChanged(List<StructuredPatchHunk> hunks, String newFileContent) {
         if ((hunks == null || hunks.isEmpty()) && newFileContent != null && !newFileContent.isEmpty()) {
             return new long[] { newFileContent.split("\r?\n", -1).length, 0 };
@@ -90,7 +86,6 @@ public final class DiffHunks {
         return len;
     }
 
-    /** Walk the LCS table into a flat edit script of (' '|'-'|'+') ops. */
     private static List<Op> editScript(int[][] len, List<String> a, List<String> b) {
         List<Op> ops = new ArrayList<>();
         int i = 0;
@@ -117,11 +112,6 @@ public final class DiffHunks {
         return ops;
     }
 
-    /**
-     * Group the edit script into hunks with {@value CONTEXT_LINES} lines of
-     * context, merging changes whose context windows touch — the same
-     * clustering the npm diff package performs.
-     */
     private static List<StructuredPatchHunk> groupIntoHunks(List<Op> ops, int contextLines) {
         List<StructuredPatchHunk> hunks = new ArrayList<>();
         int oldLine = 1;

@@ -12,7 +12,6 @@ import com.googlecode.lanterna.gui2.TextGUIGraphics;
 
 import java.util.function.BiConsumer;
 
-
 public final class PluginHintMenu extends TimedChoiceOverlay<PluginHintMenu.Response> {
 
     /** The user's response to the plugin hint. */
@@ -25,7 +24,6 @@ public final class PluginHintMenu extends TimedChoiceOverlay<PluginHintMenu.Resp
         DONT_ASK_AGAIN
     }
 
-    /** The three options, in focus order. */
     private enum Option {
         INSTALL(Response.INSTALL, "Install",
                 "Install and enable the suggested plugin"),

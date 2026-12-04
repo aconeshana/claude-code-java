@@ -26,7 +26,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-
 class StatsDialogTest {
 
     @TempDir Path tmp;
@@ -53,7 +52,6 @@ class StatsDialogTest {
             Runnable::run, () -> 100, ZoneOffset.UTC);
     }
 
-    /** Polls until the dialog leaves LOADING (async aggregate on a virtual thread). */
     private static void awaitLoaded(StatsDialog d) throws Exception {
         for (int i = 0; i < 300; i++) {
             if (!Strings.CS.contains(dump(d), "Loading")) return;
@@ -61,7 +59,6 @@ class StatsDialogTest {
         }
     }
 
-    /** Text projection of the current lines via preferred-size render probe. */
     private static String dump(StatsDialog d) {
         // Render into a scratch text graphics via the private body is overkill;
         // the span lines are reflected in preferred size + we can reuse toString

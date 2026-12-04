@@ -22,7 +22,6 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
-
 class RequestMessageNormalizerToolResultPairingTest {
 
     private static UserMessage userBlocks(String id, List<ContentBlock> blocks) {

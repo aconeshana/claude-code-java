@@ -4,9 +4,7 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
 
-/**
- * A document content block (e.g.
- */
+/** A document content block. */
 public record DocumentBlock(
     @JsonProperty("source") JsonNode source
 ) implements ContentBlock {

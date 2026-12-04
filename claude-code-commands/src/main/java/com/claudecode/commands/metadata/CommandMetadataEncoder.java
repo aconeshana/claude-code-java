@@ -10,7 +10,6 @@ import com.claudecode.core.text.XmlTagUtils;
  */
 public final class CommandMetadataEncoder {
 
-
     private static final String COMMAND_NAME_TAG    = XmlConstants.COMMAND_NAME_TAG;
     private static final String COMMAND_MESSAGE_TAG = XmlConstants.COMMAND_MESSAGE_TAG;
     private static final String COMMAND_ARGS_TAG    = XmlConstants.COMMAND_ARGS_TAG;
@@ -19,27 +18,13 @@ public final class CommandMetadataEncoder {
     private CommandMetadataEncoder() {
     }
 
-    /**
-     * Builds the command-input breadcrumb the model sees when a slash command runs.
-     */
+    /** Builds the command-input breadcrumb the model sees when a slash command runs. */
     public static String encodeCommandInputTags(String commandName, String args) {
         String nameLine    = XmlTagUtils.wrap(COMMAND_NAME_TAG,    "/" + commandName);
         String messageLine = XmlTagUtils.wrap(COMMAND_MESSAGE_TAG, commandName);
         String argsLine    = XmlTagUtils.wrap(COMMAND_ARGS_TAG,    args);
         return nameLine + "\n            " + messageLine + "\n            " + argsLine;
     }
-
-
-
-
-
-
-
-
-
-
-
-
 
     public static String encodeSlashCommandLoading(String commandName, String args) {
         String messageLine = XmlTagUtils.wrap(COMMAND_MESSAGE_TAG, commandName);
@@ -50,17 +35,6 @@ public final class CommandMetadataEncoder {
         }
         return messageLine + "\n" + nameLine;
     }
-
-
-
-
-
-
-
-
-
-
-
 
     public static String encodeSkill(String skillName) {
         String messageLine     = XmlTagUtils.wrap(COMMAND_MESSAGE_TAG, skillName);

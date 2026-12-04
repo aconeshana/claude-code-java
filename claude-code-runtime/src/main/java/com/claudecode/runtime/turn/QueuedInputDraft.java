@@ -3,9 +3,7 @@ package com.claudecode.runtime.turn;
 import com.claudecode.core.message.PastedContent;
 import java.util.Map;
 
-/**
- * Editable prompt reconstructed from the in-flight command queue.
- */
+/** Editable prompt reconstructed from the in-flight command queue. */
 public record QueuedInputDraft(
         String text,
         int cursorOffset,

@@ -212,8 +212,9 @@ class StdioTransportTest {
             transport.start();
             McpException err = assertThrows(McpException.class,
                 () -> transport.sendRequest("initialize", MAPPER.createObjectNode()));
-            assertTrue(err.getMessage().contains("42") || err.getMessage().contains("boom crash stderr")
-                || err.getMessage().contains("not connected"),
+            assertTrue(Strings.CS.contains(err.getMessage(), "42")
+                || Strings.CS.contains(err.getMessage(), "boom crash stderr")
+                || Strings.CS.contains(err.getMessage(), "not connected"),
                 "Expected crash diagnostics in error message, got: " + err.getMessage());
         } finally {
             transport.close();
@@ -311,8 +312,7 @@ class StdioTransportTest {
     @Test
     @DisabledOnOs(OS.WINDOWS)
     void notificationBetweenRequestsIsDelivered() throws Exception {
-        // Server that pushes a notification on startup, before any request —
-        // previously nothing ever read it.
+
         McpServerConfig config = new McpServerConfig(
             "notif-push",
             "bash",

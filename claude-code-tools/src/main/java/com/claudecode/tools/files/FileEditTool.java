@@ -36,19 +36,16 @@ import com.claudecode.tools.AnnotatedTool;
 import com.claudecode.tools.BuiltInTool;
 import com.claudecode.tools.ToolTexts;
 
-
 @BuiltInTool(
     name = "Edit",
     strict = true
 )
 public class FileEditTool extends AnnotatedTool<JsonNode, Object> {
 
-
     @Override
     public String searchHint() {
         return "modify file contents in place";
     }
-
 
     private static final JsonNode SCHEMA = buildSchema();
     private static final FileReadCache FILE_READ_CACHE = new FileReadCache();
@@ -59,7 +56,6 @@ public class FileEditTool extends AnnotatedTool<JsonNode, Object> {
     // Task 57.7f: Notebook extensions to guard
     private static final Set<String> NOTEBOOK_EXTENSIONS = Set.of(".ipynb");
 
-
     //  Claude can't emit curly quotes, so we map
     // the file's curly quotes to straight quotes for matching and re-apply the
     // file's quote style on write-back.
@@ -69,9 +65,6 @@ public class FileEditTool extends AnnotatedTool<JsonNode, Object> {
     private static final String RIGHT_DOUBLE_CURLY = "”"; // \u201D
 
     // Task 57.7c: Team-memory secret guard only.
-
-
-    // the team-memory directory is gated, and that lives in TeamMemSecretGuard).
 
     // Task 57.7e: Encoding BOMs
     private final DynamicSkillDiscovery dynamicSkillDiscovery;
@@ -90,13 +83,10 @@ public class FileEditTool extends AnnotatedTool<JsonNode, Object> {
         return ToolTexts.description("Edit");
     }
 
-
-
     @Override
     public JsonNode inputSchema() {
         return SCHEMA;
     }
-
 
     @Override
     public Object toAutoClassifierInput(JsonNode input) {
@@ -116,7 +106,6 @@ public class FileEditTool extends AnnotatedTool<JsonNode, Object> {
             return "Error: file_path is required";
         }
 
-
         if (oldStr.equals(newStr)) {
             return "No changes to make: old_string and new_string are exactly the same.";
         }
@@ -129,12 +118,6 @@ public class FileEditTool extends AnnotatedTool<JsonNode, Object> {
             dynamicSkillDiscovery.discover(path, context.workingDirectory());
         }
 
-
-        // teamMemoryEnabled settings key).
-
-
-
-
         if (context.teamMemoryEnabled()) {
             String teamMemError = TeamMemSecretGuard.checkTeamMemSecrets(
                 absolutePath, newStr, context.workingDirectory());
@@ -143,8 +126,6 @@ public class FileEditTool extends AnnotatedTool<JsonNode, Object> {
             }
         }
 
-
-
         // filesystem decision to the permission layer (returns {result:true})
         // to avoid triggering an SMB auth round-trip on Windows. match that:
         // skip the existence/size/notebook/read-before-write gates and proceed.
@@ -152,7 +133,6 @@ public class FileEditTool extends AnnotatedTool<JsonNode, Object> {
 
         boolean existed = Files.exists(path);
         if (!isUnc) {
-
 
             if (!existed && !oldStr.isEmpty()) {
                 return "Error: " + FileUtils.fileNotFoundMessage(
@@ -196,7 +176,6 @@ public class FileEditTool extends AnnotatedTool<JsonNode, Object> {
                 : new FileTextUtils.TextFile("", StandardCharsets.UTF_8, FileTextUtils.LineEnding.LF);
             Charset charset = metadata.charset();
 
-
             // instead of silently converting a CRLF file to LF.
             String content = metadata.content();
 
@@ -213,16 +192,12 @@ public class FileEditTool extends AnnotatedTool<JsonNode, Object> {
                     absolutePath, context.currentUserMessageId());
             }
 
-
-
-            // before the write. Only needed for creation (no parent yet).
             if (!existed && oldStr.isEmpty()) {
                 Path parent = path.getParent();
                 if (parent != null) {
                     Files.createDirectories(parent);
                 }
             }
-
 
             String toWrite = FileTextUtils.restoreLineEndings(newContent, metadata.lineEnding());
 
@@ -317,7 +292,6 @@ public class FileEditTool extends AnnotatedTool<JsonNode, Object> {
         }
     }
 
-
     private static String findActualString(String content, String searchStr) {
         // First try exact match
         if (Strings.CS.contains(content, searchStr)) {
@@ -336,7 +310,6 @@ public class FileEditTool extends AnnotatedTool<JsonNode, Object> {
         return EditEscapeMatching.findEscapeSwapped(content, searchStr);
     }
 
-
     private static String normalizeQuotes(String str) {
         return str
             .replace(LEFT_SINGLE_CURLY, "'")
@@ -345,10 +318,6 @@ public class FileEditTool extends AnnotatedTool<JsonNode, Object> {
             .replace(RIGHT_DOUBLE_CURLY, "\"");
     }
 
-    /**
-     * Task 57.7a: Preserve the file's curly-quote style in {@code newStr} when the original match used
-     * curly quotes.
-     */
     private static String preserveQuoteStyle(String oldStr, String actualOldStr, String newStr) {
         // If they're the same, no normalization happened
         if (oldStr.equals(actualOldStr)) {
@@ -374,11 +343,9 @@ public class FileEditTool extends AnnotatedTool<JsonNode, Object> {
         return result;
     }
 
-    /** True when {@code ch} is a Unicode letter (used for contraction detection). */
     private static boolean isLetter(char ch) {
         return Character.toString(ch).matches("\\p{L}");
     }
-
 
     private static boolean isOpeningContext(char[] chars, int index) {
         if (index == 0) {
@@ -423,16 +390,6 @@ public class FileEditTool extends AnnotatedTool<JsonNode, Object> {
         return result.toString();
     }
 
-
-
-
-
-
-
-
-
-
-
     private String validateReadBeforeWrite(ToolExecutionContext context, Path path, String absolutePath) {
         FileStateCache.FileState state = context.fileStateCache().get(absolutePath);
         if (state == null || state.isPartialView()) {
@@ -460,9 +417,6 @@ public class FileEditTool extends AnnotatedTool<JsonNode, Object> {
         return null;
     }
 
-    /**
-     * Task 57.7f: Check if file is a Jupyter notebook.
-     */
     private boolean isNotebookFile(Path path) {
         String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
         for (String ext : NOTEBOOK_EXTENSIONS) {
@@ -471,9 +425,7 @@ public class FileEditTool extends AnnotatedTool<JsonNode, Object> {
         return false;
     }
 
-    /**
-     * Counts non-overlapping occurrences of a substring.
-     */
+    /** Counts non-overlapping occurrences of a substring. */
     static int countOccurrences(String text, String sub) {
         if (text == null || sub == null || sub.isEmpty()) return 0;
         int count = 0;
@@ -521,7 +473,6 @@ public class FileEditTool extends AnnotatedTool<JsonNode, Object> {
         return schema;
     }
 
-    /** Returns the first non-empty value among {@code primary} and {@code fallback}. */
     private static String readEither(JsonNode input, String primary, String fallback) {
         if (input.has(primary) && !input.get(primary).asText("").isEmpty()) {
             return input.get(primary).asText();
@@ -532,7 +483,6 @@ public class FileEditTool extends AnnotatedTool<JsonNode, Object> {
         return "";
     }
 
-    /** Replace only the first occurrence of {@code needle} in {@code haystack}. */
     private static String replaceFirst(String haystack, String needle, String replacement) {
         int idx = haystack.indexOf(needle);
         if (idx < 0) return haystack;

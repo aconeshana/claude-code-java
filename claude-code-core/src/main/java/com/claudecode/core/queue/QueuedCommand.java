@@ -16,13 +16,13 @@ public record QueuedCommand(
         Map<Integer, PastedContent> pastedContents,
         /** Input mode: "bash" | "prompt" | "orphaned-permission" | "task-notification". */
         String mode,
-        /**
-         * Processing priority.
-         */
+        /** Processing priority. */
         QueuePriority priority,
         /** True for system-generated messages hidden in the transcript UI but visible to the model. */
         boolean isMeta,
-        /** Provenance tag: "channel" when injected from an MCP channel notification; null = human keyboard. */
+        /**
+ * Provenance tag: "channel" when injected from an MCP channel notification; null = human keyboard.
+ */
         String originKind,
         /** Skip slash-command routing — send text directly to the model even if it starts with '/'. */
         boolean skipSlashCommands,
@@ -60,7 +60,9 @@ public record QueuedCommand(
 
     // ── Convenience factories ─────────────────────────────────────────────
 
-    /** MCP channel notification — wraps pre-built {@code <channel>} XML. Server name is embedded in the XML. */
+    /**
+ * MCP channel notification — wraps pre-built {@code <channel>} XML. Server name is embedded in the XML.
+ */
     public static QueuedCommand channel(String xmlText) {
         return new QueuedCommand(xmlText, null, "task-notification", QueuePriority.NEXT,
                 true, "channel", true, false, null, null, null, null);
@@ -77,7 +79,6 @@ public record QueuedCommand(
         return new QueuedCommand(text, null, "prompt", QueuePriority.NEXT,
                 false, null, false, false, null, null, null, null);
     }
-
 
     public static QueuedCommand modelScheduled(String text, String preExpansionValue,
                                                String workload, String agentId) {

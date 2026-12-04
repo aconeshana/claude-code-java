@@ -13,9 +13,7 @@ import org.apache.commons.lang3.StringUtils;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * /status — shows current session status.
- */
+/** /status — shows current session status. */
 @SlashCommand(
     name = "status",
     description = "Show current session status"
@@ -45,7 +43,6 @@ public class StatusCommand implements AnnotatedCommand {
      */
     public static List<StatusProperty> buildProperties(CommandContext context) {
         List<StatusProperty> props = new ArrayList<>();
-
 
         props.add(new StatusProperty("Version", VersionCommand.readVersion()));
 
@@ -87,12 +84,6 @@ public class StatusCommand implements AnnotatedCommand {
         return props;
     }
 
-    /**
-     * Detects which credential source is active, matching {@code ConfigLoader.resolveApiKey}'s priority
-     * order (that class lives in claude-code-cli, a module claude-code-commands can't depend on without
-     * inverting the dependency chain — this re-checks the same environment variables/config file rather
-     * than calling into it).
-     */
     private static void addFallbackAccountProperties(
             List<StatusProperty> props,
             SettingsManagementPort.Preferences preferences) {

@@ -14,19 +14,6 @@ import java.util.regex.Pattern;
  * references are atomic cursor tokens. The caret hops over them, Backspace
  * and Delete remove them whole, and content whose chip disappears from the
  * text is pruned from the pasted-content store.
- *
- * <p>All text mutation goes through {@link Host} so the owning panel keeps
- * its mode/query notifications and undo bookkeeping in one place.
- *
- * <ul>
- *   <li>{@code src/components/PromptInput/usePastedContent.ts} /
- *       {@code utils/Cursor.ts} — {@code imageRefStartingAt} /
- *       {@code imageRefEndingAt} hop semantics and whole-token deletion.</li>
- *   <li>{@code src/components/PromptInput/PromptInput.tsx} — pruning pasted
- *       contents whose reference left the input ({@code useEffect([input])}).</li>
- *   <li>{@code src/utils/messages.ts} — {@code maybeTruncateMessageForInput}
- *       folding oversized programmatic input into a truncation chip.</li>
- * </ul>
  */
 final class PromptChipEditor {
 
@@ -49,7 +36,7 @@ final class PromptChipEditor {
 
     private static final Pattern IMAGE_REF_AT_START = Pattern.compile("^\\[Image #\\d+]");
     private static final Pattern IMAGE_REF_AT_END = Pattern.compile("\\[Image #\\d+]$");
-    /** A token ref immediately before the caret, preceded by start-of-text or whitespace. */
+
     private static final Pattern TOKEN_REF_AT_END = Pattern.compile(
         "(^|\\s)\\[(Pasted text #\\d+(?: \\+\\d+ lines)?|Image #\\d+"
             + "|\\.\\.\\.Truncated text #\\d+ \\+\\d+ lines\\.\\.\\.)]$");

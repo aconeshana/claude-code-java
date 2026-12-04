@@ -13,15 +13,6 @@ import org.slf4j.LoggerFactory;
  * Permanent keyboard-focusable footer entry for the optional IM collaboration
  * channel ({@code Collaboration: Off | <channel>}), always rendered inline at
  * the end of the hint row.
- *
- * <p>Session Link can change the collaboration state from a virtual thread, so
- * the subscription projects the new value through the GUI scheduler supplied
- * at bind time before touching Lanterna.
- *
- * <ul>
- *   <li>Java-side extension: the released product's footer has no
- *       collaboration entry.</li>
- * </ul>
  */
 @Explanation("Permanent per-session IM collaboration footer control")
 final class CollaborationPill {

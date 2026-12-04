@@ -157,7 +157,6 @@ class WorkflowTaskTest {
         assertFalse(Files.exists(fixture.run().outputFile()));
     }
 
-
     @Test
     void pauseIsTheUsersOwnActionAndIsNeverAnnouncedToTheModel() throws Exception {
         CountDownLatch entered = new CountDownLatch(1);

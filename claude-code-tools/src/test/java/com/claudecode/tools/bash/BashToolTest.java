@@ -51,10 +51,6 @@ class BashToolTest {
         assertEquals("Bash", tool.name());
     }
 
-    /**
-     * The attribution line names the current Sonnet by its display name, so it
-     * tracks the catalogue rather than a pinned generation.
-     */
     @Test
     void defaultAttributionTracksCurrentSonnetModel() {
         String description = tool.description();
@@ -330,8 +326,6 @@ class BashToolTest {
         assertEquals(project.toRealPath(), cwd.current);
         assertTrue(cwd.updates.isEmpty());
     }
-
-
 
     @Test
     void stdoutOverEnvLimit_isTruncatedWithTsMarker() {
@@ -767,7 +761,6 @@ class BashToolTest {
     @Test
     void sleepGuard_blocksStartSleepVariant() {
 
-        // `^sleep\s+(\d+)\s*$`); `start-sleep` is a separate command.
         ObjectNode input = mapper.createObjectNode();
         input.put("command", "sleep 10");
         String result = MonitorFeatureGate.withSystemEnabled(true,

@@ -59,16 +59,12 @@ import com.claudecode.tools.ValidationResult;
 )
 public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
 
-    /**
-     * Maximum response body size in bytes (10 MB).
-     */
+    /** Maximum response body size in bytes (10 MB). */
     public static final int MAX_BODY_SIZE = 10 * 1024 * 1024;
     public static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(60);
     public static final int MAX_REDIRECTS = 10;
 
-
     public static final int MAX_MARKDOWN_LENGTH = 100_000;
-
 
     private static final long URL_CACHE_TTL_MILLIS = Duration.ofMinutes(15).toMillis();
     private static final long URL_CACHE_MAX_BYTES = 50L * 1024L * 1024L;
@@ -82,12 +78,10 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
         new LinkedHashMap<>(16, 0.75f, true);
     private static long urlCacheBytes;
 
-
     public static final String WEB_FETCH_USER_AGENT =
         "Claude-User (claude-code; +https://support.anthropic.com/)";
 
     private static final JsonNode SCHEMA = buildSchema();
-
 
     private static final Set<String> PREAPPROVED_HOSTS = Set.of(
         "platform.claude.com", "code.claude.com", "modelcontextprotocol.io",
@@ -130,7 +124,6 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
         }
     }
 
-
     private static boolean isPreapprovedHost(String hostname, String pathname) {
         if (PREAPPROVED_HOSTNAME_ONLY.contains(hostname)) {
             return true;
@@ -159,9 +152,6 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
         private FetchResult fetchResult;
     }
 
-    /**
-     * Small-fast model used for the secondary summary pass.
-     */
     private static final String DEFAULT_SMALL_FAST_MODEL = "claude-haiku-4-5";
 
     private static String smallFastModel() {
@@ -174,8 +164,8 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
     }
 
     /**
- * Production constructor — wires the same authenticated {@link StreamingClient} the main loop uses,
- * enabling the secondary LLM summarization pass.
+     * Production constructor — wires the same authenticated {@link StreamingClient} the main loop uses,
+     * enabling the secondary LLM summarization pass.
      */
     public WebFetchTool(StreamingClient llmClient) {
         this(llmClient, ToolHttpClient.webFetch(), null);
@@ -200,7 +190,6 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
         return ToolTexts.description("WebFetch");
     }
 
-
     @Override
     public String description(JsonNode input, ToolExecutionContext context) {
         String url = input == null ? "" : input.path("url").asText("");
@@ -214,19 +203,15 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
         }
     }
 
-
     @Override
     public String searchHint() {
         return "fetch and extract content from a URL";
     }
 
-
-
     @Override
     public JsonNode inputSchema() {
         return SCHEMA;
     }
-
 
     @Override
     public ValidationResult validateInput(JsonNode input, ToolExecutionContext context) {
@@ -279,7 +264,6 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
         }
         String cacheKey = url;
 
-
         if (Strings.CS.startsWith(url, "http://")) url = "https://" + url.substring(7);
 
         int defaultTimeoutSeconds = (int) DEFAULT_TIMEOUT.toSeconds();
@@ -299,11 +283,8 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
                 return "Error: Invalid URL \"" + url + "\". The URL provided could not be parsed.";
             }
 
-
-
             // calls deterministic. A cache hit also skips the domain preflight,
 
-            // and before checkDomainBlocklist.
             FetchResult result = getCachedFetch(cacheKey);
             if (result == null) {
 
@@ -323,7 +304,6 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
             }
             capture.fetchResult = result;
 
-
             // against the new URL (re-running checkPermissions on the new host); it does NOT
             // silently follow cross-host redirects.
             if (result.isRedirect()) {
@@ -333,7 +313,6 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
             if (result.statusCode() >= 400) {
                 return "Error: HTTP " + result.statusCode();
             }
-
 
             // through to UTF-8 decoding and the same secondary-model path used
             // for text. Do not return early here: returning only the saved-path
@@ -357,17 +336,11 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
                 body = htmlToMarkdown(body);
             }
 
-
-
             if (isPreapprovedUrl(url)
                     && Strings.CS.contains(contentType, "text/markdown")
                     && body.length() < MAX_MARKDOWN_LENGTH) {
                 return body;
             }
-
-
-
-
 
             // string; the Java fallback below remains useful for headless tests
             // that do not have an LLM client wired.
@@ -402,7 +375,6 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
         }
     }
 
-
     private ToolResult mapInvocation(String text, FetchInvocation invocation) {
         ObjectNode output = mapper().createObjectNode();
         output.put("bytes", invocation.bytes());
@@ -433,7 +405,6 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
                     String fullRedirectUrl = toAbsoluteUrl(location, url);
                     // Fix #6: follow only permitted redirects (www add/remove +
                     // same-origin path; reject protocol/port/credential changes),
-
 
                     if (isPermittedRedirect(url, fullRedirectUrl) && redirectCount < MAX_REDIRECTS) {
                         response.close();
@@ -476,7 +447,6 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
         return baseUri.resolve(location).toString();
     }
 
-
     static boolean isPermittedRedirect(String originalUrl, String redirectUrl) {
         try {
             URI original = URI.create(originalUrl);
@@ -511,7 +481,6 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
         return host.replaceFirst("^www\\.", "");
     }
 
-
     static boolean validateURL(String url) {
         if (url.length() > 2000) {
             return false;
@@ -531,7 +500,6 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
         }
     }
 
-
     static boolean isPreapprovedUrl(String url) {
         try {
             URI uri = URI.create(url);
@@ -544,7 +512,6 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
             return false;
         }
     }
-
 
     private String checkDomainBlocklist(String hostname, ToolExecutionContext context) {
         long now = System.currentTimeMillis();
@@ -594,7 +561,6 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
             : CancellationRegistrar.NONE;
     }
 
-
     private boolean isWebFetchPreflightSkipped() {
         if (skipWebFetchPreflightSupplier != null) {
             try {
@@ -616,9 +582,7 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
         }
     }
 
-    /**
-     * Persists binary bytes to a temp file.
-     */
+    /** Persists binary bytes to a temp file. */
     String persistBinaryContent(byte[] bytes, String contentType, long size) {
         PersistedBinary persisted = persistBinary(bytes, contentType);
         if (persisted == null) {
@@ -638,7 +602,6 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
             return null;
         }
     }
-
 
     static void clearWebFetchCache() {
         synchronized (CACHE_LOCK) {
@@ -696,7 +659,6 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
         return subtype.isEmpty() ? ".bin" : "." + subtype;
     }
 
-
     private static String redirectDetectedMessage(String originalUrl, String redirectUrl, int statusCode, String prompt) {
         String statusText = switch (statusCode) {
             case 301 -> "Moved Permanently";
@@ -726,7 +688,6 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
                 String hostname = uri.getHost();
                 if (hostname != null) {
 
-
                     if (isPreapprovedHost(hostname, uri.getPath() == null ? "" : uri.getPath())) {
                         return PermissionDecision.allow();
                     }
@@ -746,8 +707,6 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
         return PermissionDecision.ask();
     }
 
-
-
     @Override
     public Object toAutoClassifierInput(JsonNode input) {
         if (input == null) return "";
@@ -755,9 +714,6 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
         String prompt = input.path("prompt").asText("");
         return StringUtils.isBlank(prompt) ? url : url + ": " + prompt;
     }
-
-
-
 
     private String summarizeWithModel(String content, String prompt, String url, ToolExecutionContext context) {
 
@@ -811,9 +767,7 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
         return sb.toString().trim();
     }
 
-    /**
-     * Converts HTML to a simplified Markdown-like text.
-     */
+    /** Converts HTML to a simplified Markdown-like text. */
     static String htmlToMarkdown(String html) {
         if (html == null) return "";
         String s = html;
@@ -843,10 +797,7 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
         s = s.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
              .replace("&quot;", "\"").replace("&#39;", "'").replace("&nbsp;", " ")
              .replace("&mdash;", "—").replace("&ndash;", "–").replace("&hellip;", "…");
-        // Collapse runs of horizontal whitespace inside a line — HTML routinely
-        // ships multi-space runs (indentation, formatted source) that render as
-        // single spaces in a browser but survive verbatim through raw regex
-        // stripping.
+
         s = s.replaceAll("[ \\t]{2,}", " ");
         // Collapse excessive blank lines.
         s = s.replaceAll("\\n{3,}", "\n\n");
@@ -859,8 +810,6 @@ public class WebFetchTool extends AnnotatedTool<JsonNode, String> {
     }
 
     private static JsonNode buildSchema() {
-
-
 
         // contract (call below still honors it as an internal default,
         // just not settable via the tool_use input anymore).

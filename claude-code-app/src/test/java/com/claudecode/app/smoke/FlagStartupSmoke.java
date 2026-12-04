@@ -21,9 +21,7 @@ import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Process-level startup smoke over every flag the plan opts in, for each packaging.
- */
+/** Process-level startup smoke over every flag the plan opts in, for each packaging. */
 class FlagStartupSmoke {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -31,12 +29,7 @@ class FlagStartupSmoke {
     private static final String MATRIX = "gradle/cli-flag-matrix.json";
     private static final String PLAN = "gradle/cli-flag-smoke.json";
 
-    /**
-     * Every planned case against every packaging that was built.
-     *
-     * <p>Cases of one target share a home directory and a session, so they must run in sequence.
-     * The task disables parallel execution for that reason; nothing here can enforce it.
-     */
+    /** Every planned case against every packaging that was built. */
     @TestFactory
     Stream<DynamicTest> everyPlannedFlagStartsUp() throws IOException {
         SmokePlan plan = SmokePlan.load(
@@ -51,23 +44,6 @@ class FlagStartupSmoke {
             Stream.of(reportCoverage(plan, targets, smokeRoot)), perTarget);
     }
 
-    /**
-     * Where the isolated homes and working directories live — deliberately outside the repository
-     * rather than under {@code build/}.
-     *
-     * <p>Being inside a git repository is not a cosmetic detail here: it silently changes what
-     * three flags do. {@code SessionSearch} resolves a launch cwd through the enclosing
-     * repository's worktree list, so a workspace under {@code build/} sends
-     * {@code --resume}/{@code --continue} looking for transcripts under the <em>repository's</em>
-     * project directory instead of the workspace's — {@code --resume} then cannot find the session
-     * the harness just recorded, and {@code --continue} silently starts a fresh one, passing
-     * without ever deserializing the recorded assistant message this harness was built to cover.
-     * {@code --worktree} is worse than misleading: it finds the enclosing repository and creates a
-     * real worktree and branch in the developer's checkout.
-     *
-     * <p>{@code smoke.root} overrides the location; the enclosing-repository check below applies
-     * either way, because an override that reintroduced the problem would be silent again.
-     */
     private static Path smokeRoot() {
         String configured = System.getProperty("smoke.root");
         Path root = (configured != null
@@ -86,12 +62,6 @@ class FlagStartupSmoke {
         return root;
     }
 
-    /**
-     * One target's cases, bracketed by the launch that records its session and the one that shuts
-     * its server down. The session is opened inside the first test rather than while enumerating,
-     * so a target whose seed launch fails reports that once instead of once per case: the cases
-     * that follow are skipped, since a missing session says nothing about the flags they cover.
-     */
     private Stream<DynamicTest> casesFor(SmokeTarget target, SmokePlan plan, Path root) {
         Session[] session = new Session[1];
         Stream<DynamicTest> open = Stream.of(dynamicTest(
@@ -139,7 +109,6 @@ class FlagStartupSmoke {
             session.workspace(), transcriptsBefore, smoked, detail);
     }
 
-    /** Writes the case's fixtures, substitutes its placeholders, and appends the prompt. */
     private static SmokeCase resolve(Session session, SmokePlan.Template template) {
         Path scratch = session.workspace().scratchFor(template.entryId());
         SmokeWorkspace.materialize(scratch, template);
@@ -203,16 +172,6 @@ class FlagStartupSmoke {
         }
     }
 
-    /**
-     * Reports which targets ran and fails when the plan has fallen behind the matrix. A skipped
-     * native target is the normal state of a developer machine, so it is printed rather than passed
-     * over: a run that covered only the jar must not read like a full one.
-     *
-     * <p>Suppresses {@code NoDirectProcessStreamAccess}: this coverage report is the opt-in
-     * smoke run's console record — the operator reads it to see which targets were actually
-     * exercised — and it has no {@code CliOutput} to route through, since the task it belongs to
-     * already owns the process's streams.
-     */
     @SuppressWarnings("PMD.NoDirectProcessStreamAccess")
     private DynamicTest reportCoverage(SmokePlan plan, List<SmokeTarget> targets, Path smokeRoot) {
         return dynamicTest("targets and coverage", () -> {
@@ -246,10 +205,6 @@ class FlagStartupSmoke {
         });
     }
 
-    /**
-     * A stale binary is the most likely cause of an inexplicable native failure — it may predate
-     * the flag under test entirely — so the build time is part of the target's identity here.
-     */
     private static String describe(SmokeTarget target) {
         Path binary = Path.of(target.launch().getLast());
         try {
@@ -269,7 +224,6 @@ class FlagStartupSmoke {
         return detail + outcome.transcript();
     }
 
-    /** One target's server, workspace and launcher, opened once and closed by its last case. */
     private record Session(
             FakeAnthropicServer server, SmokeWorkspace workspace, SmokeLaunch launch) {
 

@@ -21,11 +21,8 @@ public final class ModelNames {
 
     private ModelNames() {}
 
-    /**
-     * Fallback main-loop model when {@code ANTHROPIC_DEFAULT_SONNET_MODEL} is unset.
-     */
+    /** Fallback main-loop model when {@code ANTHROPIC_DEFAULT_SONNET_MODEL} is unset. */
     public static final String DEFAULT_MAIN_LOOP_MODEL = ModelCatalog.LATEST_SONNET;
-
 
     public static String defaultMainLoopModel() {
         return ModelCatalog.resolve("sonnet");
@@ -41,9 +38,7 @@ public final class ModelNames {
         return ModelCatalog.resolve("sonnet", envLookup);
     }
 
-
     public static final String DEFAULT_HAIKU_MODEL = ModelCatalog.LATEST_HAIKU;
-
 
     public static String defaultOpusModel() {
         return ModelCatalog.resolve("opus");
@@ -53,7 +48,6 @@ public final class ModelNames {
         return ModelCatalog.resolve("opus", envLookup);
     }
 
-
     public static String defaultHaikuModel() {
         return ModelCatalog.resolve("haiku");
     }
@@ -61,7 +55,6 @@ public final class ModelNames {
     public static String defaultHaikuModel(Function<String, String> envLookup) {
         return ModelCatalog.resolve("haiku", envLookup);
     }
-
 
     public static String parseUserSpecifiedModel(String modelInput) {
         return parseUserSpecifiedModelWithResolver(modelInput, ModelCatalog::resolve);
@@ -100,7 +93,6 @@ public final class ModelNames {
         return model == null ? null : API_CONTEXT_TAG.matcher(model).replaceAll("");
     }
 
-
     public static String runtimeMainLoopModel(String modelSetting, PermissionModeKind permissionMode,
                                               boolean exceeds200kTokens) {
         String setting = modelSetting == null ? "" : modelSetting.trim().toLowerCase(Locale.ROOT);
@@ -123,7 +115,6 @@ public final class ModelNames {
         if (StringUtils.isEmpty(model)) return "unknown";
 
         String m = model.toLowerCase(Locale.ROOT);
-
 
         if (Strings.CS.equals(m, "opusplan")) return "Opus Plan";
         if (Strings.CS.equals(m, "sol")) return "GPT-5.6 Sol";
@@ -170,7 +161,6 @@ public final class ModelNames {
         // Fallback: return the original model name
         return model;
     }
-
 
     public static String renderModelLabel(String modelOrNull) {
         return renderModelLabel(modelOrNull, SubprocessEnvironment::get);

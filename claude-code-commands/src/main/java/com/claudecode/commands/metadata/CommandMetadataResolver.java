@@ -3,9 +3,7 @@ package com.claudecode.commands.metadata;
 import org.apache.commons.lang3.StringUtils;
 import java.util.List;
 
-/**
- * Resolves and caches class-level slash-command metadata.
- */
+/** Resolves and caches class-level slash-command metadata. */
 public final class CommandMetadataResolver {
 
     private static final ClassValue<CommandMetadata> CACHE = new ClassValue<>() {

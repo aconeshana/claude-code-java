@@ -7,19 +7,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 
-/**
- * Anthropic assistant-message envelope retained by conversation messages.
- *
- * <ul>
- *   <li>preserve the {@code message_start}
- *       response envelope, replace its content per {@code content_block_stop},
- *       and apply final usage/stop fields from {@code message_delta}.</li>
- *   <li>the nested
- *       {@code message} object written verbatim to JSONL and restored by
- *       {@code --resume}/{@code --continue}, including the {@code stop_details}
- *       envelope that accompanies a {@code refusal} stop reason.</li>
- * </ul>
- */
+/** Anthropic assistant-message envelope retained by conversation messages. */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record AssistantContent(
     @JsonProperty("id") String id,
@@ -45,16 +33,12 @@ public record AssistantContent(
     public AssistantContent(String id, List<ContentBlock> content, Usage usage) {
         this(id, content, usage, null, null, null, null);
     }
-    /**
-     * Creates assistant content with the given blocks.
-     */
+    /** Creates assistant content with the given blocks. */
     public static AssistantContent of(List<ContentBlock> content) {
         return new AssistantContent(null, content, null, null, null, null, null);
     }
 
-    /**
-     * Creates assistant content with an API message ID and blocks.
-     */
+    /** Creates assistant content with an API message ID and blocks. */
     public static AssistantContent of(String id, List<ContentBlock> content) {
         return new AssistantContent(id, content, null, null, null, null, null);
     }

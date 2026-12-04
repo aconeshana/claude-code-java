@@ -12,9 +12,7 @@ import java.util.function.Predicate;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * CLI composition of organization allowlisting and route capability.
- */
+/** CLI composition of organization allowlisting and route capability. */
 final class CliSubAgentModelPolicy implements SubAgentModelPolicy {
 
     private final ModelAvailability availability;

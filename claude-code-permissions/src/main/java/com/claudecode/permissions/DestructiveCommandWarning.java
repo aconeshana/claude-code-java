@@ -13,11 +13,9 @@ public final class DestructiveCommandWarning {
 
     private record PatternEntry(Pattern pattern, String warning) {}
 
-
     private static PatternEntry entry(String regex, String warning) {
         return new PatternEntry(Pattern.compile(regex), warning);
     }
-
 
     private static PatternEntry entryCi(String regex, String warning) {
         return new PatternEntry(Pattern.compile(regex, Pattern.CASE_INSENSITIVE), warning);
@@ -54,7 +52,6 @@ public final class DestructiveCommandWarning {
         entry("(^|[;&|\\n]\\s*)rm\\s+-[a-zA-Z]*f",
             "Note: may force-remove files"),
 
-
         entryCi("\\b(DROP|TRUNCATE)\\s+(TABLE|DATABASE|SCHEMA)\\b",
             "Note: may drop or truncate database objects"),
         entryCi("\\bDELETE\\s+FROM\\s+\\w+[ \\t]*(;|\"|'|\\n|$)",
@@ -69,9 +66,7 @@ public final class DestructiveCommandWarning {
 
     private DestructiveCommandWarning() {}
 
-    /**
-     * Returns the first warning matching {@code command}, or empty if no pattern matched.
-     */
+    /** Returns the first warning matching {@code command}, or empty if no pattern matched. */
     public static Optional<String> check(String command) {
         if (StringUtils.isBlank(command)) return Optional.empty();
         for (PatternEntry e : PATTERNS) {

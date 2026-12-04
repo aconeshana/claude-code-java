@@ -33,7 +33,6 @@ class AssistantMessageApiErrorTest {
         assertFalse(ordinaryJson.has("error"));
     }
 
-
     @Test
     void assistantEnvelopeFieldsRoundTripAndOmitWhenAbsent() throws Exception {
         AssistantMessage withMeta = new AssistantMessage(
@@ -56,7 +55,6 @@ class AssistantMessageApiErrorTest {
         assertFalse(ordinaryJson.has("advisorModel"));
         assertFalse(ordinaryJson.has("isMeta"));
     }
-
 
     @Test
     void userEnvelopeFieldsRoundTripAndOmitWhenAbsent() throws Exception {

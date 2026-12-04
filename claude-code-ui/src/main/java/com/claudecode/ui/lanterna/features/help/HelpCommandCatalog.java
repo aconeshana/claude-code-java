@@ -8,9 +8,7 @@ import com.claudecode.commands.CommandRegistry;
 import java.util.Comparator;
 import java.util.List;
 
-/**
- * Builds the two command lists consumed by {@link HelpPanel}.
- */
+/** Builds the two command lists consumed by {@link HelpPanel}. */
 public final class HelpCommandCatalog {
 
     public record Catalog(List<HelpPanel.CommandEntry> builtin,

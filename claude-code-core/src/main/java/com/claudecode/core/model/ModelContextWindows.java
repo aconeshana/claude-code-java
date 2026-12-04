@@ -5,9 +5,7 @@ import java.util.Locale;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Shared built-in model context-window defaults.
- */
+/** Shared built-in model context-window defaults. */
 @Explanation("Adds the 372K built-in context window for GPT 5.6 models")
 public final class ModelContextWindows {
 

@@ -10,20 +10,6 @@ import java.util.regex.Pattern;
 /**
  * Parses YAML frontmatter from markdown skill files.
  * Extracts metadata between --- markers: name, description, allowedTools, paths.
- *
- * <p>Sunk from {@code com.claudecode.tools.skills} to core so that both
- * {@code claude-code-tools} and {@code claude-code-services} can share it
- * without {@code services} depending on {@code tools} (a layering violation
- * that previously forced every services→tools consumer into a cycle).
- *
- * <ul>
- *   <li> —
- *       {@code parsePositiveIntFromFrontmatter}</li>
- *   <li> via {@code parseFrontmatter} —
- *       YAML quoted scalars plus folded ({@code >}) and literal ({@code |})
- *       block descriptions used by real {@code SKILL.md} files, while preserving
- *       the markdown body byte-for-byte after the frontmatter delimiter.</li>
- * </ul>
  */
 public class FrontmatterParser {
 
@@ -92,10 +78,6 @@ public class FrontmatterParser {
         return parseYamlSimple(yaml);
     }
 
-    /**
-     * Jackson's YAML 1.1 resolver coerces legacy/case variants such as {@code TRUE}, {@code yes}, and
-     * {@code on} to booleans.
-     */
     private static String preserveStrictBooleanScalars(String yaml) {
         String[] lines = yaml.split("\n", -1);
         for (int i = 0; i < lines.length; i++) {
@@ -182,9 +164,6 @@ public class FrontmatterParser {
                     currentKey = null;
                 } else if (Strings.CS.startsWith(value, "[") && Strings.CS.endsWith(value, "]")) {
 
-                    // form, e.g. allowedTools: [Bash, Write]). Split on commas,
-                    // matching a minimal YAML sequence — quotes/brackets inside
-                    // values are not supported, matching the simple parser's scope.
                     List<String> inline = new ArrayList<>();
                     String inner = value.substring(1, value.length() - 1).trim();
                     if (!inner.isEmpty()) {
@@ -314,17 +293,13 @@ public class FrontmatterParser {
 
     private record BlockScalar(String value, int lastConsumedLine) {}
 
-    /**
-     * Extract a string value from metadata.
-     */
+    /** Extract a string value from metadata. */
     public static String getString(Map<String, Object> metadata, String key) {
         Object val = metadata.get(key);
         return val instanceof String s ? s : null;
     }
 
-    /**
-     * Extract a list of strings from metadata.
-     */
+    /** Extract a list of strings from metadata. */
     @SuppressWarnings("unchecked")
     public static List<String> getStringList(Map<String, Object> metadata, String key) {
         Object val = metadata.get(key);
@@ -419,9 +394,7 @@ public class FrontmatterParser {
         return result;
     }
 
-    /**
-     * Result of parsing a markdown file with frontmatter.
-     */
+    /** Result of parsing a markdown file with frontmatter. */
     public record ParseResult(Map<String, Object> metadata, String body) {
 
         public String name() {

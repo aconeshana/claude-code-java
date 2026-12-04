@@ -12,7 +12,6 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class StatsScreenshotTest {
 
     private static InteractiveSessionPort.StatsSnapshot stats(boolean withModels) {

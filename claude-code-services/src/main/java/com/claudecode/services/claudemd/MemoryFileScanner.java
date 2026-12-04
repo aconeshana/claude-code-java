@@ -39,12 +39,9 @@ import org.commonmark.parser.Parser;
  */
 public final class MemoryFileScanner {
 
-
     static final int MAX_INCLUDE_DEPTH = 5;
 
-    /**
-     * File extensions the {@code @include} directive will follow.
-     */
+    /** File extensions the {@code @include} directive will follow. */
     static final Set<String> TEXT_FILE_EXTENSIONS = Set.of(
         // Markdown / plain
         ".md", ".txt", ".text",
@@ -86,7 +83,6 @@ public final class MemoryFileScanner {
         ".lock", ".log", ".diff", ".patch"
     );
 
-
     private static final Pattern INCLUDE_REGEX =
         Pattern.compile("(?:^|\\s)@((?:[^\\s\\\\]|\\\\ )+)");
     private static final Parser MARKDOWN_PARSER = Parser.builder().build();
@@ -95,22 +91,17 @@ public final class MemoryFileScanner {
     private final Path userClaudeDir;
     private final Parser markdownParser;
     private final FrontmatterParser frontmatterParser;
-    /**
-     * Compiled glob matchers from {@code settings.claudeMdExcludes}.
-     */
+
     private final List<PathMatcher> excludeMatchers;
 
     private final HookDispatcher hookDispatcher;
-
 
     private final AtomicReference<CacheSlot> cache = new AtomicReference<>();
 
     private record CacheKey(Path cwd, List<Path> additionalDirs, Set<MemoryType> enabledScopes) {}
     private record CacheSlot(CacheKey key, List<MemoryFileInfo> result) {}
 
-    /**
-     * Force the next {@code scan(...)} call to re-read the disk.
-     */
+    /** Force the next {@code scan(...)} call to re-read the disk. */
     public void clearCache() {
         cache.set(null);
     }
@@ -138,7 +129,9 @@ public final class MemoryFileScanner {
             excludePatterns, hookDispatcher);
     }
 
-    /** Explicit-home variant for diagnostics/tests that must keep {@code @~/} resolution injectable. */
+    /**
+ * Explicit-home variant for diagnostics/tests that must keep {@code @~/} resolution injectable.
+ */
     public static MemoryFileScanner forConfigHome(Path homeDir, Path configHome,
                                                    List<String> excludePatterns,
                                                    HookDispatcher hookDispatcher) {
@@ -179,7 +172,6 @@ public final class MemoryFileScanner {
         return out;
     }
 
-    /** Split pattern at first glob metachar, realpath the static prefix, re-attach glob tail. */
     private static Path tryResolveStaticPrefix(String pattern) {
         int globAt = -1;
         for (int i = 0; i < pattern.length(); i++) {
@@ -200,9 +192,7 @@ public final class MemoryFileScanner {
         }
     }
 
-    /**
-     * Discover memory files for a working directory.
-     */
+    /** Discover memory files for a working directory. */
     public List<MemoryFileInfo> scan(Path cwd) {
         return scan(cwd, List.of(), Set.of(MemoryType.USER, MemoryType.PROJECT, MemoryType.LOCAL));
     }
@@ -227,7 +217,6 @@ public final class MemoryFileScanner {
         List<MemoryFileInfo> fresh = scanUncached(cwd, additionalDirsKey, scopesKey);
         cache.set(new CacheSlot(key, fresh));
 
-
         // scan actually re-read the disk, not on cached hits.
         if (hookDispatcher != null) {
             for (MemoryFileInfo f : fresh) {
@@ -242,7 +231,6 @@ public final class MemoryFileScanner {
         }
         return fresh;
     }
-
 
     private static String typeToTsLabel(MemoryType t) {
         return switch (t) {
@@ -335,9 +323,7 @@ public final class MemoryFileScanner {
         return result;
     }
 
-    /**
-     * Read a single file (if present) and follow its {@code @path} imports.
-     */
+    /** Read a single file (if present) and follow its {@code @path} imports. */
     List<MemoryFileInfo> processMemoryFile(Path file, MemoryType type,
                                            Set<Path> processed, int depth, Path parent) {
         Path normalized = file.toAbsolutePath().normalize();
@@ -356,7 +342,6 @@ public final class MemoryFileScanner {
         }
 
         // claudeMdExcludes gate — user-configured glob patterns skip the file
-
 
         // no explicit exemption needed.
         if (isExcluded(normalized)) {
@@ -398,8 +383,6 @@ public final class MemoryFileScanner {
             return List.of();
         }
 
-
-        // from the on-disk bytes whenever frontmatter / HTML comments were removed.
         boolean differs = !body.equals(raw);
 
         List<MemoryFileInfo> collected = new ArrayList<>();
@@ -412,9 +395,7 @@ public final class MemoryFileScanner {
         return collected;
     }
 
-    /**
-     * Scan a {@code .claude/rules/} directory for {@code *.md} rule files.
-     */
+    /** Scan a {@code .claude/rules/} directory for {@code *.md} rule files. */
     List<MemoryFileInfo> processMdRules(Path rulesDir, MemoryType type, Set<Path> processed) {
         return processMdRules(rulesDir, type, processed, new HashSet<>());
     }
@@ -438,7 +419,6 @@ public final class MemoryFileScanner {
                 } else if (Files.isRegularFile(entry)
                         && Strings.CS.endsWith(entry.getFileName().toString(), ".md")) {
 
-
                     out.addAll(processMemoryFile(entry, type, processed, 0, null));
                 }
             }
@@ -448,9 +428,7 @@ public final class MemoryFileScanner {
         return out;
     }
 
-    /**
-     * Extract {@code @path} references from the file body.
-     */
+    /** Extract {@code @path} references from the file body. */
     List<Path> extractIncludePaths(String body, Path basePath) {
         Set<Path> unique = new LinkedHashSet<>();
         Node root = markdownParser.parse(body);
@@ -476,7 +454,6 @@ public final class MemoryFileScanner {
         });
         return new ArrayList<>(unique);
     }
-
 
     private static boolean isPlausiblePath(String p) {
         if (Strings.CS.startsWith(p, "./")) return true;
@@ -505,7 +482,6 @@ public final class MemoryFileScanner {
         }
     }
 
-
     static String stripHtmlComments(String content) {
         if (content == null || !Strings.CS.contains(content, "<!--")) return content;
         // (?ms) — multiline + dotall (. matches newlines too). Match:
@@ -514,18 +490,12 @@ public final class MemoryFileScanner {
         return content.replaceAll("(?ms)^[ \\t]*<!--.*?-->[ \\t]*\\r?\\n?", "");
     }
 
-    /** Whether {@code CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD} is truthy. */
     private static boolean isAdditionalDirsEnabled() {
         return EnvUtils.isEnvTruthy(
             SubprocessEnvironment.get(
                 "CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD"));
     }
 
-    /**
-     * Whether {@code path} matches any user-configured exclude glob. Also
-     * checks the realpath variant to catch symlink aliases like
-     * {@code /tmp → /private/tmp} on macOS.
-     */
     private boolean isExcluded(Path path) {
         if (excludeMatchers.isEmpty()) return false;
         for (var m : excludeMatchers) {
@@ -544,7 +514,6 @@ public final class MemoryFileScanner {
         return false;
     }
 
-
     private static List<String> normaliseGlobs(List<String> paths) {
         if (paths == null || paths.isEmpty()) return null;
         List<String> patterns = new ArrayList<>();
@@ -559,9 +528,7 @@ public final class MemoryFileScanner {
         return allWildcard ? null : List.copyOf(patterns);
     }
 
-    /**
-     * Whether any of {@code globs} matches {@code anchor} or any of its parent-path suffixes.
-     */
+    /** Whether any of {@code globs} matches {@code anchor} or any of its parent-path suffixes. */
     static boolean matchGlobs(List<String> globs, Path anchor) {
         if (globs == null || globs.isEmpty()) return true;
         // Build all path suffixes of anchor: for /a/b/c/d, suffixes are

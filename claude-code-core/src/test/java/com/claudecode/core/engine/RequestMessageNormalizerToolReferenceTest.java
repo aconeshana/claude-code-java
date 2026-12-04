@@ -8,7 +8,6 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-
 class RequestMessageNormalizerToolReferenceTest {
 
     @SuppressWarnings("unchecked")

@@ -115,21 +115,6 @@ public final class StatusLineController implements AutoCloseable {
     /**
      * Refresh driven by turn progress (stream deltas, tool events, progress
      * ticks) rather than by user interaction.
-     *
-     * <p>{@link #scheduleUpdate()} is a <em>resetting</em> debounce: the newest
-     * call supersedes the pending one. Stream events arrive far denser than its
-     * 300ms window — a single observed turn delivered 1450+ of them — so calling
-     * it per event would cancel the pending run every single time and the HUD
-     * would never repaint at all, which is strictly worse than the frozen
-     * statusline this exists to fix. This gate therefore admits at most one
-     * progress refresh per {@link #PROGRESS_MIN_INTERVAL_MS}, and that one call
-     * goes through the very same debounce. No second timer is introduced.
-     *
-     * <p>Only the built-in HUD is refreshed this way. A user-configured
-     * {@code statusLine} command is an external process, and re-running it once
-     * a second for the length of a turn is not a cost this may impose on it.
-     *
-     * <p>Safe to call from any thread, including the streaming delivery thread.
      */
     public void scheduleProgressUpdate() {
         if (closed.get()) return;
@@ -146,13 +131,9 @@ public final class StatusLineController implements AutoCloseable {
         scheduleUpdate();
     }
 
-    /** Fires the debounced task only if no newer {@link #scheduleUpdate} superseded it. */
     private void runIfCurrent(long gen) {
         if (closed.get() || gen != generation.get()) return;
-        // Snapshot the message list on the GUI thread — it is not thread-safe
-        // and is mutated there. Everything else (config file read, ingredient
-        // gathering, and the command itself) runs off-thread so the GUI never
-        // blocks on I/O.
+
         guiThread.accept(() -> {
             if (closed.get() || gen != generation.get()) return;
             List<Message> snapshot = List.copyOf(messages.get());
@@ -190,14 +171,12 @@ public final class StatusLineController implements AutoCloseable {
         }
     }
 
-    /** Atomically rejects stale runs and aborts the command replaced by this run. */
     private synchronized boolean activateExecution(long gen, Thread current) {
         if (closed.get() || gen != generation.get()) return false;
         Thread previous = activeExecution.getAndSet(current);
         if (previous != null && previous != current) previous.interrupt();
         return true;
     }
-
 
     @Override
     public synchronized void close() {

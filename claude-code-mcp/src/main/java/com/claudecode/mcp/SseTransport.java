@@ -34,14 +34,6 @@ import okhttp3.ResponseBody;
 /**
  * MCP transport over HTTP Server-Sent Events (SSE) — the legacy dual-endpoint pattern from MCP spec
  * 2024-11-05.
- *
- * <ul>
- *   <li>node_modules/@modelcontextprotocol/sdk → client/sse.js (SSEClientTransport) —
- *       {@code start()} resolves only after the server streams the {@code endpoint} event
- *       (validated to share the connection origin), and {@code send()} throws
- *       "Not connected" when no endpoint was negotiated. Verified against the released
- *       2.1.197 bundle.</li>
- * </ul>
  */
 public class SseTransport implements McpTransport {
 
@@ -58,27 +50,14 @@ public class SseTransport implements McpTransport {
     private final AtomicInteger requestId = new AtomicInteger(0);
     private volatile boolean connected = false;
     private volatile String postEndpoint;
-    /**
-     * Completes when the SSE stream delivers the {@code endpoint} event; completes
-     * exceptionally on stream failure or {@link #close}. {@link #connect} blocks on
-     * this so the first POST never races the endpoint negotiation.
-     */
+
     private final CompletableFuture<String> endpointFuture = new CompletableFuture<>();
     private final ConcurrentHashMap<Integer, CompletableFuture<JsonNode>> pending
         = new ConcurrentHashMap<>();
-    /**
-     * Server-initiated request handlers keyed by JSON-RPC method. Populated
-     * lazily via {@link #onServerRequest} — {@link McpClientManager} calls
-     * that after a successful {@link #connect} to register e.g. the
-     * {@code roots/list} handler.
-     */
+
     private final ConcurrentHashMap<String, ServerRequestHandler> serverRequestHandlers
         = new ConcurrentHashMap<>();
-    /**
-     * Server-initiated notification handlers keyed by method. Populated by
-     * {@link #onNotification} — typical use is
-     * {@code notifications/tools/list_changed} → refresh tool registry.
-     */
+
     private final ConcurrentHashMap<String, NotificationHandler> notificationHandlers
         = new ConcurrentHashMap<>();
     private Thread sseThread;
@@ -249,12 +228,6 @@ public class SseTransport implements McpTransport {
         }
     }
 
-    /**
-     * Accepts the server-advertised POST endpoint. Released-197 parity: the URI is
-     * resolved against the SSE URL (relative endpoints are legal) and must share its
-     * origin — a cross-origin endpoint fails the connect and closes the stream
-     * ("Endpoint origin does not match connection origin").
-     */
     private void acceptPostEndpoint(String data) {
         try {
             URI base = URI.create(serverUrl);
@@ -280,7 +253,6 @@ public class SseTransport implements McpTransport {
         if (call != null) call.cancel();
     }
 
-    /** JS {@code URL.origin} semantics: scheme + host + port, default ports elided. */
     private static boolean sameOrigin(URI a, URI b) {
         return Strings.CI.equals(a.getScheme(), b.getScheme())
             && Strings.CI.equals(a.getHost(), b.getHost())
@@ -299,12 +271,6 @@ public class SseTransport implements McpTransport {
             + (uri.getPort() == -1 ? "" : ":" + uri.getPort());
     }
 
-    /**
-     * Posts a JSON-RPC reply object back to the server's POST endpoint. Used
-     * by {@link McpMessageDispatcher} when a server-initiated request needs
-     * a response. Errors are logged but not thrown — the transport can't
-     * usefully react to reply-send failures beyond noting them.
-     */
     private void sendReplyPost(ObjectNode reply) {
         String endpoint = postEndpoint;
         if (!connected || endpoint == null) return;
@@ -460,13 +426,6 @@ public class SseTransport implements McpTransport {
         }
     }
 
-    /**
-     * Applies configured static headers to the request, then attaches an
-     * OAuth Bearer if a token is stored and the caller didn't already supply
-     * an {@code Authorization} header via config. Reserved header names
-     * ({@code Accept}, {@code Content-Type}) are skipped since they're set
-     * explicitly by the caller.
-     */
     private void applyHeaders(Request.Builder builder) {
         boolean explicitAuth = false;
         for (Map.Entry<String, String> entry : headers.entrySet()) {

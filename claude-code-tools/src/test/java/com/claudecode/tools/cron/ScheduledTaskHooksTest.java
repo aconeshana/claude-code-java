@@ -16,12 +16,6 @@ class ScheduledTaskHooksTest {
         CronStore.resetForTest();
     }
 
-    /**
-     * The durable case below writes through {@link CronStore}'s persistence path;
-     * without an injected root it would land in the real checkout's
-     * {@code .claude/scheduled_tasks.json} and then be executed by every later
-     * session.
-     */
     @Test
     void stopHookSnapshotMatchesOfficial197ShapeAndPromptClipping(@TempDir Path projectRoot) {
         CronStore.configureProjectRootForTest(projectRoot);

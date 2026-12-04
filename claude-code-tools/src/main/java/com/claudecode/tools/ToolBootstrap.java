@@ -110,7 +110,6 @@ public final class ToolBootstrap {
         registerBuiltInTools(registry, client, executor, summarizer, sessionIdentity, lifecycleListener, null);
     }
 
-
     public static void registerBuiltInTools(ToolRegistry registry,
                                             StreamingClient client,
                                             ToolExecutor executor,
@@ -274,11 +273,6 @@ public final class ToolBootstrap {
         registry.register(new FileEditTool(dynamicSkillDiscovery));
         registry.register(new NotebookEditTool());
 
-
-
-
-
-
         registry.register(new GlobTool());
         registry.register(new GrepTool());
 
@@ -310,9 +304,6 @@ public final class ToolBootstrap {
 
         registry.register(new ScheduleWakeupTool());
 
-
-
-
         registry.register(new TodoWriteTool());
 
         registry.register(subAgentFactory != null
@@ -324,11 +315,7 @@ public final class ToolBootstrap {
         registry.register(new TeamCreateTool());
         registry.register(new TeamDeleteTool());
 
-
-
         // the gate is on (env CLAUDE_CODE_FEATURE_WEB_BROWSER_TOOL=1/true). Default
-
-
 
         // coverage.yml.
         if (FeatureGate.isEnabled(FeatureGate.Flag.WEB_BROWSER_TOOL)) {

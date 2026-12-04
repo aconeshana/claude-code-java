@@ -74,11 +74,7 @@ public final class McpOAuthDiscovery {
             String authServerUrl = fetchAuthorizationServerFromResource(resourceMetaUri);
             if (authServerUrl != null) {
                 URI authServerUri = new URI(authServerUrl);
-                // RFC 9728/8414 metadata must not downgrade to plaintext after
-                // the protected-resource document selects an authorization
-                // server.  Without this check a malicious or compromised MCP
-                // metadata response could redirect OAuth discovery (and later
-                // token exchange) to an HTTP endpoint.
+
                 requireHttps(authServerUri, "authorization server URL");
                 URI asMeta = wellKnownAuthorizationServer(authServerUri);
                 requireHttps(asMeta, "authorization server metadata URL");
@@ -111,6 +107,7 @@ public final class McpOAuthDiscovery {
     /**
      * Convenience: pass a WWW-Authenticate header verbatim, get back the
      * {@code resource_metadata} URL if the challenge included one.
+     *
      * <p>Format we handle: {@code Bearer realm="...", resource_metadata="https://..."}.
      */
     public static Optional<String> extractResourceMetadataUrl(String wwwAuthenticateHeader) {

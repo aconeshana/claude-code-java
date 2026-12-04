@@ -7,51 +7,18 @@ import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Resolves the command word that a Bash "don't ask again" rule is written for.
- *
- * <p>TS coverage:
- * <ul>
- *   <li>{@code utils/bash/parser.ts} — {@code findCommandNode} / {@code extractEnvVars} /
- *       {@code extractCommandArguments}: the command word is the first {@code command_name}
- *       in the script, and {@code variable_assignment} nodes are collected separately
- *       instead of being mistaken for it.</li>
- *   <li>{@code utils/bash/prefix.ts} — {@code getCommandPrefixStatic}: yields no prefix at
- *       all when no command node resolves, which is what suppresses the dialog's
- *       persistent-rule row rather than offering a rule nobody can verify.</li>
- * </ul>
- *
- * <p>Deviation from the released client, deliberate: 2.1.236 runs a real tree-sitter-bash
- * parse, so it can descend into a loop body and name the command inside it. (2.1.197 also
- * had a Haiku pre-check layered on top; the policy-spec prompt and its
- * {@code command_injection_detected} sentinel are absent from the 2.1.236 bundle, so that
- * layer is gone and the static parse is the whole story.) This is a lexical approximation
- * with no grammar behind it, so instead of guessing at structure it declines: control
- * keywords, command substitution, newlines and interpreter invocations all resolve to
- * {@link Optional#empty()}. Declining costs the user a shortcut, whereas guessing writes a
- * persistent allow rule whose text they were shown but whose scope they never agreed to.
- */
+/** Resolves the command word that a Bash "don't ask again" rule is written for. */
 final class BashCommandPrefix {
 
-    /** Matches a leading {@code NAME=} or {@code NAME+=} assignment, as the original does. */
     private static final Pattern ASSIGNMENT = Pattern.compile("^[A-Za-z_][A-Za-z0-9_]*\\+?=");
 
-    /**
-     * A bare command word: a name or a path to one. Anything carrying quoting, expansion or
-     * an option leader is not a word we can key a rule on.
-     */
     private static final Pattern COMMAND_WORD =
         Pattern.compile("^[A-Za-z0-9_./][A-Za-z0-9_./+@-]*$");
 
-    /**
-     * Shell structure whose operand is a loop variable, a pattern or a block rather than a
-     * command. Resolving past it needs the parse we do not have.
-     */
     private static final Set<String> CONTROL_KEYWORDS = Set.of(
         "for", "while", "until", "select", "case", "esac", "if", "then", "elif", "else",
         "fi", "do", "done", "function", "in", "coproc", "time", "{", "}", "!", "[[");
 
-    /** Separators between the simple commands of a list; the first segment carries the word. */
     private static final Pattern SEGMENT_SEPARATOR = Pattern.compile("&&|\\|\\||[;|&]");
 
     private BashCommandPrefix() {}
@@ -94,10 +61,6 @@ final class BashCommandPrefix {
         return Optional.of(new Resolved(word, Strings.CS.equals(stripped, word)));
     }
 
-    /**
-     * Drops redirections so a trailing {@code > out.txt} cannot become the command word of a
-     * command that is otherwise a bare name.
-     */
     private static String stripRedirections(String command) {
         return command.replaceAll("\\s+[>]{1,2}\\s*\\S+", "")
                       .replaceAll("\\s+[<]{1,2}\\s*\\S+", "")

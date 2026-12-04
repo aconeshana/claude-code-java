@@ -77,7 +77,6 @@ class GatewayResponsesTest {
         assertThat(exchange.closed.get()).as("rejection owns and closes the exchange").isTrue();
     }
 
-    /** The minimum exchange surface these helpers touch. */
     private static final class FakeExchange extends HttpExchange {
         private final Headers headers = new Headers();
         private final ByteArrayOutputStream written = new ByteArrayOutputStream();

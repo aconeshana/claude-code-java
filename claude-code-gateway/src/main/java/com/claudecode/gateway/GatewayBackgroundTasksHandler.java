@@ -17,14 +17,6 @@ import org.apache.commons.lang3.Strings;
 /**
  * HTTP handlers for background shell inspection/control and sub-agent
  * continuation/interruption:
- *
- * <ul>
- *   <li>{@code GET /api/shells} — list background shell tasks</li>
- *   <li>{@code GET /api/shells/{taskId}} — inspect one shell's metadata and output</li>
- *   <li>{@code POST /api/shells/{taskId}/stop} — terminate a running shell</li>
- *   <li>{@code POST /api/sessions/{sessionId}/agents/{agentId}/prompt} — continue or queue a prompt on a sub-agent</li>
- *   <li>{@code POST /api/sessions/{sessionId}/agents/{agentId}/stop} — stop a running sub-agent</li>
- * </ul>
  */
 final class GatewayBackgroundTasksHandler {
 

@@ -61,9 +61,7 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Authenticated NDJSON Session Link v1 server over a local Unix domain socket.
- */
+/** Authenticated NDJSON Session Link v1 server over a local Unix domain socket. */
 @Explanation("Authenticated local transport for Session Host collaboration")
 public final class SessionLinkServer implements AutoCloseable {
 
@@ -168,20 +166,6 @@ public final class SessionLinkServer implements AutoCloseable {
         }
     }
 
-    /**
-     * Announces a sudo password ask to every attached supervisor.
-     *
-     * <p>The ask is SECRET, so the frame carries the interaction id plus the
-     * executable and command it belongs to — never a password. What the client
-     * types travels back on {@code interaction.respond} and lands only in the
-     * one-shot {@code SudoPasswordInteraction.Result.Provided} the blocked
-     * {@code sudo} invocation consumes.
-     *
-     * <p>Presenting is not registration of a responder: the local dialog stays
-     * bound at the same time, and {@code FIRST_RESPONDER} means whichever side
-     * submits first completes the ask. A client that never answers leaves the
-     * request pending exactly as before, with the TUI prompt still on screen.
-     */
     private final class RemoteSudoPasswordPresenter implements InteractionPresenter<
             SudoPasswordInteraction.Request, SudoPasswordInteraction.Result> {
         @Override public InteractionEndpoint endpoint() {
@@ -542,11 +526,6 @@ public final class SessionLinkServer implements AutoCloseable {
             });
         }
 
-        /**
-         * Publishes the active host identity before any session-scoped state so
-         * the following collaboration snapshot can reattach a locally resumed
-         * session to its durable IM thread.
-         */
         private void sendSessionActivated(
                 SessionHostInfo info,
                 String origin,
@@ -567,10 +546,6 @@ public final class SessionLinkServer implements AutoCloseable {
             sendEvent(SessionLinkFrame.event("session.updated", info.id(), eventPayload));
         }
 
-        /**
-         * Delivers the terminal-end marker before the collaboration process is
-         * stopped. The peer acknowledges only after its IM send returns.
-         */
         private void sendSessionEndedAndWait(SessionHostInfo info, String origin, String reason) {
             CompletableFuture<Void> acknowledged = new CompletableFuture<>();
             String notificationId = UUID.randomUUID().toString();
@@ -605,7 +580,6 @@ public final class SessionLinkServer implements AutoCloseable {
             sendResponse(request, object());
         }
 
-        /** Replays enabled collaboration state after reconnect, /resume, and /new activation. */
         private void sendCollaborationSnapshot(SessionHostInfo info, String origin) {
             SessionCollaborationController.Selection selection = collaboration.selection(info.id());
             if (!selection.enabled()) return;
@@ -649,24 +623,6 @@ public final class SessionLinkServer implements AutoCloseable {
             sendResponse(request, response);
         }
 
-        /**
-         * Attaches this connection to a session the application already owns,
-         * without requesting an activation.
-         *
-         * <p>{@code session.open} asks the TUI to become the given session,
-         * which a remote supervisor must never do — it is a viewer, and moving
-         * someone's terminal out from under them because a browser tab opened
-         * is exactly the kind of side effect a read path may not have. This
-         * request instead borrows the registry's current session by id and
-         * subscribes to its event stream, which is the same attachment shape
-         * {@code session.open} ends with, minus the activation.
-         *
-         * <p>Only the session the application currently has active can be
-         * subscribed: its hub is the one the registry owns and keeps fed.
-         * A {@code session.activated} event tells a supervisor when the TUI
-         * switches, so it can re-subscribe rather than silently follow a
-         * stream that has gone quiet.
-         */
         private void subscribeSession(SessionLinkFrame request) throws IOException {
             payload(request, Set.of());
             String sessionId = request.sessionId();
@@ -686,12 +642,6 @@ public final class SessionLinkServer implements AutoCloseable {
             announcePending(session.info().id());
         }
 
-        /**
-         * Replays the asks already blocked when a supervisor attaches, so a
-         * browser that connects mid-ask sees the prompt the terminal is
-         * showing. Sudo is included on the same terms as permissions now that
-         * the endpoint presents it.
-         */
         private void announcePending(String sessionId) {
             for (InteractionRequest<?, ?> pending : interactions.pendingRequests(sessionId)) {
                 if (pending.descriptor().kind() == InteractionKind.SUDO_PASSWORD) {
@@ -822,23 +772,12 @@ public final class SessionLinkServer implements AutoCloseable {
                 effortPayload(attachment.activeView().efforts().set(selected)));
         }
 
-        /**
-         * The session's live permission mode, projected for a remote supervisor's
-         * composer chip. Sent as the same shape {@code setPermissionMode} answers
-         * with so a reader never has to know which call produced its state.
-         */
         private void getPermissionMode(SessionLinkFrame request) throws IOException {
             payload(request, Set.of());
             sendResponse(request,
                 permissionPayload(requireAttachment(request).activeView().permissions().get()));
         }
 
-        /**
-         * Applies a mode change made from a remote supervisor and answers with the
-         * refreshed state, so the caller renders what the gate actually accepted
-         * rather than its request. The gate validates the name; an unknown mode
-         * surfaces as {@code invalid_request} through the handler's catch.
-         */
         private void setPermissionMode(SessionLinkFrame request) throws IOException {
             AttachedSessionView attachment = requireAttachment(request);
             ObjectNode body = payload(request, Set.of("mode"));
@@ -967,10 +906,7 @@ public final class SessionLinkServer implements AutoCloseable {
             boolean accepted = interactions.respond(InteractionFeatures.SUDO_PASSWORD,
                 requestId, sessionId, result, InteractionEndpoint.REMOTE);
             if (!accepted && result instanceof SudoPasswordInteraction.Result.Provided provided) {
-                // The coordinator refused it (the ask was already answered, or
-                // this session does not own it). Nobody will write it to sudo,
-                // so wiping is ours; an accepted password belongs to the run,
-                // which wipes it when it writes.
+
                 provided.close();
             }
             if (!accepted) {
@@ -1003,26 +939,11 @@ public final class SessionLinkServer implements AutoCloseable {
             return attachment;
         }
 
-        /**
-         * Non-owning command view of a connection-owned session attachment.
-         *
-         * <p>Request handlers borrow this view and must not close it. The enclosing
-         * connection retains lifecycle ownership through {@code attachedSessions},
-         * matching the {@code McpConnectionView} ownership boundary.
-         */
         private interface AttachedSessionView {
             String sessionId();
             SessionHostSessionView activeView();
         }
 
-        /**
-         * Connection-owned attachment to one registry-owned session.
-         *
-         * <p>The full session is used only while establishing the event subscription.
-         * Commands subsequently borrow a non-owning {@link SessionHostSessionView}
-         * from the registry, so an attachment cannot keep a stale session operational
-         * after the application switches conversations.
-         */
         private final class AttachedSession implements AttachedSessionView, AutoCloseable {
             private final String sessionId;
             private final SessionEventHub eventSource;
@@ -1169,11 +1090,6 @@ public final class SessionLinkServer implements AutoCloseable {
             "interaction.requested", request.descriptor().sessionId(), payload);
     }
 
-    /**
-     * The sudo ask as a supervisor sees it: who is asking and for which
-     * command, under an id the answer can name. The password is not part of
-     * this frame in either direction — the client supplies it on respond.
-     */
     private static SessionLinkFrame sudoRequested(
             InteractionRequest<SudoPasswordInteraction.Request,
                 SudoPasswordInteraction.Result> request) {
@@ -1186,11 +1102,6 @@ public final class SessionLinkServer implements AutoCloseable {
             withKind(body, InteractionKind.SUDO_PASSWORD));
     }
 
-    /**
-     * The sudo resolution as a supervisor sees it. Neither a submitted nor a
-     * cancelled password may be echoed, so the frame reports only the outcome
-     * and which endpoint produced it.
-     */
     private static SessionLinkFrame interactionResolvedSudo(
             InteractionResolution<SudoPasswordInteraction.Result> resolution) {
         ObjectNode body = object();
@@ -1203,7 +1114,6 @@ public final class SessionLinkServer implements AutoCloseable {
             withKind(body, InteractionKind.SUDO_PASSWORD));
     }
 
-    /** Tags an interaction frame with its kind, which disambiguates the shared name. */
     private static ObjectNode withKind(ObjectNode body, InteractionKind kind) {
         body.put("interaction_kind", kind.name().toLowerCase(Locale.ROOT));
         return body;
@@ -1354,11 +1264,6 @@ public final class SessionLinkServer implements AutoCloseable {
         return payload;
     }
 
-    /**
-     * The permission-mode wire shape, field-for-field what the gateway's
-     * {@code GatewayPermissionModeHandler.writeState} emits, so a forwarded body
-     * needs no second mapping on the receiving side.
-     */
     private static ObjectNode permissionPayload(SessionHostPermissionState state) {
         ObjectNode payload = object();
         payload.put("current", state.current());

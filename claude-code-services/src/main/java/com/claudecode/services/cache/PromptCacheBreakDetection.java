@@ -13,21 +13,16 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
-
 public final class PromptCacheBreakDetection {
 
     private static final Logger log = LoggerFactory.getLogger(PromptCacheBreakDetection.class);
 
-    /** Cap tracked sources to avoid unbounded memory growth (subagents spawn unique keys). */
     private static final int MAX_TRACKED_SOURCES = 10;
-    /** Minimum absolute token drop required to trigger a cache-break warning. */
+
     private static final long MIN_CACHE_MISS_TOKENS = 2_000;
     private static final long CACHE_TTL_5MIN_MS = 5L * 60 * 1000;
-    /**
-     * Package-external visibility: also drives {@code LlmClientAdapter}'s thinking-clear latch.
-     */
+    /** Package-external visibility: also drives {@code LlmClientAdapter}'s thinking-clear latch. */
     public static final long CACHE_TTL_1HOUR_MS = 60L * 60 * 1000;
-
 
     private static final List<String> TRACKED_SOURCE_PREFIXES = List.of(
         "repl_main_thread", "sdk", "agent:custom", "agent:default", "agent:builtin");
@@ -38,7 +33,6 @@ public final class PromptCacheBreakDetection {
 
     // ---- snapshot types ----
 
-    /** cacheControlSignature contains the type plus cache-key-affecting TTL/scope fields. */
     public record SystemBlock(String text, String cacheControlSignature) {}
     public record ToolSchema(String name, String description, String inputSchemaJson) {}
 
@@ -357,10 +351,10 @@ public final class PromptCacheBreakDetection {
         }
     }
 
-
-
-    /** Call when cached microcompact sends cache_edits deletions — the next response's
-     *  lower cache-read tokens are expected, not a break. */
+    /**
+     * Call when cached microcompact sends cache_edits deletions — the next response's
+     *  lower cache-read tokens are expected, not a break.
+     */
     public static void notifyCacheDeletion(String querySource, String agentId) {
         String key = getTrackingKey(querySource, agentId);
         PreviousState s = key == null ? null : previousStateBySource.get(key);

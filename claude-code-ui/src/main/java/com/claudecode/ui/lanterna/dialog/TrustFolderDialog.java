@@ -29,7 +29,7 @@ public final class TrustFolderDialog extends Panel implements InlineOverlay {
 
     private static final int LEFT_PAD = 2;
     private static final int MIN_WIDTH = 70;
-    /** Width available for wrapped text (drawn at x = LEFT_PAD). */
+
     private static final int CONTENT_WIDTH = LEFT_PAD + MIN_WIDTH;
 
     private static final String TITLE = "Accessing workspace:";
@@ -44,9 +44,9 @@ public final class TrustFolderDialog extends Panel implements InlineOverlay {
     private static final String FOOTER = "Enter to confirm · Esc to cancel";
 
     private boolean active;
-    /** 'c' or 'd' while a single Ctrl-C/Ctrl-D has been seen and is awaiting the second press. */
+
     private Character pendingExitKey;
-    /** Timestamp (ms) of the pending arming — double-press must land within {@link #DOUBLE_PRESS_TIMEOUT_MS}. */
+
     private long pendingExitTime;
     private Path cwd;
     private Runnable onTrust;
@@ -56,7 +56,6 @@ public final class TrustFolderDialog extends Panel implements InlineOverlay {
     private final ConfirmationPrompt confirmation = new ConfirmationPrompt(
         "Yes, I trust this folder", "No, exit", false,
         ConfirmationPrompt.Choice.CONFIRM, this::onConfirmationChanged);
-
 
     private static final long DOUBLE_PRESS_TIMEOUT_MS = 800L;
 
@@ -117,7 +116,7 @@ public final class TrustFolderDialog extends Panel implements InlineOverlay {
             char ch = key.getCharacter();
             if (ch == 'c' || ch == 'd') {
                 if (pendingExitKey != null && pendingExitKey == ch
-                        && System.currentTimeMillis() - pendingExitTime <= DOUBLE_PRESS_TIMEOUT_MS) {
+                        && System.nanoTime() - pendingExitTime <= DOUBLE_PRESS_TIMEOUT_MS * 1_000_000L) {
                     resolve(onExit);
                 } else {
                     armExitPending(ch);
@@ -132,10 +131,9 @@ public final class TrustFolderDialog extends Panel implements InlineOverlay {
         invalidate();
     }
 
-    /** Arms (or re-arms) the pending-exit state and schedules its auto-revert after the timeout. */
     private void armExitPending(char ch) {
         pendingExitKey = ch;
-        pendingExitTime = System.currentTimeMillis();
+        pendingExitTime = System.nanoTime();
         invalidate();
         long armedAt = pendingExitTime;
 
@@ -178,7 +176,6 @@ public final class TrustFolderDialog extends Panel implements InlineOverlay {
         return new TerminalSize(Math.max(MIN_WIDTH, parent.getColumns()), totalRows());
     }
 
-    /** Total occupied rows, derived from the (variable) wrapped safety paragraph. */
     private int totalRows() {
         int safetyLines = DialogText.wrapWords(SAFETY, CONTENT_WIDTH).size();
         // 0 divider, 1 title, 2 cwd, [safety], ability, security-guide, spacer, 2 options, footer

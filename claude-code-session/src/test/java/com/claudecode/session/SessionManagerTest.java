@@ -11,6 +11,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.UUID;
 import java.time.Instant;
 import java.util.List;
@@ -496,8 +497,8 @@ class SessionManagerTest {
             "{\"type\":\"user\",\"uuid\":\"u1\",\"cwd\":\"" + olderProject + "\",\"sessionId\":\"" + sid + "\"}\n");
         Files.writeString(newFile,
             "{\"type\":\"user\",\"uuid\":\"u2\",\"cwd\":\"" + newerProject + "\",\"sessionId\":\"" + sid + "\"}\n");
-        Files.setLastModifiedTime(oldFile, java.nio.file.attribute.FileTime.fromMillis(1_700_000_000_000L));
-        Files.setLastModifiedTime(newFile, java.nio.file.attribute.FileTime.fromMillis(1_700_000_100_000L));
+        Files.setLastModifiedTime(oldFile, FileTime.fromMillis(1_700_000_000_000L));
+        Files.setLastModifiedTime(newFile, FileTime.fromMillis(1_700_000_100_000L));
 
         SessionManager scanner = new SessionManager(tempDir, null);
         assertEquals(Optional.of(newerProject.toString()), scanner.findSessionWorkDir(sid));

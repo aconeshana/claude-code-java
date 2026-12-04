@@ -14,29 +14,13 @@ import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * CP-7 Session compaction safety property-based tests.
- * <p>
- * Validates: Requirements CP-7 (会话压缩安全性)
- * <p>
- * Properties verified:
- * - Compaction preserves unpaired tool_use/tool_result messages
- * - Compact boundary marker is correctly placed and formatted
- * - MessageGrouping produces valid, non-overlapping groups covering all messages
- */
+/** CP-7 Session compaction safety property-based tests. */
 class CompactSafetyProperties {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     // ========== Property: Compaction preserves unpaired tool_use/tool_result ==========
 
-    /**
-     * CP-7: Compaction must not lose unpaired tool_use blocks that have
-     * corresponding tool_result blocks. After compaction, the summary messages
-     * plus boundary marker form a valid sequence.
-     * <p>
-     * Validates: Requirements CP-7
-     */
     @Property(tries = 50)
     void compactionPreservesUnpairedToolUseToolResult(
             @ForAll("conversationsWithToolUse") List<Message> messages
@@ -100,12 +84,6 @@ class CompactSafetyProperties {
 
     // ========== Property: Compact boundary is correctly placed and formatted ==========
 
-    /**
-     * CP-7: The compact_boundary marker must have correct subtype, contain
-     * the compaction type (auto/manual), and include the pre-compact token count.
-     * <p>
-     * Validates: Requirements CP-7
-     */
     @Property(tries = 100)
     void compactBoundaryIsCorrectlyFormatted(
             @ForAll("compactTypes") String compactType,
@@ -134,14 +112,6 @@ class CompactSafetyProperties {
 
     // ========== Property: MessageGrouping produces valid groups ==========
 
-    /**
-     * CP-7: MessageGrouping.groupByApiRound must produce groups that:
-     * 1. Cover all input messages (no messages lost)
-     * 2. Are non-empty
-     * 3. Maintain original message order
-     * <p>
-     * Validates: Requirements CP-7
-     */
     @Property(tries = 100)
     void messageGroupingProducesValidGroups(
             @ForAll("conversationMessages") List<Message> messages
@@ -176,12 +146,6 @@ class CompactSafetyProperties {
         }
     }
 
-    /**
-     * CP-7: Within each group produced by groupByApiRound, all assistant messages
-     * must share the same API message ID (or have null IDs).
-     * <p>
-     * Validates: Requirements CP-7
-     */
     @Property(tries = 100)
     void messageGroupingAssistantIdsConsistentWithinGroup(
             @ForAll("conversationMessages") List<Message> messages
@@ -201,6 +165,37 @@ class CompactSafetyProperties {
                     "All assistant messages within a group must share the same API ID, "
                             + "but found: " + assistantIds);
         }
+    }
+
+    // ========== Property: Summary section validation rejects heading-borrowing & unclosed XML ==========
+
+    @Property(tries = 150)
+    void summaryMarkdownHeadingCannotBorrowLengthFromSubsequentSections(
+            @ForAll("shortBodies") String shortSummaryBody,
+            @ForAll("longRefusals") String trailingSectionBody
+    ) {
+        String crafted = "## Summary\n" + shortSummaryBody + "\n## Safety Refusal\n" + trailingSectionBody;
+        assertFalse(CompactService.containsSummarySection(crafted),
+            "An empty/short ## Summary heading must not pass by borrowing body length from a following heading");
+    }
+
+    @Property(tries = 150)
+    void unclosedSummaryXmlTagWithoutHeadingIsRejected(
+            @ForAll("longRefusals") String truncatedBody
+    ) {
+        String truncatedXml = "<analysis>Analyzing context</analysis><summary>" + truncatedBody;
+        assertFalse(CompactService.containsSummarySection(truncatedXml),
+            "Truncated <summary> tag without closing </summary> must be rejected");
+    }
+
+    @Provide
+    Arbitrary<String> shortBodies() {
+        return Arbitraries.strings().alpha().ofMinLength(0).ofMaxLength(15);
+    }
+
+    @Provide
+    Arbitrary<String> longRefusals() {
+        return Arbitraries.strings().alpha().ofMinLength(80).ofMaxLength(400);
     }
 
     // ========== Arbitraries ==========

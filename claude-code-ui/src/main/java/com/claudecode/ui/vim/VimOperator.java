@@ -1,8 +1,6 @@
 package com.claudecode.ui.vim;
 
-/**
- * Vim operators that act on motions/text objects.
- */
+/** Vim operators that act on motions/text objects. */
 public enum VimOperator {
     DELETE('d'),
     CHANGE('c'),

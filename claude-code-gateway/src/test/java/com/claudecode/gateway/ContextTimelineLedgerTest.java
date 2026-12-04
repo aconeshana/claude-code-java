@@ -117,7 +117,6 @@ class ContextTimelineLedgerTest {
             hub, _ -> CompletableFuture.completedFuture(null));
     }
 
-    /** A port double whose live set is exactly the ids it holds rows for. */
     private static final class MultiPort implements GatewaySessionContextPort {
         final Map<String, List<Message>> rows = new HashMap<>();
         int breakdownCalls;

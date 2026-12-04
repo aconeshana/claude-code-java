@@ -5,9 +5,7 @@ import org.apache.commons.lang3.Strings;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Canonical compatibility table for persisted and configured legacy tool names.
- */
+/** Canonical compatibility table for persisted and configured legacy tool names. */
 public final class LegacyToolNames {
 
     private static final Map<String, String> ALIASES = Map.ofEntries(

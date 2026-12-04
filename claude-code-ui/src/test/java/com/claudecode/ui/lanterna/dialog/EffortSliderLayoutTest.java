@@ -7,13 +7,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Pins the {@code /effort} slider geometry to the 2.1.236 bundle's constants.
- *
- * <p>Upstream hardcodes the marker columns and the full-width value; this implementation
- * derives them. These tests are what makes that substitution safe — they assert the derived
- * values equal the hardcoded ones for the standard level list and each of its prefixes.
- */
+/** Pins the {@code /effort} slider geometry to the 2.1.236 bundle's constants. */
 class EffortSliderLayoutTest {
 
     private static final List<String> STANDARD =
@@ -32,11 +26,6 @@ class EffortSliderLayoutTest {
         assertEquals(layout.width(), layout.accentStart());
     }
 
-    /**
-     * The gaps upstream puts between labels, observed through {@code labelStarts} rather than
-     * through the builder's scratch spacer list — the starts are what the renderer actually
-     * draws at, so pinning them pins the geometry that can regress.
-     */
     @Test
     void labelGapsFollowTheUpstreamSpacerTable() {
         EffortSliderLayout layout = EffortSliderLayout.compute(STANDARD, false);
@@ -47,7 +36,6 @@ class EffortSliderLayoutTest {
         assertEquals(List.of(5, 5, 5, 6, 7), gapsBetweenLabels(withUltracode));
     }
 
-    /** Blank cells between the end of each label and the start of the next. */
     private static List<Integer> gapsBetweenLabels(EffortSliderLayout layout) {
         List<Integer> gaps = new ArrayList<>();
         List<EffortSliderLayout.Slot> slots = layout.slots();

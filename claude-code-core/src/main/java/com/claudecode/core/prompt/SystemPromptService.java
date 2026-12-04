@@ -5,9 +5,7 @@ import com.claudecode.core.memdir.AutoMemoryPrompt;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Assembles the full system prompt from named sections.
- */
+/** Assembles the full system prompt from named sections. */
 public class SystemPromptService {
 
     private final ClaudeMdLoader claudeMdLoader;
@@ -28,7 +26,6 @@ public class SystemPromptService {
         return String.join("\n\n", parts);
     }
 
-
     public List<String> buildSystemPromptParts(SystemPromptConfig config) {
         if (StringUtils.isNotBlank(config.customOverride())) {
             return List.of(config.customOverride());
@@ -41,22 +38,6 @@ public class SystemPromptService {
             SystemPromptProfileResolver.resolve(config);
         boolean harnessProfile = profile == SystemPromptProfileResolver.Profile.HARNESS;
         boolean unrestricted = config.unrestricted();
-
-
-        // Harness: lean intro → Harness → [boundary] → Session guidance →
-        //          Memory → Environment → Language → MCP/Scratchpad → Context.
-        // Long:    intro → System → Doing tasks → Executing actions → Using
-        //          tools → Tone → Text output → [boundary] → Session guidance
-        //          → auto memory → Environment → Language → MCP/Scratchpad →
-        //          Context management.
-        //
-        // Unrestricted mode appends the delivery contract directly behind the persona section
-        // (the Harness section, or the Long intro), so the contract reads as the persona's
-        // continuation; see UnrestrictedPrompt. It lands before the dynamic boundary marker so
-        // it stays in the cacheable static block.
-
-
-
 
         List<String> parts = new ArrayList<>();
         if (harnessProfile) {
@@ -109,8 +90,6 @@ public class SystemPromptService {
             () -> SystemPromptSections.getScratchpadInstructions(config.scratchpadDir())));
         dynamicSections.add(SystemPromptSection.cached("context_management",
             SystemPromptSections::getContextManagementSection));
-
-        // but it is absent from the target.
 
         List<String> resolved = SystemPromptSectionResolver.resolve(dynamicSections);
         for (String v : resolved) addIfNotNull(parts, v);

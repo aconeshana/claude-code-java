@@ -32,9 +32,7 @@ public final class FileHistoryManager {
     private static final Executor SNAPSHOT_EXECUTOR = command ->
         Thread.ofVirtual().name("file-history-snapshot").start(command);
 
-
     public record Backup(String backupFileName, int version, Instant backupTime) {}
-
 
     public record Snapshot(String messageId, Map<String, Backup> trackedFileBackups, Instant timestamp) {
         public Snapshot {
@@ -47,7 +45,6 @@ public final class FileHistoryManager {
             return new Snapshot(messageId, updated, timestamp);
         }
     }
-
 
     public record DiffStats(List<String> filesChanged, int insertions, int deletions) {
         public static final DiffStats EMPTY = new DiffStats(List.of(), 0, 0);
@@ -92,20 +89,17 @@ public final class FileHistoryManager {
 
     private CompletableFuture<Void> pendingSnapshots = CompletableFuture.completedFuture(null);
     private volatile FileHistorySnapshotSink snapshotSink;
-    /**
-     * Fired (off the caller's thread is NOT guaranteed) when a file with a previously-unseen extension
-     * is first tracked — backs the LSP plugin recommendation prompt.
-     */
+
     private volatile Consumer<Path> newExtensionListener;
 
     /**
      * @param sessionIdentity shared, mutable session-id holder — read fresh on
      *                        every backup-path resolution rather than captured
      *                        once, because {@code /resume}/{@code /branch}
-     *                        call {@link QueryEngine#switchToSession} on the
-     *                        SAME engine (and therefore the same manager
+     *                        call {@code switchToSession} on the
+     *                        SAME session (and therefore the same manager
      *                        instance) instead of constructing a new one.
-     *                        matches the same requirement already documented
+     *                        Matches the same requirement documented
      *                        on {@link TranscriptSink#record}.
      */
     public FileHistoryManager(SessionIdentity sessionIdentity, Path workingDirectory, Path backupRoot) {
@@ -118,17 +112,17 @@ public final class FileHistoryManager {
         this.snapshotSink = sink;
     }
 
-    /** Registers the LSP-plugin-recommendation hook; invoked on first sight of a
-     *  new file extension during {@link #trackEdit}. Pass null to clear. */
+    /**
+     * Registers the LSP-plugin-recommendation hook; invoked on first sight of a
+     *  new file extension during {@link #trackEdit}. Pass null to clear.
+     */
     public void setNewExtensionListener(Consumer<Path> listener) {
         this.newExtensionListener = listener;
     }
 
     // ── core operations ─────────────────────────────────────────────────────
 
-    /**
-     * Ensures the file about to be edited has a "before" backup in the most recent snapshot.
-     */
+    /** Ensures the file about to be edited has a "before" backup in the most recent snapshot. */
     public void trackEdit(String absoluteFilePath) {
         trackEdit(absoluteFilePath, null);
     }
@@ -149,7 +143,6 @@ public final class FileHistoryManager {
             if (mostRecent == null) {
                 // Shouldn't happen in normal operation — makeSnapshot always runs
 
-                // recent snapshot') on this branch.
                 log.warn("FileHistory: trackEdit called with no snapshot yet for {}", trackingPath);
                 return;
             }
@@ -180,8 +173,6 @@ public final class FileHistoryManager {
         notifyNewExtension(absoluteFilePath);
     }
 
-    /** If {@code absoluteFilePath}'s extension has never been seen, fire the
-     *  new-extension listener (best-effort; a listener exception is swallowed). */
     private void notifyNewExtension(String absoluteFilePath) {
         Consumer<Path> listener = this.newExtensionListener;
         if (listener == null) {
@@ -491,7 +482,6 @@ public final class FileHistoryManager {
         return canRestoreImmediately(messageId);
     }
 
-
     public void clear() {
         awaitPendingSnapshots();
         synchronized (this) {
@@ -577,10 +567,7 @@ public final class FileHistoryManager {
         try (var stream = Files.list(backupRoot)) {
             for (Path dir : stream.filter(Files::isDirectory).toList()) {
                 try {
-                    // Inclusive boundary: Windows stamps a just-written directory's
-                    // last-write time at metadata-flush time, which lands exactly on
-                    // the cutoff tick, and a strict isBefore would keep the dir —
-                    // breaking the zero-grace-period contract.
+
                     if (!Files.getLastModifiedTime(dir).toInstant().isAfter(cutoff)) {
                         FileUtils.deleteRecursively(dir);
                     }
@@ -601,14 +588,10 @@ public final class FileHistoryManager {
 
     // ── private: snapshot lookup ────────────────────────────────────────────
 
-    /** Caller must hold the monitor. */
     private Snapshot lastSnapshotOrNull() {
         return snapshots.isEmpty() ? null : snapshots.getLast();
     }
 
-    /**
-     * Caller must hold the monitor.
-     */
     private Snapshot findLastByMessageId(String messageId) {
         for (int i = snapshots.size() - 1; i >= 0; i--) {
             if (snapshots.get(i).messageId().equals(messageId)) return snapshots.get(i);
@@ -616,10 +599,6 @@ public final class FileHistoryManager {
         return null;
     }
 
-    /**
-     * Resolves which backup a file should be restored to for {@code target}: the file's own record in
-     * {@code target}, or (if it wasn't tracked yet at that point) its first-ever version.
-     */
     private Backup resolveBackupForRewind(String trackingPath, Snapshot target) {
         Backup direct = target.trackedFileBackups().get(trackingPath);
         if (direct != null) return direct;
@@ -660,7 +639,6 @@ public final class FileHistoryManager {
         return HashUtils.hashContent(absoluteFilePath).substring(0, 16) + "@v" + version;
     }
 
-    /** Creates a backup of {@code absoluteFilePath} at {@code version}. Null backup if the source is missing. */
     private Backup createBackup(String absoluteFilePath, int version) throws IOException {
         Path source = Path.of(absoluteFilePath);
         if (!Files.exists(source)) {
@@ -684,7 +662,6 @@ public final class FileHistoryManager {
         preservePermissions(backupPath, dest);
     }
 
-
     private static void preservePermissions(Path source, Path dest) {
         try {
             Files.setAttribute(dest, "unix:mode", Files.getAttribute(source, "unix:mode"));
@@ -701,7 +678,6 @@ public final class FileHistoryManager {
             // Windows / non-POSIX FS — fall through with default ACLs.
         }
     }
-
 
     private boolean checkOriginFileChanged(String absoluteFilePath, String backupFileName) throws IOException {
         Path original = Path.of(absoluteFilePath);
@@ -720,7 +696,6 @@ public final class FileHistoryManager {
         return !Files.readString(original, StandardCharsets.UTF_8)
                 .equals(Files.readString(backup, StandardCharsets.UTF_8));
     }
-
 
     private static boolean modeDiffers(Path a, Path b) {
         try {

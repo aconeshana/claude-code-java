@@ -34,11 +34,8 @@ import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/**
- * @-file completion service.
- */
+/** @-file completion service. */
 public final class FileSuggestionService {
-
 
     private static final long REFRESH_THROTTLE_MS = 5_000;
 
@@ -71,7 +68,6 @@ public final class FileSuggestionService {
         this.respectGitignore = respectGitignore;
     }
 
-
     void warmUp() {
         startBackgroundRefresh(findGitRootUpward(System.getProperty("user.dir")));
     }
@@ -82,9 +78,7 @@ public final class FileSuggestionService {
     /** Read the current query generation without incrementing. */
     public long currentGen() { return queryGen.get(); }
 
-    /**
-     * Build file suggestions filtered by {@code filter}.
-     */
+    /** Build file suggestions filtered by {@code filter}. */
     public List<SuggestionPanel.Suggestion> build(String filter) {
         return build(filter, () -> false);
     }
@@ -152,7 +146,6 @@ public final class FileSuggestionService {
             return cache.get();
         }
     }
-
 
     private List<SuggestionPanel.Suggestion> getTopLevelPaths(String cwd) {
         try (Stream<Path> stream = Files.list(Path.of(cwd))) {
@@ -231,11 +224,6 @@ public final class FileSuggestionService {
         return current;
     }
 
-    /**
-     * Return .git/index mtime in ms, or -1 if not in a git repo / on error.
-     * Handles worktrees and submodules where .git is a pointer file
-     * containing "gitdir: /path/to/real/gitdir".
-     */
     private static long getGitIndexMtime(String cwd) {
         try {
             Path dotGit = Path.of(cwd, ".git");
@@ -260,11 +248,6 @@ public final class FileSuggestionService {
         }
     }
 
-    /**
-     * Walk UP from {@code dir} to find the nearest ancestor containing a
-     * {@code .git} entry (directory or pointer file). Returns {@code dir}
-     * unchanged if none found.
-     */
     private static String findGitRootUpward(String dir) {
         Path p = Path.of(dir).toAbsolutePath().normalize();
         while (p != null) {
@@ -274,12 +257,6 @@ public final class FileSuggestionService {
         return dir;
     }
 
-    /**
-     * When {@code base} is not itself a git repo, scan depth-1 and depth-2
-     * subdirectories for {@code .git} roots and aggregate tracked files.
-     * Each path is prefixed with the relative path from {@code base}.
-     * Parallelised via Virtual Threads with a 3s wall-clock cap.
-     */
     private List<String> collectFromNestedGitRepos(Path base) {
         List<Path> repos = new ArrayList<>();
         try (Stream<Path> depth1 = Files.list(base)) {
@@ -328,10 +305,6 @@ public final class FileSuggestionService {
         return result;
     }
 
-    /**
-     * Collect raw file paths from {@code cwd}. Tries three fallbacks in order:
-     * git ls-files → nested-repo aggregation → rg --files → Files.walk.
-     */
     private List<String> collectFiles(String cwd, boolean respectIgnoredFiles) {
         Path cwdPath = Path.of(cwd);
 
@@ -348,7 +321,6 @@ public final class FileSuggestionService {
             List<String> aggregated = collectFromNestedGitRepos(cwdPath);
             if (!aggregated.isEmpty()) return aggregated;
         }
-
 
         // RipGrepUtil handles stdin-close, the closed-pipe no-PATH search, symlink cwd via
         // toRealPath(), EAGAIN retry, and timeout kill — none of which the old inline launcher did.

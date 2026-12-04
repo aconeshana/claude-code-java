@@ -39,7 +39,6 @@ import com.claudecode.ui.lanterna.theme.LanternaTheme;
 import com.claudecode.ui.lanterna.stats.StatsScreenshot;
 import com.claudecode.ui.lanterna.input.ContextKeybindingDispatcher;
 
-
 public final class StatsDialog extends Panel implements InlineOverlay {
 
     private static final int LEFT_PAD = 2;
@@ -65,7 +64,6 @@ public final class StatsDialog extends Panel implements InlineOverlay {
 
     private enum Tab { OVERVIEW, MODELS }
 
-    /** One colored span within a line. */
     private record Span(String text, TextColor color, boolean bold) {
         static Span plain(String t) { return new Span(t, LanternaTheme.inputText(), false); }
         static Span dim(String t)   { return new Span(t, LanternaTheme.welcomeDim(), false); }
@@ -165,8 +163,6 @@ public final class StatsDialog extends Panel implements InlineOverlay {
 
     @Override public boolean isActive() { return state != State.HIDDEN; }
 
-
-
     @Override
     public synchronized void handleKey(KeyStroke key, AtomicBoolean deliver) {
         deliver.set(false);
@@ -215,7 +211,6 @@ public final class StatsDialog extends Panel implements InlineOverlay {
         }
     }
 
-
     private void cycleDateRange() {
         int idx = RANGE_ORDER.indexOf(dateRange);
         dateRange = RANGE_ORDER.get((idx + 1) % RANGE_ORDER.size());
@@ -246,7 +241,6 @@ public final class StatsDialog extends Panel implements InlineOverlay {
             });
         });
     }
-
 
     private void handleScreenshot() {
         InteractiveSessionPort.StatsSnapshot stats = displayStats();
@@ -280,7 +274,6 @@ public final class StatsDialog extends Panel implements InlineOverlay {
         });
     }
 
-
     private InteractiveSessionPort.StatsSnapshot displayStats() {
         InteractiveSessionPort.StatsSnapshot stats = rangeCache.get(dateRange);
         return stats != null ? stats : allTimeStats;
@@ -306,7 +299,6 @@ public final class StatsDialog extends Panel implements InlineOverlay {
 
     private void buildShownLines(List<List<Span>> out) {
         InteractiveSessionPort.StatsSnapshot stats = displayStats();
-
 
         out.add(List.of(
             activeTab == Tab.OVERVIEW ? Span.claudeBold("Overview") : Span.dim("Overview"),
@@ -432,7 +424,6 @@ public final class StatsDialog extends Panel implements InlineOverlay {
         out.add(dateRangeSelector());
         out.add(List.of());
 
-
         List<Map.Entry<String, InteractiveSessionPort.ModelUsage>> visible = models.subList(
             Math.min(modelScrollOffset, models.size()),
             Math.min(modelScrollOffset + MODELS_VISIBLE, models.size()));
@@ -493,7 +484,6 @@ public final class StatsDialog extends Panel implements InlineOverlay {
             .toList();
     }
 
-
     private static List<Span> twoColumns(List<Span> left, List<Span> right) {
         return columns(left, right, COL_WIDTH, COL_GAP);
     }
@@ -525,8 +515,6 @@ public final class StatsDialog extends Panel implements InlineOverlay {
         return new TextColor[]{
             LanternaTheme.suggestion(), LanternaTheme.toolSuccess(), LanternaTheme.toolWarning()};
     }
-
-
 
     public record TokenChart(List<List<AsciiChart.Cell>> grid, List<String> legendModels, String xAxisLabels) {}
 
@@ -569,7 +557,6 @@ public final class StatsDialog extends Panel implements InlineOverlay {
         return new TokenChart(grid, legend, xAxisLabels(recentData, yAxisWidth));
     }
 
-
     private static String chartLabel(long x) {
         String label;
         if (x >= 1_000_000) label = String.format(Locale.US, "%.1fM", x / 1_000_000.0);
@@ -577,7 +564,6 @@ public final class StatsDialog extends Panel implements InlineOverlay {
         else label = Long.toString(x);
         return label.length() >= 6 ? label : " ".repeat(6 - label.length()) + label;
     }
-
 
     static String xAxisLabels(List<InteractiveSessionPort.DailyModelTokens> data, int yAxisOffset) {
         if (data.isEmpty()) return "";
@@ -596,8 +582,6 @@ public final class StatsDialog extends Panel implements InlineOverlay {
         }
         return result.toString();
     }
-
-
 
     private record Book(String name, long tokens) {}
     private record TimeComparison(String name, long minutes) {}
@@ -667,7 +651,6 @@ public final class StatsDialog extends Panel implements InlineOverlay {
         if (factoids.isEmpty()) return "";
         return factoids.get((int) Math.floor(Math.random() * factoids.size()));
     }
-
 
     static String formatPeakDay(String dateStr) {
         Instant instant = StatsDateDisplay.parseFlexible(dateStr);

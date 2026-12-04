@@ -13,9 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Security characterization tests for the sandbox-settings adapter.
- */
+/** Security characterization tests for the sandbox-settings adapter. */
 class SandboxSettingsTest {
 
     @TempDir

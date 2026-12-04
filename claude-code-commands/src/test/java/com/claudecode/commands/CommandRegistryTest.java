@@ -1,6 +1,5 @@
 package com.claudecode.commands;
 
-
 import com.claudecode.commands.bootstrap.CommandFactory;
 import com.claudecode.commands.metadata.CommandMetadata;
 
@@ -599,7 +598,6 @@ class CommandRegistryTest {
             // "quit" is alias for "exit"
             assertTrue(reg.find("quit").isPresent());
             assertEquals("exit", reg.find("quit").get().name());
-
 
             assertTrue(reg.find("help").isPresent());
         }

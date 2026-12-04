@@ -99,8 +99,7 @@ public final class SessionController implements ReplCommandUiBridge.Session, Rep
     private final MessageCollapser collapser;
     private final InputPanel inputPanel;
     private final MessageSelectorDialog messageSelectorDialog;
-    /** Supplier (not a bare ref) because the gate is set on the screen after
-     *  construction via setPermissionGate — this always reads the current value. */
+
     private final Supplier<PermissionGate> permissionGate;
     private final SessionLifecycle sessionLifecycle;
     private final InteractiveSessionPort sessions;
@@ -400,7 +399,6 @@ public final class SessionController implements ReplCommandUiBridge.Session, Rep
         if (uiFailure != null) throw uiFailure;
     }
 
-    /** Detect current git branch via {@code git rev-parse --abbrev-ref HEAD}. */
     private String detectGitBranch() {
         String cwd = commandContext.session().workingDirectory();
         if (cwd == null) cwd = System.getProperty("user.dir");
@@ -408,9 +406,7 @@ public final class SessionController implements ReplCommandUiBridge.Session, Rep
         return Strings.CS.equals("HEAD", branch) ? null : branch;
     }
 
-    /**
-     * Shows the SessionSelector dialog for {@code /resume} without args.
-     */
+    /** Shows the SessionSelector dialog for {@code /resume} without args. */
     void showSessionPicker() {
         showSessionPicker(null, () -> { });
     }
@@ -430,7 +426,6 @@ public final class SessionController implements ReplCommandUiBridge.Session, Rep
             .start(() -> runSessionPicker(initialSearchQuery, onSettled));
     }
 
-    /** Body of {@link #showSessionPicker(String, Runnable)} — always off the GUI thread. */
     private void runSessionPicker(String initialSearchQuery, Runnable onSettled) {
         if (sessions == null) {
             appendLine("This REPL does not provide session persistence.", LanternaTheme.welcomeDim());
@@ -471,11 +466,6 @@ public final class SessionController implements ReplCommandUiBridge.Session, Rep
             return;
         }
 
-
-        // "Show all projects" lists sessions the current project does not own, and
-        // selecting one carries its own project through as the resume target: the runtime
-        // moves the whole app there first, so the new messages land in that project's
-        // transcript dir rather than this one's.
         resume(new ResumeRequest(
             selected.id(), selected.transcriptPath(), selected.projectPath(),
             ResumeRequest.Entrypoint.SLASH_COMMAND_PICKER), onSettled);
@@ -569,7 +559,6 @@ public final class SessionController implements ReplCommandUiBridge.Session, Rep
         return result;
     }
 
-    /** Post-selection resume pipeline — GUI thread (state switch + replay + repaint). */
     private void finishResume(PreparedSessionResume prepared, RestoredSessionBadge badge) {
         SessionResumeRequest request = prepared.request();
         try {
@@ -600,7 +589,6 @@ public final class SessionController implements ReplCommandUiBridge.Session, Rep
             throw new IllegalStateException("Failed to resume " + request.sessionId(), e);
         }
     }
-
 
     void replayLoadedMessages(List<Message> msgs) {
         String sessionId = queryEngine == null || queryEngine.conversation() == null
@@ -652,12 +640,6 @@ public final class SessionController implements ReplCommandUiBridge.Session, Rep
             if (prepared.name() != null) terminalTitle.accept(prepared.name());
         });
 
-
-        // collapse into one Java call because we don't buffer metadata before
-        // file creation. Fresh session → tail empty → no-op. Resumed session →
-        // metadata refreshed to EOF so a subsequent SIGKILL doesn't lose the
-        // badge even after 64KB+ of new content pushes the original entries
-        // out of the tail-scan window.
         String metadataProject = StringUtils.isBlank(projectPath)
             ? System.getProperty("user.dir") : projectPath;
         if (sessions == null) return;
@@ -689,7 +671,6 @@ public final class SessionController implements ReplCommandUiBridge.Session, Rep
 
     record RestoredSessionBadge(String name, String color) {}
 
-
     /** {@code /rewind} entry: marshals the MessageSelector overlay onto the GUI thread. */
     @Override
     public void openMessageSelector() {
@@ -712,10 +693,7 @@ public final class SessionController implements ReplCommandUiBridge.Session, Rep
             this::scheduleSummarize,
             selection -> {
                 if (selection == null || selection.message() == null) return;
-                // RESTORE_CONVERSATION / RESTORE_CODE / RESTORE_CODE_AND_CONVERSATION can
-                // surface here — Summarize actions are fully resolved inside the dialog via
-                // the SummarizeExecutor (the dialog stays open with a spinner/inline error,
-                // onSummarize instead of closing immediately).
+
                 handleRestoreSelection(selection);
             }, parentSessionId,
             parentSessionId == null ? null
@@ -758,9 +736,7 @@ public final class SessionController implements ReplCommandUiBridge.Session, Rep
             ResumeRequest.Entrypoint.REWIND_PREVIOUS_SESSION));
     }
 
-    /**
-     * Message Actions "edit" entry point.
-     */
+    /** Message Actions "edit" entry point. */
     void editMessageFromActions(String renderUuid) {
         List<Message> msgs = List.copyOf(queryEngine.conversation().getMessagesForRewind());
         MessageRewindPolicy.Match match = MessageRewindPolicy
@@ -809,7 +785,6 @@ public final class SessionController implements ReplCommandUiBridge.Session, Rep
                 }
             });
     }
-
 
     private void handleRestoreSelection(MessageSelectorDialog.Selection selection) {
         executeRestoreSelection(selection.message(), selection.action(), () -> {},
@@ -894,7 +869,6 @@ public final class SessionController implements ReplCommandUiBridge.Session, Rep
         return completion;
     }
 
-
     static String combinedErrorMessage(Exception conversationError, Exception codeError) {
         if (conversationError != null && codeError != null) {
             return "Failed to restore the conversation and code:\n"
@@ -915,19 +889,12 @@ public final class SessionController implements ReplCommandUiBridge.Session, Rep
         return "Error: " + (StringUtils.isNotBlank(type) ? type : error.toString());
     }
 
-    /**
-     * Restores every tracked file to its version as of {@code selected}'s checkpoint.
-     */
     private void restoreCodeTo(UserMessage selected) {
         FileHistoryManager fileHistoryManager = queryEngine.conversation().getFileHistoryManager();
         if (fileHistoryManager == null) return;
         fileHistoryManager.rewind(selected.uuid());
     }
 
-    /**
-     * Rewinds conversation to just before {@code selected}, restores permissionMode, and populates the
-     * input with the picked message's text + image chips.
-     */
     private void restoreConversationTo(UserMessage selected) {
         RewindSlice slice = rewindSlice(
             queryEngine.conversation().getMessages(),
@@ -1010,13 +977,6 @@ public final class SessionController implements ReplCommandUiBridge.Session, Rep
      * Pure slice logic behind {@link #restoreConversationTo}: resolves {@code selected} against the
      * live conversation first and only falls back to the selector view when the pick predates the
      * last compaction, in which case the rewind also unwinds that compaction.
-     *
-     * <p>The two lists must never be concatenated into the active conversation.
-     * {@code getMessagesForRewind()} is a selector-only view that prepends the pre-compact interval
-     * the compaction dropped; installing the combined prefix re-inflates the context that had just
-     * been compacted away, so the very next request is rejected as invalid. A live pick keeps that
-     * interval as scrollback instead, which is what slicing one transcript list amounts to, since
-     * the interval sits entirely before the compact boundary.
      */
     static RewindSlice rewindSlice(
             List<Message> activeMessages, List<Message> rewindView, Message selected) {
@@ -1035,10 +995,6 @@ public final class SessionController implements ReplCommandUiBridge.Session, Rep
             new ArrayList<>(rewindView.subList(viewIndex, rewindView.size())));
     }
 
-    /**
-     * The interval {@code rewindView} prepends to the live conversation, recovered from the two
-     * lists alone. Returns nothing unless the view really ends with the active conversation.
-     */
     private static List<Message> scrollbackOf(
             List<Message> activeMessages, List<Message> rewindView) {
         int prefix = rewindView.size() - activeMessages.size();
@@ -1090,7 +1046,6 @@ public final class SessionController implements ReplCommandUiBridge.Session, Rep
 
     record RestoredInput(String text, Map<Integer, PastedContent> imageChips,
                          boolean replaceImageChips) {}
-
 
     static String textForResubmit(String rawText) {
         String bash = XmlTagUtils.extractTag(rawText, XmlConstants.BASH_INPUT_TAG).orElse(null);
@@ -1228,13 +1183,6 @@ public final class SessionController implements ReplCommandUiBridge.Session, Rep
                 // slice. Snapshot the current pool so the next prompt does not announce it twice.
                 queryEngine.forks().setPreviousTurnTools(
                     queryEngine.configuration().getConfig().tools());
-
-                // Persist the compacted view to the transcript (boundary +
-                // summary + attachments + hooks) so a later --resume reloads the
-                // summary instead of the full pre-compact history. The kept
-                // messages (snapshot prefix) are already on disk from when they
-                // streamed, so skip them to avoid duplicating uuids. Java records
-                // streaming messages immediately, so no separate flush-before-
 
                 var sink = queryEngine.execution().getTranscriptSink();
                 if (sink != null) {

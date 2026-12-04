@@ -4,9 +4,7 @@ import com.googlecode.lanterna.terminal.ExtendedTerminal;
 import com.googlecode.lanterna.terminal.MouseCaptureMode;
 import java.io.IOException;
 
-/**
- * Orders mouse-reporting changes around terminal ownership handoffs.
- */
+/** Orders mouse-reporting changes around terminal ownership handoffs. */
 final class TerminalMouseModeLifecycle {
 
     private static final MouseCaptureMode TUI_CAPTURE_MODE =

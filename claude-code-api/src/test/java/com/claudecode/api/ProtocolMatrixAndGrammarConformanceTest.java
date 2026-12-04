@@ -84,11 +84,6 @@ class ProtocolMatrixAndGrammarConformanceTest {
         JSON_SCHEMA
     }
 
-    /**
-     * Exhaustively verifies the full Cartesian product of 4 protocols × 3 multimodal modes ×
-     * 5 thinking modes × 4 tool modes × 2 stream flags × 2 output formats (960 wire encodings),
-     * plus 4×4 cross-protocol request and response translations (1,216 total matrix checks).
-     */
     @Test
     void exhaustiveFourProtocolOrthogonalMatrix() {
         ModelApiProtocol[] protocols = ModelApiProtocol.values();
@@ -184,12 +179,6 @@ class ProtocolMatrixAndGrammarConformanceTest {
         assertEquals(64, responseTranslations);
     }
 
-    /**
-     * Decodes real SSE payloads from all 4 protocols (including OpenAI Chat legacy
-     * {@code function_call}, OpenAI Responses, and Gemini {@code thought + functionCall})
-     * AND all 4×4 = 16 cross-protocol SSE translations into canonical {@link StreamEvent}
-     * sequences, then verifies every single stream against the Lean 4 {@code stream-verifier}.
-     */
     @Test
     void fourByFourStreamingGrammarConformsToLean4Spec() throws Exception {
         Map<ModelApiProtocol, String> upstreamSseByProtocol = new EnumMap<>(ModelApiProtocol.class);
@@ -336,12 +325,6 @@ class ProtocolMatrixAndGrammarConformanceTest {
         verifyWithLeanStreamVerifier(traceFile, jsonLines.size());
     }
 
-    /**
-     * Randomized property-based test (500 deterministic-seeded adversarial histories) verifying
-     * that {@link ToolPairingHealer#healRequestMessages} satisfies the exact theorems proven in
-     * {@code formal/Protocol/ToolPairing.lean}: exact pairing order, zero orphan tool_results,
-     * and strict idempotence.
-     */
     @Test
     void toolPairingHealerSatisfiesPairingNoOrphanAndIdempotenceProperties() {
         Random rng = new Random(0xC0DEC0DEL);

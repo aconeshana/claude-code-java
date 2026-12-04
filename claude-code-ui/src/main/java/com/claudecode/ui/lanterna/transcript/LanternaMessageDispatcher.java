@@ -45,32 +45,6 @@ import org.slf4j.LoggerFactory;
  * the tool-card lifecycle ({@code tool_streaming_start → permission → tool_result_*}),
  * retraction anchors for {@link SDKMessage.Tombstone} rollback and the logical-message
  * registry {@link MessagePanel} uses for message actions.
- *
- * <p>Rendering itself lives in the package-private collaborators, each behind a small
- * {@code Host} interface so it sees only the dispatcher state it needs:
- * {@link PendingToolLedger}, {@link ToolHeaderRenderer}, {@link ToolResultRenderer}
- * (with {@link FileChangeResultRenderer}), {@link ToolProgressRenderer},
- * {@link UserMessageRenderer}, {@link SystemMessageRenderer}, {@link ThinkingRenderer},
- * {@link AgentProgressPresenter} and {@link StreamingTextRenderer}.
- *
- * <ul>
- *   <li>{@code src/components/Message.tsx} — the per-message dispatch: assistant text /
- *       tool_use / thinking / redacted-thinking arms, user vs. tool-result routing, and the
- *       {@code if (!verbose && !transcript) return null} thinking gate.</li>
- *   <li>{@code src/components/Messages.tsx} — turn-scoped layout rules: the blank row
- *       before the first tool after text ({@code marginTop=1}) and after a tool result.</li>
- *   <li>{@code src/screens/REPL.tsx} — tool lifecycle projection from stream events
- *       (queued dim header, in-progress blink, permission {@code Waiting…} row, completion
- *       recolour) and the streaming-text commit that repaints authoritative text over the
- *       live window.</li>
- *   <li>{@code src/utils/messages.ts} — tombstone handling: a withdrawn message rolls the
- *       transcript back to its first rendered row so the fallback repaints clean ground.</li>
- *   <li>{@code src/utils/messages.ts} — {@code reorderMessagesInUI}: a {@code tool_result} is
- *       rendered under the {@code tool_use} carrying its id, never where it arrived in the
- *       stream. Authority: the 2.1.197 bundle's {@code y7l}. Here that ordering is produced by
- *       {@link #renderToolResult} relocating the rows a renderer appended (see
- *       {@link #ownCardResultTarget}), because the panel is append-only.</li>
- * </ul>
  */
 public class LanternaMessageDispatcher {
 
@@ -90,7 +64,6 @@ public class LanternaMessageDispatcher {
     /** Row gutter shared with tests; owned by {@link ToolResultLines}. */
     static final String BLACK_CIRCLE = ToolResultLines.BLACK_CIRCLE;
 
-    /** Shared markdown renderer — thread-safe (Caffeine cache internally). */
     private static final MarkdownRenderer MARKDOWN_RENDERER = MarkdownRenderer.shared();
 
     private boolean verbose = false;
@@ -101,46 +74,36 @@ public class LanternaMessageDispatcher {
 
     public void setTranscriptMode(boolean t) { this.transcriptMode = t; }
 
-    /**
-     * Resolves whether a tool acts as a transparent wrapper whose header is hidden from the UI.
-     */
     private Function<String, Boolean> transparentWrapperLookup = _ -> false;
 
     public void setTransparentWrapperLookup(Function<String, Boolean> lookup) {
         if (lookup != null) this.transparentWrapperLookup = lookup;
     }
 
-    /** True once the first tool of this turn has been rendered. */
     private boolean toolEmittedThisTurn = false;
-    /** The next assistant text needs AssistantTextMessage's marginTop=1. */
+
     private boolean toolResultRenderedThisTurn = false;
-    /** True once a non-empty TextBlock has been committed to the panel this
-     *  turn, whether via streaming or a one-shot renderAssistant commit.
-     *  the streaming window alone can't drive the blank-line-before-tool
-     *  rule because it gets reset to false right after a TextBlock commits
-     *  (see renderAssistant) — losing the signal that content just preceded
-     *  a first tool call rendered from a one-shot (non-streamed) message. */
+
     private boolean textRenderedThisTurn = false;
 
     /** Background affordance wording, re-exported for the REPL status line. */
     public static final String BACKGROUND_HINT_TEXT = AgentProgressPresenter.BACKGROUND_HINT_TEXT;
     public static final int BACKGROUND_HINT_PADDING = AgentProgressPresenter.BACKGROUND_HINT_PADDING;
 
-    /** In-flight tool calls and their per-id side tables for the current turn. */
     private final PendingToolLedger tools = new PendingToolLedger();
-    /** Per-tool and generic result bodies; the dispatcher only completes the card. */
+
     private final ToolResultRenderer results;
-    /** Tool header rows (dot, name, tag, argument preview). */
+
     private final ToolHeaderRenderer headers = new ToolHeaderRenderer(new HeaderHost(), tools);
-    /** User echo, bash/local command output, channel and compact-summary rows. */
+
     private final UserMessageRenderer users = new UserMessageRenderer(new UserHost());
-    /** System notices, turn summary, errors, retries, attachments, API status texts. */
+
     private final SystemMessageRenderer system = new SystemMessageRenderer(new SystemHost());
-    /** Completed thinking blocks and their transcript visibility. */
+
     private final ThinkingRenderer thinking = new ThinkingRenderer(new ThinkingHost());
-    /** Sub-agent progress rows, parallel-agent group cards and Agent result bodies. */
+
     private final AgentProgressPresenter agents = new AgentProgressPresenter(new AgentHost(), tools);
-    /** The live-streaming text window (snapshot rollback, stable/unstable Markdown tail). */
+
     private final StreamingTextRenderer stream = new StreamingTextRenderer();
 
     /** Register a consumer notified when the visible-streaming-text window opens/closes. */
@@ -152,7 +115,6 @@ public class LanternaMessageDispatcher {
         return stream.boundaryParseInputLengthsForTest();
     }
 
-    /** Dispatcher services exposed to the agent presenter. */
     private final class AgentHost implements AgentProgressPresenter.Host {
         @Override public boolean verbose() { return verbose; }
         @Override public boolean transcriptMode() { return transcriptMode; }
@@ -182,7 +144,6 @@ public class LanternaMessageDispatcher {
         agents.clear(toolUseId, panel);
     }
 
-    /** Visibility flags exposed to the thinking renderer. */
     private final class ThinkingHost implements ThinkingRenderer.Host {
         @Override public boolean verbose() { return verbose; }
         @Override public boolean transcriptMode() { return transcriptMode; }
@@ -198,7 +159,6 @@ public class LanternaMessageDispatcher {
         thinking.render(block, panel, ctx);
     }
 
-    /** Dispatcher services exposed to the system-message renderer. */
     private final class SystemHost implements SystemMessageRenderer.Host {
         @Override public boolean verbose() { return verbose; }
         @Override public boolean transcriptMode() { return transcriptMode; }
@@ -246,7 +206,6 @@ public class LanternaMessageDispatcher {
             budgetNudges, briefHiddenCount, showDuration);
     }
 
-    /** Dispatcher services exposed to the user-message renderer. */
     private final class UserHost implements UserMessageRenderer.Host {
         @Override public boolean transcriptMode() { return transcriptMode; }
         @Override public String expandShortcut() { return LanternaMessageDispatcher.this.expandShortcut(); }
@@ -290,16 +249,6 @@ public class LanternaMessageDispatcher {
         users.renderImage(imageId, panel);
     }
 
-    /**
-     * Tool-result routing shared by user messages and transcript replay: structured and
-     * registered bodies first, then the generic folded output.
-     *
-     * <p>Every renderer below appends at the panel tail, which is only correct for the
-     * card that happens to be last. Concurrency-safe tools run as one parallel batch, so
-     * an earlier card's result routinely arrives after later cards were already painted;
-     * the rendered rows are therefore relocated under the card that owns the
-     * {@code tool_use_id}.
-     */
     private void renderToolResult(ToolResultBlock result, Object toolUseResult, MessagePanel panel) {
         if (result.toolUseId() != null && toolUseResult != null) {
             tools.recordResult(result.toolUseId(), toolUseResult);
@@ -316,11 +265,6 @@ public class LanternaMessageDispatcher {
         fileResultRowsUnderOwnCard(target, before, panel);
     }
 
-    /**
-     * Source line the result rows of {@code toolUseId} must end up at, or {@code -1} when
-     * appending at the tail is already correct (last card, unknown card, transparent
-     * wrapper, or an Agent card whose progress rows this move must not straddle).
-     */
     private int ownCardResultTarget(String toolUseId, MessagePanel panel) {
         if (toolUseId == null) return -1;
         PendingToolLedger.PendingTool owner = tools.findByToolUseId(toolUseId);
@@ -334,10 +278,6 @@ public class LanternaMessageDispatcher {
         return next;
     }
 
-    /**
-     * Relocates the rows just appended by a result renderer to {@code target} and
-     * re-anchors every index the move invalidated.
-     */
     private void fileResultRowsUnderOwnCard(int target, int before, MessagePanel panel) {
         if (target < 0 || target > before) return;
         int appended = panel.snapshotLineCount() - before;
@@ -364,11 +304,6 @@ public class LanternaMessageDispatcher {
         foldedInvocations.put(toolUseId, invocation);
     }
 
-    /**
-     * Paints the card of a folded call whose result the group never absorbed, so the body has a
-     * header to be filed under. Consumes the record, so a second result for the same id — a
-     * duplicate, or one the group did absorb — cannot paint a second card.
-     */
     private PendingToolLedger.PendingTool paintDeferredFoldedCard(String toolUseId,
                                                                  MessagePanel panel) {
         PendingToolLedger.ToolInvocation invocation = foldedInvocations.remove(toolUseId);
@@ -413,7 +348,6 @@ public class LanternaMessageDispatcher {
         return true;
     }
 
-    /** Dispatcher state exposed to the header renderer. */
     private final class HeaderHost implements ToolHeaderRenderer.Host {
         @Override public boolean verbose() { return verbose; }
         @Override public List<ProgressMessage> progressFor(String toolUseId) {
@@ -422,7 +356,6 @@ public class LanternaMessageDispatcher {
         }
     }
 
-    /** Dispatcher services exposed to the result renderers. */
     private final class ResultHost implements ToolResultRenderer.Host {
         @Override public boolean verbose() { return verbose; }
         @Override public boolean transcriptMode() { return transcriptMode; }
@@ -446,16 +379,6 @@ public class LanternaMessageDispatcher {
         agents.setTranscriptProgress(model == null ? null : model.agentProgressByToolUseId());
     }
 
-    /**
-     * First rendered line of each conversation message, keyed by its raw UUID —
-     * the rewind point a {@link SDKMessage.Tombstone} naming that UUID rolls back
-     * to. A tool-only assistant message paints its rows from the tool stream and
-     * registers no logical message, so a UUID anchor is the only handle a
-     * retraction has on it.
-     *
-     * <p>Bounded and cleared per turn: a replayed transcript dispatches thousands
-     * of messages that will never be withdrawn.
-     */
     private final Map<String, Integer> retractionAnchors =
         new LinkedHashMap<>(16, 0.75f, false) {
             @Override
@@ -464,13 +387,8 @@ public class LanternaMessageDispatcher {
             }
         };
 
-    /** Deepest tool-use chain a single fallback can withdraw; older anchors are dropped. */
     private static final int MAX_RETRACTION_ANCHORS = 256;
 
-    /**
-     * Folded calls whose card was deliberately not painted, keyed by {@code tool_use_id}. Emptied as
-     * results arrive: a group that absorbs its own results never consults it.
-     */
     private final Map<String, PendingToolLedger.ToolInvocation> foldedInvocations =
         new LinkedHashMap<>();
 
@@ -507,7 +425,7 @@ public class LanternaMessageDispatcher {
 
     /**
      * Optional tag resolver — given (toolName, inputJson) returns an extra tag to append to the tool
-     * header line, e.g.
+     * header line.
      */
     public record ToolTagRequest(
         String toolName,
@@ -526,26 +444,18 @@ public class LanternaMessageDispatcher {
         headers.setTagLookup(lookup);
     }
 
-    /**
-     * Optional per-tool inline header resolver — given (toolName, inputJson) returns an extra line
-     * shown directly below the tool header with {@code " ⎿ "} indent.
-     */
     private BiFunction<String, String, Optional<String>> inlineHeaderLookup = (_, _) -> Optional.empty();
 
     public void setInlineHeaderLookup(BiFunction<String, String, Optional<String>> lookup) {
         if (lookup != null) this.inlineHeaderLookup = lookup;
     }
 
-    /**
-     * Remembers the plan associated with an ExitPlanMode permission prompt.
-     */
+    /** Remembers the plan associated with an ExitPlanMode permission prompt. */
     public void rememberPlanForRejection(String toolUseId, String plan) {
         presentationSnapshots.publishPlan(presentationSnapshots.ticket(toolUseId), plan);
     }
 
-    /**
-     * Supplies the current session's persisted plan for transcript replay.
-     */
+    /** Supplies the current session's persisted plan for transcript replay. */
     public void setPersistedPlanSupplier(Supplier<String> supplier) {
         persistedPlanSupplier = supplier == null ? () -> null : supplier;
     }
@@ -600,18 +510,6 @@ public class LanternaMessageDispatcher {
     /**
      * Whether {@link #dispatch(SDKMessage, MessagePanel, RenderingContext)} paints no transcript row
      * at all for this message, so dispatching it is a pure no-op.
-     *
-     * <p>This class owns the routing table, so it owns the answer. Callers that must decide whether
-     * a message is worth reacting to — {@link MessageCollapser}, which would otherwise seal an open
-     * collapsed group for a message nobody can see — ask here instead of keeping a hand-copied
-     * second list that silently drifts from the switch. {@code dispatch} consults the same predicate
-     * for exactly these cases, so the two can only ever agree.
-     *
-     * <p>The message kinds routed to the switch's {@code default} arm (sentinels and the task /
-     * notification / status carriers this TUI has no renderer for) are deliberately <em>not</em>
-     * reported here. They render nothing today only by omission, and giving one of them a renderer
-     * later would turn this predicate into a lie with no compiler help. Suppression that is a design
-     * decision is enumerated; suppression that is incidental is not.
      */
     public static boolean rendersNothing(SDKMessage message) {
         return switch (message) {
@@ -628,9 +526,6 @@ public class LanternaMessageDispatcher {
     /**
      * Dispatch with explicit {@link RenderingContext} — used when rendering
      * queued-preview messages that need dim/subtle styling.
-     *
-     * <p>Passes {@code ctx} through to {@link #renderThinking(ThinkingBlock, MessagePanel, RenderingContext)}
-     * and (for the queued path) to {@link ToolUseIndicatorRenderer#pick(RenderingContext)}.
      *
      * @param message the message to render
      * @param panel   the target panel
@@ -709,11 +604,7 @@ public class LanternaMessageDispatcher {
                         stream.rollbackToStart(panel);
                         panel.appendMarkdown(textContent, MARKDOWN_RENDERER, true);
                     }
-                    // Reset streaming markers so the NEXT round of streaming
-                    // (subsequent Assistant messages in the same turn — multistep
-                    // tool use loops) starts a fresh snapshot AFTER this rendered
-                    // text. Otherwise, the next truncateLinesTo would roll the
-                    // buffer back to the original snapshot and erase this round.
+
                     stream.close();
                 }
                 case ToolUseBlock toolUse -> {
@@ -727,10 +618,6 @@ public class LanternaMessageDispatcher {
                         ToolUseIndicatorRenderer.pick(ctx).render(panel, ctx);
                     } else {
 
-                        // the durable source of the row; streaming events only enrich
-                        // its queued/in-progress state. Reconstruct any missing stream
-                        // projection so replay and provider-specific streams cannot
-                        // swallow an otherwise valid tool call.
                         if (tools.findExact(toolUse.id()) == null) {
                             renderStreamEvent(new SDKMessage.StreamEvent(
                                 "tool_streaming_start",
@@ -753,11 +640,7 @@ public class LanternaMessageDispatcher {
                     }
                 }
                 case RedactedThinkingBlock _ -> {
-                    // Encrypted thinking has no renderable body, so the row is the whole
-                    // message. Gated only by verbose/transcript — deliberately NOT routed
-                    // through shouldRenderCompletedThinking: findLastThinkingBlockId only
-                    // ever matches ThinkingBlock, so a redacted block could never be the
-                    // whitelisted id and would be permanently invisible in ctrl+o.
+
                     if (verbose || transcriptMode) {
                         panel.appendMixed(List.of(new MessagePanel.Segment(
                             Figures.TEARDROP_ASTERISK + " Thinking…",
@@ -796,20 +679,11 @@ public class LanternaMessageDispatcher {
         }
     }
 
-    /**
-     * Row the header for {@code toolUse} occupies, or {@code -1} when this panel
-     * never drew one — a replayed transcript renders the assistant message
-     * without ever having seen the tool stream that paints the header.
-     */
     private int toolUseAnchor(ToolUseBlock toolUse) {
         PendingToolLedger.PendingTool pending = tools.findExact(toolUse.id());
         return pending == null ? -1 : pending.lineIdx();
     }
 
-    /**
-     * Rolls the transcript back to just before the withdrawn message, so a model fallback can repaint
-     * over clean ground.
-     */
     private void retract(String replacedUuid, MessagePanel panel) {
         if (StringUtils.isBlank(replacedUuid)) return;
         Integer anchor = retractionAnchors.remove(replacedUuid);
@@ -827,15 +701,7 @@ public class LanternaMessageDispatcher {
         switch (event.eventType()) {
             case "content_block_delta" -> {
                 if (evData.isEmpty()) return;
-                // A whitespace-only delta with no text block open renders nothing, so
-                // never let it OPEN the streaming window: the rollback re-render
-                // (StreamingTextRenderer rollback to its tail/start snapshot) would
-                // erase any non-text row drawn after the snapshot — e.g. a tool
-                // header appended by tool_streaming_start while the window was open.
-                // Providers do emit stray "\n" deltas around tool_use blocks (seen
-                // with OpenAI-compatible streams), and the final Assistant commit
-                // repaints authoritative text anyway, so dropping these costs
-                // nothing. Mid-text newlines (window already open) are unaffected.
+
                 if (!stream.isOpen() && StringUtils.isBlank(evData)) return;
                 if (!stream.isOpen()) {
                     if (toolResultRenderedThisTurn) {
@@ -844,27 +710,13 @@ public class LanternaMessageDispatcher {
                     }
                     stream.open(panel);
                 }
-                // 197 accumulates streamingText on every text_delta, but a tool_use
-                // content_block_start clears it — and while that tool is unresolved no
-                // further text can stream (the next assistant message only comes after
-                // the tool result, i.e. once the pending-tool ledger is empty again). Some
-                // providers emit straggler text deltas (a trailing newline, a late
-                // batched flush) AFTER tool_streaming_start; treating those as visible
-                // streaming text would hide the spinner for the whole tool execution.
+
                 stream.setTextVisible(tools.isEmpty());
                 stream.appendDelta(evData, panel);
             }
             case "content_block_stop" -> { /* final Assistant event commits the projection */ }
             case "tool_streaming_start" -> {
-                // Stage 1 (QUEUED): tool_use block arrived in stream — show dim static dot.
-                //
-                // 197 clears streamingText on EVERY content_block_start (2.1.197 bundle:
-                // a?.(()=>null) ahead of the content_block.type dispatch), so a tool_use
-                // block start ends the visible-streaming-text phase — the spinner comes
-                // back for the whole tool-input/streaming + execution window, blocking
-                // Bash included. The rollback window (StreamingTextRenderer#isOpen) deliberately
-                // stays open until the tool RESULT commits; only the spinner-facing
-                // visibility closes here.
+
                 stream.setTextVisible(false);
                 String[] startParts = evData.split("\\|", 3);
                 String toolName = startParts[0];
@@ -994,10 +846,7 @@ public class LanternaMessageDispatcher {
                 int sep = evData.indexOf('|');
                 String toolName = sep > 0 ? evData.substring(0, sep) : evData;
                 String resultText = sep > 0 ? evData.substring(sep + 1) : "";
-                // Pop the matching in-flight tool (FIFO — tools execute serially).
-                // A null here is the replay/fallback path: the result arrived with
-                // no matching streaming/start sentinel, so every per-tool field is
-                // absent and we fall back to rendering without blink/anchor state.
+
                 PendingToolLedger.PendingTool pending = tools.pollFirst();
                 if (pending != null && pending.transparent()) {
                     // Transparent wrapper: discard sentinel, do not render.
@@ -1016,10 +865,7 @@ public class LanternaMessageDispatcher {
                 }
                 ToolVisualContractRegistry.ResultMode resultMode =
                     ToolVisualContractRegistry.resultMode(toolName);
-                // READ summarizes a structured payload, which a stream event does not carry.
-                // The expanded Read/Search group replays its retained events through this
-                // path (renderExpandedToolEvents), so suppressing the body here would empty
-                // the expansion.
+
                 if (!isError && resultMode != ToolVisualContractRegistry.ResultMode.DEFAULT
                         && resultMode != ToolVisualContractRegistry.ResultMode.READ) {
                     headers.complete(pending, LanternaTheme.toolSuccess(), panel);
@@ -1150,9 +996,6 @@ public class LanternaMessageDispatcher {
             false);
     }
 
-    /**
-     * Renders a progress message inline in the message panel.
-     */
     private void renderProgress(SDKMessage.Progress msg, MessagePanel panel) {
         if (msg.message() == null) return;
         String progressToolUseId = msg.message().toolUseId();
@@ -1197,17 +1040,9 @@ public class LanternaMessageDispatcher {
         }
     }
 
-    /**
-     * Completes the shared tool-card state before a generic or specialized result body renders.
-     * Structured Edit/Write/Notebook payloads must pass through this path too; otherwise their
-     * tool header keeps blinking and a permission {@code Waiting…} row remains stranded.
-     */
     private ToolResultRenderer.Placement beginToolResult(ToolResultBlock result, MessagePanel panel) {
         toolResultRenderedThisTurn = true;
-        // A tool result is a committed row: any still-open live-stream window must
-        // not be allowed to roll back past it. Close the window so the next text
-        // block re-snapshots AFTER this result (197 never rolls back a committed
-        // tool result; see StreamingTextRenderer#close).
+
         stream.closeIfOpen();
         PendingToolLedger.PendingTool pending = tools.remove(result.toolUseId());
         if (pending == null) pending = paintDeferredFoldedCard(result.toolUseId(), panel);

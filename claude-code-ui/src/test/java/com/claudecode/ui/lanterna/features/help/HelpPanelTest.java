@@ -37,7 +37,6 @@ class HelpPanelTest {
         new CommandEntry("config", "Open config panel"),
         new CommandEntry("help", "Show help"));
 
-    /** The command window uses the released terminal-row budget, not half the terminal. */
     private static HelpPanel shown(int termRows, List<CommandEntry> custom) {
         HelpPanel panel = new HelpPanel(termRows, false);
         panel.show("2.0.0", BUILTINS, custom, () -> {});

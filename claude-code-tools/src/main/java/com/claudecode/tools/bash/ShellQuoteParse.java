@@ -197,10 +197,6 @@ public final class ShellQuoteParse {
         return new WordResult(out.toString(), isGlob, null, i);
     }
 
-    /**
-     * Appends {@code $$VAR} (no expansion, matching the compatibility wrapper) for a {@code $}
-     * at {@code dollarPos} and returns the index just past the variable name.
-     */
     private static int envVar(String s, StringBuilder out, int dollarPos) {
 
         // wrapper env => '$'+key this yields a SINGLE '$' followed by the name

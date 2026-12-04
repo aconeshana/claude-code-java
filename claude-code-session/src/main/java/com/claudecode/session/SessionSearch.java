@@ -22,9 +22,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
-/**
- * Worktree-aware session lookup shared by commands and the interactive picker.
- */
+/** Worktree-aware session lookup shared by commands and the interactive picker. */
 public final class SessionSearch {
 
     private final Supplier<List<SessionManager>> managersSupplier;

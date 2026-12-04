@@ -9,9 +9,7 @@ import com.claudecode.core.annotation.Explanation;
 import java.util.Iterator;
 import java.util.List;
 
-/**
- * Prevents an unusable default Anthropic route from reaching the transport.
- */
+/** Prevents an unusable default Anthropic route from reaching the transport. */
 @Explanation("Java has no subscriber OAuth login, so unusable default routes fail locally")
 final class CredentialGuardedLlmClient implements LlmClient {
 

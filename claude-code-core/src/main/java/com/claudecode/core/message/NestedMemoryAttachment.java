@@ -14,8 +14,10 @@ package com.claudecode.core.message;
 public record NestedMemoryAttachment(
     /** Absolute path of the memory file on disk. */
     String path,
-    /** File content after frontmatter + HTML-comment stripping (matches what
-     *  the eager claudeMd channel shows). */
+    /**
+     * File content after frontmatter + HTML-comment stripping (matches what
+     *  the eager claudeMd channel shows).
+     */
     String content,
     /** Scope description, e.g. "(project instructions, checked into the codebase)". */
     String scopeDescription

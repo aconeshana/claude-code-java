@@ -1,8 +1,6 @@
 package com.claudecode.core.paste;
 
-/**
- * Backend adapter for the in-process macOS NSPasteboard reader.
- */
+/** Backend adapter for the in-process macOS NSPasteboard reader. */
 final class MacNativeClipboardImageBackend implements ClipboardImageBackend {
 
     @Override

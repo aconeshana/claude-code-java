@@ -8,9 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Session persistence and catalog capabilities consumed by commands.
- */
+/** Session persistence and catalog capabilities consumed by commands. */
 public interface SessionCommandPort {
     record LocatedSession(String id, Path sessionFile, String cwd, String customTitle) {}
     record ForkResult(Status status, int messageCount, List<Message> messages) {

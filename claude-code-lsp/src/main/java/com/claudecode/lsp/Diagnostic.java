@@ -2,9 +2,7 @@ package com.claudecode.lsp;
 
 import java.util.Locale;
 
-/**
- * Represents a single LSP diagnostic (error, warning, info, hint).
- */
+/** Represents a single LSP diagnostic (error, warning, info, hint). */
 public record Diagnostic(
     String filePath,
     int startLine,
@@ -44,9 +42,7 @@ public record Diagnostic(
         }
     }
 
-    /**
-     * Format this diagnostic as a human-readable string.
-     */
+    /** Format this diagnostic as a human-readable string. */
     public String format() {
         return String.format("%s:%d:%d: %s: %s%s",
                 filePath, startLine + 1, startCharacter + 1,

@@ -8,26 +8,19 @@ import java.nio.file.Path;
 import java.text.Normalizer;
 import java.util.function.Predicate;
 
-/**
- * Canonical path constants for the {@code ~/.claude/} configuration directory.
- */
+/** Canonical path constants for the {@code ~/.claude/} configuration directory. */
 public final class ClaudePaths {
 
     private static final String ENV_CLAUDE_CONFIG_DIR = System.getenv("CLAUDE_CONFIG_DIR");
     private static final Path   USER_HOME             = Path.of(System.getProperty("user.home"));
 
-    /**
-     * The {@code ~/.claude/} directory (or {@code $CLAUDE_CONFIG_DIR} when overridden).
-     */
+    /** The {@code ~/.claude/} directory (or {@code $CLAUDE_CONFIG_DIR} when overridden). */
     public static final Path CLAUDE_HOME = resolveClaudeHome(ENV_CLAUDE_CONFIG_DIR, USER_HOME);
-
 
     @Deprecated(since = "0.1.0")
     public static final Path CONFIG_JSON = CLAUDE_HOME.resolve(".config.json");
 
-    /**
-     * Normally, next to the {@code.claude/} directory.
-     */
+    /** Normally, next to the {@code.claude/} directory. */
     public static final Path GLOBAL_JSON = resolveGlobalJson(
         ENV_CLAUDE_CONFIG_DIR, USER_HOME, Files::exists);
 
@@ -60,9 +53,7 @@ public final class ClaudePaths {
     public static final Path SKILLS_DIR       = CLAUDE_HOME.resolve("skills");
     /** {@code ~/.claude/workflows/} — user-authored dynamic workflow scripts. */
     public static final Path WORKFLOWS_DIR    = CLAUDE_HOME.resolve("workflows");
-    /**
-     * {@code ~/.claude/cache/}.
-     */
+    /** {@code ~/.claude/cache/}. */
     public static final Path CACHE_DIR        = CLAUDE_HOME.resolve("cache");
     /** {@code ~/.claude/paste-cache/} */
     public static final Path PASTE_STORE_DIR  = CLAUDE_HOME.resolve("paste-cache");
@@ -78,12 +69,6 @@ public final class ClaudePaths {
     @Explanation("Persists LAN model-sharing settings and named gateway keys")
     public static final Path LAN_GATEWAY_JSON = CLAUDE_HOME.resolve("gateway.json");
 
-
-
-
-
-
-
     public static final Path PROMPT_DUMPS_DIR = CLAUDE_HOME.resolve("dump-prompts");
 
     // ── dynamic path helpers ─────────────────────────────────────────────────
@@ -92,7 +77,6 @@ public final class ClaudePaths {
         Path selected = configDir != null ? Path.of(configDir) : userHome.resolve(".claude");
         return Path.of(Normalizer.normalize(selected.toString(), Normalizer.Form.NFC));
     }
-
 
     static Path resolveGlobalJson(String configDir, Path userHome, Predicate<Path> exists) {
         Path configHome = resolveClaudeHome(configDir, userHome);
@@ -119,7 +103,6 @@ public final class ClaudePaths {
     public static Path currentUserHome() {
         return Path.of(System.getProperty("user.home"));
     }
-
 
     public static Path managedRoot() {
         return SettingsPathResolver.policySettingsDirectory();

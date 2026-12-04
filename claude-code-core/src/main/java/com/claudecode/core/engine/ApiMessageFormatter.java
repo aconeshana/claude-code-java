@@ -57,7 +57,6 @@ public final class ApiMessageFormatter {
         return toRequestMessages(messages, includeThinking, true);
     }
 
-
     @SuppressWarnings("unchecked")
     public static List<StreamingClient.StreamRequest.RequestMessage> toRequestMessages(
             List<Message> messages, boolean includeThinking,
@@ -188,12 +187,6 @@ public final class ApiMessageFormatter {
         return requestMessages;
     }
 
-    /**
-     * Maps a {@link UserMessage} (or one rendered from an {@link AttachmentMessage})
-     * to a wire {@code user} turn. This is faithful block→wire rendering only;
-     * content-stripping normalization (too-large meta image/document strip,
-     * tool_reference strip, merge) lives in {@link RequestMessageNormalizer}.
-     */
     private static void appendUserMessage(
             List<StreamingClient.StreamRequest.RequestMessage> requestMessages,
             UserMessage um) {
@@ -213,13 +206,7 @@ public final class ApiMessageFormatter {
                         trMap.put("type", "tool_result");
                         trMap.put("tool_use_id", tr.toolUseId());
                         if (tr.content() != null && !tr.content().isEmpty()) {
-                            // A tool_reference (or any future non-text block) inside the
-                            // result must survive as a structured element — flattening to
-                            // one joined string (the plain-text fast path below) would
-                            // silently drop it. ToolSearchTool's tool_result is the first
-                            // real producer of tool_reference blocks; matches the hasImage
-                            // array-vs-string branching a few lines below for UserMessage
-                            // content.
+
                             boolean hasNonText = tr.content().stream()
                                 .anyMatch(inner -> !(inner instanceof TextBlock));
                             boolean preserveContentBlocks =

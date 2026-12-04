@@ -173,9 +173,7 @@ final class ReplExitController implements ReplFeature {
         registerSignal("CONT", this::handleContinueSignal, false);
     }
 
-    /**
-     * Only an explicit terminal suspend belongs to the application lifecycle.
-     */
+    /** Only an explicit terminal suspend belongs to the application lifecycle. */
     static List<String> jobControlSignals() {
         return List.of("TSTP");
     }

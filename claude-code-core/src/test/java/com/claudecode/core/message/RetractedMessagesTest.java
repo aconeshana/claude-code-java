@@ -16,10 +16,9 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class RetractedMessagesTest {
 
-    /** A real logical uuid; its first 24 chars are the shard prefix. */
     private static final String LOGICAL = "f47ac10b-58cc-4372-a567-0e02b2c3d479";
     private static final String PREFIX = "f47ac10b-58cc-4372-a567-";
-    /** What the announcement actually stores: prefix + 12 hex shard digits. */
+
     private static final String WIRE = PREFIX + "000000000001";
     private static final String OTHER = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d";
 

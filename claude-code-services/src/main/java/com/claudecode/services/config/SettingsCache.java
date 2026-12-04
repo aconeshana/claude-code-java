@@ -5,9 +5,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Package-private parsed-tree cache for settings readers.
- */
+/** Package-private parsed-tree cache for settings readers. */
 final class SettingsCache {
 
     record CachedTree(FileTime modified, long size, JsonNode tree) {}

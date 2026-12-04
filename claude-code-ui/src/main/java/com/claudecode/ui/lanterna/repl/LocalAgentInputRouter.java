@@ -11,9 +11,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/**
- * Routes prompt-bar input to the local agent whose transcript is being viewed.
- */
+/** Routes prompt-bar input to the local agent whose transcript is being viewed. */
 final class LocalAgentInputRouter {
 
     @FunctionalInterface

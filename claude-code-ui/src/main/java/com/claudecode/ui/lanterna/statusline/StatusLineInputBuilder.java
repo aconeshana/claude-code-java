@@ -114,7 +114,6 @@ public final class StatusLineInputBuilder {
             .build();
     }
 
-
     private static boolean exceeds200k(Usage current, String model) {
         if (current == null) return false;
         return TokenEstimator.contextTokens(current, model) > EXCEEDS_200K_THRESHOLD;

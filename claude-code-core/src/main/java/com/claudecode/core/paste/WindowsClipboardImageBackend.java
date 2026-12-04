@@ -4,9 +4,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Windows STA PowerShell clipboard image backend.
- */
+/** Windows STA PowerShell clipboard image backend. */
 final class WindowsClipboardImageBackend implements ClipboardImageBackend {
 
     private static final String OUTPUT_PATH_ENV = "CLAUDE_CODE_CLIPBOARD_IMAGE_PATH";

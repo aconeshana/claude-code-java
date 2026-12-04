@@ -12,9 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Verifies the settings-validation value types' ownership boundaries.
- */
+/** Verifies the settings-validation value types' ownership boundaries. */
 class SettingsValueTypesTest {
 
     @Test

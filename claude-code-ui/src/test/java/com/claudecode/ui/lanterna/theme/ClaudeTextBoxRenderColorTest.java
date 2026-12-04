@@ -17,13 +17,6 @@ import org.junit.jupiter.api.Test;
  * Renders a real {@link HighlightedTextBox} under {@link ClaudeTheme} to prove the
  * typed text colour reaches the terminal buffer as the terminal-default
  * foreground.
- *
- * <p>InputPanel's prompt is a {@code HighlightedTextBox}, a subclass of Lanterna's
- * {@code TextBox}. Because {@code SimpleTheme.getDefinition()} is an exact-class
- * lookup, the terminal-default override must be registered against the concrete
- * class — this test exercises the exact rendering path the prompt uses and
- * asserts the character cell holding the typed text reports
- * {@link TextColor.ANSI#DEFAULT}, keeping a regression back to fixed white visible.
  */
 class ClaudeTextBoxRenderColorTest {
 
@@ -55,11 +48,6 @@ class ClaudeTextBoxRenderColorTest {
 
         gui.getGUIThread().processEventsAndUpdate();
 
-        // Locate the 'h' of the typed "hello" (row 1, col 1 in the default
-        // FULL_SCREEN layout) and assert its character cell foreground is the
-        // terminal default — not a fixed white. (Border cells '│'/col 0 are white
-        // by design via the theme's regular foreground; we must read the *text*
-        // cell, not the first non-null cell.)
         TextColor typedFg = null;
         outer:
         for (int r = 0; r < 10; r++) {

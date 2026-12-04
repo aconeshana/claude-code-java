@@ -17,9 +17,7 @@ import java.util.concurrent.Executors;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Domain-allowlisting HTTP proxy used to enforce {@code sandbox.network.allowedDomains}.
- */
+/** Domain-allowlisting HTTP proxy used to enforce {@code sandbox.network.allowedDomains}. */
 final class SandboxNetworkProxy {
 
     private final List<String> allowedDomains;
@@ -114,7 +112,6 @@ final class SandboxNetworkProxy {
         }
     }
 
-    /** Default port when target has no explicit ":port" (CONNECT/absolute-URI). */
     private static int defaultPort(String target, int dflt) {
         int colon = target.lastIndexOf(':');
         if (colon < 0) return dflt;
@@ -125,7 +122,6 @@ final class SandboxNetworkProxy {
         }
     }
 
-    /** Resolves the upstream host to check: CONNECT target, or absolute-URI / Host header. */
     private static String extractHost(String method, String target, byte[] headerBuf) {
         if (Strings.CI.equals(method, "CONNECT")) {
             int colon = target.lastIndexOf(':');
@@ -172,7 +168,6 @@ final class SandboxNetworkProxy {
         return false;
     }
 
-    /** Reads the request header block (up to and including the blank line) into a buffer. */
     private static byte[] readHeaderBlock(InputStream in) throws IOException {
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
         int state = 0; // count consecutive CR/LF to detect end of headers
@@ -204,7 +199,6 @@ final class SandboxNetworkProxy {
         out.flush();
     }
 
-    /** Bidirectionally pipes client<->upstream until either side closes. */
     private static void tunnel(InputStream clientIn, OutputStream clientOut, Socket upstream)
             throws IOException {
         InputStream upIn = upstream.getInputStream();

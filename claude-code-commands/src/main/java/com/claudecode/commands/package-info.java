@@ -1,4 +1,2 @@
-/**
- * Slash command system.
- */
+/** Slash command system. */
 package com.claudecode.commands;

@@ -15,7 +15,6 @@ import java.util.Optional;
 /**
  * Abstract base class for all tools.
  *
- * <p>TS coverage (paths relative to the claude-code repo root):
  * <ul>
  *   <li>{@code Tool.ts} — the tool interface surface shared by built-ins,
  *       including the optional {@code interruptBehavior?(): 'cancel' | 'block'}
@@ -33,9 +32,7 @@ public abstract class Tool<I, O> {
         return identity().name();
     }
 
-    /**
-     * Alternate input-only names accepted by the executor.
-     */
+    /** Alternate input-only names accepted by the executor. */
     public final List<String> aliases() {
         return identity().aliases();
     }
@@ -43,9 +40,7 @@ public abstract class Tool<I, O> {
     /** Returns a human-readable description of the tool. */
     public abstract String description();
 
-    /**
-     * Input/context-aware description hook.
-     */
+    /** Input/context-aware description hook. */
     public String description(JsonNode input, ToolExecutionContext context) {
         return description();
     }
@@ -102,7 +97,9 @@ public abstract class Tool<I, O> {
         return null;
     }
 
-    /** Optional strict-schema marker used by API adapters. Static tools declare it in {@link BuiltInTool}. */
+    /**
+ * Optional strict-schema marker used by API adapters. Static tools declare it in {@link BuiltInTool}.
+ */
     public boolean strict() {
         return false;
     }
@@ -122,9 +119,7 @@ public abstract class Tool<I, O> {
         return new ToolCallResult<>(rawResult, mapResult(rawResult, jsonInput, context));
     }
 
-    /**
-     * Optional final result mapping hook.
-     */
+    /** Optional final result mapping hook. */
     public ToolResult mapResult(Object rawResult, JsonNode input, ToolExecutionContext context) {
         return null;
     }
@@ -151,7 +146,6 @@ public abstract class Tool<I, O> {
         return ToolResult.success(rendered).withToolUseResult(updatedOutput);
     }
 
-
     public ValidationResult validateInput(I input, ToolExecutionContext context) {
         return ValidationResult.valid();
     }
@@ -171,16 +165,12 @@ public abstract class Tool<I, O> {
         return "";
     }
 
-    /**
-     * Whether this tool is safe for concurrent (parallel) execution.
-     */
+    /** Whether this tool is safe for concurrent (parallel) execution. */
     public boolean isConcurrencySafe() {
         return false;
     }
 
-    /**
-     * Input-aware concurrency check.
-     */
+    /** Input-aware concurrency check. */
     public boolean isConcurrencySafe(I input) {
         return isConcurrencySafe();
     }
@@ -208,9 +198,7 @@ public abstract class Tool<I, O> {
         return isReadOnly();
     }
 
-    /**
-     * Whether this tool's schema is withheld from the model's first request.
-     */
+    /** Whether this tool's schema is withheld from the model's first request. */
     public boolean shouldDefer() {
         return false;
     }
@@ -220,23 +208,17 @@ public abstract class Tool<I, O> {
         return true;
     }
 
-    /**
-     * Maximum size in characters for this tool's result before it is capped.
-     */
+    /** Maximum size in characters for this tool's result before it is capped. */
     public int maxResultSizeChars() {
         return 100_000;
     }
 
-    /**
-     * Upper clamp applied by shared large-result persistence.
-     */
+    /** Upper clamp applied by shared large-result persistence. */
     public int persistenceThresholdCeiling() {
         return 50_000;
     }
 
-    /**
-     * Whether this tool requires a human in the loop and must never be auto-approved (e.g.
-     */
+    /** Whether this tool requires a human in the loop and must never be auto-approved. */
     public boolean requiresUserInteraction() {
         return false;
     }
@@ -249,16 +231,12 @@ public abstract class Tool<I, O> {
         return false;
     }
 
-    /**
-     * Optional extra metadata tag rendered after the tool name in the TUI, e.g.
-     */
+    /** Optional extra metadata tag rendered after the tool name in the TUI. */
     public Optional<ToolUseTag> renderToolUseTag(JsonNode input, ToolUseRenderContext context) {
         return Optional.empty();
     }
 
-    /**
-     * Helper to create a simple JSON Schema object node.
-     */
+    /** Helper to create a simple JSON Schema object node. */
     protected static ObjectNode createObjectSchema() {
         ObjectNode schema = JsonUtils.getMapper().createObjectNode();
         schema.put("type", "object");
@@ -266,13 +244,10 @@ public abstract class Tool<I, O> {
         return schema;
     }
 
-    /**
-     * Helper to get the shared ObjectMapper.
-     */
+    /** Helper to get the shared ObjectMapper. */
     protected static ObjectMapper mapper() {
         return JsonUtils.getMapper();
     }
-
 
     public record SearchReadClassification(boolean isSearch, boolean isRead, boolean isList) {
         public static final SearchReadClassification NONE = new SearchReadClassification(false, false, false);

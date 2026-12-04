@@ -58,13 +58,6 @@ class FileToolsTest {
         assertEquals(Integer.MAX_VALUE, new FileReadTool().maxResultSizeChars());
     }
 
-    /**
-     * Reads {@code relativePath} through {@code ctx} so FileWrite/FileEdit's
-     * read-before-write check (backed by {@code ctx}'s shared
-     * {@code FileStateCache}) sees it as read. Tests that Write/Edit a
-     * pre-existing file must call this first — a fresh {@link #ctx} per
-     * call would give Read and Write/Edit unrelated caches.
-     */
     private void readThrough(ToolExecutionContext ctx, String relativePath) {
         ObjectNode readInput = mapper.createObjectNode();
         readInput.put("file_path", relativePath);
@@ -124,9 +117,6 @@ class FileToolsTest {
         assertEquals(expected, result);
     }
 
-    /**
-     * HIGH gap #9: read dedup must be range-aware.
-     */
     @Test
     void readDedupIsRangeAware() throws IOException {
         Files.writeString(tempDir.resolve("dedup.txt"), "line1\nline2\nline3\nline4\nline5");
@@ -180,7 +170,6 @@ class FileToolsTest {
         assertFalse(Strings.CS.contains(otherSession, "[file_unchanged]"));
     }
 
-
     @Test
     void readOffsetPastEndReturnsWarning() throws IOException {
         Files.writeString(tempDir.resolve("short.txt"), "a\nb\nc");
@@ -211,11 +200,6 @@ class FileToolsTest {
         assertTrue(Strings.CS.contains(result, "binary"));
     }
 
-    /**
-     * Fix #11: the extension-based binary guard must reject a binary extension
-     * ({@code .class}) even when the file has no NUL bytes, proving that the
-     * extension guard runs independently of the content scan.
-     */
     @Test
     void readBinaryExtensionRejectedWithoutNulBytes() throws IOException {
         // .class is a binary extension; write plain text (no NUL bytes) so the
@@ -232,10 +216,6 @@ class FileToolsTest {
             "message must name the offending extension, got: " + result);
     }
 
-    /**
-     * Verifies that a PDF is delivered as a base64 {@code document} block in a
-     * meta user message while {@code tool_result} remains a one-line metadata stub.
-     */
     @Test
     void readPdfFileDeliversBase64DocumentBlock() throws IOException {
         // Minimal valid PDF header + a couple of bytes so Files.readAllBytes works.
@@ -277,7 +257,6 @@ class FileToolsTest {
         assertArrayEquals(pdf, decoded, "data must be the base64 of the original PDF");
         assertNull(docMsg.origin(), "supplemental PDF content is internal, not human input");
     }
-
 
     @Test
     void readImageReturnsImageBlock() throws IOException {
@@ -462,7 +441,6 @@ class FileToolsTest {
         return output.toByteArray();
     }
 
-
     @Test
     void pdfPageRangeParsing() {
         assertEquals(new PdfUtils.PageRange(3, 3), PdfUtils.parsePageRange("3"));
@@ -527,12 +505,6 @@ class FileToolsTest {
         assertEquals(1170, rendered.getHeight(), "A4 at the official 100 DPI raster density");
     }
 
-    /**
-     * The 20-page-per-read limit is enforced by the caller ({@code
-     * FileReadTool#readPdfFile}), not {@link PdfUtils#parsePageRange} — so a
-     * request like {@code "1-21"} must be rejected with a clear error before
-     * poppler is even consulted (poppler-independent).
-     */
     @Test
     void readPdfPagesExceedingLimitReturnsError() throws IOException {
         byte[] pdf = new byte[]{'%', 'P', 'D', 'F', '-', '1', '.', '4', '\n', 0x0A};
@@ -550,7 +522,6 @@ class FileToolsTest {
         assertTrue(Strings.CS.contains(tr.content().getFirst().toString(), "maximum of 20 pages"),
             "error must mention the 20-page limit, got: " + tr.content());
     }
-
 
     @Test
     void readPdfWithPagesRequiresPoppler() throws IOException {
@@ -619,7 +590,6 @@ class FileToolsTest {
         assertTrue(new FileReadTool().isConcurrencySafe());
     }
 
-    /** Success paths now return {@link StructuredToolOutput}; extract the model text. */
     private static StructuredToolOutput structured(Object result) {
         assertInstanceOf(StructuredToolOutput.class, result,
             "expected StructuredToolOutput, got: " + result);
@@ -1020,16 +990,6 @@ class FileToolsTest {
           {"id":"c1","cell_type":"code","source":"print(1)","metadata":{},"outputs":[],"execution_count":null}
         ],"metadata":{}}""";
 
-    /**
-     * Marks {@code relativePath} as read for the read-before-write gate,
-     * bypassing {@link FileReadTool}. No longer required to make
-     * {@code NotebookEditTool} tests pass — {@code FileReadTool#readNotebookFile}
-     * now registers the read in {@code context.fileStateCache()} too (see
-     * {@code notebookEdit_afterRealFileReadToolRead_passesReadBeforeWriteCheck}
-     * below, which exercises the real {@link #readThrough} path instead).
-     * Kept as a lighter-weight setup helper for tests below that only care
-     * about file-history/backup behavior, not the Read path itself.
-     */
     private void markNotebookRead(ToolExecutionContext ctx, Path path, String absolutePath) throws IOException {
         String content = Files.readString(path, StandardCharsets.UTF_8);
         ctx.fileStateCache().set(absolutePath, new FileStateCache.FileState(
@@ -1075,7 +1035,6 @@ class FileToolsTest {
         assertDoesNotThrow(() -> tool.call(input, ctx));
     }
 
-
     @Test
     void notebookEdit_afterRealFileReadToolRead_passesReadBeforeWriteCheck() throws IOException {
         Path nb = tempDir.resolve("nb.ipynb");
@@ -1097,11 +1056,6 @@ class FileToolsTest {
         assertTrue(Strings.CS.startsWith(result, "Updated cell"), "unexpected result: " + result);
     }
 
-    /**
-     * Staleness detection must still work after the fix above: reading a notebook, then modifying it
-     * externally (bumping mtime past the read timestamp) with genuinely different content, must still
-     * be rejected.
-     */
     @Test
     void notebookEdit_afterRealFileReadToolRead_thenExternalModification_isRejectedAsStale() throws IOException {
         Path nb = tempDir.resolve("nb.ipynb");
@@ -1129,18 +1083,12 @@ class FileToolsTest {
             "external modification after Read must still be rejected as stale, but got: " + result);
     }
 
-
-
     private ObjectNode readInput(String path) {
         ObjectNode n = mapper.createObjectNode();
         n.put("file_path", path);
         return n;
     }
 
-    /**
-     * Below the cap → normal read, no token error, content returned verbatim
-     * (with cat -n numbering). Uses a pinned cap so the fixture stays small.
-     */
     @Test
     void readWithinTokenBudgetIsNotTruncated() throws IOException {
         // 300 chars / 4 ≈ 75 tokens < 100 cap (and > cap/4 = 25, so the gate runs).
@@ -1154,7 +1102,6 @@ class FileToolsTest {
         assertFalse(Strings.CS.contains(result, "exceeds maximum allowed tokens"),
             "no token error expected, got: " + result);
     }
-
 
     @Test
     void readExceedingTokenBudgetReturnsError() throws IOException {
@@ -1176,7 +1123,6 @@ class FileToolsTest {
             "error must suggest offset/limit, got: " + text);
     }
 
-
     @Test
     void readTokenBudgetBoundary() throws IOException {
         // 400 chars / 4 = 100 tokens == cap 100 → no error.
@@ -1192,11 +1138,6 @@ class FileToolsTest {
         assertTrue(((ToolResult) over).isError(), "one-token-over read must error");
     }
 
-    /**
-     * The rough estimate keys on file type: json/jsonl/jsonc use a denser
-     * 2-bytes/token ratio, so a 300-char .json (~150 tokens) trips the 100 cap
-     * while a 300-char .txt (~75 tokens) does not.
-     */
     @Test
     void readTokenGateJsonUsesDenserRatio() throws IOException {
         Files.writeString(tempDir.resolve("data.json"), "x".repeat(300));
@@ -1209,7 +1150,6 @@ class FileToolsTest {
         assertFalse(txt instanceof ToolResult tr && tr.isError(),
             "300-char .txt must not trip the 100-token cap, got: " + txt);
     }
-
 
     @Test
     void readNotebookExceedingTokenBudgetReturnsError() throws IOException {
@@ -1228,12 +1168,6 @@ class FileToolsTest {
         assertTrue(Strings.CS.contains(((ToolResult) raw).content().getFirst().toString(), "exceeds maximum allowed tokens"));
     }
 
-    /**
-     * Default cap (25000) is wired through the public constructor: a single
-     * ~100K-char line (~25001 tokens) trips it, while exactly 100K (~25000)
-     * does not. Under the 256 KB pre-read size gate, so the size gate doesn't
-     * mask the token gate.
-     */
     @Test
     void readDefaultMaxTokensThreshold() throws IOException {
         Files.writeString(tempDir.resolve("huge.txt"), "x".repeat(100_004));

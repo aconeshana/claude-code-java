@@ -3,7 +3,9 @@ package com.claudecode.ui.lanterna.input;
 import com.googlecode.lanterna.input.KeyStroke;
 import com.googlecode.lanterna.input.KeyType;
 
-/** Shared upward/downward list navigation predicates supporting arrow keys and unmodified {@code k}/{@code j}. */
+/**
+ * Shared upward/downward list navigation predicates supporting arrow keys and unmodified {@code k}/{@code j}.
+ */
 public final class VimKeyStrokes {
 
     private VimKeyStrokes() {}

@@ -5,9 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.file.Path;
 import java.util.Map;
 
-/**
- * Command-facing boundary for generating the expensive usage-insights report.
- */
+/** Command-facing boundary for generating the expensive usage-insights report. */
 @FunctionalInterface
 public interface InsightsPort {
 

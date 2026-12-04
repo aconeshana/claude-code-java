@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Verifies {@link MarketplacePluginEntry}'s {@code lspServers} arm — the inline {@code
  * Record<serverName, LspServerConfig>} (or array) form is captured as a {@link JsonNode} and passed
- * through to {@link PluginManifest#toFallbackManifest}, while a string path (e.g.
+ * through to {@link PluginManifest#toFallbackManifest}, while a string path.
  */
 class MarketplacePluginEntryTest {
 

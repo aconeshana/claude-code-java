@@ -105,7 +105,6 @@ final class WireCodecSupport {
 
     // ── Internal Parsing & Normalization Helpers ─────────────────────────────
 
-
     static ContentBlock dataOrRemoteUrlToBlock(String url, boolean defaultImage) {
         if (StringUtils.isBlank(url)) return null;
         ObjectNode src = JsonUtils.getMapper().createObjectNode();
@@ -122,7 +121,6 @@ final class WireCodecSupport {
         src.put("url", url);
         return defaultImage ? new ImageBlock(src) : new DocumentBlock(src);
     }
-
 
     static JsonNode parseOpenAiFormat(JsonNode fmt) {
         if (fmt == null || !fmt.isObject()) return null;
@@ -146,7 +144,6 @@ final class WireCodecSupport {
         return null;
     }
 
-
     static JsonNode parseJsonObjectOrEmpty(String raw) {
         if (StringUtils.isBlank(raw)) return JsonUtils.getMapper().createObjectNode();
         try {
@@ -156,7 +153,6 @@ final class WireCodecSupport {
             return JsonUtils.getMapper().createObjectNode();
         }
     }
-
 
     static final class BlockAccum {
         private final ContentBlock initial;
@@ -199,7 +195,6 @@ final class WireCodecSupport {
             };
         }
     }
-
 
     static Usage mergeStreamUsage(Usage current, Usage delta) {
         if (delta == null) return current;

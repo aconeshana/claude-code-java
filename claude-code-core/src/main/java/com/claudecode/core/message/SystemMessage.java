@@ -8,9 +8,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * A system message in the conversation.
- */
+/** A system message in the conversation. */
 public record SystemMessage(
     @JsonProperty("uuid") String uuid,
     @JsonProperty("subtype") String subtype,
@@ -49,8 +47,6 @@ public record SystemMessage(
     @JsonCreator
     public SystemMessage {
 
-        // so an announcement that retracted nothing is not the same as a row
-        // that carries no list at all.
         retractedMessageUuids = retractedMessageUuids == null
             ? null : List.copyOf(retractedMessageUuids);
     }
@@ -83,9 +79,7 @@ public record SystemMessage(
             null, null, null, null);
     }
 
-    /**
-     * {@code turn_duration} row carrying the pending background-work counts.
-     */
+    /** {@code turn_duration} row carrying the pending background-work counts. */
     public static SystemMessage turnDuration(String uuid, Instant timestampValue,
                                              Long durationMs, Integer messageCount,
                                              Integer pendingBackgroundAgentCount,
@@ -106,9 +100,7 @@ public record SystemMessage(
             budgetTokens, budgetLimit, budgetNudges, briefHiddenCount);
     }
 
-    /**
-     * Convenience constructor.
-     */
+    /** Convenience constructor. */
     public SystemMessage(String uuid, String subtype, String level, String content) {
         this(uuid, subtype, level, content, null, Instant.now(), null, null, null, null, null);
     }

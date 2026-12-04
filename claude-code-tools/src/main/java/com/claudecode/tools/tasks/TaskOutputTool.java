@@ -30,9 +30,7 @@ import java.util.function.Function;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Retrieves output from a running or completed background task.
- */
+/** Retrieves output from a running or completed background task. */
 @BuiltInTool(
     name = "TaskOutput", aliases = {"AgentOutputTool", "BashOutputTool"},
     shouldDefer = true,
@@ -40,7 +38,6 @@ import org.apache.commons.lang3.Strings;
     concurrencySafe = true
 )
 public class TaskOutputTool extends AnnotatedTool<JsonNode, String> {
-
 
     @Override
     public String searchHint() {
@@ -52,7 +49,7 @@ public class TaskOutputTool extends AnnotatedTool<JsonNode, String> {
     private static final long MAX_OUTPUT_BYTES  = 64L * 1024 * 1024;
 
     private final TaskStore taskStore;
-    /** Env lookup seam for {@code TASK_MAX_OUTPUT_LENGTH} — see {@link TaskOutputFormatting}. */
+
     private final Function<String, String> envLookup;
     private static final class InvocationCapture {
         private TaskOutputInvocation invocation = new TaskOutputInvocation("timeout", null, null);
@@ -116,12 +113,6 @@ public class TaskOutputTool extends AnnotatedTool<JsonNode, String> {
              .put("default", true)
              .put("description", "Whether to wait for completion");
 
-
-        // z.number, not an int refinement, so the wire schema type is
-        // "number"; zod's.default also lands the field in "required"
-        // (safeParse still applies the default when the key is absent, but
-        // the openapi/JSON-Schema generator doesn't special-case defaulted
-        // fields out of the required array).
         ObjectNode timeout = props.putObject("timeout");
         timeout.put("type", "number")
                .put("minimum", 0)
@@ -136,14 +127,10 @@ public class TaskOutputTool extends AnnotatedTool<JsonNode, String> {
         return schema;
     }
 
-
     @Override
     public Object toAutoClassifierInput(JsonNode input) {
         return input == null ? "" : input.path("task_id").asText("");
     }
-
-
-
 
     @Override public boolean isEnabled() {
         return !Strings.CI.equals("ant", envLookup.apply("USER_TYPE"));
@@ -153,8 +140,6 @@ public class TaskOutputTool extends AnnotatedTool<JsonNode, String> {
     public PermissionDecision checkPermissions(JsonNode input, ToolPermissionContext permCtx) {
         return PermissionDecision.allow();
     }
-
-
 
     @Override
     public ValidationResult validateInput(JsonNode input, ToolExecutionContext context) {
@@ -211,7 +196,6 @@ public class TaskOutputTool extends AnnotatedTool<JsonNode, String> {
         // polling the store at a fixed interval.
         if (!task.status().isTerminal()) {
 
-
             // the eventual tool_result: the UI uses it to render the waiting
             // state and the engine stamps the current tool_use identity onto it.
             if (context != null) {
@@ -241,7 +225,6 @@ public class TaskOutputTool extends AnnotatedTool<JsonNode, String> {
             task = taskOpt.get();
         }
 
-
         // the retrieval_status timeout line, NOT the full task block.
 
         String retrievalStatus = task.status().isTerminal() ? "success" : "timeout";
@@ -250,7 +233,6 @@ public class TaskOutputTool extends AnnotatedTool<JsonNode, String> {
         }
         return buildResult(task, readOutputForTask(task), retrievalStatus, capture);
     }
-
 
     private OutputFile readOutputForTask(TaskState task) {
         if (task.type() == TaskType.LOCAL_AGENT) {
@@ -261,7 +243,6 @@ public class TaskOutputTool extends AnnotatedTool<JsonNode, String> {
         }
         return readOutput(task.id());
     }
-
 
     private String buildResult(TaskState task, OutputFile output, String retrievalStatus,
                                InvocationCapture capture) {
@@ -283,7 +264,6 @@ public class TaskOutputTool extends AnnotatedTool<JsonNode, String> {
         });
         return String.join("\n\n", parts);
     }
-
 
     private ToolResult mapInvocation(String text, TaskOutputInvocation invocation) {
         ObjectNode payload = mapper().createObjectNode();
@@ -315,7 +295,6 @@ public class TaskOutputTool extends AnnotatedTool<JsonNode, String> {
         return ToolResult.success(text).withToolUseResult(payload);
     }
 
-
     private static String toTsType(TaskType type) {
         return switch (type) {
             case LOCAL_BASH    -> "local_bash";
@@ -324,7 +303,6 @@ public class TaskOutputTool extends AnnotatedTool<JsonNode, String> {
             default            -> type.name().toLowerCase(Locale.ROOT);
         };
     }
-
 
     private static String toTsStatus(TaskStatus status) {
         return switch (status) {
@@ -337,7 +315,6 @@ public class TaskOutputTool extends AnnotatedTool<JsonNode, String> {
         };
     }
 
-    /** Output file content plus the resolved path it was read from. */
     private record OutputFile(String content, Path file) {}
 
     private OutputFile readOutput(String taskId) {

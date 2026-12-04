@@ -3,9 +3,7 @@ package com.claudecode.mcp;
 import com.claudecode.core.serialization.JsonUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 
-/**
- * Describes a tool discovered from an MCP server.
- */
+/** Describes a tool discovered from an MCP server. */
 public record McpToolInfo(
     String serverId,
     String name,

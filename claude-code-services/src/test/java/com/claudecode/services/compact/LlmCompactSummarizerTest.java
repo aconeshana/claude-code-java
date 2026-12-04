@@ -38,7 +38,6 @@ import org.junit.jupiter.api.Test;
  */
 class LlmCompactSummarizerTest {
 
-    /** Captures the cache-sharing fork request and returns a streamed text response. */
     private static class FakeStreamingClient implements StreamingClient {
         StreamRequest lastRequest;
         Usage messageStartUsage = new Usage(500, 0, 50, 20);
@@ -232,16 +231,6 @@ class LlmCompactSummarizerTest {
             "reactive media stripping needs the SDK-style body, not the generic compact error text");
     }
 
-    /**
-     * The history/prompt/usage/text-join assertions that used to live here on a
-     * non-streaming, tool-less path are covered by the fork tests above:
-     * {@code cacheSharingForkReusesMainRequestContractAndStreamsSummary} (wire
-     * shape and joined text) and
-     * {@code cumulativeStreamUsageDoesNotDoubleCountRepeatedOutputSnapshot}
-     * (usage). An empty response is not a "null summary" on the fork path — it
-     * throws, see
-     * {@code cacheSharingStreamWithoutAnyContentBlockReportsReleased197NoAssistantDetail}.
-     */
     @Test
     void resolvesModelAtCallTimeNotConstructionTime() {
         FakeStreamingClient client = new FakeStreamingClient();
@@ -278,9 +267,6 @@ class LlmCompactSummarizerTest {
     @Test
     void genericGatewayContextLengthOverflowBecomesPtlMarkerTextToo() {
 
-        // "anthropic" protocol adapter) reject overflow with "...exceeds the
-        // model's maximum context length..." rather than Anthropic's "prompt is
-        // too long". Without this, /compact hard-fails instead of retrying.
         LlmCompactSummarizer summarizer = forkSummarizerFailingWith(new ApiException(
             "API request failed: {\"object\":\"error\",\"message\":\"Requested token count "
             + "exceeds the model's maximum context length of 131072 tokens. You requested "
@@ -302,7 +288,6 @@ class LlmCompactSummarizerTest {
             () -> summarizer.summarizeWithUsage(List.of(), "prompt"));
     }
 
-    /** A fork summarizer whose transport fails the request outright. */
     private static LlmCompactSummarizer forkSummarizerFailingWith(RuntimeException failure) {
         StreamingClient client = new StreamingClient() {
             @Override
@@ -321,12 +306,6 @@ class LlmCompactSummarizerTest {
         return new LlmCompactSummarizer(client, () -> engine);
     }
 
-    /**
-     * The compact prompt threatens that tool calls "will be REJECTED and will waste your only
-     * turn". The original makes that true with a deny-all {@code canUseTool}; this port never runs
-     * an execution loop on the fork, so the threat holds by construction — but the wasted turn used
-     * to arrive as an empty summary and be reported to the user as a network interruption.
-     */
     @Test
     void aTurnSpentOnToolCallsFailsWithTheRealReasonInsteadOfLookingLikeAnEmptyResponse() {
         StreamingClient toolCalling = new StreamingClient() {
@@ -368,7 +347,6 @@ class LlmCompactSummarizerTest {
             "the offending tool must be named so the failure is diagnosable: " + failure.getMessage());
     }
 
-    /** Text alongside a tool call is still a usable summary — only a text-free turn is a failure. */
     @Test
     void textIsStillAcceptedWhenTheModelAlsoRequestedATool() {
         StreamingClient mixed = new StreamingClient() {
@@ -409,11 +387,6 @@ class LlmCompactSummarizerTest {
         assertEquals("<summary>x</summary>", result.text());
     }
 
-    /**
-     * The 2.1.236 bundle recovers from a text-free compaction turn by re-issuing
-     * the request; before this port did too, a weak instruction-following model
-     * hard-failed every auto-compact.
-     */
     @Test
     void textFreeTurnRetriesWithAnEmptyToolCatalogAndSucceeds() {
         List<StreamingClient.StreamRequest> requests = new ArrayList<>();
@@ -446,7 +419,6 @@ class LlmCompactSummarizerTest {
             "the retry must declare no tools at all, so a tool call is not an option");
     }
 
-    /** A real transport failure is not the recoverable no-text case and must not be retried. */
     @Test
     void apiErrorDuringForkDoesNotTriggerTheNoToolsRetry() {
         List<StreamingClient.StreamRequest> requests = new ArrayList<>();
@@ -474,7 +446,6 @@ class LlmCompactSummarizerTest {
         assertEquals(1, requests.size(), "only the no-text case is worth a second request");
     }
 
-    /** When even a tool-less retry answers with a tool call, the original failure stands. */
     @Test
     void textFreeTurnOnBothAttemptsStillFailsWithTheToolNames() {
         List<StreamingClient.StreamRequest> requests = new ArrayList<>();
@@ -503,14 +474,6 @@ class LlmCompactSummarizerTest {
         assertEquals(2, requests.size(), "exactly one retry, never a loop");
     }
 
-    /**
-     * The sub-agent path reaches the fork through a {@link CacheSharingForkBuilder},
-     * and that builder has a delegating default for {@code buildWithoutTools}.
-     * A one-method implementation — which is what a lambda gives you — therefore
-     * builds the "tool-less" retry with the full catalog still declared, so the
-     * retry re-issues the very request that just failed and the fallback can
-     * never recover. This pins the two-method requirement.
-     */
     @Test
     void delegatingForkBuilderStillEmitsAnEmptyCatalogOnTheRetry() {
         List<StreamingClient.StreamRequest> requests = new ArrayList<>();
@@ -559,13 +522,6 @@ class LlmCompactSummarizerTest {
             "the fallback must drop every tool; a delegating default would keep Read here");
     }
 
-    /**
-     * {@code List.of()} is immutable, so an emptied catalog cannot be mutated
-     * afterwards, and every other component of the fork — including the
-     * session's system prompt, the conversation prefix and the cache-marker
-     * flag — has to survive the copy. Otherwise the retry stops being a
-     * cache-sharing request and re-reads the whole conversation uncached.
-     */
     @Test
     void withoutToolsKeepsEveryOtherForkComponent() {
         DefaultQuerySession engine = new DefaultQuerySession(QuerySessionSpec.builder()

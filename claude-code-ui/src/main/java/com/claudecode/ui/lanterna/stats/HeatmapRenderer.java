@@ -10,7 +10,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-
 public final class HeatmapRenderer {
 
     private static final String[] MONTH_NAMES =
@@ -26,7 +25,6 @@ public final class HeatmapRenderer {
 
     /** The rendered heatmap: label rows are plain strings; the grid is 7 rows of cells. */
     public record Heatmap(String monthLabelRow, List<String> dayLabels, List<List<Cell>> grid) {}
-
 
     public static Heatmap render(List<InteractiveSessionPort.DailyActivity> dailyActivity, int terminalWidth, ZoneId zone) {
         int dayLabelWidth = 4;
@@ -71,7 +69,6 @@ public final class HeatmapRenderer {
             }
         }
 
-
         StringBuilder monthRow = new StringBuilder("    ");
         int labelWidth = width / Math.max(monthStarts.size(), 1);
         for (int[] m : monthStarts) {
@@ -79,7 +76,6 @@ public final class HeatmapRenderer {
             monthRow.append(name);
             for (int i = name.length(); i < labelWidth; i++) monthRow.append(' ');
         }
-
 
         List<String> dayLabels = new ArrayList<>(7);
         for (int day = 0; day < 7; day++) {
@@ -91,7 +87,6 @@ public final class HeatmapRenderer {
         for (Cell[] row : grid) gridRows.add(List.of(row));
         return new Heatmap(monthRow.toString(), dayLabels, gridRows);
     }
-
 
     static long[] calculatePercentiles(List<InteractiveSessionPort.DailyActivity> dailyActivity) {
         List<Long> counts = dailyActivity.stream()
@@ -105,7 +100,6 @@ public final class HeatmapRenderer {
             counts.get((int) Math.floor(counts.size() * 0.5)),
             counts.get((int) Math.floor(counts.size() * 0.75))};
     }
-
 
     static int getIntensity(long messageCount, long[] percentiles) {
         if (messageCount == 0 || percentiles == null) return 0;

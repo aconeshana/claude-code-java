@@ -24,9 +24,7 @@ import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-
 public class CompactService implements MessageCompactor {
-
 
     public record TokenWarningState(
         long percentLeft,
@@ -46,63 +44,31 @@ public class CompactService implements MessageCompactor {
     private final AutoCompactStrategy autoCompact;
     private final ManualCompactStrategy manualCompact;
 
-    /**
-     * Per-session suppress flag for the token / auto-compact warning banner.
-     */
     private volatile boolean compactWarningSuppressed = false;
 
-    /**
-     * Supplies the live {@link FileStateCache} for post-compact file
-     * re-attachment. {@code CompactService} is constructed before
-     * {@code QuerySession} (which owns the cache) in {@code ClaudeCodeCli}, so
-     * this is a late-bound supplier — matches the existing
-     * {@code config.setPermissionModeSupplier(...)} pattern — rather than a
-     * plain field. Defaults to a no-op ({@code null} cache) until the real
-     * engine wires itself in via {@link #setFileStateCacheSupplier}.
-     */
     private Supplier<FileStateCache> fileStateCacheSupplier = () -> null;
 
-    /** Freezes concrete tool-owned registries into immutable compact read models. */
     private CompactAttachmentStateProvider attachmentStateProvider =
         ToolCompactAttachmentStateProvider.standard();
 
-    /**
-     * The current session id, needed by the plan-file producer/reminder.
-     * Injected post-construction from {@code ClaudeCodeCli} (no process-wide
-     * default makes sense here, unlike the process-global state wrapped by
-     * {@link #attachmentStateProvider}).
-     */
     private SessionIdentity sessionIdentity;
 
-    /**
-     * Exact persisted JSONL path used in the post-compact continuation
-     * message. Production wiring may supply the startup-session path directly;
-     * otherwise it is derived from the current session identity and cwd.
-     */
     private Supplier<String> transcriptPathSupplier = () -> null;
 
-    /** Full first-turn agents+skills listing used to rebuild the compact-time
-     * {@code agent_listing_delta}; late-bound like the live file cache. */
     private Supplier<String> agentListingSupplier = () -> null;
 
-    /** Connected MCP server instructions re-announced after compaction. */
     private Supplier<Map<String, String>> mcpInstructionsSupplier = Map::of;
 
-    /** Current model-visible tool pool used for compact-time deferred-tool deltas. */
     private Supplier<List<String>> toolNamesSupplier = List::of;
 
     private String agentId;
 
-    /**
-     * Creates a CompactService with default settings (no summarizer, auto-compact enabled).
-     */
+    /** Creates a CompactService with default settings (no summarizer, auto-compact enabled). */
     public CompactService() {
         this(TokenEstimator.getInstance(), null, true);
     }
 
-    /**
-     * Creates a CompactService with the given dependencies.
-     */
+    /** Creates a CompactService with the given dependencies. */
     public CompactService(TokenEstimator tokenEstimator, CompactSummarizer summarizer,
                           boolean autoCompactEnabled) {
         this.tokenEstimator = tokenEstimator;
@@ -150,7 +116,6 @@ public class CompactService implements MessageCompactor {
         this.toolNamesSupplier = toolNamesSupplier != null ? toolNamesSupplier : List::of;
     }
 
-
     public void setCustomModelContextWindowResolver(Function<String, Long> resolver) {
         if (autoCompact instanceof DefaultAutoCompactStrategy strategy) {
             strategy.setCustomContextWindowResolver(resolver);
@@ -175,10 +140,6 @@ public class CompactService implements MessageCompactor {
                 CompactAttachmentStateProvider.Snapshot.empty(scopedAgentId, subAgent);
     }
 
-    /**
-     * Builds the lazy live-process context {@link DefaultManualCompactStrategy}'s post-compact
-     * attachment producers read after summary generation succeeds.
-     */
     private CompactAttachmentContext buildAttachmentContext() {
         String sessionId = sessionIdentity != null ? sessionIdentity.get() : null;
         String transcriptPath = null;
@@ -241,8 +202,8 @@ public class CompactService implements MessageCompactor {
 
     /**
      * Check whether auto-compaction should be triggered.
-     * <p>
-     * Trigger condition: token count exceeds ~93% of effective context window.
+     *
+     * <p>Trigger condition: token count exceeds ~93% of effective context window.
      * Recursive protection: skip if querySource is "compact" or "session_memory".
      *
      * @param messages    the conversation messages
@@ -276,8 +237,8 @@ public class CompactService implements MessageCompactor {
 
     /**
      * {@inheritDoc}
-     * <p>
-     * Delegates to the real, content-aware {@link TokenEstimator} instead of
+     *
+     * <p>Delegates to the real, content-aware {@link TokenEstimator} instead of
      * the interface's flat per-message fallback.
      */
     @Override
@@ -294,31 +255,23 @@ public class CompactService implements MessageCompactor {
 
     // ========== Token warning state ==========
 
-    /**
-     * Compute the auto-compact token-warning state for the given live token usage.
-     */
+    /** Compute the auto-compact token-warning state for the given live token usage. */
     public TokenWarningState calculateTokenWarningState(long tokenUsage, String model) {
         return autoCompact.calculateTokenWarningState(tokenUsage, model, isAutoCompactEnabled());
     }
 
-    /**
-     * Suppress the token / auto-compact warning for the rest of the session.
-     */
+    /** Suppress the token / auto-compact warning for the rest of the session. */
     @Override
     public void suppressCompactWarning() {
         compactWarningSuppressed = true;
     }
 
-    /**
-     * Whether the token warning is currently suppressed.
-     */
+    /** Whether the token warning is currently suppressed. */
     public boolean isCompactWarningSuppressed() {
         return compactWarningSuppressed;
     }
 
-    /**
-     * Clear the suppression after a successful compaction so the warning can re-arm.
-     */
+    /** Clear the suppression after a successful compaction so the warning can re-arm. */
     public void clearCompactWarningSuppression() {
         compactWarningSuppressed = false;
     }
@@ -327,18 +280,6 @@ public class CompactService implements MessageCompactor {
 
     /**
      * Compact the conversation by summarizing messages via the provided summarizer.
-     * <p>
-     * Flow:
-     * <ol>
-     *   <li>Validate messages are non-empty</li>
-     *   <li>Estimate pre-compact token count</li>
-     *   <li>Build compact prompt</li>
-     *   <li>Call summarizer for summary (with prompt-too-long retry)</li>
-     *   <li>Create compact_boundary marker</li>
-     *   <li>Create summary message</li>
-     *   <li>Generate post-compact attachments</li>
-     *   <li>Return CompactionResult</li>
-     * </ol>
      *
      * @param messages   the conversation messages to compact
      * @param compactSummarizer the summarizer to use for this compaction
@@ -354,18 +295,6 @@ public class CompactService implements MessageCompactor {
 
     /**
      * Compact the conversation by summarizing messages via LLM.
-     * <p>
-     * Flow:
-     * <ol>
-     *   <li>Validate messages are non-empty</li>
-     *   <li>Estimate pre-compact token count</li>
-     *   <li>Build compact prompt</li>
-     *   <li>Call LLM for summary (with prompt-too-long retry)</li>
-     *   <li>Create compact_boundary marker</li>
-     *   <li>Create summary message</li>
-     *   <li>Generate post-compact attachments</li>
-     *   <li>Return CompactionResult</li>
-     * </ol>
      *
      * @param messages       the conversation messages to compact
      * @param isAutoCompact  true if triggered automatically, false if manual
@@ -386,18 +315,13 @@ public class CompactService implements MessageCompactor {
                                                  String customInstructions,
                                                  String model) {
         if (summarizer == null) {
-            // Auto-compact fires unattended at the context-window threshold —
-            // when no LLM-driven summary is wired (test/override environments),
-            // pass the messages through unchanged instead of throwing so the
-            // engine stays alive. Manual /compact fails loud instead: the user
-            // explicitly asked for a summary that can't be produced.
+
             if (isAutoCompact) {
                 long preCompactTokens = contextTokenCount(messages, model);
                 SystemMessage boundary = createCompactBoundaryMarker("passthrough", preCompactTokens);
                 ThinkingClearLatch.reset();
                 // A completed compaction shrinks the conversation enough that the
                 // prompt-cache-break tracker's cached baseline is stale — reset it
-
 
                 PromptCacheBreakDetection.notifyCompaction("compact", null);
                 // A compaction consumed the over-threshold context, so re-arm the token warning
@@ -418,7 +342,6 @@ public class CompactService implements MessageCompactor {
         // A completed compaction (manual /compact or auto-compact) shrinks the
         // conversation enough that the prompt-cache-break tracker's cached
 
-
         PromptCacheBreakDetection.notifyCompaction("compact", null);
         // A compaction consumed the over-threshold context, so re-arm the token warning (clear any
         // prior suppression).
@@ -426,9 +349,6 @@ public class CompactService implements MessageCompactor {
         return result;
     }
 
-    /**
-     * Internal compaction implementation shared by all overloads.
-     */
     private MessageCompactor.CompactionResult compactConversation(List<Message> messages,
                                                  CompactSummarizer compactSummarizer,
                                                  boolean isAutoCompact,
@@ -480,9 +400,7 @@ public class CompactService implements MessageCompactor {
         );
     }
 
-    /**
-     * Adds the completion metrics written by Claude Code.
-     */
+    /** Adds the completion metrics written by Claude Code. */
     static SystemMessage finalizeCompactBoundaryMetadata(SystemMessage boundary,
                                                            List<Message> preCompactMessages,
                                                            long durationMs,
@@ -585,9 +503,7 @@ public class CompactService implements MessageCompactor {
                 metadata);
     }
 
-    /**
-     * Create a compact summary user message.
-     */
+    /** Create a compact summary user message. */
     static UserMessage createCompactSummaryMessage(String summary) {
         return new UserMessage(
                 UUID.randomUUID().toString(),
@@ -621,7 +537,6 @@ public class CompactService implements MessageCompactor {
     public static final String ERROR_MESSAGE_PROMPT_TOO_LONG =
         "Conversation too long. Press esc twice to go up a few messages and try again.";
 
-
     private static final String NO_TOOLS_PREAMBLE = """
         CRITICAL: Respond with TEXT ONLY. Do NOT call any tools.
 
@@ -631,7 +546,6 @@ public class CompactService implements MessageCompactor {
         - Your entire response must be plain text: an <analysis> block followed by a <summary> block.
 
         """;
-
 
     private static final String BASE_COMPACT_PROMPT = """
         Your task is to create a detailed summary of the conversation so far, paying close attention to the user's explicit requests and your previous actions.
@@ -732,7 +646,6 @@ public class CompactService implements MessageCompactor {
         </example>
         """;
 
-
     private static final String NO_TOOLS_TRAILER =
         """
 
@@ -740,7 +653,6 @@ public class CompactService implements MessageCompactor {
             REMINDER: Do NOT call any tools. Respond with plain text only — \
             an <analysis> block followed by a <summary> block. \
             Tool calls will be rejected and you will fail the task.""";
-
 
     private static final String DETAILED_ANALYSIS_INSTRUCTION_PARTIAL = """
         Before providing your final summary, wrap your analysis in <analysis> tags to organize your thoughts and ensure you've covered all necessary points. In your analysis process:
@@ -758,7 +670,6 @@ public class CompactService implements MessageCompactor {
            - Pay special attention to specific user feedback that you received, especially if the user told you to do something differently.
         2. Double-check for technical accuracy and completeness, addressing each required element thoroughly.\
         """;
-
 
     private static final String PARTIAL_COMPACT_PROMPT = """
         Your task is to create a detailed summary of the RECENT portion of the conversation — the messages that follow earlier retained context. The earlier messages are being kept intact and do NOT need to be summarized. Focus your summary on what was discussed, learned, and accomplished in the recent messages only.
@@ -821,7 +732,6 @@ public class CompactService implements MessageCompactor {
 
         Please provide your summary based on the RECENT messages only (after the retained earlier context), following this structure and ensuring precision and thoroughness in your response.\
         """;
-
 
     private static final String PARTIAL_COMPACT_UP_TO_PROMPT = """
         Your task is to create a detailed summary of this conversation. This summary will be placed at the start of a continuing session; newer messages that build on this context will follow after your summary (you do not see them here). Summarize thoroughly so that someone reading only your summary and then the newer messages can fully understand what happened and continue the work.
@@ -898,9 +808,7 @@ public class CompactService implements MessageCompactor {
         Please provide your summary following this structure, ensuring precision and thoroughness in your response.\
         """;
 
-    /**
-     * Build the compact prompt that instructs the LLM to summarize the conversation.
-     */
+    /** Build the compact prompt that instructs the LLM to summarize the conversation. */
     static String buildCompactPrompt(String customInstructions) {
         StringBuilder sb = new StringBuilder(NO_TOOLS_PREAMBLE).append(BASE_COMPACT_PROMPT);
         if (StringUtils.isNotBlank(customInstructions)) {
@@ -928,26 +836,11 @@ public class CompactService implements MessageCompactor {
 
     private static final Pattern SUMMARY_HEADER = Pattern.compile("(?m)^\\s*Summary:");
 
-    /**
-     * A Markdown heading that names the section as a summary, in either language the port is used
-     * in. The prompt asks for an XML block, but a model that ignores that format often still
-     * produces the same content under a heading, and rejecting it makes compaction unusable on
-     * that model.
-     */
     private static final Pattern SUMMARY_MARKDOWN_HEADING =
         Pattern.compile("(?m)^#{1,6}[ \\t]*(?:Summary|SUMMARY|summary|摘要)[ \\t]*$");
 
-    /**
-     * Any Markdown heading, at any level. Used to end the body a summary heading governs: a
-     * {@code ## Summary} owns everything up to the next heading, not the whole rest of the answer.
-     */
     private static final Pattern MARKDOWN_ANY_HEADING = Pattern.compile("(?m)^#{1,6}[ \\t]+\\S");
 
-    /**
-     * Minimum characters a Markdown summary must carry to count. A length floor is used rather than
-     * a line count because a whole summary may be one long line; it is set low because a CJK
-     * summary carries far more meaning per character than an English one.
-     */
     private static final int MARKDOWN_SUMMARY_MIN_BODY_CHARS = 24;
 
     /**
@@ -982,10 +875,7 @@ public class CompactService implements MessageCompactor {
         Matcher heading = SUMMARY_MARKDOWN_HEADING.matcher(summary);
         while (heading.find()) {
             String body = summary.substring(heading.end());
-            // The heading governs only its own section: the next heading starts a
-            // different section, so what follows it is not this heading's body.
-            // Without this bound a reply could pass on the strength of the rest of
-            // the answer rather than on a summary, which is what keeps a refusal
+
             // from being persisted as isCompactSummary (see @Explanation above).
             Matcher next = MARKDOWN_ANY_HEADING.matcher(body);
             if (!next.find()) {
@@ -1037,15 +927,6 @@ public class CompactService implements MessageCompactor {
 
     /**
      * Compact only a portion of the conversation messages.
-     * <p>
-     * Depending on direction:
-     * <ul>
-     *   <li>"from" — compact messages from pivotIndex to end</li>
-     *   <li>"up_to" — compact messages from start up to pivotIndex</li>
-     * </ul>
-     * Progress rows are filtered from the kept portion. For {@code up_to}, stale compact
-     * boundaries and summaries are filtered as well; {@code from} deliberately preserves them so
-     * an earlier compact summary remains part of the active history.
      *
      * @param messages   the full conversation messages
      * @param pivotIndex the index to split at
@@ -1072,7 +953,6 @@ public class CompactService implements MessageCompactor {
         return result;
     }
 
-
     @Override
     public List<Message> partialCompactAndAssemble(
             List<Message> messages, int pivotIndex, String direction, String feedback) {
@@ -1095,7 +975,6 @@ public class CompactService implements MessageCompactor {
             compacted != null ? compacted.compactionUsage() : Usage.EMPTY,
             compacted != null ? compacted.rawSummary() : null);
     }
-
 
     static List<Message> buildPostPartialCompactMessages(PartialCompactResult r) {
         List<Message> kept = r.keptMessages();
@@ -1130,9 +1009,7 @@ public class CompactService implements MessageCompactor {
         return ((DefaultManualCompactStrategy) manualCompact).filterKeptMessages(messages);
     }
 
-    /**
-     * Check if a message should be filtered out during partial compact.
-     */
+    /** Check if a message should be filtered out during partial compact. */
     static boolean isFilterableMessage(Message msg) {
         if (msg instanceof SystemMessage sm) {
             String subtype = sm.subtype();
@@ -1148,9 +1025,7 @@ public class CompactService implements MessageCompactor {
 
     // ========== Configuration ==========
 
-    /**
-     * Returns whether auto-compact is currently enabled.
-     */
+    /** Returns whether auto-compact is currently enabled. */
     @Override
     public boolean isAutoCompactEnabled() {
         if (EnvUtils.isEnvTruthy(
@@ -1182,8 +1057,8 @@ public class CompactService implements MessageCompactor {
 
     /**
      * {@inheritDoc}
-     * <p>
-     * Bridges to the full {@link #compactConversation(List, boolean, String)}
+     *
+     * <p>Bridges to the full {@link #compactConversation(List, boolean, String)}
      * overload. When no summarizer is configured, returns the messages
      * unchanged (with the estimated pre-compact token count) instead of
      * throwing — this keeps the engine alive when auto-compact fires at the

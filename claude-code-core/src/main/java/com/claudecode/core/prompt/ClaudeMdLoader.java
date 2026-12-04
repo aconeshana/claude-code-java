@@ -11,19 +11,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Loads and merges CLAUDE.md instruction files from multiple locations.
- * <p>
- * Search order (later entries take precedence when merging):
- * <ol>
- *   <li>~/.claude/CLAUDE.md (user-level)</li>
- *   <li>Parent directories walking up from working directory</li>
- *   <li>Project root CLAUDE.md (highest precedence)</li>
- * </ol>
- * <p>
- * When merging, project-level instructions appear last (highest precedence)
- * and user-level instructions appear first (lowest precedence).
- */
+/** Loads and merges CLAUDE.md instruction files from multiple locations. */
 public class ClaudeMdLoader {
 
     private static final Logger log = LoggerFactory.getLogger(ClaudeMdLoader.class);
@@ -99,9 +87,7 @@ public class ClaudeMdLoader {
         return paths;
     }
 
-    /**
-     * Loads a single file, returning null if it doesn't exist or can't be read.
-     */
+    /** Loads a single file, returning null if it doesn't exist or can't be read. */
     String loadFile(Path path) {
         if (path == null || !Files.isRegularFile(path)) {
             return null;

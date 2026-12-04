@@ -4,9 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.util.Map;
 
-/**
- * One assistant-mode channel declared by a plugin manifest.
- */
+/** One assistant-mode channel declared by a plugin manifest. */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record PluginChannel(String server, String displayName,
                             Map<String, UserConfigOption> userConfig) {

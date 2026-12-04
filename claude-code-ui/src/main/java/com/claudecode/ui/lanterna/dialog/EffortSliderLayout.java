@@ -8,20 +8,6 @@ import java.util.List;
 /**
  * Pure geometry for the inline {@code /effort} slider: where each label starts, where its
  * marker sits, how wide the strip is, and which characters form the track.
- *
- * <p>TS coverage:
- * <ul>
- *   <li>{@code src/commands/effort/effort.tsx} — the effort picker's layout helpers:
- *       per-level-count geometry, the label-start prefix sums, and the variant that appends
- *       the {@code ultracode} slot together with its accent track segment and sublabel.</li>
- * </ul>
- *
- * <p>Authoritative constants come from the 2.1.236 bundle ({@code l2w}, {@code c2w},
- * {@code s2w}, {@code a2w}, {@code itc}). Upstream hardcodes the marker columns as
- * {@code [1,10,20,30,40]}; this derives them as {@code labelStart + (labelLength - 1) / 2},
- * which reproduces that array exactly for every prefix of the standard level list while also
- * handling the shorter {@code none}/{@code minimal} lists that GPT-family models report —
- * those levels have no upstream slot, so no hardcoded column exists for them.
  */
 record EffortSliderLayout(
         List<Slot> slots,
@@ -47,21 +33,16 @@ record EffortSliderLayout(
      */
     enum Accent { PLAIN, WARNING, SUCCESS, PERMISSION, SHIMMER, RAINBOW, RIPPLE }
 
-    /** Gaps between adjacent labels, indexed by the left label's position. */
     private static final int[] SPACERS = {5, 5, 5, 6};
 
-    /** Lower bound on the strip width, so a one- or two-slot slider still reads as a slider. */
     private static final int MIN_WIDTH = 14;
 
-    /** Gap between {@code max} and {@code ultracode} — wider, to clear the {@code ┆} divider. */
     private static final int ULTRACODE_SPACER = 7;
 
     private static final char TRACK = '─';
 
-    /** Separates the regular levels from the {@code ultracode} slot. */
     private static final char ULTRACODE_DIVIDER = '┆';
 
-    /** Track cells to the right of the divider. */
     private static final int ACCENT_TRACK_LENGTH = 18;
 
     /**
@@ -105,10 +86,7 @@ record EffortSliderLayout(
         labelStarts.add(cursor);
 
         List<Integer> markers = new ArrayList<>(markerColumns(slots, labelStarts));
-        // Upstream pins the ultracode marker to an offset from the pre-append width rather
-        // than centring it under its label. The two agree whenever the regular levels alone
-        // already exceed MIN_WIDTH, and this keeps the marker on the accent track when they
-        // do not.
+
         markers.set(markers.size() - 1, baseWidth + 11);
 
         String track = String.valueOf(TRACK).repeat(baseWidth + 1)

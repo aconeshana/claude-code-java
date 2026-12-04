@@ -37,7 +37,6 @@ import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-
 public class PromptHistory implements PromptHistoryView, AutoCloseable {
 
     private static final Logger LOG = LoggerFactory.getLogger(PromptHistory.class);
@@ -66,7 +65,6 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
         String cwd,
         Map<Integer, PastedContent> pastedContents  // text-only; images live in image-cache
     ) {}
-
 
     public enum HistoryScope {
         SESSION("session"), PROJECT("project"), EVERYWHERE("everywhere");
@@ -247,29 +245,23 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
     private final Path historyFile;
     private final long flushDelayMs;
 
-    /** In-memory buffer of entries not yet flushed. Newest is last. */
     private final List<Entry> pending = Collections.synchronizedList(new ArrayList<>());
-    /** The entry most recently passed to addEntry(), for removeLastEntry(). */
+
     private volatile Entry lastAdded = null;
 
     private volatile boolean suppressedDuplicate = false;
-    /** Session-qualified identities already flushed but hidden by one-shot undo. */
+
     private final Set<EntryIdentity> skippedEntries = ConcurrentHashMap.newKeySet();
-    /** Prevents concurrent flush operations. */
+
     private final AtomicBoolean flushing = new AtomicBoolean(false);
-    /** Stops new background flushes once the owning REPL begins shutdown. */
+
     private final AtomicBoolean closed = new AtomicBoolean(false);
-    /** Coordinates add/close with publication of the active virtual thread. */
+
     private final Object lifecycleLock = new Object();
     private volatile Thread activeFlush;
     private ScheduledFuture<?> pendingFlush;
     private final Thread shutdownHook;
-    /**
-     * Serializes {@link #flushPending()} itself. The {@code flushing} flag only
-     * gates the async path; the shutdown hook (and tests) call flushPending
-     * directly. Distinct from the {@code pending} monitor so readers are never
-     * blocked behind lock acquisition or disk I/O.
-     */
+
     private final Object flushLock = new Object();
 
     // ── Construction ──────────────────────────────────────────────────────────
@@ -295,14 +287,11 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
 
     // ── Public API ────────────────────────────────────────────────────────────
 
-
     public void addEntry(String text, String sessionId, String cwd) {
         addEntry(text, sessionId, cwd, Map.of());
     }
 
-    /**
-     * Records an entry carrying pasted contents.
-     */
+    /** Records an entry carrying pasted contents. */
     public void addEntry(String text, String sessionId, String cwd,
                          Map<Integer, PastedContent> pastedContents) {
         addEntry(text, sessionId, cwd, resolveProject(cwd), pastedContents);
@@ -340,7 +329,6 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
         }
     }
 
-
     static boolean shouldSkipPromptHistory(
             Map<String, String> environment,
             boolean childSessionIsInTmuxGlobalEnvironment) {
@@ -377,7 +365,6 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
         return shouldSkipPromptHistory(environment, childInTmuxGlobal,
             true, TeammateContextHolder.get() != null);
     }
-
 
     private static boolean childSessionExportedInTmuxGlobal(Map<String, String> environment) {
         Boolean cached = childSessionExportedInTmuxGlobal;
@@ -425,9 +412,6 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
         }, flushDelayMs, TimeUnit.MILLISECONDS);
     }
 
-    /**
-     * Filters pastedContents for disk storage.
-     */
     private static Map<Integer, PastedContent> filterForStorage(Map<Integer, PastedContent> pastedContents) {
         if (pastedContents == null || pastedContents.isEmpty()) return Map.of();
         Map<Integer, PastedContent> out = new LinkedHashMap<>();
@@ -445,9 +429,7 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
         return out;
     }
 
-    /**
-     * Undoes the most recent {@link #addEntry} call.
-     */
+    /** Undoes the most recent {@link #addEntry} call. */
     @Override
     public void removeLastEntry() {
         if (suppressedDuplicate) {
@@ -475,15 +457,12 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
         return getEntriesWithPasted(MAX_HISTORY, project, sessionId, modeFilter);
     }
 
-
     @Override
     public HistoryReader openGlobalHistoryReader() {
         return new HistoryReader();
     }
 
-    /**
-     * Ctrl+R entries for the requested.
-     */
+    /** Ctrl+R entries for the requested. */
     public List<TimestampedEntry> getTimestampedEntries(
             HistoryScope scope, String project, String sessionId) {
         List<TimestampedEntry> result = new ArrayList<>(MAX_HISTORY);
@@ -541,7 +520,6 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
         return List.copyOf(result);
     }
 
-
     int countEntries(String project, String modeFilter) {
         int physical = 0;
         int matching = 0;
@@ -592,7 +570,6 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
             return count < 0 ? null : count;
         }, HISTORY_READER);
     }
-
 
     public CompletableFuture<List<TimestampedEntry>> getTimestampedEntriesAsync(
             HistoryScope scope, String project, String sessionId) {
@@ -649,7 +626,6 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
         List<RawEntry> otherSessions = new ArrayList<>(MAX_HISTORY);
         Set<EntryIdentity> pendingEntries = new LinkedHashSet<>();
         int[] physical = {0};
-
 
         synchronized (pending) {
             for (int i = pending.size() - 1;
@@ -723,7 +699,6 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
         }
     }
 
-    /** Incremental UTF-8 reverse-line reader; opening is deferred until the first search. */
     private static final class ReverseLineReader implements AutoCloseable {
         private static final int CHUNK_SIZE = 4 * 1024;
         private final Path path;
@@ -839,9 +814,6 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
         Set<Integer> missingTextIds
     ) {}
 
-    /**
-     * Parse the {@code pastedContents} field from a JSONL node.
-     */
     @SuppressWarnings("unchecked")
     private static ResolvedPastes parsePastedContents(JsonNode node) {
         JsonNode pc = node != null && node.isObject() && node.has("pastedContents")
@@ -904,9 +876,7 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
 
     // ── Private helpers ───────────────────────────────────────────────────────
 
-    /**
-     * Normalizes the stable project identity supplied by the caller.
-     */
+    /** Normalizes the stable project identity supplied by the caller. */
     public static String resolveProject(String cwd) {
         String candidate = StringUtils.isBlank(cwd)
             ? System.getProperty("user.dir") : cwd;
@@ -916,7 +886,6 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
             return candidate;
         }
     }
-
 
     private static boolean projectMatches(String entryProject, String currentProject) {
         return entryProject != null && Objects.equals(entryProject, currentProject);
@@ -936,12 +905,10 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
         };
     }
 
-
     private static boolean matchesMode(String display, String modeFilter) {
         if (Strings.CS.equals("!", modeFilter)) return Strings.CS.startsWith(display, "!");
         return true;
     }
-
 
     private void flushAsyncWithRetries() {
         synchronized (lifecycleLock) {
@@ -1120,7 +1087,7 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
         }
     }
 
-
+    @SuppressWarnings("PMD.NoBusyWaitThreadSleepInLoop")
     private static HistoryFileLock acquireHistoryLock(Path historyFile) throws IOException {
         Path canonical = historyFile.toRealPath();
         Path lockDirectory = Path.of(canonical + ".lock");

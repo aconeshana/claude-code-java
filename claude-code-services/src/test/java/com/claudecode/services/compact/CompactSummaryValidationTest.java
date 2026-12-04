@@ -17,11 +17,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Pins the structural summary check that keeps a refusal from being persisted as a compact summary.
- *
- * <p>The blank check upstream of it catches an interrupted stream, and the API-error check catches a
- * transport failure. Neither sees a response that is well-formed prose declining to summarize — the
- * failure mode that erased a real four-day conversation once the model read the compaction prompt as
- * a prompt injection.
  */
 class CompactSummaryValidationTest {
 
@@ -70,11 +65,6 @@ class CompactSummaryValidationTest {
             "<analysis>\nI drafted the outline but ran out of turn.\n</analysis>"));
     }
 
-    /**
-     * The second defect the replay over session ccc8a914 surfaced: a summary cut off mid-sentence.
-     * Without a closing tag the formatter cannot rewrite the opening one either, so the raw markup
-     * leaks into the next context along with a record that stops partway through.
-     */
     @Test
     void rejectsASummaryTruncatedBeforeItsClosingTag() {
         String truncated = """
@@ -86,12 +76,6 @@ class CompactSummaryValidationTest {
             "precondition: the formatter leaves the unclosed tag in place");
     }
 
-    /**
-     * A weak model often answers with a Markdown heading instead of the XML
-     * block the prompt asked for. The content is a real summary, so rejecting
-     * it makes {@code /compact} unusable on that model while 2.1.236 — which
-     * only requires non-empty assistant text — accepts it.
-     */
     @Test
     void acceptsAMarkdownSummaryHeading() {
         String markdown = """
@@ -103,7 +87,6 @@ class CompactSummaryValidationTest {
         assertTrue(CompactService.containsSummarySection(markdown));
     }
 
-    /** The Chinese heading is the same answer in the language of the request. */
     @Test
     void acceptsAChineseSummaryHeading() {
         String markdown = """
@@ -115,18 +98,12 @@ class CompactSummaryValidationTest {
         assertTrue(CompactService.containsSummarySection(markdown));
     }
 
-    /** A heading is a claim about the body; a bare heading with no body is not a summary. */
     @Test
     void rejectsAHeadingWithNoBody() {
         assertFalse(CompactService.containsSummarySection("## Summary"));
         assertFalse(CompactService.containsSummarySection("## 摘要\n\n"));
     }
 
-    /**
-     * A summary heading owns only its own section. The answer below names a section "Summary" but
-     * leaves it empty, then carries on at length about something else; the bulk after the heading
-     * is not that section's body, so the reply is not a summary.
-     */
     @Test
     void rejectsASummaryHeadingWhoseOwnSectionIsEmpty() {
         String answer = """
@@ -141,11 +118,6 @@ class CompactSummaryValidationTest {
         assertFalse(CompactService.containsSummarySection(answer));
     }
 
-    /**
-     * The second shape the bound protects: a drafting scratchpad that happens to be titled on its
-     * own line. Nothing here claims to be a summary, and the rest of the answer must not lend it
-     * enough length to pass.
-     */
     @Test
     void rejectsAHeadingThatIsNotASummaryEvenWhenTheAnswerIsLong() {
         String answer = """
@@ -157,10 +129,6 @@ class CompactSummaryValidationTest {
         assertFalse(CompactService.containsSummarySection(answer));
     }
 
-    /**
-     * The heading form still works once the section under it is long enough. A CJK summary is
-     * longer than it looks, which is why the floor is measured in characters and kept low.
-     */
     @Test
     void acceptsASummaryHeadingThatOwnsALongBody() {
         String answer = """
@@ -172,7 +140,6 @@ class CompactSummaryValidationTest {
         assertTrue(CompactService.containsSummarySection(answer));
     }
 
-    /** The English heading is accepted on the same terms, with a body that clears the floor. */
     @Test
     void acceptsAnEnglishSummaryHeadingThatOwnsALongBody() {
         String answer = """
@@ -197,12 +164,6 @@ class CompactSummaryValidationTest {
         assertTrue(Strings.CS.contains(failure.getMessage(), "summary section"), failure.getMessage());
     }
 
-    /**
-     * The whole manual-compact path for the shape a weak model actually emits.
-     * Requiring the XML spelling made every {@code /compact} against
-     * {@code qwen3.8-flash-next} fail with "the model answered without a
-     * summary section" even though the answer was a complete summary.
-     */
     @Test
     void compactAcceptsAMarkdownSummaryFromAWeakModel() {
         DefaultManualCompactStrategy strategy =

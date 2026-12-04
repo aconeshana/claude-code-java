@@ -41,7 +41,6 @@ public final class WorktreeService {
     private static final Pattern VALID_SLUG_SEGMENT = Pattern.compile("^[a-zA-Z0-9._-]+$");
     private static final int MAX_SLUG_LENGTH = 64;
 
-    /** Exact shapes emitted by temporary Agent/Workflow worktrees. */
     private static final List<Pattern> EPHEMERAL_WORKTREE_PATTERNS = List.of(
         Pattern.compile("^agent-a[0-9a-f]{7}$"),
         Pattern.compile("^wf_[0-9a-f]{8}-[0-9a-f]{3}-\\d+$"),
@@ -49,21 +48,10 @@ public final class WorktreeService {
         Pattern.compile("^bridge-[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*$"),
         Pattern.compile("^job-[a-zA-Z0-9._-]{1,55}-[0-9a-f]{8}$"));
 
-
     private static final AtomicReference<WorktreeSession> CURRENT = new AtomicReference<>();
 
-    /**
-     * Worktree name the exit resume hint should carry. Outlives {@link #CURRENT}: keeping a
-     * worktree clears the session but the hint still has to say {@code --worktree <name>};
-     * only removal forgets it.
-     */
     private static final AtomicReference<String> RESUME_HINT_WORKTREE_NAME = new AtomicReference<>();
 
-    /**
-     * Optional user-configured {@code WorktreeCreate}/{@code WorktreeRemove} hook seam.
-     * Null when unwired (tests, or a build without hook wiring) → git-only behavior.
-     * Injected by the composition root ({@code ClaudeCodeCli}). See {@link WorktreeHooks}.
-     */
     private static volatile WorktreeHooks worktreeHooks;
 
     private WorktreeService() {}
@@ -73,21 +61,13 @@ public final class WorktreeService {
         worktreeHooks = hooks;
     }
 
-    /**
-     * Optional supplier of {@code worktree.symlinkDirectories} — directories to symlink
-     * from the main repo into each newly created worktree (e.g. {@code node_modules}).
-     * Null/empty → no symlinks. Injected by the composition root ({@code ClaudeCodeCli})
-     * from {@code WorkspaceSettings}; the tools module can't read services' settings directly.
-     * Takes the repo root as input so the supplier can resolve per-project settings tiers.
-     */
     private static volatile Function<String, List<String>> symlinkDirectoriesSupplier;
     private static volatile Function<String, String> baseRefSupplier;
     private static volatile Function<String, List<String>> sparsePathsSupplier;
-    /** CWD-sensitive memory/plans cache hooks wired by the CLI composition root. */
+
     private static volatile Runnable memoryFileCacheClearer = () -> {};
     private static volatile Runnable plansDirectoryCacheClearer = () -> {};
 
-    /** Process seam for tmux teardown; replaceable only by tests. */
     private static final Consumer<String> DEFAULT_TMUX_SESSION_KILLER =
         WorktreeService::killTmuxSessionProcess;
     private static volatile Consumer<String> tmuxSessionKiller = DEFAULT_TMUX_SESSION_KILLER;
@@ -107,7 +87,6 @@ public final class WorktreeService {
         sparsePathsSupplier = supplier;
     }
 
-
     public static void setMemoryFileCacheClearer(Runnable clearer) {
         memoryFileCacheClearer = clearer == null ? () -> {} : clearer;
     }
@@ -117,11 +96,9 @@ public final class WorktreeService {
         plansDirectoryCacheClearer = clearer == null ? () -> {} : clearer;
     }
 
-
     public static WorktreeSession getCurrentWorktreeSession() {
         return CURRENT.get();
     }
-
 
     public static void restoreWorktreeSession(WorktreeSession session) {
         CURRENT.set(session);
@@ -163,8 +140,10 @@ public final class WorktreeService {
         return claimed;
     }
 
-    /** Test-only reset of the module-level singleton — public so tests in sibling
-     *  packages ({@code com.claudecode.tools}'s tool tests) can reach it too. */
+    /**
+     * Test-only reset of the module-level singleton — public so tests in sibling
+     *  packages ({@code com.claudecode.tools}'s tool tests) can reach it too.
+     */
     public static void clearCurrentSessionForTests() {
         CURRENT.set(null);
         RESUME_HINT_WORKTREE_NAME.set(null);
@@ -178,9 +157,7 @@ public final class WorktreeService {
         tmuxSessionKiller = DEFAULT_TMUX_SESSION_KILLER;
     }
 
-    /**
-     * Resets {@link ThinkingClearLatch} and clears {@link SystemPromptSectionResolver}'s cache.
-     */
+    /** Resets {@link ThinkingClearLatch} and clears {@link SystemPromptSectionResolver}'s cache. */
     public static void resetLatches() {
         ThinkingClearLatch.reset();
         SystemPromptSectionResolver.clearAll();
@@ -196,9 +173,6 @@ public final class WorktreeService {
 
         }
     }
-
-
-
 
     public static void validateWorktreeSlug(String slug) {
         if (slug.length() > MAX_SLUG_LENGTH) {
@@ -218,11 +192,9 @@ public final class WorktreeService {
         }
     }
 
-
     private static String flattenSlug(String slug) {
         return slug.replace("/", "+");
     }
-
 
     public static String worktreeBranchName(String slug) {
         return "worktree-" + flattenSlug(slug);
@@ -232,12 +204,9 @@ public final class WorktreeService {
         return Path.of(repoRoot, ".claude", "worktrees").toString();
     }
 
-
     public static String worktreePathFor(String repoRoot, String slug) {
         return Path.of(worktreesDir(repoRoot), flattenSlug(slug)).toString();
     }
-
-
 
     public record WorktreeCreateResult(
         String worktreePath,
@@ -253,7 +222,6 @@ public final class WorktreeService {
             this(worktreePath, worktreeBranch, originalBranch, originalHeadCommit, existed, false);
         }
     }
-
 
     private static Optional<String> tryCreateViaHook(String slug) {
         WorktreeHooks h = worktreeHooks;
@@ -345,10 +313,6 @@ public final class WorktreeService {
         return Optional.empty();
     }
 
-    /**
-     * Env vars that prevent git/SSH from prompting for credentials during {@code fetch} (which would
-     * otherwise hang the CLI waiting on a tty).
-     */
     private static final Map<String, String> GIT_NO_PROMPT_ENV =
         Map.of("GIT_TERMINAL_PROMPT", "0", "GIT_ASKPASS", "");
 
@@ -403,7 +367,6 @@ public final class WorktreeService {
 
     private record WorktreeBase(String branch, String sha) {}
 
-
     private static WorktreeBase resolveWorktreeBase(String repoRoot) {
         Function<String, String> supplier = baseRefSupplier;
         String configured = supplier == null ? "fresh" : supplier.apply(repoRoot);
@@ -437,7 +400,6 @@ public final class WorktreeService {
         }
         return new WorktreeBase(baseBranch, baseSha);
     }
-
 
     private static String defaultBranch(String repoRoot) {
         List<String> symref = runGit(repoRoot, "symbolic-ref", "--short", "refs/remotes/origin/HEAD");
@@ -507,7 +469,6 @@ public final class WorktreeService {
         }
     }
 
-
     private static void copySettingsLocal(String repoRoot, String worktreePath) {
         Path source = Path.of(repoRoot, ".claude", "settings.local.json");
         Path destination = Path.of(worktreePath, ".claude", "settings.local.json");
@@ -521,9 +482,6 @@ public final class WorktreeService {
         }
     }
 
-    /**
-     * Copies ignored files selected by the repository's {@code .worktreeinclude} file.
-     */
     private static void copyWorktreeIncludeFiles(String repoRoot, String worktreePath) {
         Path includeFile = Path.of(repoRoot, ".worktreeinclude");
         if (!Files.isRegularFile(includeFile)) return;
@@ -633,9 +591,6 @@ public final class WorktreeService {
         return out.append('$').toString();
     }
 
-    /**
-     * Symlinks {@code worktree.symlinkDirectories} (e.g.
-     */
     private static void symlinkConfiguredDirectories(String repoRoot, String worktreePath) {
         Function<String, List<String>> supplier = symlinkDirectoriesSupplier;
         if (supplier == null) return;
@@ -665,16 +620,11 @@ public final class WorktreeService {
         }
     }
 
-
     private static boolean containsPathTraversal(String relative) {
         return Path.of(relative).isAbsolute() || PathUtils.containsPathTraversal(relative);
     }
 
-
-
-    /**
-     * A worktree created for a single subagent's {@code isolation: "worktree"} run.
-     */
+    /** A worktree created for a single subagent's {@code isolation: "worktree"} run. */
     public record AgentWorktree(String worktreePath, String worktreeBranch, String headCommit,
                                 String gitRoot, boolean hookBased) {
         /** Git-based convenience constructor (hookBased=false). */
@@ -702,7 +652,6 @@ public final class WorktreeService {
         return new AgentWorktree(r.worktreePath(), r.worktreeBranch(), r.originalHeadCommit(), gitRoot);
     }
 
-
     public static boolean removeAgentWorktree(String worktreePath, String worktreeBranch, String gitRoot) {
         if (gitRoot == null) {
             log.error("Cannot remove agent worktree: no git root provided");
@@ -722,9 +671,7 @@ public final class WorktreeService {
         return true;
     }
 
-    /**
-     * Whether a subagent worktree has uncommitted changes OR commits ahead of {@code headCommit}.
-     */
+    /** Whether a subagent worktree has uncommitted changes OR commits ahead of {@code headCommit}. */
     public static boolean hasWorktreeChanges(String worktreePath, String headCommit) {
         GitResult status = execGit(worktreePath, "status", "--porcelain");
         if (status.exitCode() != 0) return true;
@@ -739,9 +686,7 @@ public final class WorktreeService {
         }
     }
 
-    /**
-     * Cleanup after a subagent's isolated run.
-     */
+    /** Cleanup after a subagent's isolated run. */
     public static Optional<String> cleanupAgentWorktree(AgentWorktree wt) {
         if (wt == null) return Optional.empty();
         try {
@@ -763,9 +708,7 @@ public final class WorktreeService {
         }
     }
 
-    /**
-     * Removes stale, clean temporary agent/workflow worktrees.
-     */
+    /** Removes stale, clean temporary agent/workflow worktrees. */
     public static int cleanupStaleAgentWorktrees(Instant cutoff) {
         return cleanupStaleAgentWorktrees(System.getProperty("user.dir"), cutoff);
     }
@@ -808,7 +751,6 @@ public final class WorktreeService {
         return removed;
     }
 
-
     private static void configureHooksPath(String repoRoot, String worktreePath) {
         Path husky = Path.of(repoRoot, ".husky");
         Path gitHooks = Path.of(repoRoot, ".git", "hooks");
@@ -820,16 +762,12 @@ public final class WorktreeService {
         }
     }
 
-
-
-
     public static String keepWorktree() {
         WorktreeSession session = CURRENT.get();
         if (session == null) return "No active worktree session found";
         try {
             System.setProperty("user.dir", session.originalCwd());
 
-            // setOriginalCwd(originalCwd)) so trust re-anchors to the repo root.
             CwdState.setOriginalCwd(Path.of(session.originalCwd()));
             log.debug("Linked worktree preserved at: {}{}", session.worktreePath(),
                 session.worktreeBranch() != null ? " on branch: " + session.worktreeBranch() : "");
@@ -845,14 +783,12 @@ public final class WorktreeService {
             session.worktreeBranch() != null ? session.worktreeBranch() : "(unknown)");
     }
 
-
     public static String cleanupWorktree() {
         WorktreeSession session = CURRENT.get();
         if (session == null) return "No active worktree session found";
         try {
             System.setProperty("user.dir", session.originalCwd());
 
-            // setOriginalCwd(originalCwd)).
             CwdState.setOriginalCwd(Path.of(session.originalCwd()));
             if (session.hookBased()) {
                 // VCS-agnostic worktree: delegate removal to the WorktreeRemove hook.
@@ -892,9 +828,7 @@ public final class WorktreeService {
         return "Worktree removed.";
     }
 
-    /**
-     * Change summary for {@code ExitWorktreeTool}'s removal safety gate.
-     */
+    /** Change summary for {@code ExitWorktreeTool}'s removal safety gate. */
     public record ChangeSummary(int changedFiles, int commits) {}
 
     public static ChangeSummary changeSummaryOrNull(String worktreePath, String originalHeadCommit) {
@@ -913,7 +847,6 @@ public final class WorktreeService {
         }
         return new ChangeSummary(changedFiles, commits);
     }
-
 
     public static void killTmuxSession(String name) {
         if (StringUtils.isBlank(name)) return;
@@ -938,9 +871,6 @@ public final class WorktreeService {
         }
     }
 
-
-
-
     private static ObjectNode toJson(WorktreeSession session) {
         ObjectNode node = JsonUtils.getMapper().createObjectNode();
         node.put("originalCwd", session.originalCwd());
@@ -957,7 +887,6 @@ public final class WorktreeService {
         return node;
     }
 
-    /** Inverse of {@link #toJson} — reconstructs a {@link WorktreeSession} from a JSONL-read node. */
     private static WorktreeSession fromJson(JsonNode node) {
         return new WorktreeSession(
             JsonUtils.textOrNull(node, "originalCwd"),
@@ -974,7 +903,6 @@ public final class WorktreeService {
             node.path("projectRootMoved").asBoolean(false),
             node.path("enteredExisting").asBoolean(false));
     }
-
 
     public static void persistWorktreeState(SessionStorage storage, Path sessionFile, String sessionId, WorktreeSession session) {
         if (storage == null || sessionFile == null) return;
@@ -995,15 +923,15 @@ public final class WorktreeService {
         return fromWorktreeStateEntry(storage.scanWorktreeState(sessionFile));
     }
 
-    /** Reconstructs a {@link WorktreeSession} from an already-scanned JSONL entry without re-reading disk. */
+    /**
+ * Reconstructs a {@link WorktreeSession} from an already-scanned JSONL entry without re-reading disk.
+ */
     public static WorktreeSession fromWorktreeStateEntry(SessionStorage.WorktreeStateEntry entry) {
         if (entry == null || entry.worktreeSessionJson() == null) return null;
         return fromJson(entry.worktreeSessionJson());
     }
 
-    /**
-     * Resolves to the MAIN repository root, even when {@code cwd} is already inside.
-     */
+    /** Resolves to the MAIN repository root, even when {@code cwd} is already inside. */
     public static String findCanonicalGitRoot(String cwd) {
         Path root = GitUtils.findCanonicalGitRoot(Path.of(cwd));
         return root != null ? root.toString() : null;
@@ -1011,9 +939,7 @@ public final class WorktreeService {
 
     // ── Read-only helpers used by the exit dialog / exit tool ───────────────
 
-    /**
-     * Lines from {@code git status --porcelain} inside {@code cwd} (one line per changed file).
-     */
+    /** Lines from {@code git status --porcelain} inside {@code cwd} (one line per changed file). */
     public static List<String> gitStatusPorcelain(String cwd) {
         List<String> out = runGit(cwd, "status", "--porcelain");
         List<String> lines = new ArrayList<>();
@@ -1023,9 +949,7 @@ public final class WorktreeService {
         return lines;
     }
 
-    /**
-     * Count of commits in {@code cwd} that are not in {@code baseCommit}.
-     */
+    /** Count of commits in {@code cwd} that are not in {@code baseCommit}. */
     public static int commitCountAhead(String cwd, String baseCommit) {
         if (StringUtils.isBlank(baseCommit)) return 0;
         List<String> out = runGit(cwd, "rev-list", "--count", baseCommit + "..HEAD");
@@ -1039,7 +963,6 @@ public final class WorktreeService {
 
     // ── git process helpers ─────────────────────────────────────────────────
 
-    /** Result of a git invocation: exit code, stdout lines, stderr lines. */
     private record GitResult(int exitCode, List<String> stdout, List<String> stderr) {
         String stderrJoined() {
             return String.join("\n", stderr).trim();
@@ -1065,7 +988,6 @@ public final class WorktreeService {
         return new GitResult(result.exitCode(), result.stdoutLines(), result.stderrLines());
     }
 
-    /** Minimal git runner. Returns stdout lines; empty list on any error or non-zero exit. */
     private static List<String> runGit(String cwd, String... args) {
         GitResult result = execGit(cwd, args);
         return result.exitCode() == 0 ? result.stdout() : List.of();

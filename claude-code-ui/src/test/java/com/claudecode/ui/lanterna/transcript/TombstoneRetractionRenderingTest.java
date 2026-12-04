@@ -18,12 +18,6 @@ import org.junit.jupiter.api.Test;
  * A tombstone withdraws a row the transcript has already painted, so the retry
  * can answer over clean ground instead of stacking a second reply under the
  * abandoned one.
- *
- * <ul>
- *   <li>the {@code onTombstone} handler that
- *       answers a {@code {type: "tombstone"}} frame by removing the row it
- *       names from the rendered conversation.</li>
- * </ul>
  */
 class TombstoneRetractionRenderingTest {
 
@@ -85,7 +79,6 @@ class TombstoneRetractionRenderingTest {
         int survivingRows = panel.snapshotLineCount();
         dispatcher.dispatch(assistant(first, "First abandoned block"), panel);
         dispatcher.dispatch(assistant(second, "Second abandoned block"), panel);
-
 
         dispatcher.dispatch(new SDKMessage.Tombstone(first), panel);
         dispatcher.dispatch(new SDKMessage.Tombstone(second), panel);

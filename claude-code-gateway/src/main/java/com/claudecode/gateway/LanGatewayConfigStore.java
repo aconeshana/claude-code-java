@@ -89,7 +89,9 @@ public final class LanGatewayConfigStore {
         this.file = file == null ? null : file.toAbsolutePath().normalize();
     }
 
-    /** Ephemeral store backed purely by memory, used when persistence is not wired (e.g. unit tests). */
+    /**
+ * Ephemeral store backed purely by memory, used when persistence is not wired (e.g. unit tests).
+ */
     public static LanGatewayConfigStore inMemory() {
         LanGatewayConfigStore store = new LanGatewayConfigStore(null);
         store.cached = LanGatewayConfig.defaults();

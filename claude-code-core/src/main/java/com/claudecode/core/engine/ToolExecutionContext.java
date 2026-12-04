@@ -14,33 +14,7 @@ import java.util.function.LongConsumer;
 import java.util.function.LongSupplier;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Context provided to tool executors during execution.
- *
- * <p>{@code fileStateCache} is session-scoped — the same instance must be
- * passed to every tool call within a session (see
- * {@link QueryEngine#getFileStateCache}), not a fresh one per call, or the
- * read-before-write check FileWrite/FileEdit rely on never sees a file as
- * "read". Callers that don't care (most tests) get a fresh, empty cache via
- * the legacy 5-arg constructor/{@code of(...)} overloads below.
- *
- * <ul>
- *   <li>records every
- *       non-allow permission decision for the SDK result; nested agents route
- *       the same decision through the parent's wrapped callback. The denial
- *       sink below is the Java execution-context port for that ownership.</li>
- *   <li>
- *       and
- *        carry
- *       {@code parentMessage.uuid} into {@code fileHistoryTrackEdit}; the
- *       historically named {@code currentUserMessageId} slot is used for that
- *       parent assistant wrapper UUID in production tool execution.</li>
- *   <li>carries the
- *       owning engine's current permission mode into {@code AgentTool}, so a
- *       child inherits the parent mode and cannot override parent
- *       {@code bypassPermissions}/{@code acceptEdits}/{@code auto}.</li>
- * </ul>
- */
+/** Context provided to tool executors during execution. */
 public record ToolExecutionContext(
     AbortController abortController,
     String sessionId,
@@ -50,13 +24,9 @@ public record ToolExecutionContext(
     FileStateCache fileStateCache,
     FileHistoryManager fileHistoryManager,
     String currentUserMessageId,
-    /**
-     * The owning engine's command queue.
-     */
+    /** The owning engine's command queue. */
     MessageQueueManager messageQueueManager,
-    /**
-     * The agent id of the engine executing this tool, or null for the main thread.
-     */
+    /** The agent id of the engine executing this tool, or null for the main thread. */
     String agentId,
 
     int agentDepth,
@@ -66,22 +36,16 @@ public record ToolExecutionContext(
      * ordinary tree and snapshot the live user setting.
      */
     Integer subagentMaxDepthSnapshot,
-    /**
-     * This turn's pending nested-memory trigger paths.
-     */
+    /** This turn's pending nested-memory trigger paths. */
     Set<String> nestedMemoryAttachmentTriggers,
     /**
      * Session-scoped de-dup set of memory file paths already injected as {@code nested_memory}
      * attachments.
      */
     Set<String> loadedNestedMemoryPaths,
-    /**
-     * Whether the local team-memory secret-write guard is active for this tool call.
-     */
+    /** Whether the local team-memory secret-write guard is active for this tool call. */
     boolean teamMemoryEnabled,
-    /**
-     * The model ID the owning engine is currently querying with (e.g.
-     */
+    /** The model ID the owning engine is currently querying with. */
     String currentModel,
     /**
      * The resolved {@code settings.sandbox} snapshot for this engine, or null
@@ -92,9 +56,7 @@ public record ToolExecutionContext(
      * {@code QueryEngineConfig#sandboxConfigSupplier}.
      */
     SandboxConfig sandboxConfig,
-    /**
-     * Resolved file-read deny-rule glob patterns to exclude from GlobTool results.
-     */
+    /** Resolved file-read deny-rule glob patterns to exclude from GlobTool results. */
     List<FileReadIgnorePattern> readDenyIgnorePatterns,
     /** The current model-emitted tool_use id, used to correlate background tasks. */
     String toolUseId,
@@ -104,17 +66,13 @@ public record ToolExecutionContext(
     TurnTokenBudget turnTokenBudget,
     /** Session cwd mutation port; disabled for legacy callers/background/sub-agent contexts. */
     WorkingDirectoryController workingDirectoryController,
-    /**
-     * Tool names exposed to the owning model request.
-     */
+    /** Tool names exposed to the owning model request. */
     List<String> enabledTools,
     /** Records non-allow decisions into the owning query's SDK result. */
     Consumer<SDKMessage.PermissionDenial> permissionDenialSink,
     /** Snapshot of the owning engine's effective permission mode for this tool call. */
     PermissionModeKind currentPermissionMode,
-    /**
-     * Snapshot of the parent conversation visible at tool execution time.
-     */
+    /** Snapshot of the parent conversation visible at tool execution time. */
     List<Message> conversationMessages,
     /**
      * The parent request's rendered system prompt, captured at the tool call
@@ -165,7 +123,7 @@ public record ToolExecutionContext(
             .build();
     }
 
-    /** Production-shape overload: threads the session's shared {@link FileStateCache} through. */
+    /** Production-shape overload: threads the session's shared {@link FileStateCache}. */
     public static ToolExecutionContext of(AbortController abortController, String sessionId,
                                           ProgressSink progressSink, PermissionAskCallback permissionAskCallback,
                                           FileStateCache fileStateCache) {
@@ -196,9 +154,7 @@ public record ToolExecutionContext(
             .build();
     }
 
-    /**
-     * Returns a copy with a different {@link PermissionAskCallback}.
-     */
+    /** Returns a copy with a different {@link PermissionAskCallback}. */
     public ToolExecutionContext withPermissionAskCallback(PermissionAskCallback cb) {
         return toBuilder().permissionAskCallback(cb).build();
     }
@@ -401,13 +357,10 @@ public record ToolExecutionContext(
         progressSink.accept(ProgressUpdate.of(progress, message));
     }
 
-    /**
-     * Structured progress reporting — carries the raw tool payload.
-     */
+    /** Structured progress reporting — carries the raw tool payload. */
     public void reportProgress(ProgressUpdate update) {
         progressSink.accept(update);
     }
-
 
     public record ProgressUpdate(
         double progress,
@@ -459,7 +412,6 @@ public record ToolExecutionContext(
                 .timeoutMs(timeoutMs).complete(complete).build();
         }
 
-
         public static ProgressUpdate agent(Message childMessage, String prompt, String agentId) {
             return agent(childMessage, prompt, agentId, null);
         }
@@ -469,7 +421,6 @@ public record ToolExecutionContext(
             return builder().dataType("agent_progress").agentMessage(childMessage)
                 .prompt(prompt).agentId(agentId).resolvedModel(resolvedModel).build();
         }
-
 
         /**
          * Discriminator for the payload-free "this call can be backgrounded" affordance.
@@ -507,7 +458,6 @@ public record ToolExecutionContext(
             return builder().message(message).dataType(type).query(query)
                 .resultCount(resultCount).build();
         }
-
 
         public ProgressUpdate withIdentity(String toolUseId, String parentToolUseId) {
             return toBuilder().toolUseId(toolUseId)

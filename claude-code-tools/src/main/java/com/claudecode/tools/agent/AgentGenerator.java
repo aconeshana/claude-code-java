@@ -1,6 +1,5 @@
 package com.claudecode.tools.agent;
 
-
 import org.apache.commons.lang3.StringUtils;
 import com.claudecode.core.serialization.JsonUtils;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -99,7 +98,9 @@ public final class AgentGenerator {
            The memory instructions should be specific to what the agent would naturally learn while performing its core tasks.
         """;
 
-    /** Combines the system-style instructions and the user's request into one string (the {@code sideQuestionRunner} primitive is single-string in/out). */
+    /**
+ * Combines the system-style instructions and the user's request into one string (the {@code sideQuestionRunner} primitive is single-string in/out).
+ */
     public static String buildPrompt(String userDescription, List<String> existingIdentifiers) {
         String existingList = existingIdentifiers.isEmpty() ? ""
             : "\n\nIMPORTANT: The following identifiers already exist and must NOT be used: "

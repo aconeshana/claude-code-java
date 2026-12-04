@@ -34,9 +34,7 @@ public final class InvokedSkillRegistry {
         return instance;
     }
 
-    /**
-     * Records (or refreshes) an invocation.
-     */
+    /** Records (or refreshes) an invocation. */
     public synchronized void record(String agentId, Skill skill) {
         record(agentId, skill, skill.content());
     }
@@ -46,9 +44,7 @@ public final class InvokedSkillRegistry {
         record(agentId, skill.name(), logicalPath(skill), resolvedContent);
     }
 
-    /**
-     * Records a dynamic prompt command using its logical command name/source.
-     */
+    /** Records a dynamic prompt command using its logical command name/source. */
     public synchronized void record(String agentId, String name, String logicalPath,
                                     String resolvedContent) {
         Objects.requireNonNull(name, "name");
@@ -81,9 +77,7 @@ public final class InvokedSkillRegistry {
             .toList();
     }
 
-    /**
-     * Drops main-session invocations and all non-preserved agent entries on {@code /clear}.
-     */
+    /** Drops main-session invocations and all non-preserved agent entries on {@code /clear}. */
     public synchronized void clearForNewSession(Set<String> preservedAgentIds) {
         Set<String> preserved = preservedAgentIds == null ? Set.of() : preservedAgentIds;
         entries.entrySet().removeIf(entry -> {

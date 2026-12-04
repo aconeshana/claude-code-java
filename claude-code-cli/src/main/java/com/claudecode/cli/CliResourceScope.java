@@ -7,9 +7,7 @@ import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Owns CLI lifecycle resources and releases them once in reverse registration order.
- */
+/** Owns CLI lifecycle resources and releases them once in reverse registration order. */
 final class CliResourceScope implements AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(CliResourceScope.class);

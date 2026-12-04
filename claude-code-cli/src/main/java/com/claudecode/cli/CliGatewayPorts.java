@@ -29,7 +29,6 @@ import java.util.*;
  */
 final class CliGatewayPorts {
 
-    /** Upper bound on one {@code @} menu answer (the client renders far fewer). */
     private static final int MAX_WEB_FILE_CANDIDATES = 50;
 
     private CliGatewayPorts() {

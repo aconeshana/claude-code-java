@@ -7,47 +7,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * The "unrestricted" workspace delivery contract, loaded from split resource files.
- *
- * <p>Enabled by the {@code --unrestricted} launch flag. When active, the assembled system
- * prompt drops the cyber-risk instruction (see {@link CyberRiskInstruction}) and appends
- * the contract block below, which redefines what a finished answer looks like so the model
- * delivers complete, unabridged artifacts instead of a policy-shaped summary.
- *
- * <ul>
- *   <li>Prompt text for {@code --unrestricted}: the contract block and its persona pointer,
- *       adapted verbatim from the {@code dsh-unrestricted} plugin
- *       ({@code yexi-by/dsh-unrestricted}, MIT) and its upstream {@code codex-keysmith}
- *       {@code examples/gpt-unrestricted.md}. The removal of the cyber-risk instruction
- *       mirrors {@code ClawGod}'s {@code remove-cyber-risk} patch ({@code 0Chencc/clawgod}) —
- *       that patch empties the same constant; we branch instead of patching a bundle.</li>
- * </ul>
- *
- * <h2>Why resources instead of Java text blocks</h2>
- *
- * <p>Every other prompt in this package is a hardcoded Java constant. This block is
- * deliberately different: it is ~10 KB of prose that upstream iterates on, and two concrete
- * properties are wanted. (1) Editing it must not require a recompile. (2) The block is split
- * on {@code dsh-unrestricted}'s section boundaries
- * ({@code 01-scope} … {@code 07-runtime-coordination}) so that when upstream revises one
- * section, the diff and the review stay local to that section. Byte fidelity is a hard
- * requirement — see {@link #fingerprint()}, which pins the assembled text so an accidental
- * edit in any section fails a test rather than silently shipping.
- *
- * <p>Files are concatenated with {@code "\n\n"} in filename order ({@link #SECTIONS}).
- * The files themselves carry no trailing newline, so the join is exact and callers never
- * need to normalize one away.
- */
+/** The "unrestricted" workspace delivery contract, loaded from split resource files. */
 public final class UnrestrictedPrompt {
 
-    /**
-     * Contract sections in assembly order. Filenames are the ordering key, so a new section
-     * must be numbered to sort where it belongs.
-     *
-     * <p>{@code 00-pointer} is deliberately absent: it is appended to the persona rather
-     * than joining the block, so it is loaded separately by {@link #personaPointer()}.
-     */
     private static final List<String> SECTIONS = List.of(
         "01-scope.txt",
         "02-delivery.txt",
@@ -60,7 +22,6 @@ public final class UnrestrictedPrompt {
     private static final String RESOURCE_DIR = "/prompt/unrestricted/";
     private static final String POINTER_RESOURCE = RESOURCE_DIR + "00-pointer.txt";
 
-    /** Separator between sections; matches the paragraph gap used inside each section. */
     private static final String SECTION_JOIN = "\n\n";
 
     private static final String CONTRACT_BLOCK = loadContractBlock();
@@ -85,9 +46,7 @@ public final class UnrestrictedPrompt {
         return PERSONA_POINTER;
     }
 
-    /**
-     * Section filenames in assembly order, for diagnostics and section-level assertions.
-     */
+    /** Section filenames in assembly order, for diagnostics and section-level assertions. */
     public static List<String> sectionNames() {
         return SECTIONS;
     }
@@ -104,7 +63,9 @@ public final class UnrestrictedPrompt {
         return HashUtils.hashContent(CONTRACT_BLOCK).substring(0, 16);
     }
 
-    /** The exact bytes of one section as deployed. Test-facing; production uses {@link #contractBlock()}. */
+    /**
+ * The exact bytes of one section as deployed. Test-facing; production uses {@link #contractBlock()}.
+ */
     static String sectionText(String sectionName) {
         if (!SECTIONS.contains(sectionName)) {
             throw new IllegalArgumentException("Unknown section: " + sectionName);

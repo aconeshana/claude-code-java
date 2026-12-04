@@ -25,17 +25,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * The effort projection the gateway and webui read from a headless session.
- *
- * <p>Regression cover for the front ends disagreeing: the session host used to call the
- * ultracode-blind halves of two helper pairs, so a session set to {@code ultracode} rendered
- * as {@code xhigh} in webui and rejected {@code ultracode} with a hard 400, while the TUI
- * showed and accepted it. The fold to {@code xhigh} on the wire is deliberate and must survive.
- */
+/** The effort projection the gateway and webui read from a headless session. */
 class CliHeadlessSessionEffortTest {
 
-    /** An xhigh-capable model, so the ultracode slot is not gated by capabilities. */
     private static final String MODEL = "claude-sonnet-5";
 
     @TempDir
@@ -51,7 +43,6 @@ class CliHeadlessSessionEffortTest {
         TaskRegistry.resetGlobalForTest();
     }
 
-    /** A minimal streaming client: no turn is ever submitted here. */
     private static final class EmptyStreamingClient implements StreamingClient {
         @Override
         public Iterator<StreamingClient.StreamingEvent> createStream(
@@ -85,11 +76,6 @@ class CliHeadlessSessionEffortTest {
             new GatewayHeadlessSessions.OpenRequest("effort-session", project.toString()));
     }
 
-    /**
-     * Whether this environment's settings/env actually enable dynamic workflows. The ultracode
-     * slot is gated on it, so the assertions below branch on the same reading the production
-     * projection uses rather than assuming a fixed ambient configuration.
-     */
     private static boolean workflowsEnabled() {
         return CliEngineAssembler.workflowsEnabled();
     }

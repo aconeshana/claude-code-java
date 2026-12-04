@@ -5,9 +5,7 @@ import java.util.List;
 import com.claudecode.core.message.AttachmentPayload;
 import com.claudecode.core.message.PlanModeExitAttachment;
 
-/**
- * One-time notice that plan mode was just exited.
- */
+/** One-time notice that plan mode was just exited. */
 public final class PlanModeExitAttachmentProvider implements AttachmentProvider {
 
     @Override

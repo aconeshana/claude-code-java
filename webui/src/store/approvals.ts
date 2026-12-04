@@ -1,18 +1,7 @@
 import { create } from 'zustand'
 import type { MirrorFrame, PermissionAsk } from '../api/types'
 
-/**
- * Pending permission asks (approval cards).
- *
- * permission.asked registers one ask keyed by its interaction request_id;
- * permission.resolved (fired by whichever endpoint answered — this UI, the
- * TUI, or the IM link) removes it. The respond endpoint answers by the same
- * request_id; a 409 means another endpoint won the first-responder race and
- * the card is already gone by then.
- *
- * The store is process-wide (one mirror stream carries every session's
- * frames), so every read of it is scoped by session id — see pendingAskFor.
- */
+/** Pending permission asks (approval cards). */
 
 export interface ApprovalsStore {
   readonly asks: readonly PermissionAsk[]

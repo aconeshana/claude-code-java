@@ -22,7 +22,6 @@ public final class TerminalDetector {
 
     private TerminalDetector() {}
 
-    /** Detected terminal name (null if unknown). */
     private static final List<String> JETBRAINS_IDES = List.of(
         "pycharm", "intellij", "webstorm", "phpstorm", "rubymine", "clion",
         "goland", "rider", "datagrip", "appcode", "dataspell", "aqua",

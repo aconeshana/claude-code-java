@@ -21,9 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.claudecode.ui.lanterna.components.StyledText;
 
-/**
- * Verifies {@link PluginErrorsTab}.
- */
+/** Verifies {@link PluginErrorsTab}. */
 class PluginErrorsTabTest {
 
     @TempDir
@@ -117,7 +115,7 @@ class PluginErrorsTabTest {
 
         List<String> lines = StyledText.plain(tab.buildLines());
 
-        assertTrue(lines.stream().anyMatch(line -> Strings.CS.contains(line, 
+        assertTrue(lines.stream().anyMatch(line -> Strings.CS.contains(line,
             "Managed by your organization — contact your admin")));
         assertFalse(lines.stream().anyMatch(line -> Strings.CS.contains(line, "Enter to resolve")));
     }

@@ -24,15 +24,12 @@ import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * NotebookEditTool — edit Jupyter notebook cells.
- */
+/** NotebookEditTool — edit Jupyter notebook cells. */
 @BuiltInTool(
     name = "NotebookEdit",
     shouldDefer = true
 )
 public class NotebookEditTool extends AnnotatedTool<JsonNode, String> {
-
 
     @Override
     public String searchHint() {
@@ -48,12 +45,10 @@ public class NotebookEditTool extends AnnotatedTool<JsonNode, String> {
 
     @Override public String description() {
 
-
         return ToolTexts.description("NotebookEdit");
     }
 
     @Override public JsonNode inputSchema() { return SCHEMA; }
-
 
     @Override
     public Object toAutoClassifierInput(JsonNode input) {
@@ -92,13 +87,8 @@ public class NotebookEditTool extends AnnotatedTool<JsonNode, String> {
 
         Path path = Path.of(context.workingDirectory()).resolve(notebookPath);
 
-        // BEFORE normalize. On POSIX normalize collapses a leading "//" to "/",
-        // so the UNC short-circuit below must run on the un-normalized resolved path
-        // or it would never fire (a "//server/share/x" notebook would be wrongly
-        // rejected as non-.ipynb). absolutePath stays normalized for cache/history keys.
         String resolvedPath = path.toAbsolutePath().toString();
         String absolutePath = path.toAbsolutePath().normalize().toString();
-
 
         // ALL filesystem validation (prevents NTLM credential leaks). Check on the
         // un-normalized path so it fires on POSIX too.
@@ -117,7 +107,6 @@ public class NotebookEditTool extends AnnotatedTool<JsonNode, String> {
             return "Error: Edit mode must be replace, insert, or delete.";
         }
 
-
         if (Strings.CS.equals("insert", editMode) && StringUtils.isBlank(cellType)) {
             return "Error: Cell type is required when using edit_mode=insert.";
         }
@@ -125,7 +114,6 @@ public class NotebookEditTool extends AnnotatedTool<JsonNode, String> {
         if (!Files.exists(path)) {
             return "Error: notebook not found: " + notebookPath;
         }
-
 
         // read-before-write guard is also skipped there.
         String readCheckError = isUnc ? null : validateReadBeforeWrite(context, path, absolutePath);
@@ -178,7 +166,6 @@ public class NotebookEditTool extends AnnotatedTool<JsonNode, String> {
                 cellIndex = parsed;
             }
         }
-
 
         String effectiveMode = editMode;
         if (Strings.CS.equals("replace", effectiveMode) && cellIndex == cells.size()) {
@@ -233,7 +220,6 @@ public class NotebookEditTool extends AnnotatedTool<JsonNode, String> {
                 effectiveCellType = target.path("cell_type").asText("code");
             }
 
-
             String updated = toIpynbJson(notebook);
 
             // /rewind "Restore code" checkpoint — must run before the write so
@@ -264,7 +250,6 @@ public class NotebookEditTool extends AnnotatedTool<JsonNode, String> {
             structured.put("updated_file", updated);
             capture.structuredOutput = structured;
 
-
             if (Strings.CS.equals("delete", effectiveMode)) {
                 return "Deleted cell " + cellId;
             } else if (Strings.CS.equals("insert", effectiveMode)) {
@@ -275,7 +260,6 @@ public class NotebookEditTool extends AnnotatedTool<JsonNode, String> {
             return "Error: failed to write notebook: " + e.getMessage();
         }
     }
-
 
     private String validateReadBeforeWrite(ToolExecutionContext context, Path path, String absolutePath) {
         FileStateCache.FileState state = context.fileStateCache().get(absolutePath);
@@ -304,7 +288,6 @@ public class NotebookEditTool extends AnnotatedTool<JsonNode, String> {
         return null;
     }
 
-    /** matches  parseCellId — accepts the "cell-N" numeric index form. */
     private static Integer parseCellId(String id) {
         Matcher m = CELL_ID_PATTERN.matcher(id);
         if (m.matches()) {
@@ -326,14 +309,12 @@ public class NotebookEditTool extends AnnotatedTool<JsonNode, String> {
         return lastDot > 0 ? name.substring(lastDot) : "";
     }
 
-
     private static String randomId() {
         StringBuilder s = new StringBuilder(Long.toString(Math.abs(RANDOM.nextLong()), 36));
         if (s.length() > 13) s = new StringBuilder(s.substring(0, 13));
         while (s.length() < 13) s.append("0");
         return s.toString();
     }
-
 
     private static String toIpynbJson(ObjectNode notebook) throws IOException {
         DefaultPrettyPrinter pp = new DefaultPrettyPrinter();
@@ -370,7 +351,6 @@ public class NotebookEditTool extends AnnotatedTool<JsonNode, String> {
         p.put("type", "string");
         p.put("description", "The new source for the cell");
 
-
         p = properties.putObject("cell_type");
         p.put("type", "string");
         p.putArray("enum").add("code").add("markdown");
@@ -378,15 +358,12 @@ public class NotebookEditTool extends AnnotatedTool<JsonNode, String> {
                 "The type of the cell (code or markdown). If not specified, it defaults to the "
                         + "current cell type. If using edit_mode=insert, this is required.");
 
-
         p = properties.putObject("edit_mode");
         p.put("type", "string");
         p.putArray("enum").add("replace").add("insert").add("delete");
         p.put("description",
                 "The type of edit to make (replace, insert, delete). Defaults to replace.");
 
-
-        // and edit_mode are optional.
         schema.putArray("required").add("notebook_path").add("new_source");
         return schema;
     }

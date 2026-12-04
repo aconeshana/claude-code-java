@@ -19,7 +19,6 @@ public final class MidConversationSystemSupport {
 
     private static volatile Function<String, String> baseUrlResolver = _ -> null;
 
-
     public static void configureBaseUrlResolver(Function<String, String> resolver) {
         baseUrlResolver = resolver != null ? resolver : _ -> null;
     }
@@ -34,9 +33,6 @@ public final class MidConversationSystemSupport {
             AnthropicProviderUrls.isFirstPartyBaseUrl(baseUrlResolver.apply(model)));
     }
 
-
-
-
     static boolean isEnabled(String model, boolean bedrock, boolean vertex,
                              boolean forceEnabled, boolean firstPartyBaseUrl) {
         if (forceEnabled) return true;
@@ -50,7 +46,6 @@ public final class MidConversationSystemSupport {
                 || matchesFamily(normalized, "claude-opus-5")) {
             return true;
         }
-
 
         return !bedrock && !vertex && firstPartyBaseUrl;
     }

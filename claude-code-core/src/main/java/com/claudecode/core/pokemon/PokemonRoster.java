@@ -14,9 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Resource-backed Pokémon evolution chains used by the welcome companion.
- */
+/** Resource-backed Pokémon evolution chains used by the welcome companion. */
 @Explanation("Resource-backed Pokémon evolution chains for the Java welcome banner.")
 public final class PokemonRoster {
 

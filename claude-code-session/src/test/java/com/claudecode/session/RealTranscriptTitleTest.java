@@ -11,9 +11,6 @@ import org.junit.jupiter.api.Test;
  * Reproduces the live defect against a verbatim transcript rather than a
  * fixture: the session whose first user row carries a ~423 KB inline
  * screenshot, so the head window cuts the row mid-JSON.
- *
- * <p>Reads the file that sits in this machine's own history. Skipped wherever
- * that path is absent, so the suite stays portable.
  */
 class RealTranscriptTitleTest {
 

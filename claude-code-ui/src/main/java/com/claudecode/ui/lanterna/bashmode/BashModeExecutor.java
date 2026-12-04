@@ -49,23 +49,10 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.slf4j.LoggerFactory;
 
-/**
- * Local shell execution for bash mode (input prefixed with {@code !}).
- *
- * <p>TS coverage:
- * <ul>
- *   <li>{@code utils/processUserInput/processBashCommand.tsx} — the interrupted outcome keeps
- *       only the input and the interruption message, and the {@code BashModeProgress} JSX is
- *       cleared once the command settles (authoritative logic from the 2.1.236 bundle).</li>
- *   <li>{@code components/messages/UserTextMessage.tsx} — that interruption message renders
- *       as {@code InterruptedByUser}, the dim {@code Interrupted · What should Claude do
- *       instead?} row (authoritative logic from the 2.1.236 bundle).</li>
- * </ul>
- */
+/** Local shell execution for bash mode (input prefixed with {@code !}). */
 public final class BashModeExecutor {
 
     private static final Logger log = LoggerFactory.getLogger(BashModeExecutor.class);
-
 
     private static final int MAX_INLINE_CHARS = 30_000;
 
@@ -85,9 +72,8 @@ public final class BashModeExecutor {
         void show(Path image, Runnable onClose) throws IOException;
     }
 
-    /** In-flight process ref for {@link #interrupt} — null when idle. */
     private final AtomicReference<Run> currentRun = new AtomicReference<>(null);
-    
+
     public BashModeExecutor(WindowBasedTextGUI gui,
                             MessagePanel messagePanel,
                             QuerySession queryEngine,
@@ -138,6 +124,7 @@ public final class BashModeExecutor {
 
     /**
      * Handle a bash-mode submission.
+     *
      * @param command shell command text (leading {@code !} already stripped by caller)
      */
     public void handle(String command) {
@@ -186,7 +173,6 @@ public final class BashModeExecutor {
             });
     }
 
-    /** Render the user-visible bash-input pill. */
     private void renderInputPill(String command) {
         messagePanel.appendLine("", TextColor.ANSI.DEFAULT);
         messagePanel.appendMixed(List.of(
@@ -196,7 +182,6 @@ public final class BashModeExecutor {
         ));
     }
 
-    /** Drop the rows this run has rendered so far; later output rows are suppressed. */
     private void withdrawDisplay(Run run) {
         if (run.displayWithdrawn) return;
         run.displayWithdrawn = true;
@@ -315,7 +300,6 @@ public final class BashModeExecutor {
             cwdResetWarning);
     }
 
-    /** Record (or hand over) the run's transcript messages, then post its final UI hints. */
     private void finish(Run run, String command, String stdout, String stderr,
                         boolean didTimeOut, Throwable failure, String cwdResetWarning) {
         boolean diverted = appendHistoryEntries(run, command, stdout, stderr,
@@ -361,7 +345,6 @@ public final class BashModeExecutor {
         appendHistoryEntries(run, command, "", message + "\n", false, false, null);
     }
 
-    /** Opens a modal TUI image preview without executing a shell process. */
     @Explanation("Explicit ! imgcat commands preview local images inside the Lanterna alternate screen")
     private void executeImgcatPreview(String command, String cwd, Run run) {
         try {
@@ -417,7 +400,6 @@ public final class BashModeExecutor {
             && Strings.CS.equals(expected, value1);
     }
 
-
     private void streamOutput(Run run, InputStream stream, StringBuilder sink, TextColor color) {
         try (BufferedReader br = new BufferedReader(
                 new InputStreamReader(stream, StandardCharsets.UTF_8))) {
@@ -435,8 +417,9 @@ public final class BashModeExecutor {
         } catch (IOException _) {}
     }
 
-
-    /** @return whether the caller took the messages over instead of the conversation */
+    /**
+ *  @return whether the caller took the messages over instead of the conversation
+ */
     private boolean appendHistoryEntries(Run run, String command,
                                        String stdout, String stderr,
                                        boolean wasInterrupted,
@@ -485,16 +468,15 @@ public final class BashModeExecutor {
                 + "<bash-stderr>" + stderrEscaped + "</bash-stderr>"));
     }
 
-    /** One {@link #handle} call: its process, interrupt flag, rendered rows, and result routing. */
     private static final class Run {
         private final Predicate<List<UserMessage>> divertResult;
-        /** First message-panel row of this run and the panel epoch it is valid for. */
+
         private final int displayStart;
         private final long displayEpoch;
         private volatile Process process;
         private volatile boolean interrupted;
         private volatile boolean prompting;
-        /** GUI-thread only: the run's rows were removed by {@link #interrupt}. */
+
         private boolean displayWithdrawn;
 
         private Run(Predicate<List<UserMessage>> divertResult, int displayStart,
@@ -505,10 +487,6 @@ public final class BashModeExecutor {
         }
     }
 
-    /**
-     * If {@code stdout} exceeds {@link #MAX_INLINE_CHARS}, persist the full output to disk and return a
-     * {@code <persisted-output>} preview wrapper.
-     */
     private String persistIfLarge(String stdout) {
         if (stdout == null || stdout.length() <= MAX_INLINE_CHARS) return XmlEscaper.escapeText(stdout);
 
@@ -539,7 +517,6 @@ public final class BashModeExecutor {
             return XmlEscaper.escapeText(stdout);
         }
     }
-
 
     private static String generatePreview(String content) {
         if (content.length() <= PREVIEW_SIZE) return content;

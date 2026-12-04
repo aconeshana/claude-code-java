@@ -10,6 +10,7 @@ import java.util.Objects;
 
 /**
  * Lossless success/error SDK control response envelope.
+ *
  * <ul>
  *   <li>{@code SDKControlResponse} union.</li>
  *   <li>success/error response wire shapes.</li>

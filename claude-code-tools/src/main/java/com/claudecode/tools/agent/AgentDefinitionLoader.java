@@ -42,16 +42,12 @@ public final class AgentDefinitionLoader {
 
     private static final Logger log = LoggerFactory.getLogger(AgentDefinitionLoader.class);
 
-
     public record ParseError(String path, String error) {}
-
 
     private record Loaded(List<BuiltInAgentDefinitions.AgentDefinition> agents,
                           List<ParseError> parseErrors) {}
 
-
     private static final Map<String, Loaded> CACHE = new ConcurrentHashMap<>();
-
 
     private static volatile Supplier<List<AgentDefinition>> pluginAgentsProvider;
     private static volatile Supplier<List<AgentDefinition>> cliAgentsProvider;
@@ -60,23 +56,18 @@ public final class AgentDefinitionLoader {
 
     // ── Public API ────────────────────────────────────────────────────────────
 
-    /**
-     * Returns all agent definitions (built-in + custom) for {@code cwd}.
-     */
+    /** Returns all agent definitions (built-in + custom) for {@code cwd}. */
     public static List<BuiltInAgentDefinitions.AgentDefinition> getAll(String cwd) {
         String key = (cwd != null) ? cwd : "";
         return CACHE.computeIfAbsent(key, AgentDefinitionLoader::buildAll).agents();
     }
-
 
     public static List<ParseError> getParseErrors(String cwd) {
         String key = (cwd != null) ? cwd : "";
         return CACHE.computeIfAbsent(key, AgentDefinitionLoader::buildAll).parseErrors();
     }
 
-    /**
-     * Clears the per-cwd cache.
-     */
+    /** Clears the per-cwd cache. */
     public static void clearCache() {
         CACHE.clear();
     }
@@ -97,7 +88,6 @@ public final class AgentDefinitionLoader {
         cliAgentsProvider = provider;
         clearCache();
     }
-
 
     public static List<AgentDefinition> parseCliAgents(String rawJson) {
         if (StringUtils.isBlank(rawJson)) return List.of();
@@ -165,9 +155,7 @@ public final class AgentDefinitionLoader {
         return List.copyOf(result);
     }
 
-    /**
-     * Returns the currently-<em>active</em> agent per name — i.e.
-     */
+    /** Returns the currently-<em>active</em> agent per name — . */
     public static List<BuiltInAgentDefinitions.AgentDefinition> getActive(String cwd) {
         return activeFrom(getAll(cwd));
     }
@@ -226,7 +214,6 @@ public final class AgentDefinitionLoader {
             custom = List.of();
         }
 
-
         for (BuiltInAgentDefinitions.AgentDefinition a : builtIns) {
             if (a.color() != null) AgentColorStore.set(a.agentType(), a.color());
         }
@@ -236,7 +223,6 @@ public final class AgentDefinitionLoader {
         for (BuiltInAgentDefinitions.AgentDefinition a : custom) {
             if (a.color() != null) AgentColorStore.set(a.agentType(), a.color());
         }
-
 
         List<BuiltInAgentDefinitions.AgentDefinition> all =
             new ArrayList<>(builtIns.size() + plugins.size() + custom.size() + cli.size());
@@ -248,7 +234,6 @@ public final class AgentDefinitionLoader {
             Collections.unmodifiableList(parseErrors));
     }
 
-    /** Agents from the plugin injection channel; empty when no provider wired. */
     private static List<BuiltInAgentDefinitions.AgentDefinition> loadPluginAgents() {
         var provider = pluginAgentsProvider;
         if (provider == null) return List.of();
@@ -273,17 +258,12 @@ public final class AgentDefinitionLoader {
         }
     }
 
-    /**
-     * Scans {@code ~/.claude/agents/} (user-level) and {@code <cwd>/.claude/agents/} (project-level)
-     * for {@code.md} agent files, collecting parse failures into {@code parseErrors}.
-     */
     private static List<BuiltInAgentDefinitions.AgentDefinition> loadCustomAgents(
             String cwd, List<ParseError> parseErrors) {
         List<Path> scanDirs = new ArrayList<>();
 
         // Policy-managed: <managed-root>/.claude/agents.
         scanDirs.add(ClaudePaths.managedRoot().resolve(".claude").resolve("agents"));
-
 
         scanDirs.add(ClaudePaths.AGENTS_DIR);
 
@@ -342,10 +322,6 @@ public final class AgentDefinitionLoader {
         return parseAgentMarkdownInternal(filePath).definition();
     }
 
-    /**
-     * Parse outcome: exactly one of {@code definition} (success) or {@code error} (reportable failure)
-     * is non-null, or both are null (silent skip — file is not an agent attempt).
-     */
     private record ParseOutcome(BuiltInAgentDefinitions.AgentDefinition definition,
                                 ParseError error) {
         static final ParseOutcome SKIP = new ParseOutcome(null, null);
@@ -367,7 +343,6 @@ public final class AgentDefinitionLoader {
 
         String name = asString(fm.get("name"));
         String description = asString(fm.get("description"));
-
 
         if (StringUtils.isBlank(name)) return ParseOutcome.SKIP;
         if (StringUtils.isBlank(description)) {
@@ -528,9 +503,6 @@ public final class AgentDefinitionLoader {
         return result;
     }
 
-    /**
-     * Parses a single YAML scalar value: strips quotes, handles inline arrays.
-     */
     private static Object parseYamlScalar(String value) {
         // Inline YAML array: [Read, Write, Bash]
         if (Strings.CS.startsWith(value, "[") && Strings.CS.endsWith(value, "]")) {
@@ -552,11 +524,6 @@ public final class AgentDefinitionLoader {
         return value;
     }
 
-    /**
-     * Reverses YAML double-quoted-scalar escaping for the two sequences {@link
-     * AgentFileWriter#formatAsMarkdown} actually produces: {@code \\}→{@code \} and {@code \"}→{@code
-     * "}.
-     */
     private static String unescapeDoubleQuoted(String s) {
         StringBuilder out = new StringBuilder(s.length());
         for (int i = 0; i < s.length(); i++) {
@@ -574,7 +541,6 @@ public final class AgentDefinitionLoader {
         return out.toString();
     }
 
-    /** Parses tools field — list, inline array, or comma-separated string. */
     @SuppressWarnings("unchecked")
     private static List<String> parseToolList(Object raw) {
         if (raw == null) return List.of();
@@ -590,14 +556,6 @@ public final class AgentDefinitionLoader {
             .toList();
     }
 
-    /**
-     * Parses the frontmatter {@code mcpServers} field — supports YAML sequence blocks
-     * ({@code - name}), inline arrays ({@code [a, b]}), or a single string.
-     * Ignores inline server objects (the compatibility contract {@code AgentMcpServerSpec} allows both
-     * a name-reference and an inline definition; Java currently only tracks
-     * name references, matching what {@link AgentMcpServerIndex} consumes for
-     * the {@code /mcp} "used by" reverse index).
-     */
     @SuppressWarnings("unchecked")
     private static List<String> parseMcpServersList(Object raw) {
         if (raw == null) return List.of();
@@ -624,7 +582,6 @@ public final class AgentDefinitionLoader {
         return o.toString();
     }
 
-    /** Preserves compatibility with frontmatter boolean coercion: null / blank / non-"true" → false. */
     private static boolean asBoolean(Object o) {
         if (o == null) return false;
         return Strings.CI.equals("true", o.toString().trim());

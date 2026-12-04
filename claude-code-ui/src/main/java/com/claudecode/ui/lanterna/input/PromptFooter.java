@@ -27,30 +27,6 @@ import java.util.function.Function;
 /**
  * The prompt footer: every keyboard-selectable control below the input text
  * box and the single selection that walks between them.
- *
- * <p>The footer chain, left to right and top to bottom, is
- * {@code ≡} project button → background tasks pill → Collaboration →
- * subagent coordinator panel (with workflow rows nested inside it). The first
- * three stops share the hint row's visual line; the coordinator panel is its
- * own row beneath it, mounted only while bound and non-empty. Exactly one
- * stop may be selected; every transition here deselects the others, so the
- * widgets never disagree about who owns footer focus. Keys reach this class
- * only while a stop is selected (or while teammate navigation is active);
- * mouse events are hit-tested per widget by {@link InputPanel}'s window
- * listener.
- *
- * <p>The 1 s refresh tick runs off the GUI thread and must only descend into
- * this footer's own components (labels, panels) — never up into the panel
- * ancestry — to preserve Lanterna's top-down monitor order.
- *
- * <ul>
- *   <li>{@code src/components/PromptInput/PromptInputFooter.tsx} and
- *       {@code PromptInputFooterLeftSide.tsx} — footer part ordering
- *       ({@code [modePart][tasksPart][...parts]}) and the teammate strip.</li>
- *   <li>{@code src/components/CoordinatorAgentStatus.tsx} — the coordinator rows
- *       and workflow rows as one vertically navigable block.</li>
- *   <li>The {@code ≡} button and Collaboration pill are Java-side extensions.</li>
- * </ul>
  */
 final class PromptFooter {
 
@@ -81,7 +57,7 @@ final class PromptFooter {
     private final WorkflowFooter workflows = new WorkflowFooter();
     private final CoordinatorFooter coordinator = new CoordinatorFooter();
     private final CollaborationPill collaboration = new CollaborationPill();
-    /** Periodic pill refresh; runs only while the panel is attached to a GUI. */
+
     private ScheduledFuture<?> refreshFuture;
 
     private final PromptTaskNavigationController.Host taskNavigationHost =
@@ -269,19 +245,7 @@ final class PromptFooter {
         if (projectsButton.setActive(active)) refreshPills();
     }
 
-    /**
-     * Starts the live task-footer refresh after the REPL scene is attached.
-     *
-     * <p>The scheduler fires {@link #tick} on its own background thread, never
-     * the GUI thread. {@code tick} itself does nothing but hand its whole body
-     * off via {@link Host#runOnGui}, so every actual mutation — including the
-     * ones that reach upward into {@code host.refreshHint()} (hint bar, other
-     * footer children, vim label) — runs serialized on the GUI thread like any
-     * other input event. This avoids acquiring Lanterna's component monitors
-     * (top-down: TextGUI → window → container → leaf) from a background thread
-     * out of order, which previously could deadlock against
-     * {@code updateScreen} with no exception thrown.
-     */
+    /** Starts the live task-footer refresh after the REPL scene is attached. */
     synchronized void startRefresh(ScheduledExecutorService scheduler) {
         if (refreshFuture == null) {
             refreshFuture = scheduler.scheduleWithFixedDelay(this::tick, 1, 1, TimeUnit.SECONDS);
@@ -380,7 +344,6 @@ final class PromptFooter {
         host.refreshHint();
     }
 
-    /** Selects the ≡ button as the sole footer selection. */
     private void selectProjectsButton() {
         workflows.deselect();
         collaboration.setSelected(false);
@@ -392,11 +355,6 @@ final class PromptFooter {
         host.refreshHint();
     }
 
-    /**
-     * ≡'s forward chain: tasks pill (free-standing only — a pill folded into
-     * the coordinator's unified row is reached only once the coordinator
-     * itself is selected) → Collaboration → coordinator panel (+ workflow rows).
-     */
     private void selectFirstStopAfterProjectsButton() {
         projectsButton.setSelected(false);
         if (taskNavigation.pillAvailable() && !coordinator.panelAvailable()) {
@@ -422,7 +380,6 @@ final class PromptFooter {
         refreshPills();
     }
 
-    /** Selects the coordinator panel, entering on the background pill row when one exists. */
     private void selectCoordinatorPanel() {
         boolean hasBackgroundPill = taskNavigation.pillAvailable();
         coordinator.navigation().selectPanel(hasBackgroundPill);
@@ -444,7 +401,6 @@ final class PromptFooter {
         selectWorkflow(workflows.index());
     }
 
-    /** Selects the permanent footer item, entered from the tasks pill or as the sole stop. */
     private void selectCollaboration() {
         workflows.blur();
         taskNavigation.deselectPill();
@@ -455,11 +411,6 @@ final class PromptFooter {
         host.refreshHint();
     }
 
-    /**
-     * Moves from Collaboration to the preceding stop — the free-standing tasks
-     * pill when one exists, otherwise ≡ itself. ≡ is always present, so this
-     * always succeeds; Collaboration is never the leftmost reachable stop.
-     */
     private void selectBeforeCollaboration() {
         if (taskNavigation.pillAvailable() && !coordinator.panelAvailable()) {
             collaboration.setSelected(false);
@@ -472,10 +423,6 @@ final class PromptFooter {
         selectProjectsButton();
     }
 
-    /**
-     * Moves from Collaboration forward into the coordinator/workflow block;
-     * false when nothing follows (Collaboration stays the terminal stop).
-     */
     private boolean selectAfterCollaboration() {
         if (coordinator.panelAvailable()) {
             collaboration.setSelected(false);
@@ -493,7 +440,6 @@ final class PromptFooter {
         return false;
     }
 
-    /** Moves from workflows to the preceding tasks group, if one is visible. */
     private boolean selectBeforeWorkflows(boolean exitAtStart) {
         if (coordinator.panelAvailable()) {
             workflows.deselect();
@@ -516,16 +462,10 @@ final class PromptFooter {
         return true;
     }
 
-    /** Leaving the free-standing tasks pill forward — Collaboration is its only forward neighbor. */
     private void advanceFromTasksPill() {
         selectCollaboration();
     }
 
-    /**
-     * Coordinator's forward jump/boundary target: the workflow rows nested in
-     * the same terminal block when any exist, otherwise a no-op — nothing
-     * follows the coordinator/workflow block any more.
-     */
     private void advanceFromCoordinator() {
         if (workflows.hasRows()) selectCurrentWorkflow();
     }
@@ -573,14 +513,6 @@ final class PromptFooter {
     /**
      * Native key protocol for whichever stop is selected. Null means the key is
      * not a footer key and must continue to global Ctrl/Alt handling.
-     *
-     * <p>Order matters: {@code collaboration} and the free-standing tasks pill
-     * are dispatched before {@code workflows}/{@code coordinator} because they
-     * now precede the coordinator/workflow block in the chain. The
-     * free-standing-pill branch is guarded by
-     * {@code !coordinator.isPanelSelected()} so it never intercepts keys meant
-     * for the coordinator's own unified pill row (index {@code -1}), which
-     * also reports {@code taskNavigation.isPillSelected() == true}.
      */
     Result handleSelectedKey(KeyStroke key) {
         KeyStroke normalized = normalizeNativeFooterKey(key);
@@ -626,10 +558,6 @@ final class PromptFooter {
         };
     }
 
-    /**
-     * Keys while the ≡ projects button is selected: ↑/Esc leave the footer,
-     * ↓/→ resume the released pill chain, Enter toggles the drawer.
-     */
     private Result handleProjectsButtonKey(KeyStroke key) {
         KeyType type = key.getKeyType();
         if (type == KeyType.ARROW_UP || type == KeyType.ESCAPE) {
@@ -720,7 +648,6 @@ final class PromptFooter {
         return null;
     }
 
-    /** Footer-context key routing while the subagent coordinator panel owns focus. */
     private Result handleCoordinatorKey(KeyStroke key) {
         CoordinatorNavigationController nav = coordinator.navigation();
         KeyType type = key.getKeyType();

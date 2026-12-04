@@ -47,9 +47,7 @@ public final class SettingsReloadOrchestrator implements AutoCloseable {
         this(permissionGate, hookEngine, cwd, uiSink, false);
     }
 
-    /**
-     * Constructs a reload orchestrator with an explicit non-interactive trust state.
-     */
+    /** Constructs a reload orchestrator with an explicit non-interactive trust state. */
     public SettingsReloadOrchestrator(PermissionGate permissionGate,
                                        HookEngine hookEngine,
                                        String cwd,
@@ -63,8 +61,6 @@ public final class SettingsReloadOrchestrator implements AutoCloseable {
         this.reloader = newReloader(cwd);
         this.flagSettingsSubscription = SettingsSources.subscribeFlagSettingsChanged(
 
-            // which fans out directly and does not run ConfigChange hooks. The
-            // same rule applies to the process-local flag overlay here.
             () -> reload(RuleSource.FLAG_SETTINGS, null, false));
     }
 
@@ -115,9 +111,7 @@ public final class SettingsReloadOrchestrator implements AutoCloseable {
         reloader.start();
     }
 
-    /**
-     * Subscribes to successful reload events.
-     */
+    /** Subscribes to successful reload events. */
     public AutoCloseable subscribeReload(Runnable listener) {
         if (listener == null) throw new IllegalArgumentException("listener must not be null");
         reloadListeners.add(listener);
@@ -170,10 +164,6 @@ public final class SettingsReloadOrchestrator implements AutoCloseable {
                 ManagedEnvironmentApplier.applySafeConfigEnvironmentVariables(cwd);
             }
 
-            // loadAllPermissionRulesFromDisk then skips that source and
-            // continues with the remaining enabled tiers.  Keep strict
-            // loadPermissionRules for callers that need diagnostics, but
-            // use the per-source lenient path for live change notifications.
             List<PermissionRule> diskRules = PermissionSettings.loadPermissionRulesForReload(cwd);
             // Enterprise managed mode: when allowManagedPermissionRulesOnly is on,
             // strip non-policy sources (cliArg / session / disk) so only policy
@@ -181,7 +171,6 @@ public final class SettingsReloadOrchestrator implements AutoCloseable {
             boolean managedPermissionRulesOnly =
                 PermissionSettings.shouldAllowManagedPermissionRulesOnly();
             permissionGate.syncFromDisk(diskRules, managedPermissionRulesOnly);
-
 
             // setting later does not re-enable bypass in this process. A new
             // process recomputes the capability from its startup settings.

@@ -20,7 +20,7 @@ import java.util.concurrent.Executors;
 
 /**
  * Public Java Agent SDK entry point.
-{@code tool},
+ * {@code tool},
  * {@code createSdkMcpServer}, and {@code query} exports.</li></ul>
  */
 public final class ClaudeAgentSdk {

@@ -15,10 +15,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-
 class OpusplanRuntimeModelTest {
 
-    /** Captures every request's model; replies with a trivial text turn. */
     private record CapturingClient(List<String> models) implements StreamingClient {
         @Override
         public Iterator<StreamingEvent> createStream(StreamRequest request) {

@@ -41,36 +41,11 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Fire-and-forget async transcript writer.
- *
- * <p>TS coverage (paths relative to the claude-code repo root):
- * <ul>
- *   <li>{@code src/utils/sessionStorage.ts} — the transcript writer's deferred
- *       materialization: while a session has no first user/assistant/system row,
- *       metadata entries stay in the in-memory {@code pendingEntries} buffer and
- *       the JSONL must not exist on disk (authoritative formula verified against
- *       the 2.1.197 and 2.1.236 bundles' {@code materializeSessionFile}/
- *       {@code appendEntry}/{@code resetSessionFile}); the first chain message
- *       materializes the file and flushes the buffer ahead of itself; a released
- *       un-materialized session drops its buffer without writing. Covers the
- *       metadata-entry buffering paths (mode/permission-mode/last-prompt/ai-title/
- *       metrics/queue-operation/fork-context-ref/content-replacement/parent-session).
- *   <li>{@code src/commands/clear/conversation.ts} — {@code /clear} lineage: the
- *       successor's {@code parent-session} row routes through the same buffer so a
- *       cleared session that never receives a conversation leaves no empty file
- *       (the upstream keeps lineage in memory only; the Java wire format persists
- *       it once the session materializes).
- * </ul>
- */
+/** Fire-and-forget async transcript writer. */
 public class TranscriptRecorder implements TranscriptSink {
 
     private static final Logger log = LoggerFactory.getLogger(TranscriptRecorder.class);
 
-    /**
-     * Project root this recorder writes to, swapped wholesale rather than mutated so
-     * a concurrent write either sees the old project or the new one, never a mix.
-     */
     private record ProjectTarget(SessionManager sessionManager, String cwd) {}
 
     private volatile ProjectTarget target;
@@ -82,31 +57,19 @@ public class TranscriptRecorder implements TranscriptSink {
     private final Supplier<String> gitBranchSupplier;
     private volatile Function<String, TeamInfo> teamInfoResolver = _ -> TeamInfo.EMPTY;
 
-
     private static final ConcurrentMap<String, Set<String>> recordedUuids = new ConcurrentHashMap<>();
     private static final ConcurrentMap<String, ReentrantLock> fileLocks = new ConcurrentHashMap<>();
     private static final ConcurrentMap<String, CompletableFuture<Void>> writeTails = new ConcurrentHashMap<>();
     private static final ConcurrentMap<String, String> cachedLastPrompts = new ConcurrentHashMap<>();
-    /** Textual checkpoint most recently materialized for each concrete session file. */
+
     private static final ConcurrentMap<String, String> materializedLastPrompts =
         new ConcurrentHashMap<>();
     private static final Executor VIRTUAL_EXECUTOR = command ->
         Thread.ofVirtual().name("transcript-writer").start(command);
 
-
     private static final ConcurrentMap<String, String> currentParent = new ConcurrentHashMap<>();
     private static final ConcurrentMap<String, String> lastAssistantUuid = new ConcurrentHashMap<>();
-    /**
-     * Size this process last observed the transcript file to have, after its own write.
-     *
-     * <p>Chain anchors in {@link #currentParent} / {@link #lastAssistantUuid} are maintained
-     * in memory, so they only describe writes made by this process. The gateway process
-     * appends to the same transcript directly, and its writes never touch this memory. The
-     * file size is the cheap cross-process tell: if it disagrees with what this process
-     * left behind, someone else appended and the anchors have to be re-read from disk.
-     * Without that check each side keeps chaining onto its own last write and the
-     * conversation forks permanently.
-     */
+
     private static final ConcurrentMap<String, Long> observedFileSizes = new ConcurrentHashMap<>();
     private static final ConcurrentMap<String, String> sessionSlugs = new ConcurrentHashMap<>();
     private static final ConcurrentMap<String, String> currentPromptIds = new ConcurrentHashMap<>();
@@ -122,9 +85,6 @@ public class TranscriptRecorder implements TranscriptSink {
     private static final Set<String> freshlyMaterializedRestoredModes =
         ConcurrentHashMap.newKeySet();
 
-
-
-
     private final Object activeSessionMetadataLock = new Object();
     private String activeMetadataSessionId;
     private String cachedSessionTitle;
@@ -132,23 +92,10 @@ public class TranscriptRecorder implements TranscriptSink {
     private String cachedAgentSetting;
     private boolean activeSessionMetadataMaterialized;
 
-    /**
-     * Deferred-materialization buffer, mirroring the upstream transcript writer's
-     * {@code pendingEntries}: while a session's JSONL holds no first user/assistant/
-     * system row, metadata writes for it stay in memory and the file must not appear
-     * on disk. Flushed (and the buffer dropped) when the first chain message
-     * materializes the file; dropped without flushing when the session is released.
-     */
     private final Object pendingEntriesLock = new Object();
     private String pendingEntriesSessionId;
     private final List<ObjectNode> pendingEntries = new ArrayList<>();
-    /**
-     * Sessions whose file this recorder has already materialized in-process. The
-     * on-disk existence check alone is racy — the first chain row is enqueued but
-     * flushed asynchronously, so immediately-following metadata would re-enter the
-     * buffer and never flush. Mirrors the upstream writer's non-null
-     * {@code sessionFile} pointer.
-     */
+
     private final Set<String> materializedSessions = ConcurrentHashMap.newKeySet();
 
     private record LeafState(String uuid, Instant timestamp) {}
@@ -158,15 +105,12 @@ public class TranscriptRecorder implements TranscriptSink {
         this(sessionManager, sessionStorage, cwd, isSidechain, null);
     }
 
-
     public TranscriptRecorder(SessionManager sessionManager, SessionStorage sessionStorage,
                                String cwd, boolean isSidechain, String agentId) {
         this(sessionManager, sessionStorage, cwd, isSidechain, agentId, null, null);
     }
 
-    /**
-     * Routes a grouped sub-agent transcript to an explicit.
-     */
+    /** Routes a grouped sub-agent transcript to an explicit. */
     public TranscriptRecorder(SessionManager sessionManager, SessionStorage sessionStorage,
                               String cwd, boolean isSidechain, String agentId,
                               Path explicitTranscriptFile) {
@@ -174,9 +118,7 @@ public class TranscriptRecorder implements TranscriptSink {
             explicitTranscriptFile, null, null);
     }
 
-    /**
-     * Routes a grouped sub-agent transcript and stamps its.
-     */
+    /** Routes a grouped sub-agent transcript and stamps its. */
     public TranscriptRecorder(SessionManager sessionManager, SessionStorage sessionStorage,
                               String cwd, boolean isSidechain, String agentId,
                               Path explicitTranscriptFile, String attributionAgent) {
@@ -247,8 +189,8 @@ public class TranscriptRecorder implements TranscriptSink {
 
     /**
      * Asynchronously records a message to the session transcript.
-     * <p>
-     * The write is performed on a virtual thread with file locking for concurrent safety.
+     *
+     * <p>The write is performed on a virtual thread with file locking for concurrent safety.
      * The caller does not wait for the write to complete. Errors are logged but not propagated.
      */
     public void recordTranscript(String sessionId, Message message) {
@@ -275,10 +217,7 @@ public class TranscriptRecorder implements TranscriptSink {
         prepareSessionMaterialization(sessionId);
         updateCurrentLeaf(key, persistedMessage);
         if (isChainParticipant(persistedMessage)) {
-            // Once recovery or any new turn advances the chain, the restored
-            // leaf is no longer the only resumable checkpoint. Keeping this
-            // marker would make compact/shutdown append a spurious leaf-only
-            // last-prompt row for the previous process.
+
             resumedSessionFiles.remove(key);
         }
         String promptId = persistedMessage instanceof UserMessage ? currentPromptIds.get(key) : null;
@@ -307,30 +246,15 @@ public class TranscriptRecorder implements TranscriptSink {
         enqueue(sessionFile, () -> {
             rebaseConversationChain(sessionFile, retained);
             writeRewindAnchor(sessionId, sessionFile, anchorUuid);
-            // A rewind deliberately points the chain at a retained tail while the
-            // abandoned rows stay on disk. Re-baseline the size fingerprint so the
-            // cross-process reconciliation does not read those rows back and undo
-            // the rewind on the very next append.
+
             observedFileSizes.put(sessionFile.toString(), currentFileSize(sessionFile));
         });
     }
 
-    /**
-     * The uuid to persist as the rewind anchor: the assistant the rewound turn
-     * started after, else the retained chain tail.
-     *
-     * <p>Authority: the 2.1.197 bundle's {@code omy} scan and the 2.1.236 bundle's
-     * {@code omy}/{@code peo} pair, which walk back from the rewound turn to the
-     * first assistant and fall back to the nearest user when no assistant precedes it.
-     * Persisting the anchor is what lets a later resume resolve the retained chain
-     * instead of reading the abandoned rows back.
-     */
     private static String rewindAnchorUuid(List<Message> retained) {
         String nearestUser = null;
         String nearestAssistant = null;
-        // Walk the retained prefix back to front, mirroring 236's omy: the first
-        // assistant encountered is the turn boundary the rewound prompt followed,
-        // and the nearest user is the fallback when no assistant precedes it.
+
         for (int index = retained.size() - 1; index >= 0; index--) {
             Message message = retained.get(index);
             if (message == null || StringUtils.isBlank(message.uuid())) continue;
@@ -346,11 +270,6 @@ public class TranscriptRecorder implements TranscriptSink {
         return nearestAssistant != null ? nearestAssistant : nearestUser;
     }
 
-    /**
-     * Append the {@code {"type":"last-prompt", leafUuid, explicit, rewound}} row that
-     * records where the abandoned branch was cut. Both 197 and 236 write this on rewind;
-     * without it a resumed session has no durable boundary and reads the orphan branch.
-     */
     private void writeRewindAnchor(String sessionId, Path sessionFile, String anchorUuid) {
         String normalizedAnchor = StringUtils.defaultString(anchorUuid);
         ObjectNode entry = JsonUtils.getMapper().createObjectNode();
@@ -494,7 +413,6 @@ public class TranscriptRecorder implements TranscriptSink {
         enqueueBuffered(sessionId, sessionFile, entry);
     }
 
-
     public void recordForkContextRef(
             String sessionId,
             String forkAgentId,
@@ -555,7 +473,6 @@ public class TranscriptRecorder implements TranscriptSink {
         PlanSlugRegistry.set(sessionId, preloadedSlug);
     }
 
-
     public void restoreSessionMetadata(String sessionId, List<Message> messages) {
         restoreSessionMetadata(sessionId, messages, null);
     }
@@ -587,10 +504,6 @@ public class TranscriptRecorder implements TranscriptSink {
             resumedSessionFiles.add(key);
         }
 
-        // Restore a fallback only when the source JSONL has no last-prompt
-        // row. Existing metadata remains authoritative on disk and must not
-        // be revived into this process's cache, or compact/shutdown will
-        // duplicate it.
         if (metadata.lastPrompt().isEmpty()) {
             String rendered = renderLastPrompt(firstMeaningfulUserPrompt(messages));
             if (StringUtils.isNotBlank(rendered)) {
@@ -621,7 +534,6 @@ public class TranscriptRecorder implements TranscriptSink {
             key, new LeafState(uuid, Instant.EPOCH)));
         return seen;
     }
-
 
     public void cacheSessionTitle(String title) {
         String normalized = StringUtils.trimToNull(title);
@@ -797,10 +709,7 @@ public class TranscriptRecorder implements TranscriptSink {
                 entry.put("sessionId", sessionId);
                 writeCustom(sessionId, sessionFile, entry);
             };
-            // The deferred buffer holds plain entries, but this row resolves its
-            // leaf lazily at write time. A buffered session has no chain leaf yet,
-            // so freezing the (null) leaf early is equivalent; unbuffered writes
-            // keep the lazy resolution.
+
             synchronized (pendingEntriesLock) {
                 if (pendingEntriesSessionId != null
                         && Strings.CS.equals(pendingEntriesSessionId, sessionId)) {
@@ -848,10 +757,7 @@ public class TranscriptRecorder implements TranscriptSink {
     private static void updateCurrentLeaf(String key, Message message) {
         if (message == null || message.uuid() == null || !isChainParticipant(message)) return;
         Instant timestamp = message.timestamp().orElseGet(Instant::now);
-        // currentSessionLeafUuid follows logical insertion order, not message
-        // timestamps. Post-compact attachments are created before the local
-        // command rows but appended after them; their older timestamps must
-        // not prevent the resumable leaf from advancing to the actual tail.
+
         currentLeaves.put(key, new LeafState(message.uuid(), timestamp));
     }
 
@@ -1148,13 +1054,6 @@ public class TranscriptRecorder implements TranscriptSink {
         }
     }
 
-    /**
-     * Routes a custom metadata row through the deferred-materialization buffer when
-     * the session's file does not yet hold a first chain row: the entry stays in
-     * memory (no file is created), and flushes ahead of the first message. A session
-     * whose file already exists — restored, sidechain, or previously materialized —
-     * bypasses the buffer and writes immediately.
-     */
     private void enqueueBuffered(String sessionId, Path sessionFile, ObjectNode entry) {
         synchronized (pendingEntriesLock) {
             if (pendingEntriesSessionId != null
@@ -1172,11 +1071,6 @@ public class TranscriptRecorder implements TranscriptSink {
         }
     }
 
-    /**
-     * First-chain-row materialization: flush the buffered metadata rows ahead of
-     * the message that triggered the write. Called from {@link #record} before the
-     * message itself is enqueued, so both land in the same per-file queue in order.
-     */
     private void materializeSessionFile(String sessionId, Path sessionFile) {
         List<ObjectNode> buffered;
         synchronized (pendingEntriesLock) {
@@ -1195,13 +1089,11 @@ public class TranscriptRecorder implements TranscriptSink {
         }
     }
 
-    /** Drops the buffer without flushing — an un-materialized session stays off disk. */
     private void dropPendingEntriesLocked() {
         pendingEntries.clear();
         pendingEntriesSessionId = null;
     }
 
-    /** Frozen {@code last-prompt} row for a buffered session: no chain leaf exists yet. */
     private static ObjectNode frozenLastPromptEntry(
             String sessionId, String promptValue, String leafUuid) {
         ObjectNode entry = JsonUtils.getMapper().createObjectNode();
@@ -1292,7 +1184,6 @@ public class TranscriptRecorder implements TranscriptSink {
             return "HEAD";
         }
     }
-
 
     private void reappendCompactMetadata(String sessionId, Path sessionFile,
                                          String commandMessageId) {
@@ -1431,10 +1322,6 @@ public class TranscriptRecorder implements TranscriptSink {
         return persisted;
     }
 
-    /**
-     * Seeds the per-file dedup + chain state from the existing transcript file: builds the set of
-     * already-persisted UUIDs and captures the last chain participant / last assistant UUID.
-     */
     private Set<String> seedState(Path file) {
         Set<String> seen = new HashSet<>();
         String lastChain = null;
@@ -1465,19 +1352,6 @@ public class TranscriptRecorder implements TranscriptSink {
         return seen;
     }
 
-    /**
-     * Re-reads the chain anchors from disk when another process appended behind our back.
-     *
-     * <p>The in-memory anchors only track this process's writes. A second process (the
-     * gateway, when it appends through the SDK path) moves the real chain tail without
-     * touching our maps, so chaining onto them would attach the next message to a stale
-     * leaf and fork the conversation. The file size is the tell: it is compared against
-     * what this process last left behind, and only a disagreement — another append — pays
-     * for the full re-read.
-     *
-     * <p>Must be called while holding the cross-process file lock, so the size sampled
-     * here and the append that follows cannot be separated by a foreign write.
-     */
     private void reconcileChainWithDisk(String key, Path sessionFile, Set<String> seen) {
         long size = currentFileSize(sessionFile);
         Long observed = observedFileSizes.get(key);
@@ -1489,7 +1363,6 @@ public class TranscriptRecorder implements TranscriptSink {
         observedFileSizes.put(key, size);
     }
 
-    /** Current transcript size in bytes, or {@code -1} when it cannot be read. */
     private static long currentFileSize(Path sessionFile) {
         try {
             return Files.size(sessionFile);
@@ -1523,13 +1396,10 @@ public class TranscriptRecorder implements TranscriptSink {
         else state.put(key, value);
     }
 
-
     private static String computeParent(Message message, String currentParentUuid, String lastAssistantUuid) {
         if (isCompactBoundary(message)) {
             return null;
         }
-
-        // for ANY user message carrying it — not only tool results. In practice the field
 
         // latent divergence if it is set elsewhere.
         if (message instanceof UserMessage um && um.sourceToolAssistantUUID() != null) {
@@ -1537,12 +1407,10 @@ public class TranscriptRecorder implements TranscriptSink {
         }
         if (isToolResult(message)) {
 
-
             return lastAssistantUuid;
         }
         return currentParentUuid;
     }
-
 
     private static boolean isCompactBoundary(Message m) {
         return m instanceof SystemMessage sm && Strings.CS.equals("compact_boundary", sm.subtype());
@@ -1562,11 +1430,9 @@ public class TranscriptRecorder implements TranscriptSink {
         return currentParent;
     }
 
-
     private static boolean isChainParticipant(Message m) {
         return !Strings.CS.equals("progress", m.type());
     }
-
 
     private static boolean isToolResult(Message m) {
         return m instanceof UserMessage um && um.toolUseResult() != null;

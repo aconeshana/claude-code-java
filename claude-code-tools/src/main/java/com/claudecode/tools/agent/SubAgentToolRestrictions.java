@@ -30,7 +30,7 @@ final class SubAgentToolRestrictions {
 
     private SubAgentToolRestrictions() {}
 
-    static ToolExecutor createRestrictedToolExecutor(ToolExecutor toolExecutor, 
+    static ToolExecutor createRestrictedToolExecutor(ToolExecutor toolExecutor,
             SubAgentRequest request, List<String> effectiveToolNames,
             ToolExecutionContext toolDefinitionContext) {
         // Defense-in-depth: even if a caller manages to put an interactive / coordination tool
@@ -106,9 +106,6 @@ final class SubAgentToolRestrictions {
             ? configured : 2;
     }
 
-    /**
-     * Restricted tool executor that only allows specified tools.
-     */
     private record RestrictedToolExecutor(ToolExecutor delegate,
                                           Set<String> allowedTools,
                                           Set<String> deniedTools,

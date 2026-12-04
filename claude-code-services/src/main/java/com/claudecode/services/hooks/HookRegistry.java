@@ -18,21 +18,6 @@ import org.apache.commons.lang3.StringUtils;
  * precedence order: settings files, plugins, SDK callbacks, per-invocation
  * skill hooks, and session-persistent hooks. Owns reload and lifecycle of each
  * layer; matching itself is delegated to the stateless {@link HookMatchResolver}.
- *
- * <ul>
- *   <li>{@code src/utils/hooks/hooksConfigSnapshot.ts} — settings-layer
- *       snapshot replaced atomically on hot reload.</li>
- *   <li>{@code src/utils/plugins/loadPluginHooks.ts} — plugin-contributed hook
- *       layer kept independent from user settings.</li>
- *   <li>{@code src/utils/hooks/registerSkillHooks.ts} — per-invocation skill
- *       hooks plus their {@code CLAUDE_PLUGIN_ROOT} directory.</li>
- *   <li>{@code src/utils/hooks/registerFrontmatterHooks.ts} — agent
- *       frontmatter hooks scoped to one child dispatcher.</li>
- *   <li>{@code src/utils/hooks/sessionHooks.ts} — session-persistent hooks
- *       (the /goal Stop hook) that survive turn-end cleanup.</li>
- *   <li>{@code src/utils/hooks.ts} — {@code once} de-duplication across the
- *       session.</li>
- * </ul>
  */
 public final class HookRegistry {
 
@@ -41,11 +26,7 @@ public final class HookRegistry {
     private volatile Map<HookEvent, List<HookMatcher>> sdkHooks = Map.of();
     private final ConcurrentHashMap<HookEvent, List<HookMatcher>> extraHooks = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<HookEvent, List<HookMatcher>> sessionHooks = new ConcurrentHashMap<>();
-    /**
-     * Skill root associated with each per-invocation hook command. Identity
-     * semantics avoid accidentally applying a skill root to an equal-looking
-     * hook from base settings or another skill.
-     */
+
     private final Map<HookCommand, Path> extraHookRoots =
         Collections.synchronizedMap(new IdentityHashMap<>());
     private final Set<String> executedOnceHooks = ConcurrentHashMap.newKeySet();
@@ -209,10 +190,6 @@ public final class HookRegistry {
             .toList();
     }
 
-    /**
-     * Captures the five layers as an immutable per-dispatch view so a concurrent
-     * reload never tears one resolution.
-     */
     private List<List<HookMatcher>> layers(HookEvent event) {
         HooksSettings settingsSnapshot = settings;
         Map<HookEvent, List<HookMatcher>> pluginSnapshot = pluginHooks;

@@ -18,6 +18,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import org.apache.commons.lang3.Strings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -149,11 +150,12 @@ class CliCcConnectManagerTest {
         Path runtime = tempDir.resolve("runtime.toml");
         CliCcConnectManager.prepareRuntimeConfig(source, runtime);
         String rendered = Files.readString(runtime);
-        assertFalse(rendered.contains("progress_style = \"card\""),
+        assertFalse(Strings.CS.contains(rendered, "progress_style = \"card\""),
             "Feishu HUD card send-and-recall must be disabled in runtime config");
-        assertTrue(rendered.contains("progress_style = \"legacy\""),
+        assertTrue(Strings.CS.contains(rendered, "progress_style = \"legacy\""),
             "runtime config must use legacy progress_style");
-        assertTrue(rendered.contains("[stream_preview]") && rendered.contains("enabled = false"),
+        assertTrue(Strings.CS.contains(rendered, "[stream_preview]")
+                && Strings.CS.contains(rendered, "enabled = false"),
             "runtime config must disable stream_preview to avoid preview message recall");
     }
 }

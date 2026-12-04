@@ -26,22 +26,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import com.sun.net.httpserver.HttpExchange;
 
-/**
- * {@code POST /api/permissions/respond}: answers one pending permission ask.
- *
- * <p>The TUI dialog and a web client are two observers of the same blocked
- * {@code PermissionAskCallback.ask} call coordinated by the shared {@code
- * InteractionCoordinator}; the {@code FIRST_RESPONDER} policy makes the first
- * answer win. The request addresses the ask by the {@code request_id} from
- * the matching {@code permission.asked} mirror frame; a stale or unknown id
- * is a 404, an ask another observer already answered is a 409.
- *
- * <p>Request fields map onto the ask result: {@code allowed} picks
- * allow/deny, optional {@code feedback} becomes the deny reason or allow
- * instruction the model sees, and optional {@code skip} keeps the
- * ToolService.ignore semantic (this call is skipped) as a deny with
- * skip-marked feedback.
- */
+/** {@code POST /api/permissions/respond}: answers one pending permission ask. */
 @Explanation("Web-side responder of the shared permission ask coordinator")
 final class GatewayPermissionsHandler {
 
@@ -102,11 +87,7 @@ final class GatewayPermissionsHandler {
             ? remoteWorkers.respondInteraction(sessionId, remotePayload)
             : Optional.empty();
         if (forwarded.isEmpty()) {
-            // Nothing is pending for this id here, so the answer has no ask to
-            // land on. That covers a late answer to an ask another observer
-            // already resolved and an id this gateway never issued; both reach
-            // the client as the same conflict, because from the client's side
-            // they are the same outcome — its dialog is gone either way.
+
             respondJson(exchange, 409, errorBody("already_responded",
                 "the ask is no longer pending; it was answered by another observer"));
             return;

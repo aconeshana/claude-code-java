@@ -9,20 +9,6 @@ import java.util.stream.IntStream;
  * Frame maths for the three {@code /effort} slider animations: the violet ripple that washes
  * over the whole strip while {@code ultracode} is selected, the shimmer that travels along a
  * selected {@code xhigh} label, and the rainbow that scrolls across a selected {@code max}.
- *
- * <p>TS coverage:
- * <ul>
- *   <li>{@code src/commands/effort/effort.tsx} — the ripple distance and ramp-index helpers,
- *       the ripple-aware text renderer, and the shimmer and rainbow label components.</li>
- * </ul>
- *
- * <p>Everything here is a pure function of (position, elapsed time) so the renderer stays
- * free of animation state and the formulae can be unit-tested directly. Authoritative
- * constants are from the 2.1.236 bundle.
- *
- * <p>Upstream freezes all three animations under a reduce-motion preference. This project has
- * no such setting yet, so no frame-freezing path exists here; adding one is a TODO that would
- * land alongside the preference itself.
  */
 final class EffortSliderEffects {
 
@@ -42,19 +28,12 @@ final class EffortSliderEffects {
      */
     static final long LABEL_FRAME_MS = 100;
 
-    /** How far the wavefront advances per millisecond, in cells. */
     private static final double RIPPLE_SPEED = 0.03;
 
-    /** Distance between successive crests, in cells. */
     private static final int RIPPLE_WAVELENGTH = 20;
 
-    /**
-     * Row the ripple radiates from, in the renderer's ripple coordinate space — the label row.
-     * See {@link EffortSliderDialog} for the mapping from screen rows to this space.
-     */
     private static final int RIPPLE_ORIGIN_ROW = 2;
 
-    /** Rows count double towards distance, compensating for cells being taller than wide. */
     private static final int ROW_ASPECT = 2;
 
     private static final int[] RIPPLE_DARK = {62, 22, 118};

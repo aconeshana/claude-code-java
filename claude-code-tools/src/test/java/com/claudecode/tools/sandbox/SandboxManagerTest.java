@@ -57,7 +57,6 @@ class SandboxManagerTest {
         return SandboxConfig.fromJson(n);
     }
 
-
     private static String tsPlatformAlias() {
         return switch (Platform.CURRENT) {
             case DARWIN -> "macos";
@@ -87,13 +86,6 @@ class SandboxManagerTest {
         return SandboxConfig.fromJson(root);
     }
 
-    /**
-     * A pre-raw-snapshot config: {@link SandboxConfig#fromJson} always supplies a
-     * non-null {@code permissionGlobWarnings}, marking it authoritative, so it
-     * short-circuits the filesystem scan in {@code globPatternWarnings}. The
-     * twelve-argument compatibility constructor leaves the list null, which is
-     * what selects the legacy scan this test is about.
-     */
     private SandboxConfig legacyCfgWithFilesystem(List<String> allowWrite) {
         ObjectNode fs = new ObjectNode(JsonNodeFactory.instance);
         ArrayNode a = fs.putArray("allowWrite");
@@ -171,8 +163,6 @@ class SandboxManagerTest {
         assertEquals(SandboxDecision.DecisionKind.RUN_SANDBOXED,
             m.decide("rm -rf /", true, c).kind());
     }
-
-
 
     @Test
     void excludedCommand_compoundSubcommand_isUnsandboxed() {
@@ -281,8 +271,6 @@ class SandboxManagerTest {
         List<String> argv = b.wrap("echo hi", CWD, c);
         assertFalse(argv.contains("--unshare-net"), "network allowed → no net namespace");
     }
-
-
 
     @Test
     void enabledPlatforms_currentPlatform_isSandboxed() {

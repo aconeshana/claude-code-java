@@ -51,7 +51,6 @@ public final class PluginVariables {
         return out;
     }
 
-
     public static String substituteUserConfig(String value, Map<String, String> userConfig) {
         Matcher m = USER_CONFIG.matcher(value);
         StringBuilder sb = new StringBuilder();

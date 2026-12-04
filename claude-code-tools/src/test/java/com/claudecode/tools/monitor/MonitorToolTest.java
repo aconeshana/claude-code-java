@@ -156,7 +156,7 @@ class MonitorToolTest {
         }
         assertTrue(notifications.stream().anyMatch(text -> Strings.CS.contains(text, "<event>one</event>")));
         assertTrue(notifications.stream().anyMatch(text -> Strings.CS.contains(text, "<event>two</event>")));
-        assertTrue(notifications.stream().anyMatch(text -> Strings.CS.contains(text, 
+        assertTrue(notifications.stream().anyMatch(text -> Strings.CS.contains(text,
             "<summary>Monitor \"wire events\" stream ended</summary>")),
             notifications::toString);
         assertEquals(TaskStatus.COMPLETED, registry.store().get(taskId).orElseThrow().status());

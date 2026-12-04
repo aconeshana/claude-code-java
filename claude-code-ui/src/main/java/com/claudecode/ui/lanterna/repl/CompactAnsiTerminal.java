@@ -21,9 +21,7 @@ import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 
-/**
- * ANSI output compactor for Lanterna's delta renderer.
- */
+/** ANSI output compactor for Lanterna's delta renderer. */
 final class CompactAnsiTerminal implements ExtendedTerminal, PrivateModeTerminal {
 
     private static final int MIN_COMPACT_RUN = 8;
@@ -41,12 +39,7 @@ final class CompactAnsiTerminal implements ExtendedTerminal, PrivateModeTerminal
     private int cursorColumn;
     private int cursorRow;
     private Boolean cursorVisible;
-    /**
-     * ANSI EL leaves the physical cursor at the start of the erased run while
-     * Lanterna's screen buffer has already advanced past every logical blank.
-     * Delay that reconciliation: the renderer commonly issues an explicit
-     * move for the next changed row, making an eager CUP pure output overhead.
-     */
+
     private boolean cursorSyncPending;
 
     CompactAnsiTerminal(ExtendedTerminal delegate) {
@@ -205,7 +198,7 @@ final class CompactAnsiTerminal implements ExtendedTerminal, PrivateModeTerminal
      * <p>Forwarded rather than reimplemented: a decorator that swallows this capability makes
      * it invisible to {@code TerminalScreen}, which is what owns the decision to repair. The
      * deferred cursor restore is dropped because the position it describes belonged to the
-     * buffer being switched away from.
+     * buffer being switched away.
      */
     @Override
     public void reassertPrivateMode() throws IOException {

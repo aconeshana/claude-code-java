@@ -17,9 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Regression coverage for hooks sourced from layered settings and managed policy.
- */
+/** Regression coverage for hooks sourced from layered settings and managed policy. */
 class HookSettingsTest {
 
     @TempDir

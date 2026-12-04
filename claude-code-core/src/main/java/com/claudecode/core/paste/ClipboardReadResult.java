@@ -1,8 +1,6 @@
 package com.claudecode.core.paste;
 
-/**
- * Distinguishes an empty clipboard from an unavailable clipboard backend.
- */
+/** Distinguishes an empty clipboard from an unavailable clipboard backend. */
 sealed interface ClipboardReadResult {
 
     record Image(ImagePaste.ImageWithDimensions image) implements ClipboardReadResult {

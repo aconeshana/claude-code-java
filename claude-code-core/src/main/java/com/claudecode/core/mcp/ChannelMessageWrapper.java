@@ -8,23 +8,11 @@ import java.util.regex.Pattern;
 /**
  * Utility for wrapping MCP channel notification content in the {@code <channel>} XML tag
  * before injecting it into the conversation queue.
- *
- * <ul>
- *   <li>{@code wrapChannelMessage}</li>
- *   <li>{@code CHANNEL_TAG = "channel"}</li>
- * </ul>
- *
- * <p>Meta keys become XML attribute names. Only plain-identifier keys are accepted —
- * rejects anything that could break out of the attribute structure (e.g., {@code x="" injected="y"}).
  */
 public final class ChannelMessageWrapper {
 
-
     public static final String CHANNEL_TAG = "channel";
 
-    /**
-     * Only accept keys that look like plain identifiers.
-     */
     private static final Pattern SAFE_META_KEY = Pattern.compile("^[a-zA-Z_][a-zA-Z0-9_]*$");
 
     private ChannelMessageWrapper() {}

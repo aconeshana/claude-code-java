@@ -15,9 +15,7 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * HTTP request router and SSE mirror streamer for {@link GatewayServer}.
- */
+/** HTTP request router and SSE mirror streamer for {@link GatewayServer}. */
 final class GatewayRouter {
 
     private static final int NOT_FOUND = 404;
@@ -156,11 +154,6 @@ final class GatewayRouter {
         }
     }
 
-    /**
-     * Best-effort 500. A handler that failed after starting its response — or an
-     * SSE lane already streaming — has a sent status line that cannot be taken
-     * back, so closing the exchange is all that is left.
-     */
     private static void respondFailure(HttpExchange exchange, Throwable failure) {
         try (exchange) {
             if (exchange.getResponseCode() != -1) return;
@@ -171,21 +164,10 @@ final class GatewayRouter {
         }
     }
 
-    /** One synchronous handler body; {@code IOException} means the client went away. */
     private interface Handler {
         void handle() throws IOException;
     }
 
-    /**
-     * Runs one synchronous handler, then closes the exchange.
-     *
-     * <p>The 500 is written here rather than in {@link #routeGuarded} because
-     * closing the exchange is what makes a failure unanswerable: {@code
-     * ExchangeImpl.close()} drops the connection outright when no response was
-     * sent, so a handler wrapped in a plain {@code try (exchange)} turns any
-     * escaping throwable into {@code ERR_EMPTY_RESPONSE} before the guard above
-     * ever sees it. See {@link #routeGuarded} for why {@code Error} counts.
-     */
     private static void serve(HttpExchange exchange, Handler handler) throws IOException {
         try (exchange) {
             try {
@@ -203,23 +185,6 @@ final class GatewayRouter {
         }
     }
 
-    /**
-     * Runs one handler off the exchange thread, then closes the exchange.
-     *
-     * <p>The async twin of {@link #serve}: routes whose body blocks on slow I/O
-     * (engine assembly, transcript reads and writes) hand the exchange to a
-     * virtual thread and return from {@link #route} immediately. That return is
-     * also what puts them out of {@link #routeGuarded}'s reach — the guard only
-     * wraps the synchronous call, so everything the guard promises has to be
-     * repeated here, on the thread that actually runs the handler.
-     *
-     * <p>A plain try/finally, not try-with-resources: the fallback 500 must
-     * still reach the wire from the catch block, and try-with-resources closes
-     * the exchange in its own finally <em>before</em> that catch runs — closing
-     * the socket out from under the 500 write and producing the empty reply the
-     * guard exists to prevent. See {@link #routeGuarded} for why {@code Error}
-     * counts, and why {@code OutOfMemoryError} is re-thrown instead.
-     */
     private static void serveAsync(HttpExchange exchange, Handler handler) {
         Thread.ofVirtual().name("gateway-api-async").start(() -> {
             try {
@@ -266,10 +231,7 @@ final class GatewayRouter {
         boolean put = Strings.CS.equals("PUT", method);
         boolean patch = Strings.CS.equals("PATCH", method);
         boolean delete = Strings.CS.equals("DELETE", method);
-        // Static webui serving takes the GET paths the API never claims: the
-        // landing page and the bundle's /webui/** assets. Every API route
-        // below matches before this fallback runs, so the static handler sees
-        // only unmatched GETs.
+
         if (get && GatewayStaticFiles.serveIfStatic(exchange)) {
             return;
         }
@@ -330,10 +292,7 @@ final class GatewayRouter {
         if (get && Strings.CS.startsWith(targetPath, "/api/sessions/")
                 && Strings.CS.endsWith(targetPath, "/transcript")) {
             if (rejectIfUnauthenticated(auth, exchange)) return;
-            // /api/sessions/{sessionId}/agents/{agentId}/transcript — a
-            // sub-agent's own conversation, restored from its sidechain
-            // transcript. Both ids are path segments, so the tail after
-            // /api/sessions/ splits on the fixed "/agents/" marker.
+
             String tail = targetPath.substring("/api/sessions/".length(),
                 targetPath.length() - "/transcript".length());
             int marker = tail.indexOf("/agents/");
@@ -926,7 +885,6 @@ final class GatewayRouter {
         }
     }
 
-    /** Sessions per project row by default: paged listing keeps one request's rows bounded. */
     private static final int DEFAULT_PER_PROJECT = 5;
 
     private void listSessions(HttpExchange exchange) throws IOException {
@@ -983,16 +941,11 @@ final class GatewayRouter {
                     frame.journaled() ? Long.toString(frame.id()) : "", frame.data()));
             }
         }));
-        // A private, unjournaled marker: once a caller sees it, the live
-        // subscription above is guaranteed registered, so no frame published
-        // from this point on can be missed. Callers that raced ahead of the
-        // subscription (e.g. publishing right after opening the stream) can
-        // wait on this instead of depending on ring history to prove liveness.
+
         connection.offer(SseFrameWriter.event(
             "connection.ready", Long.toString(cursorId), "{}"));
     }
 
-    /** One query parameter's decoded value, or null when absent. */
     private static String queryParam(HttpExchange exchange, String name) {
         String query = exchange.getRequestURI().getRawQuery();
         if (query == null) return null;
@@ -1006,11 +959,6 @@ final class GatewayRouter {
         return null;
     }
 
-    /**
-     * The {@code ?per_project=} page size: 1..1000 rows per project, the
-     * default {@link #DEFAULT_PER_PROJECT} when absent or unparsable, and
-     * unlimited ({@code 0}) only on the explicit {@code all}.
-     */
     private static int perProjectLimitOf(HttpExchange exchange) {
         String raw = queryParam(exchange, "per_project");
         if (raw == null) return DEFAULT_PER_PROJECT;
@@ -1024,7 +972,6 @@ final class GatewayRouter {
         }
     }
 
-    /** Releases the mirror subscription when the connection lane closes. */
     private static final class MirrorSubscriptions {
         private volatile AutoCloseable subscription;
 
@@ -1050,7 +997,6 @@ final class GatewayRouter {
             return OptionalLong.empty();
         }
     }
-
 
     private static void drain(HttpExchange exchange) throws IOException {
         try (var body = exchange.getRequestBody()) {

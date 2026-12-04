@@ -28,12 +28,10 @@ import java.util.regex.PatternSyntaxException;
 )
 public class SyntheticOutputTool extends AnnotatedTool<JsonNode, Object> {
 
-
     @Override
     public String searchHint() {
         return "return the final response as structured JSON";
     }
-
 
     public static final String NAME = "StructuredOutput";
 
@@ -55,7 +53,6 @@ public class SyntheticOutputTool extends AnnotatedTool<JsonNode, Object> {
         return ToolTexts.prompt("StructuredOutput");
     }
 
-
     @Override
     public JsonNode inputSchema() {
         return jsonSchema;
@@ -75,14 +72,10 @@ public class SyntheticOutputTool extends AnnotatedTool<JsonNode, Object> {
         return new StructuredToolOutput("Structured output provided successfully", input);
     }
 
-
-
-
     @Override
     public PermissionDecision checkPermissions(JsonNode input, ToolPermissionContext permCtx) {
         return PermissionDecision.allow();
     }
-
 
     public static CreateResult create(JsonNode jsonSchema) {
         if (jsonSchema == null || !jsonSchema.isObject()) {
@@ -104,10 +97,8 @@ public class SyntheticOutputTool extends AnnotatedTool<JsonNode, Object> {
         }
     }
 
-    /** Valid JSON-Schema {@code type} values (draft-07 core). */
     private static final Set<String> KNOWN_TYPES = Set.of(
         "string", "number", "integer", "boolean", "array", "object", "null");
-
 
     private static String schemaWellFormedError(JsonNode schema) {
         return schemaWellFormedError(schema, "$");
@@ -206,7 +197,6 @@ public class SyntheticOutputTool extends AnnotatedTool<JsonNode, Object> {
         return null;
     }
 
-
     private static String invalidPatternError(JsonNode schema) {
         return invalidPatternError(schema, "$");
     }
@@ -236,9 +226,6 @@ public class SyntheticOutputTool extends AnnotatedTool<JsonNode, Object> {
             }
         }
 
-        // schemaWellFormedError, which iterates defs.fields). Each named entry
-        // must be recursed, not treated as a single schema — otherwise e.g.
-        // definitions.foo.pattern escapes pattern validation.
         JsonNode defs = schema.get("definitions");
         if (defs != null && defs.isObject()) {
             for (var e : defs.properties()) {
@@ -249,7 +236,6 @@ public class SyntheticOutputTool extends AnnotatedTool<JsonNode, Object> {
             }
         }
 
-        // schemaWellFormedError, which iterates props.fields).
         JsonNode props = schema.get("properties");
         if (props != null && props.isObject()) {
             for (var e : props.properties()) {
@@ -272,7 +258,6 @@ public class SyntheticOutputTool extends AnnotatedTool<JsonNode, Object> {
         }
         return null;
     }
-
 
     public sealed interface CreateResult {
         record Ok(SyntheticOutputTool tool) implements CreateResult {}

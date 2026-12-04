@@ -52,7 +52,6 @@ class MessagesHandlerInteropTest {
     private static final String TOKEN = "b".repeat(48);
     private static final MediaType JSON = MediaType.get("application/json");
 
-    /** A 1×1 transparent PNG. */
     private static final byte[] SAMPLE_PNG_BYTES = Base64.getDecoder()
         .decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk"
             + "YPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
@@ -124,10 +123,7 @@ class MessagesHandlerInteropTest {
     @Test
     @Timeout(10)
     void responseBodyEndsAfterMessageStop() throws Exception {
-        // A finished turn must end its HTTP response: a lane left open past
-        // message_stop pins one browser connection per submission until the
-        // per-host pool (six in Chrome) is exhausted and every later fetch
-        // stays pending.
+
         startServer();
         installSession(submission -> {
             hub.onTurnStart(UserInput.of(submission.prompt(), submission.prompt(),
@@ -365,7 +361,6 @@ class MessagesHandlerInteropTest {
         }
     }
 
-    /** Drains frames until one containing the expected text arrives. */
     private static void pollUntil(LinkedBlockingQueue<String> events, String expected)
             throws InterruptedException {
         long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
@@ -422,7 +417,6 @@ class MessagesHandlerInteropTest {
         server.start();
     }
 
-    /** Registers the active session with a scripted submitter. */
     private void installSession(
             Function<SessionHostSubmission, CompletableFuture<Void>> submitter) {
         SessionHostSession session = new SessionHostSession(

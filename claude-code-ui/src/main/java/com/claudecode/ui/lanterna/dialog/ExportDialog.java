@@ -43,12 +43,9 @@ public final class ExportDialog extends Panel implements InlineOverlay {
         void write(Path path, String content) throws Exception;
     }
 
-    /** Cells from the left edge of the body to the first label cell. */
     private static final int LEFT_PAD = 2;
 
-    /**
-     * Result kinds returned to the host.
-     */
+    /** Result kinds returned to the host. */
     public record Result(String message) {}
 
     enum State { PICKER, FILENAME }
@@ -58,23 +55,16 @@ public final class ExportDialog extends Panel implements InlineOverlay {
     private State state;
     private Option focused;
 
-    /** Original conversation text (passed in via {@link #show}). Held for the
-     *  duration of the dialog session, cleared on hide(). */
     private String content;
-    /** Default filename derived from the conversation; pre-filled on entry to FILENAME state. */
+
     private String defaultFilename;
-    /** Live filename buffer while in FILENAME state. */
+
     private StringBuilder filenameBuf;
-    /** Cursor position within {@link #filenameBuf}; updated by typing/backspace. */
+
     private int caret;
 
-    /** Working directory base for relative filenames. Set on {@link #show}. */
     private String cwd;
 
-    /**
-     * Result consumer wired by the host (LanternaReplScreen) — receives the
-     * outcome string the dispatcher should render as a transcript line.
-     */
     private BiConsumer<Result, /*saved=*/ Boolean> onResult;
     private final ContextKeybindingDispatcher keybindings =
         new ContextKeybindingDispatcher();
@@ -130,7 +120,6 @@ public final class ExportDialog extends Panel implements InlineOverlay {
 
     @Override public boolean isActive() { return active; }
 
-
     public static String buildDefaultFilename(String firstPromptOrEmpty) {
         String timestamp = FormatUtils.formatExportTimestamp(Instant.now());
         if (StringUtils.isBlank(firstPromptOrEmpty)) {
@@ -146,9 +135,7 @@ public final class ExportDialog extends Panel implements InlineOverlay {
             : timestamp + "-" + sanitized + ".txt";
     }
 
-    /**
-     * Intercept a key while active.
-     */
+    /** Intercept a key while active. */
     @Override public synchronized void handleKey(KeyStroke key, AtomicBoolean deliver) {
         if (!active) return;
         if (saving) {
@@ -263,10 +250,7 @@ public final class ExportDialog extends Panel implements InlineOverlay {
         if (t == KeyType.HOME) { caret = 0; invalidate(); deliver.set(false); return; }
         if (t == KeyType.END)  { caret = filenameBuf.length(); invalidate(); deliver.set(false); return; }
         if (t == KeyType.PASTE && key instanceof PasteKeyStroke pks) {
-            // Same fix as AddDirDialog: this dialog has no real Interactable to
-            // hold Lanterna's GUI focus, so an unhandled PASTE silently leaks
-            // through to the main chat input underneath instead of landing in
-            // filenameBuf — must consume it here.
+
             String pasted = pks.getPastedText();
             if (StringUtils.isNotEmpty(pasted)) {
                 String clean = pasted.replace("\r\n", " ").replace('\n', ' ').replace('\r', ' ');
@@ -290,7 +274,6 @@ public final class ExportDialog extends Panel implements InlineOverlay {
         String name = filenameBuf.toString().trim();
         if (name.isEmpty()) {
 
-            // we match by treating it as no-op to keep the user in the input).
             return;
         }
 
@@ -364,7 +347,6 @@ public final class ExportDialog extends Panel implements InlineOverlay {
     // Renderers
     // ──────────────────────────────────────────────────────────────────────
 
-    /** Renders either the option list or the filename input, based on state. */
     private abstract static class StatefulArea<T extends AbstractComponent<T>> extends AbstractComponent<T> {
         @SuppressWarnings("unchecked")
         protected T self() { return (T) this; }
@@ -395,11 +377,9 @@ public final class ExportDialog extends Panel implements InlineOverlay {
             g.fill(' ');
             TerminalSize size = g.getSize();
 
-
             // color to the Divider (same rule confirmed for /theme's Pane).
             g.setForegroundColor(LanternaTheme.permission());
             g.putString(0, 0, "─".repeat(Math.max(0, size.getColumns())));
-
 
             g.setForegroundColor(LanternaTheme.permission());
             g.enableModifiers(SGR.BOLD);
@@ -410,7 +390,6 @@ public final class ExportDialog extends Panel implements InlineOverlay {
             g.setForegroundColor(LanternaTheme.welcomeDim());
             g.putString(LEFT_PAD, 2, "Select export method:");
 
-
             // suggestion-colored focused label (not bold), dim description
             // line indented past the index column.
             drawOption(g, 3, Option.CLIPBOARD, 1, "Copy to clipboard",
@@ -418,8 +397,6 @@ public final class ExportDialog extends Panel implements InlineOverlay {
             drawOption(g, 5, Option.FILE, 2, "Save to file",
                 "Save the conversation to a file in the current directory");
 
-
-            // in the picker state (the Select itself carries no arrow hint).
             g.setForegroundColor(LanternaTheme.welcomeDim());
             g.putString(LEFT_PAD, 8, "Esc to cancel");
         }
@@ -460,7 +437,6 @@ public final class ExportDialog extends Panel implements InlineOverlay {
             g.enableModifiers(SGR.BOLD);
             g.putString(LEFT_PAD, 1, "Export Conversation");
             g.disableModifiers(SGR.BOLD);
-
 
             g.setForegroundColor(LanternaTheme.inputText());
             g.putString(LEFT_PAD, 2, "Enter filename:");

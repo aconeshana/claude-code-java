@@ -7,9 +7,7 @@ import com.claudecode.core.message.TextBlock;
 
 import java.util.List;
 
-/**
- * Result of executing a slash command.
- */
+/** Result of executing a slash command. */
 public record CommandResult(String output, String headlessOutput,
                             boolean shouldExit, boolean shouldQuery, boolean silent,
                             String newSessionName, String exitReason,
@@ -69,33 +67,27 @@ public record CommandResult(String output, String headlessOutput,
             CommandOutputChannel.STDOUT, CommandResultDisplay.SYSTEM, true, List.of());
     }
 
-
     public static CommandResult local(String output) {
         return new CommandResult(output, output, false, false, false, null, null, null,
             CommandOutputChannel.STDOUT, CommandResultDisplay.LOCAL, true, List.of());
     }
-
 
     public static CommandResult localJsx(String output) {
         return new CommandResult(output, output, false, false, false, null, null, null,
             CommandOutputChannel.STDOUT, CommandResultDisplay.USER, true, List.of());
     }
 
-
     public static CommandResult localError(String output) {
         return new CommandResult(output, "", false, false, false, null, null, null,
             CommandOutputChannel.STDERR, CommandResultDisplay.LOCAL, true, List.of());
     }
-
 
     public static CommandResult error(String output) {
         return new CommandResult(output, "", false, false, false, null, null, null,
             CommandOutputChannel.STDERR, CommandResultDisplay.USER, true, List.of());
     }
 
-    /**
-     * Create transcript/UI-only display output with an empty SDK/headless result.
-     */
+    /** Create transcript/UI-only display output with an empty SDK/headless result. */
     public static CommandResult displayOnly(String output) {
         return new CommandResult(output, "", false, false, false, null, null, null,
             CommandOutputChannel.STDOUT, CommandResultDisplay.USER, true, List.of());
@@ -112,15 +104,12 @@ public record CommandResult(String output, String headlessOutput,
             CommandOutputChannel.STDOUT, CommandResultDisplay.SYSTEM, true, List.of());
     }
 
-
     public static CommandResult exit(String output, String reason) {
         return new CommandResult(output, output, true, false, false, null, reason, null,
             CommandOutputChannel.STDOUT, CommandResultDisplay.SYSTEM, true, List.of());
     }
 
-    /**
-     * Create a result that injects {@code prompt} as a new query to the AI engine.
-     */
+    /** Create a result that injects {@code prompt} as a new query to the AI engine. */
     public static CommandResult forQuery(String prompt) {
         return forPrompt(PromptInvocation.text(prompt));
     }
@@ -134,11 +123,7 @@ public record CommandResult(String output, String headlessOutput,
                 CommandMetadataEncoder.encodeCommandInputTags(
                     commandName, args == null ? "" : args))))
             .scalarTextContent(true)
-            // The command turn is a bare [CMD]+[STDOUT] envelope carrying the
-            // synthetic /plan prompt. It must not collect plan-mode reentry /
-            // active reminders nor command-permission system reminders; those
-            // (reentry + plan active) are deferred to the next real user turn,
-            // matching the official bundle's plan re-entry scheduling.
+
             .suppressInitialAttachments(true)
             .suppressCommandPermissions(true)
             .contentLength(stdout.length())
@@ -174,7 +159,6 @@ public record CommandResult(String output, String headlessOutput,
             false, false, false, name, null, null,
             CommandOutputChannel.STDOUT, CommandResultDisplay.SYSTEM, true, List.of());
     }
-
 
     public CommandResult withMetaMessages(List<String> messages) {
         return new CommandResult(output, headlessOutput, shouldExit, shouldQuery, silent,

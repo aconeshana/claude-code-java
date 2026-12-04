@@ -15,16 +15,6 @@ import com.sun.net.httpserver.HttpExchange;
 /**
  * {@code GET /api/session/tasks}: one session's current to-do list, feeding the
  * webui to-do dock above the composer.
- *
- * <p>This is the cold-load half of the surface. The live half is the
- * {@code task_board} mirror frame ({@link MirrorHub#publishTaskBoard}), which
- * only carries changes; a page that loads after the last change would otherwise
- * show nothing until the model next touches the list. Both halves emit the same
- * {@code tasks} array through {@link #writeSnapshot}, so the polled body and the
- * pushed frame cannot drift.
- *
- * <p>The addressed session arrives as {@code ?session_id=}; a blank id keeps the
- * legacy target — the active session.
  */
 final class GatewayTaskBoardHandler {
 

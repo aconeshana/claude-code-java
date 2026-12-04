@@ -72,10 +72,6 @@ class WorktreeExitDialogTest {
         assertTrue(Strings.CS.endsWith(result.get().message(), "(no changes)"), result.get().message());
     }
 
-    /**
-     * An empty git repository stands in for the worktree; the original checkout is a plain
-     * directory, so the cleanup's git commands fail harmlessly instead of touching a real repo.
-     */
     private static WorktreeSession cleanWorktreeSession(Path tmp) throws Exception {
         Path worktree = Files.createDirectories(tmp.resolve("wt"));
         Path original = Files.createDirectories(tmp.resolve("orig"));

@@ -9,7 +9,7 @@ import java.util.Objects;
 
 /**
  * MCP-compatible content, error, and structured-result projection.
-SDK MCP call result.</li></ul>
+ * SDK MCP call result.</li></ul>
  */
 public record SdkMcpToolResult(ArrayNode content, boolean isError, JsonNode structuredContent) {
     public SdkMcpToolResult {

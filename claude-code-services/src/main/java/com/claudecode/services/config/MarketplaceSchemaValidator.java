@@ -35,7 +35,6 @@ final class MarketplaceSchemaValidator {
 
     // ── allowedMcpServers / deniedMcpServers ─────────────────────────────────
 
-
     static void validateMcpServerEntries(JsonNode node, String path, List<FieldError> errors) {
         if (!present(node)) return;
         if (!node.isArray()) {
@@ -97,7 +96,6 @@ final class MarketplaceSchemaValidator {
 
     // ── extraKnownMarketplaces ───────────────────────────────────────────────
 
-
     static void validateExtraKnownMarketplaces(JsonNode node, List<FieldError> errors) {
         if (!present(node)) return;
         if (!node.isObject()) {
@@ -133,7 +131,6 @@ final class MarketplaceSchemaValidator {
     }
 
     // ── strictKnownMarketplaces / blockedMarketplaces ────────────────────────
-
 
     static void validateSourceArray(JsonNode node, String path, List<FieldError> errors) {
         if (!present(node)) return;
@@ -254,7 +251,6 @@ final class MarketplaceSchemaValidator {
         }
     }
 
-
     private static void validateMarketplaceName(String name, String path, List<FieldError> errors) {
         if (name.isEmpty()) {
             // z.string.min(1,...): too_small → formatZodError numeric wording.
@@ -280,7 +276,6 @@ final class MarketplaceSchemaValidator {
             err(errors, path, "Marketplace name \"builtin\" is reserved for built-in plugins");
         }
     }
-
 
     private static void validateSettingsMarketplacePlugin(
             JsonNode plugin, String path, List<FieldError> errors) {
@@ -318,7 +313,6 @@ final class MarketplaceSchemaValidator {
         checkString(plugin, path, "version", errors);
         checkBoolean(plugin, path, "strict", errors);
     }
-
 
     private static void validatePluginSource(JsonNode source, String path, List<FieldError> errors) {
         String kind = source.path("source").isTextual() ? source.path("source").asText() : "";

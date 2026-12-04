@@ -114,13 +114,10 @@ public class ProcessLspServerInstance implements LspServerInstance {
     private final AtomicReference<CompletableFuture<Void>> readiness =
         new AtomicReference<>(new CompletableFuture<>());
 
-
     private static final int MAX_RESTARTS = 3;
-
 
     private static final int MAX_TRANSIENT_RETRIES = 3;
 
-    /** Base delay for exponential backoff on transient LSP errors. */
     private static final long RETRY_BASE_DELAY_MS = 500;
 
     // Diagnostic cache keyed by file URI
@@ -128,7 +125,6 @@ public class ProcessLspServerInstance implements LspServerInstance {
 
     // Files we have already sent didOpen for — guards against duplicate opens.
     private final Set<String> openedUris = ConcurrentHashMap.newKeySet();
-
 
     private static final long MAX_LSP_FILE_SIZE_BYTES = 10_000_000L;
 
@@ -228,7 +224,6 @@ public class ProcessLspServerInstance implements LspServerInstance {
             }
             process = pb.start();
 
-
             // (restart on the next request via ensureServerStarted, after setting
             // state='error'); this port restarts eagerly bounded by MAX_RESTARTS,
 
@@ -278,11 +273,8 @@ public class ProcessLspServerInstance implements LspServerInstance {
             InitializeParams params = new InitializeParams();
             // rootUri is @Deprecated in lsp4j (LSP 3.16) but kept for compatibility:
 
-            //  which deliberately retains the
-            // deprecated rootUri/rootPath so some servers still resolve URIs.
             params.setRootUri(workspaceRoot.toUri().toString());
             // rootPath is @Deprecated in lsp4j (LSP 3.8) but kept for compatibility:
-
 
             params.setRootPath(workspaceRoot.toAbsolutePath().toString());
             params.setProcessId((int) ProcessHandle.current().pid());
@@ -337,7 +329,6 @@ public class ProcessLspServerInstance implements LspServerInstance {
         }
     }
 
-    /** Starts a fresh readiness generation after a completed failed/stopped attempt. */
     private CompletableFuture<Void> prepareReadinessSignal() {
         while (true) {
             CompletableFuture<Void> current = readiness.get();
@@ -351,12 +342,11 @@ public class ProcessLspServerInstance implements LspServerInstance {
         }
     }
 
-
     private InitializeResult initializeServer(InitializeParams params, long initTimeout) throws Exception {
         return languageServer.initialize(params).get(initTimeout, TimeUnit.SECONDS);
     }
 
-
+    @SuppressWarnings("PMD.NoBusyWaitThreadSleepInLoop")
     private <T> T sendRequest(Supplier<CompletableFuture<T>> request, String method) throws Exception {
         for (int retries = 0; ; retries++) {
             try {
@@ -396,10 +386,6 @@ public class ProcessLspServerInstance implements LspServerInstance {
             && ree.getResponseError().getCode() == ResponseErrorCode.ContentModified.getValue();
     }
 
-    /**
-     * Records an unexpected process exit: marks the server un-healthy and bumps the crash counter, but
-     * does NOT restart here.
-     */
     private void onCrash() {
         running = false;
         initialized = false;
@@ -416,7 +402,6 @@ public class ProcessLspServerInstance implements LspServerInstance {
             LOG.error("LSP server '{}' exceeded max restarts ({}); giving up", languageId, MAX_RESTARTS);
         }
     }
-
 
     @Override
     public void ensureStarted() {
@@ -437,11 +422,6 @@ public class ProcessLspServerInstance implements LspServerInstance {
 
     private ClientCapabilities createClientCapabilities() {
 
-        //  Declaring an unimplemented
-        // capability is worse than omitting it: LSP4J's default LanguageClient
-        // handlers throw UnsupportedOperationException, so a server acting on a
-        // false declaration (workspace/applyEdit, window/workDoneProgress/create,
-        // willSave[WaitUntil] notifications) would break the session.
         ClientCapabilities caps = new ClientCapabilities();
 
         // Workspace: applyEdit and configuration stay unset (falsy on the wire),
@@ -451,7 +431,6 @@ public class ProcessLspServerInstance implements LspServerInstance {
         WorkspaceClientCapabilities wsCaps = new WorkspaceClientCapabilities();
         caps.setWorkspace(wsCaps);
 
-
         TextDocumentClientCapabilities tdCaps = new TextDocumentClientCapabilities();
         SynchronizationCapabilities syncCaps = new SynchronizationCapabilities();
         syncCaps.setWillSave(false);
@@ -460,8 +439,6 @@ public class ProcessLspServerInstance implements LspServerInstance {
         tdCaps.setSynchronization(syncCaps);
         caps.setTextDocument(tdCaps);
 
-
-        // declare it either).
         return caps;
     }
 
@@ -557,9 +534,6 @@ public class ProcessLspServerInstance implements LspServerInstance {
         }
     }
 
-    /**
-     * Resolve the LSP language id for a file: a per-file mapping from {@code extensionToLanguage} wins.
-     */
     private String languageIdForFile(Path filePath) {
         if (!extensionToLanguage.isEmpty()) {
             String name = filePath.getFileName() != null ? filePath.getFileName().toString() : "";
@@ -626,10 +600,8 @@ public class ProcessLspServerInstance implements LspServerInstance {
 
     // ========== Navigation operations ==========
 
-
     // params (1-based UI coords → 0-based protocol), the file is opened via
     // didOpen before the request if it isn't already, and the raw LSP4J result
-
 
     @Override
     public List<String> goToDefinition(Path filePath, int line, int character) {
@@ -759,7 +731,6 @@ public class ProcessLspServerInstance implements LspServerInstance {
         }
     }
 
-    /** Open the file on the server (if not already) before a navigation request. */
     private void ensureOpen(Path filePath) {
         if (!isRunning()) return;
         String uri = filePath.toUri().toString();
@@ -801,12 +772,9 @@ public class ProcessLspServerInstance implements LspServerInstance {
 
     // ========== gitignore filtering (G1) ==========
 
-
     // result whose file is git-ignored (build output, vendored trees, etc).
 
-    /**
-     * Resolve the set of git-ignored URIs among {@code uris}.
-     */
+    /** Resolve the set of git-ignored URIs among {@code uris}. */
     Set<String> ignoredUris(List<String> uris) {
         if (workspaceRoot == null || uris.isEmpty()) {
             return Set.of();
@@ -847,7 +815,6 @@ public class ProcessLspServerInstance implements LspServerInstance {
         }
         return uris;
     }
-
 
     // is scoped to this method.
     @SuppressWarnings("deprecation")
@@ -897,7 +864,6 @@ public class ProcessLspServerInstance implements LspServerInstance {
             .filter(l -> l == null || !ignored.contains(l.getUri())).toList();
     }
 
-
     // is scoped to this method.
     @SuppressWarnings("deprecation")
     private static Either<List<? extends SymbolInformation>, List<? extends WorkspaceSymbol>> filterWorkspaceSymbolsEither(
@@ -919,9 +885,7 @@ public class ProcessLspServerInstance implements LspServerInstance {
 
     // ========== Diagnostic handling ==========
 
-    /**
-     * Handle publishDiagnostics notification from the language server.
-     */
+    /** Handle publishDiagnostics notification from the language server. */
     public void onPublishDiagnostics(PublishDiagnosticsParams params) {
         String uri = params.getUri();
         List<Diagnostic> diagnostics = new ArrayList<>();
@@ -955,7 +919,6 @@ public class ProcessLspServerInstance implements LspServerInstance {
         );
     }
 
-    /** Converts a {@code file://} URI to a plain filesystem path; non-file URIs pass through unchanged. */
     private static String uriToPath(String uri) {
         try {
             return Path.of(URI.create(uri)).toString();
@@ -966,8 +929,6 @@ public class ProcessLspServerInstance implements LspServerInstance {
 
     private Diagnostic.Severity mapSeverity(DiagnosticSeverity severity) {
 
-        // 'Information') — align so an unlabeled diagnostic is never silently
-        // downgraded and hidden (GAP-4).
         if (severity == null) return Diagnostic.Severity.ERROR;
         return switch (severity) {
             case Error -> Diagnostic.Severity.ERROR;
@@ -979,9 +940,6 @@ public class ProcessLspServerInstance implements LspServerInstance {
 
     // ========== Language client implementation ==========
 
-    /**
-     * Language client implementation for receiving server notifications.
-     */
     private class LspLanguageClient implements LanguageClient {
 
         @Override
@@ -1010,9 +968,7 @@ public class ProcessLspServerInstance implements LspServerInstance {
             return CompletableFuture.completedFuture(null);
         }
 
-        /**
-         * Handles server→client {@code workspace/configuration} requests (GAP-3).
-         */
+        /** Handles server→client {@code workspace/configuration} requests (GAP-3). */
         @JsonRequest("workspace/configuration") @Override
         public CompletableFuture<List<Object>> configuration(ConfigurationParams params) {
             List<Object> items = new ArrayList<>();
@@ -1026,9 +982,7 @@ public class ProcessLspServerInstance implements LspServerInstance {
 
     // ========== Utility methods ==========
 
-    /**
-     * Get all cached diagnostics for the workspace.
-     */
+    /** Get all cached diagnostics for the workspace. */
     public Map<String, List<Diagnostic>> getAllDiagnostics() {
         return Collections.unmodifiableMap(diagnosticsCache);
     }

@@ -10,7 +10,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.file.Files;
 import java.util.Map;
 
-
 public final class LoopFeatureGate {
 
     private static final String DYNAMIC = "tengu_kairos_loop_dynamic";

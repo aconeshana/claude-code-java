@@ -5,9 +5,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
 
-/**
- * A tool use content block — represents the model requesting a tool call.
- */
+/** A tool use content block — represents the model requesting a tool call. */
 public record ToolUseBlock(
     @JsonProperty("id") String id,
     @JsonProperty("name") String name,

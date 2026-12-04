@@ -32,37 +32,7 @@ import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Filesystem helpers shared across modules.
- *
- * <ul>
- *   <li>{@code src/utils/fsOperations.ts} — {@code safeResolvePath},
- *       {@code isDuplicatePath}, {@code resolveDeepestExistingAncestorSync}, and
- *       {@code getPathsForPermissionCheck}.</li>
- *   <li>{@code src/utils/file.ts} — {@code getFileModificationTime},
- *       {@code normalizePathForComparison}, and {@code pathsEqual}.</li>
- *   <li>{@code deleteRecursively} — Node/Bun {@code fs.rm(path, { recursive: true, force: true })}.</li>
- *   <li>{@code writeString}/{@code writeBytes} — {@code fs.writeFileSync} combined with
- *       {@code fs.mkdirSync(parent, { recursive: true })} (parent dirs are auto-created).</li>
- *   <li>{@code atomicReplace} — same-directory temp write followed by atomic rename, with a
- *       portable replace fallback.</li>
- *   <li>{@code writeFully} — drains a {@link ByteBuffer} into a {@link FileChannel}.</li>
- *   <li>{@code trySetOwnerOnlyPermissions} — best-effort POSIX {@code 0600} protection for
- *       credential/cache files.</li>
- *   <li>{@code copyFile}/{@code copyDirectory} — {@code fs.cp}/{@code fs.cpSync({ recursive: true })}.</li>
- *   <li>{@code stripExtension} — mirrors Node {@code path.parse(name).name} (preserves dotfiles
- *       such as {@code .gitignore}).</li>
- *   <li>{@code stripSuffix} — case-insensitive removal of a trailing file-name suffix.</li>
- *   <li>{@code listFiles} — {@code fs.readdirSync} with a glob / filter ({@code newDirectoryStream}).</li>
- *   <li>{@code createTempFile}/{@code createTempDir} — {@code fs.mkdtempSync}/{@code fs.mkdtemp}.</li>
- *   <li>{@code exists}/{@code isRegularFile} — thin guards around {@link Files}.</li>
- * </ul>
- *
- * <p>{@code src/utils/file.ts#readFileSafe} and {@code #isDirEmpty} are deliberately absent: their
- * only upstream callers are the diff detail view and the project-onboarding state, neither of which
- * this port implements. The three inline "read or fall back" sites that exist today each keep their
- * own log level and fallback value on purpose, so they must not be folded into a shared helper.
- */
+/** Filesystem helpers shared across modules. */
 public final class FileUtils {
 
     public static final String FILE_NOT_FOUND_CWD_NOTE = "Note: your current working directory is";
@@ -187,11 +157,9 @@ public final class FileUtils {
         return readFileRange(path, Math.max(0, size - maxBytes), maxBytes);
     }
 
-
     public static long modificationTimeMillis(Path path) throws IOException {
         return Files.getLastModifiedTime(path).toMillis();
     }
-
 
     public static Optional<String> findSimilarFile(Path missingPath) {
         Path parent = missingPath.getParent();
@@ -208,7 +176,6 @@ public final class FileUtils {
         } catch (IOException | SecurityException _) {}
         return Optional.empty();
     }
-
 
     public static Optional<Path> suggestPathUnderWorkingDirectory(Path requested, Path cwd) {
         Path absoluteCwd = cwd.toAbsolutePath().normalize();
@@ -237,21 +204,13 @@ public final class FileUtils {
         return similar.map(value -> message + " Did you mean " + value + "?").orElse(message);
     }
 
-    /**
-     * Normalizes a path for equality comparison, folding case only on Windows.
-     *
-     * <p>The authoritative formula is {@code $k} in the 2.1.236 bundle. Case is folded on Windows
-     * and nowhere else, so two paths that differ only in case stay distinct on a case-sensitive
-     * volume. 2.1.236 additionally strips trailing separators (guarding the filesystem root); that
-     * step is a no-op here because {@link Path} already drops them during parsing.
-     */
+    /** Normalizes a path for equality comparison, folding case only on Windows. */
     public static String normalizePathForComparison(Path path) {
         String normalized = path.normalize().toString();
         return Platform.IS_WINDOWS
             ? normalized.replace('/', '\\').toLowerCase(Locale.ROOT)
             : normalized;
     }
-
 
     /** Equality under {@link #normalizePathForComparison}; {@code U1o} in the 2.1.236 bundle. */
     public static boolean pathsEqual(Path first, Path second) {
@@ -398,7 +357,6 @@ public final class FileUtils {
         }
     }
 
-
     private static Path resolveAtomicDestination(Path target) throws IOException {
         Path destination = target.toAbsolutePath().normalize();
         if (!Files.isSymbolicLink(destination)) return destination;
@@ -407,7 +365,6 @@ public final class FileUtils {
         return (linkTarget.isAbsolute() ? linkTarget : parent.resolve(linkTarget)).normalize();
     }
 
-    /** Preserve an existing target's POSIX mode across the temp-file rename. */
     private static void copyExistingPosixPermissions(Path destination, Path temp) {
         try {
             if (Files.exists(destination)
@@ -616,18 +573,7 @@ public final class FileUtils {
     // Delete
     // -----------------------------------------------------------------------------------------
 
-    /**
-     * Recursively delete a file or directory tree.
-     *
-     * <ul>
-     *   <li><b>Symlink-safe:</b> uses {@link Files#walk} with no
-     *       {@code FOLLOW_LINKS} option, so a symlink is removed as a link and
-     *       its target is never traversed or deleted.</li>
-     *   <li><b>Best-effort:</b> a file that can't be deleted is logged and
-     *       skipped; cleanup continues for the rest of the tree.</li>
-     *   <li><b>Idempotent:</b> a non-existent path is a silent no-op.</li>
-     * </ul>
-     */
+    /** Recursively delete a file or directory tree. */
     public static void deleteRecursively(Path path) {
         if (path == null || !Files.exists(path)) {
             return;

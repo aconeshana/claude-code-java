@@ -13,28 +13,11 @@ import java.util.function.Function;
 /**
  * The changed-files viewer's data plane: resolves a turn's changed files and
  * one file's hunk comparison from a session's transcript.
- *
- * <p>The turn-aware diff source is {@link TurnDiffExtractor}, which lives in
- * {@code claude-code-commands} — a module the gateway does not depend on. This
- * adapter is therefore the composition root's half of
- * {@link GatewayFileDiffPort}: it takes the gateway's session-addressed read,
- * fetches that session's messages through the existing messages port, extracts
- * the turn diffs, and answers either one turn's file summary or one path's
- * comparison.
- *
- * <p>Sessions are scanned most-recent-first so a file written in several turns
- * answers with its latest state — the file as it now stands on disk is what a
- * reader clicking a delivered-file card expects to see.
  */
 final class CliFileDiffAdapter {
 
-    /** Content beyond this is reported as oversized rather than diffed. */
     private static final int OVERSIZED_BYTES = 1_000_000;
 
-    /**
-     * Shared by every adapter: the standalone gateway builds one per request
-     * around the cached transcript list, and that list is what the memo keys.
-     */
     private static final TurnDiffMemo TURN_DIFFS = new TurnDiffMemo();
 
     private final Function<String, Optional<List<Message>>> messagesOf;
@@ -80,13 +63,6 @@ final class CliFileDiffAdapter {
         };
     }
 
-    /**
-     * The addressed turn's changed files, without contents.
-     *
-     * <p>Turns are counted the way the extractor numbers them, which is also
-     * the 1-based {@code turn} the webui stamps on each transcript row, so the
-     * number the card carries is the number this resolves.
-     */
     private Optional<GatewayFileDiffPort.ChangesSummary> summary(String sessionId, int turn) {
         if (turn < 1) return Optional.empty();
         Optional<List<Message>> messages = messagesOf.apply(sessionId);
@@ -103,7 +79,6 @@ final class CliFileDiffAdapter {
         return Optional.empty();
     }
 
-    /** The summary row for one file: its line counts and whether it was refused. */
     private static GatewayFileDiffPort.ChangedFile summarize(TurnDiffExtractor.TurnFileDiff file) {
         GatewayFileDiffPort.FileDiff projected = project(file);
         return new GatewayFileDiffPort.ChangedFile(
@@ -128,21 +103,6 @@ final class CliFileDiffAdapter {
         return Optional.empty();
     }
 
-    /**
-     * Projects one extracted file change onto the viewer's shape.
-     *
-     * <p>The hunks are passed through as the tool recorded them rather than
-     * flattened into a pair of whole-file sides: the viewer draws line numbers,
-     * hunk headers and a side-by-side pairing, and all three need the per-hunk
-     * offsets a flattened pair has already discarded. Reading the file from
-     * disk instead would answer the state <em>now</em>, which for a file edited
-     * again outside this session would disagree with the turn the card belongs
-     * to.
-     *
-     * <p>The whole-file budgets below still size the change from its own hunk
-     * text, so a file whose diff is enormous is refused without ever
-     * materializing the sides.
-     */
     private static GatewayFileDiffPort.FileDiff project(TurnDiffExtractor.TurnFileDiff file) {
         List<StructuredPatchHunk> hunks = file.hunks();
         int totalChars = 0;
@@ -150,10 +110,7 @@ final class CliFileDiffAdapter {
         for (StructuredPatchHunk hunk : hunks) {
             for (String line : hunk.lines()) {
                 totalChars += line.length();
-                // A NUL anywhere in the recorded lines means the tool diffed a
-                // file that is not text; the record carries no flag for it, so
-                // an unreadable path is reported as binary rather than as an
-                // empty diff.
+
                 if (line.indexOf('\0') >= 0) binary = true;
             }
         }
@@ -163,17 +120,11 @@ final class CliFileDiffAdapter {
         if (totalChars > OVERSIZED_BYTES) {
             return GatewayFileDiffPort.FileDiff.of(file.filePath(), GatewayFileDiffPort.FileDiff.Kind.OVERSIZED);
         }
-        // A created file has no prior version and a deletion leaves nothing
-        // behind; the viewer names both cases from these two flags rather than
-        // inferring them from an absent side.
+
         boolean before = !file.isNewFile();
         boolean deleted = !hunks.isEmpty() && hunks.stream().allMatch(hunk -> hunk.newLines() == 0);
         boolean after = !deleted;
-        // `coarse` is the viewer's "line comparison timed out" notice. Nothing
-        // here times out: a synthesized create hunk is a whole-file addition,
-        // which is the exact change, so the flag stays false. Upstream sets it
-        // when its own comparison budget expires, and this app serves the
-        // recorded patch directly rather than computing a comparison.
+
         return GatewayFileDiffPort.FileDiff.text(file.filePath(), before, after, hunks, false);
     }
 }

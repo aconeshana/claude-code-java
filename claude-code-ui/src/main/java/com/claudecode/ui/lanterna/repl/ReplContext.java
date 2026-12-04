@@ -23,9 +23,6 @@ import java.util.function.IntSupplier;
  * Lanterna terminal/GUI, the session engine, the startup wiring, and the handful of screen-scoped
  * collaborators the screen creates in its constructor or terminal bootstrap.
  *
- * <p>{@code guiInvoker} is the single GUI-thread hop shared by every feature; it replaces the
- * per-site {@code gui.getGUIThread().invokeLater} lambdas the screen used to build inline.
- *
  * @param terminalRows    live terminal height (falls back to a sane default when no screen)
  * @param terminalColumns live terminal width (falls back to 80 when no screen)
  * @param lastSubmittedInput the last text the user submitted, written by the turn engine and

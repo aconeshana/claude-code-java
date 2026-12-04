@@ -1,15 +1,12 @@
 package com.claudecode.tools.bash;
 
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Exit-code interpretation shared by the shell tools.
- */
+/** Exit-code interpretation shared by the shell tools. */
 public final class CommandSemantics {
 
     public record Interpretation(boolean isError, String message) {}

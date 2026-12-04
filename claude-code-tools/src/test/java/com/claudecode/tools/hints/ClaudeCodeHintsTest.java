@@ -5,9 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
 
-/**
- * Tests for {@link ClaudeCodeHints} — the Claude Code hints protocol parser.
- */
+/** Tests for {@link ClaudeCodeHints} — the Claude Code hints protocol parser. */
 class ClaudeCodeHintsTest {
 
     @Test
@@ -29,7 +27,6 @@ class ClaudeCodeHintsTest {
         assertEquals("foo@market", hint.value());
         assertEquals("mycli", hint.sourceCommand());
 
-        // which collapses only 3+ newlines, not 2).
         assertEquals("some output\n\nmore output\n", ext.stripped());
     }
 

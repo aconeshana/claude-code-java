@@ -13,9 +13,7 @@ import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * /statusline — set up Claude Code's status line UI via the statusline-setup sub-agent.
- */
+/** /statusline — set up Claude Code's status line UI via the statusline-setup sub-agent. */
 @SlashCommand(
     name = "statusline",
     description = "Set up Claude Code's status line UI"

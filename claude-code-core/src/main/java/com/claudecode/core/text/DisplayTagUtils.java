@@ -2,18 +2,7 @@ package com.claudecode.core.text;
 
 import java.util.regex.Pattern;
 
-/**
- * Removes system-injected XML-like blocks before text is shown as a session title.
- *
- * <ul>
- *   <li>remove lowercase
- *       paired tag blocks, while retaining the original text if nothing remains.</li>
- *   <li>the same
- *       removal without the fallback.</li>
- *   <li>remove only
- *       {@code ide_opened_file} and {@code ide_selection} context blocks.</li>
- * </ul>
- */
+/** Removes system-injected XML-like blocks before text is shown as a session title. */
 public final class DisplayTagUtils {
 
     private static final Pattern XML_TAG_BLOCK = Pattern.compile(

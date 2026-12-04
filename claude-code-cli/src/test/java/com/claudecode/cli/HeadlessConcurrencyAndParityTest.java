@@ -34,17 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * Verifies Web Daemon headless session parity and multi-session concurrency:
- * <ul>
- *   <li>M3 cross-project inactive sessions open as locally owned and runnable;</li>
- *   <li>Concurrent headless sessions in the same workspace get isolated
- *       {@link PermissionGate} instances;</li>
- *   <li>Concurrent permission asks across parallel headless sessions carry
- *       their own {@code sessionId} via {@link ScopedValue} and resolve
- *       independently without cross-talk.</li>
- * </ul>
- */
+/** Verifies Web Daemon headless session parity and multi-session concurrency: */
 @Timeout(20)
 class HeadlessConcurrencyAndParityTest {
 

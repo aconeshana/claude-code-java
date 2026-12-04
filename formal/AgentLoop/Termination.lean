@@ -94,4 +94,37 @@ theorem reactive_compact_rank_decreases (cfg : LoopConfig) (s s' : LoopState)
       simp [reactiveCompactRank, hFalse]
     · contradiction
 
+/-- Potential function for model and refusal fallbacks: strictly drops from 1 to 0,
+    proving fallback transitions can NEVER spin without advancing or terminating. -/
+def fallbackRank (s : LoopState) : Nat :=
+  if s.fallbackActive then 0 else 1
+
+theorem model_fallback_rank_decreases (cfg : LoopConfig) (s s' : LoopState)
+    (avail : Bool) (r : ContinueReason)
+    (h : step cfg s (.modelFallbackAttempt avail) = .next s' r) :
+    fallbackRank s' < fallbackRank s := by
+  simp only [step] at h
+  split at h
+  · rename_i hGuard
+    injection h with hState _
+    subst hState
+    have hFalse : s.fallbackActive = false := by
+      cases hF : s.fallbackActive <;> simp_all
+    simp [fallbackRank, hFalse]
+  · contradiction
+
+theorem refusal_fallback_rank_decreases (cfg : LoopConfig) (s s' : LoopState)
+    (r : ContinueReason)
+    (h : step cfg s .refusalFallbackRetry = .next s' r) :
+    fallbackRank s' < fallbackRank s := by
+  simp only [step] at h
+  split at h
+  · rename_i hGuard
+    injection h with hState _
+    subst hState
+    have hFalse : s.fallbackActive = false := by
+      cases hF : s.fallbackActive <;> simp_all
+    simp [fallbackRank, hFalse]
+  · contradiction
+
 end AgentLoop

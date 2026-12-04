@@ -23,9 +23,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
-/**
- * Environment-variable proxy selection for OkHttp.
- */
+/** Environment-variable proxy selection for OkHttp. */
 public final class EnvironmentProxy extends ProxySelector {
 
     private volatile ProxyConfiguration configuration;

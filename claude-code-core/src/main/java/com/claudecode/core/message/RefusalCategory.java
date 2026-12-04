@@ -8,22 +8,17 @@ import java.util.Set;
  */
 public final class RefusalCategory {
 
-    /** Categories that get the "safeguards are intentionally broad" wording. */
     private static final Set<String> BROAD_SAFEGUARD = Set.of("cyber", "bio");
 
-    /** Categories that get the "sometimes happens with safe, normal conversations" wording. */
     private static final Set<String> ROUTINE_CONVERSATION =
         Set.of("frontier_llm", "reasoning_extraction");
 
-    
     public static final String OTHER = "other";
 
     private RefusalCategory() {
     }
 
-    /**
-     * Whether {@code category} takes the long broad-safeguard announcement body.
-     */
+    /** Whether {@code category} takes the long broad-safeguard announcement body. */
     public static boolean usesBroadSafeguardCopy(String category) {
         return category != null && BROAD_SAFEGUARD.contains(category);
     }

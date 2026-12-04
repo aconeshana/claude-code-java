@@ -23,7 +23,6 @@ class InsightsGeneratorTest {
         "project_areas", "interaction_style", "what_works", "friction_analysis",
         "suggestions", "on_the_horizon", "fun_ending");
 
-    /** Canned per-section responses routed by each prompt's distinctive first line. */
     private static String respond(String prompt) {
         if (Strings.CS.startsWith(prompt, "Analyze this Claude Code usage data and identify project areas.")) {
             return "```json\n{\"areas\":[{\"name\":\"A\",\"session_count\":2,\"description\":\"D\"}]}\n```";
@@ -133,7 +132,7 @@ class InsightsGeneratorTest {
         String atAGlancePrompt = client.prompts().stream()
             .filter(p -> Strings.CS.startsWith(p, "You're writing an \"At a Glance\""))
             .findFirst().orElseThrow();
-        assertTrue(Strings.CS.contains(atAGlancePrompt, 
+        assertTrue(Strings.CS.contains(atAGlancePrompt,
             "## Friction Categories (where things go wrong)\n\n\n## Features to Try"));
     }
 
@@ -192,7 +191,7 @@ class InsightsGeneratorTest {
         assertTrue(Strings.CS.contains(prompt, "\"sessions\": 2"));
         assertTrue(Strings.CS.contains(prompt, "\"date_range\": {\n    \"start\": \"2026-07-01\""));
         // top_tools: stable value-desc sort of insertion-ordered entries, as [name, count] pairs
-        assertTrue(Strings.CS.contains(prompt, 
+        assertTrue(Strings.CS.contains(prompt,
             """
               "top_tools": [
                 [

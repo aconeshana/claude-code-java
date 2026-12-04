@@ -16,7 +16,7 @@ import org.apache.commons.lang3.Strings;
 
 /**
  * Replays a single tool_use whose permission decision arrived "orphaned" — the original SDK {@code
- * control_request} context was lost (e.g.
+ * control_request} context was lost.
  */
 final class OrphanedPermissionExecutor {
 
@@ -107,7 +107,6 @@ final class OrphanedPermissionExecutor {
         }
         // deny+interrupt: abort only now that the rejection tool_result has been emitted
 
-        // when the orphaned control_response was first received). allow+interrupt does not abort.
         if (interrupt && Strings.CS.equals("deny", behavior)) {
             engine.interrupt();
         }

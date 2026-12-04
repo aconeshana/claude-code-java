@@ -22,16 +22,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /**
  * Tests for the in-process teammate branch in {@link AgentTool} (the
  * agent-teams subsystem, opt-in behind {@link AgentTeamsEnabled}).
- *
- * <p>Verifies both sides of the opt-in gate:
- * <ul>
- *   <li>gate OFF → the teammate branch is never taken (the spawn falls through
- *       to the normal sub-agent path, so behavior is unchanged for existing
- *       callers);</li>
- *   <li>gate ON + {@code subagent_type=in_process_teammate} →
- *       {@code handleTeammateExecution} runs, registers a live teammate handle
- *       in the {@link TaskRegistry}, and returns the launch message.</li>
- * </ul>
  */
 @Timeout(20)
 class AgentToolTeammateTest {

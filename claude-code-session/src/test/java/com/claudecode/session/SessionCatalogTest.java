@@ -168,12 +168,6 @@ class SessionCatalogTest {
         assertEquals(newer, page.getFirst().transcript());
     }
 
-    /**
-     * The archive flag is a latch, not a last-wins overwrite: archiving appends one
-     * row at the end, but resuming the session afterwards pushes that row out of the
-     * bounded tail window. Before the fix the flag silently reverted to false and the
-     * session reappeared in every listing with no way to re-hide it.
-     */
     @Test
     void archiveFlagSurvivesTranscriptGrowthPastTheTailWindow(@TempDir Path base)
             throws Exception {
@@ -207,11 +201,6 @@ class SessionCatalogTest {
         assertTrue(find(page, archived).archived());
     }
 
-    /**
-     * There is no unarchive UI today, but {@code lastTypedBoolean} already reads
-     * {@code archived:false} as an explicit un-archive. Pin that both in the tail
-     * window and through the backward scan, so re-archiving after a resume latches.
-     */
     @Test
     void lastArchivedRowWinsAcrossResumesIncludingUnarchive(@TempDir Path base)
             throws Exception {
@@ -238,12 +227,6 @@ class SessionCatalogTest {
             "archive -> resume -> archive again must end up archived");
     }
 
-    /**
-     * The catalog enriches every transcript under {@code ~/.claude/projects}, so the
-     * archive lookup must not degrade into a full-file read. Asserts the behaviour
-     * that matters — a marker beyond the scan budget is abandoned rather than chased
-     * to the start of the file.
-     */
     @Test
     void archiveScanStaysBoundedAndDoesNotReadTheWholeFile(@TempDir Path base)
             throws Exception {
@@ -258,14 +241,6 @@ class SessionCatalogTest {
             "the scan must give up at its budget instead of reading the whole file");
     }
 
-    /**
-     * A first-turn screenshot writes the image as a field of the very row that
-     * carries the prompt, and the base64 payload alone can exceed the head
-     * window. The row walk then sees a half-written line, discards it, and the
-     * session loses its name — the live symptom being a sidebar row labelled with
-     * a bare id prefix. The byte-level fallback must recover the prompt, and must
-     * not pick up the image payload while doing so.
-     */
     @Test
     void firstPromptSurvivesAPromptRowLargerThanTheHeadWindow(@TempDir Path base)
             throws Exception {
@@ -285,11 +260,6 @@ class SessionCatalogTest {
         assertEquals(info.firstPrompt(), info.summary());
     }
 
-    /**
-     * The fallback reads raw text, so it has to end the value on the closing
-     * quote, step over escape pairs rather than treating {@code \"} as the end,
-     * and leave the image block's own {@code data} field alone.
-     */
     @Test
     void byteScanStopsAtTheValueBoundaryAndPrefersThePromptOverTheImage(@TempDir Path base)
             throws Exception {
@@ -310,7 +280,6 @@ class SessionCatalogTest {
             "the image payload lives under `data` and must never be scanned as text");
     }
 
-    /** Archived row, then {@code padding} bytes of ordinary conversation after it. */
     private static String writeArchivedThenGrown(SessionManager manager, String seed,
                                                  long padding) throws Exception {
         String id = write(manager, seed, false,

@@ -4,9 +4,7 @@ import com.claudecode.core.engine.ToolExecutionContext;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Bridges engine progress updates to their.
- */
+/** Bridges engine progress updates to their. */
 public class LanternaProgressSink implements ToolExecutionContext.ProgressSink {
 
     private volatile LanternaReplScreen screen;
@@ -28,9 +26,6 @@ public class LanternaProgressSink implements ToolExecutionContext.ProgressSink {
         }
     }
 
-    /**
-     * Renders an update into the status-line string.
-     */
     private static String compose(ToolExecutionContext.ProgressUpdate update) {
         if (StringUtils.isEmpty(update.dataType())) {
             return update.message() == null ? "" : update.message();

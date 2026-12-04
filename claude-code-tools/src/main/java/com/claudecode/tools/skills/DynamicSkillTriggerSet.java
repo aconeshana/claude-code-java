@@ -4,9 +4,7 @@ import java.io.Serial;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArraySet;
 
-/**
- * One-shot dynamic Skill directory triggers with post-consumption callbacks.
- */
+/** One-shot dynamic Skill directory triggers with post-consumption callbacks. */
 public final class DynamicSkillTriggerSet extends CopyOnWriteArraySet<String> {
 
     @Serial

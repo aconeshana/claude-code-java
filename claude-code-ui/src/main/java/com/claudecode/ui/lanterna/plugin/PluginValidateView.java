@@ -108,7 +108,6 @@ final class PluginValidateView {
         });
     }
 
-
     static List<String> formatResult(PluginMarketplacePort.ValidationResult result) {
         List<String> out = new ArrayList<>();
         out.add("Validating " + result.fileType() + " manifest: " + result.filePath());

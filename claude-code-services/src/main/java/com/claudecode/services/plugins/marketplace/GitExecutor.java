@@ -3,9 +3,7 @@ package com.claudecode.services.plugins.marketplace;
 import java.nio.file.Path;
 import java.util.List;
 
-/**
- * Runs git subprocesses for marketplace/plugin operations.
- */
+/** Runs git subprocesses for marketplace/plugin operations. */
 public interface GitExecutor {
 
     /**

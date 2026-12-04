@@ -13,10 +13,6 @@ import com.claudecode.ui.lanterna.theme.LanternaTheme;
  */
 public final class BtwTriggers {
 
-    /**
-     * Pattern matching {@code /btw} at the very start of input, case-insensitive, with a word boundary
-     * after.
-     */
     private static final Pattern BTW_PATTERN =
         Pattern.compile("^/btw\\b", Pattern.CASE_INSENSITIVE);
 
@@ -31,9 +27,7 @@ public final class BtwTriggers {
      */
     public record Trigger(String word, int start, int end) {}
 
-    /**
-     * Finds {@code /btw} positions in {@code text}.
-     */
+    /** Finds {@code /btw} positions in {@code text}. */
     public static List<Trigger> find(String text) {
         if (!couldMatch(text)) return List.of();
         Matcher m = BTW_PATTERN.matcher(text);
@@ -42,9 +36,6 @@ public final class BtwTriggers {
             : List.of();
     }
 
-    /**
-     * Cheap prefix gate for the input hot path.
-     */
     private static boolean couldMatch(String text) {
         if (text == null || text.length() < 4 || text.charAt(0) != '/') return false;
         return (text.charAt(1) == 'b' || text.charAt(1) == 'B')
@@ -52,9 +43,7 @@ public final class BtwTriggers {
             && (text.charAt(3) == 'w' || text.charAt(3) == 'W');
     }
 
-    /**
-     * Convenience: returns the TextColor used when highlighting {@code /btw}.
-     */
+    /** Convenience: returns the TextColor used when highlighting {@code /btw}. */
     public static TextColor highlightColor() {
         return LanternaTheme.statusCost(); // theme.warning
     }

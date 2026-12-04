@@ -7,13 +7,7 @@ import com.googlecode.lanterna.TextColor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-/**
- * Golden checks covering:
- * <ul>
- *   <li>line, word,
- *       decoration, daltonized, and ANSI diff palettes.</li>
- * </ul>
- */
+/** Golden checks covering: */
 class DiffRenderPaletteTest {
 
     @AfterEach

@@ -9,14 +9,6 @@ import org.apache.commons.lang3.Strings;
 /**
  * Parses and simulates the small, safe subset of in-place sed substitutions used by
  * the permission UI.
- *
- * <ul>
- *   <li>recognizes
- *       one-file {@code sed -i} substitutions, backup suffixes, {@code -e}, BRE/ERE,
- *       and the established safe flag set.</li>
- *   <li>produces
- *       the exact proposed content that is previewed and later written after approval.</li>
- * </ul>
  */
 public final class SedEditParser {
     private static final Pattern START = Pattern.compile("^\\s*sed\\s+");
@@ -174,7 +166,6 @@ public final class SedEditParser {
             .replace(ESCAPED_AMP, "&");
     }
 
-    /** Expands replacement tokens for the full match, captures, and surrounding text. */
     private static String expandJavascriptReplacement(String replacement, Matcher matcher,
                                                       String content) {
         StringBuilder out = new StringBuilder();

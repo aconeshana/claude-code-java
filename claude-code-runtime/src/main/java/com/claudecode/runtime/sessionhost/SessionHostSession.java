@@ -6,9 +6,7 @@ import java.util.Objects;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Function;
 
-/**
- * Live host session plus its semantic event stream and application commands.
- */
+/** Live host session plus its semantic event stream and application commands. */
 @Explanation("Application-owned session exposed to multiple endpoint adapters")
 public record SessionHostSession(
         SessionHostInfo info,

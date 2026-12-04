@@ -21,7 +21,6 @@ import com.claudecode.core.engine.ToolExecutionContext;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-
 class FileReadLargeRangeMemoryTest {
 
     private static final int FILE_MIB = 96;

@@ -18,7 +18,6 @@ import org.junit.jupiter.api.Test;
  */
 class CurrentCliCommandTest {
 
-    /** The marker GraalVM sets at run time inside a native image. */
     private static final String NATIVE_IMAGE_MARKER = "org.graalvm.nativeimage.imagecode";
 
     @Test

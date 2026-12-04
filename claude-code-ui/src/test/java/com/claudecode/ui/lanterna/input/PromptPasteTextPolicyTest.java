@@ -24,9 +24,7 @@ class PromptPasteTextPolicyTest {
 
     @Test
     void newlineCapFollowsTerminalHeight() {
-        // Official: Math.max(0, Math.min(rows - 10, 2)). Verified live against
-        // 2.1.236 in tmux — two newlines stay editable at 50 rows but fold at
-        // 11, and three newlines fold at 50.
+
         assertFalse(PromptPasteTextPolicy.shouldFoldIntoChip("short", 2, 50));
         assertTrue(PromptPasteTextPolicy.shouldFoldIntoChip("short", 3, 50));
 

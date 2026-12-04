@@ -43,9 +43,6 @@ class CompleteQueryEngineTest {
         };
     }
 
-    /**
-     * Creates a mock client that returns different events on each call.
-     */
     private static StreamingClient multiTurnClient(List<List<StreamingClient.StreamingEvent>> turns) {
         AtomicInteger callCount = new AtomicInteger(0);
         return new StreamingClient() {
@@ -67,9 +64,6 @@ class CompleteQueryEngineTest {
         };
     }
 
-    /**
-     * Creates a recording tool executor that tracks calls.
-     */
     private static class RecordingToolExecutor implements ToolExecutor {
         final List<String> executedTools = new ArrayList<>();
         final Map<String, ToolResult> results = new HashMap<>();
@@ -369,7 +363,6 @@ class CompleteQueryEngineTest {
         assertEquals(SDKMessage.Result.SUCCESS, result.resultType());
     }
 
-
     @Test
     void maxTurns_countsRoundTripsNotYieldedToolResultRows() {
         var turn1Events = List.<StreamingClient.StreamingEvent>of(
@@ -441,7 +434,6 @@ class CompleteQueryEngineTest {
 
         List<SDKMessage> messages = drain(engine.submitMessage("Run bad", SubmitOptions.DEFAULT));
 
-
         SDKMessage.Result result = findFirst(messages, SDKMessage.Result.class);
         assertNotNull(result);
         assertEquals(SDKMessage.Result.SUCCESS, result.resultType());
@@ -496,10 +488,6 @@ class CompleteQueryEngineTest {
         assertEquals(List.of("Reached maximum number of turns (3)"), result.errors());
     }
 
-    /**
-     * Stop hook that blocks the first {@code blockTimes} dispatches and then lets
-     * the turn end, recording how many dispatches it saw.
-     */
     private static final class BlockingStopHooks implements HookDispatcher {
         private final int blockTimes;
         private final AtomicInteger dispatches = new AtomicInteger();
@@ -536,7 +524,6 @@ class CompleteQueryEngineTest {
         };
     }
 
-
     @Test
     void stopHookBlocking_capOverridesTheHookAndEndsTheTurn() {
         var hooks = new BlockingStopHooks(Integer.MAX_VALUE);
@@ -567,12 +554,6 @@ class CompleteQueryEngineTest {
         }
     }
 
-    /**
-     * The blocking counter is written back as 0 on every non-{@code
-     * stop_hook_blocking} transition, so only *consecutive* blocks count. Two
-     * blocks separated by a real tool round-trip must both be honoured even at a
-     * cap of 1.
-     */
     @Test
     void stopHookBlocking_counterResetsOnAnyOtherTransition() {
         var toolTurn = List.<StreamingClient.StreamingEvent>of(
@@ -674,10 +655,6 @@ class CompleteQueryEngineTest {
         payload.put("name", "test");
         payload.put("value", 42);
 
-        // Turn 1: model calls the StructuredOutput tool. Turn 2 falls through
-        // to multiTurnClient's fallback (plain text, no tool use) — the
-        // natural turn end where the Stop-hook enforcement checks for a
-        // successful StructuredOutput call and lets the query terminate.
         var turn1 = List.<StreamingClient.StreamingEvent>of(
             new StreamingClient.StreamingEvent.MessageStartEvent(
                 "msg-1", "test-model", List.of(), Usage.EMPTY),
@@ -1000,6 +977,21 @@ class CompleteQueryEngineTest {
         drain(engine.submitMessage("/help", SubmitOptions.DEFAULT));
 
         assertEquals(0, apiCalls.get(), "API should not be called for slash commands");
+    }
+
+    @Test
+    void fullFlow_localSlashHelpAndClear_doNotEmitOrRetainNoContentPlaceholder() {
+        var engine = new DefaultQuerySession(QuerySessionSpec.builder()
+            .llmClient(mockClient(List.of())).build());
+
+        List<SDKMessage> helpMessages = drain(engine.submitMessage("/help", SubmitOptions.DEFAULT));
+        SDKMessage.User echoedUser = findFirst(helpMessages, SDKMessage.User.class);
+        assertNotNull(echoedUser);
+        assertEquals("/help", echoedUser.message().message().text());
+
+        drain(engine.submitMessage("/clear", SubmitOptions.DEFAULT));
+        assertTrue(engine.getMessages().isEmpty(),
+            "/clear via submitMessage must leave conversation history empty rather than retaining (no content)");
     }
 
     // ========== Integration: message ordering ==========

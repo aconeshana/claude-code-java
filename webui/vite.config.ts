@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 // The gateway serves the built bundle at /webui/ (classpath resources), so
 // asset URLs must be prefixed with the same base in both dev and build.
-const GATEWAY_PORT = process.env.GATEWAY_PORT ?? '8080'
+const GATEWAY_PORT = process.env.GATEWAY_PORT ?? '19845'
 
 export default defineConfig({
   base: '/webui/',

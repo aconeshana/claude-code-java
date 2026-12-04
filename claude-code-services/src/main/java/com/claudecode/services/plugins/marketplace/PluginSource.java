@@ -24,14 +24,12 @@ public sealed interface PluginSource
     permits PluginSource.RelativePath, PluginSource.GitRepo, PluginSource.GithubRepo,
             PluginSource.GitSubdir, PluginSource.Npm, PluginSource.Pip {
 
-
     default boolean isLocal() {
         return this instanceof RelativePath rp && Strings.CS.startsWith(rp.path(), "./");
     }
 
     /** Path to the plugin root, relative to the marketplace root. */
     record RelativePath(String path) implements PluginSource {}
-
 
     record GitRepo(String url, String ref, String sha) implements PluginSource {}
 
@@ -41,9 +39,7 @@ public sealed interface PluginSource
     /** Plugin in a subdirectory of a monorepo — discriminator {@code "git-subdir"}. */
     record GitSubdir(String url, String path, String ref, String sha) implements PluginSource {}
 
-
     record Npm(String packageName, String version, String registry) implements PluginSource {}
-
 
     record Pip(String packageName, String version, String registry) implements PluginSource {}
 

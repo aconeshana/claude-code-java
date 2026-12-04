@@ -16,7 +16,6 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-
 public final class CostStatePersistence {
     private static final Logger LOG = LoggerFactory.getLogger(CostStatePersistence.class);
     private static final String LEGACY_KEY = "lastSessionCosts";

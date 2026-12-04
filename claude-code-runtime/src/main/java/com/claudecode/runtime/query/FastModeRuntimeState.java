@@ -1,6 +1,5 @@
 package com.claudecode.runtime.query;
 
-
 public enum FastModeRuntimeState {
     OFF("off"),
     COOLDOWN("cooldown"),

@@ -238,7 +238,6 @@ class FileHistoryManagerTest {
             "rewind must restore the executable bit even though file content never changed");
     }
 
-    /** setuid bit (0o4000), outside the 9 rwx bits — used to prove full-mode comparison. */
     private static final int SETUID = 04000;
 
     @Test

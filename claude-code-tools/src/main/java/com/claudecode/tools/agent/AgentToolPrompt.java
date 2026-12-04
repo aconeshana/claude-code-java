@@ -9,16 +9,12 @@ import org.apache.commons.lang3.Strings;
 import java.util.List;
 import java.util.Map;
 
-/**
- * AgentTool description text.
- */
+/** AgentTool description text. */
 final class AgentToolPrompt {
 
     private AgentToolPrompt() {}
 
-    /**
-     * Renders the AgentTool prompt.
-     */
+    /** Renders the AgentTool prompt. */
     static String getPrompt(List<String> agentList) {
         return getPrompt(agentList, false);
     }
@@ -62,7 +58,6 @@ final class AgentToolPrompt {
         return ToolTexts.render(ToolTexts.prompt("Agent", "inline-intro"),
             Map.of("AGENT_LISTING", listing.toString()));
     }
-
 
     private static boolean shouldInjectAgentListInMessages() {
         String value = SubprocessEnvironment.get("CLAUDE_CODE_AGENT_LIST_IN_MESSAGES");

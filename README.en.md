@@ -23,23 +23,22 @@ more new features **continuously being added**.
 
 ### 1. Built-in model routing
 
-Built-in model routing configuration. For users who don't want the heavyweight
-cc-switch solution, it natively supports `chat` / `response` / `message` protocol
-compatibility.
+Built-in model routing configuration. Without heavyweight external proxies, it natively
+supports `anthropic`, `chat`, `responses`, and `gemini` protocols, with one-click provider
+model discovery and batch import in both TUI (`/model`) and the Web UI.
 
 ![Model routing demo](docs/acceptance-assets/add-custom-model.png)
 
-### 2. Built-in Feishu (Lark) connect capability
+### 2. Built-in Feishu (Lark) / CC Connector external collaboration
 
-Provides **TUI-level connect** — associate a Feishu Thread directly inside a running
-claude code java process, with clear session management and what-you-see-is-what-you-get.
-Unlike traditional cc-connect solutions that must run non-interactively via the agent SDK.
+Provides **real-time three-surface collaboration across TUI, Web UI, and Feishu** — reusing
+the live local session event layer directly with bidirectional turns and first-responder-wins
+permission resolution.
 
-> 🎯 Outlook: currently supports only the TUI/IM surface. We believe a good Harness
-> should be surface-agnostic, and plan to support common API, web UI, and desktop in
-> the future.
-> We also believe a good Harness should expose its capabilities as a white-box API,
-> rather than hiding all the logic inside a binary like the claude code SDK.
+- **Supervised by the standalone Web daemon**: `cc-connect` sidecars, setup wizard, health
+  watchdog, and log streaming are managed centrally by `claude web` (`/api/cc-connect/**`).
+- **Dual-surface control**: attach or detach online TUI or headless sessions from Web UI
+  Settings / sidebar rows, or directly from the TUI `Collaboration` footer.
 
 ![Feishu connect architecture outlook](docs/screenshots/feishu-connect-architecture.png)
 <p align="center"><sub>▲ Concept outlook diagram (via. gpt-image-2)</sub></p>
@@ -63,7 +62,7 @@ anxiety is handled for you.
 
 Upgrade your buddy into a Pokemon system — **38 kinds of Pokémon to gacha**.
 
-<video src="docs/acceptance-assets/pokemon-hatch-evolve.mp4" controls style="max-width: 100%;"></video>
+<video src="https://github.com/user-attachments/assets/10bcc7b6-8a26-48af-a406-6b5e87df5a12" controls style="max-width: 100%;"></video>
 
 ### 5. Built-in sudo password input
 
@@ -89,7 +88,7 @@ The official resume picker is a **flat list of sessions within one project**, an
 `cd … && claude --resume …` hint and leaves you to start a new process yourself.
 
 We turned it into a left-docked **project drawer** (a Codex-desktop-style two-level
-project → session tree): opened by the leftmost footer button, by click, or by `/project`;
+project → session tree): opened by the leftmost footer button, by click, or via `/resume`;
 `↑/↓` walks rows, `→/←` expands and collapses, `Enter` resumes, `x` arms a two-stage
 delete, and `Space` opens a wide scrollable transcript preview driven by the same
 rendering pipeline the resume picker uses — so a skimmed session looks exactly like the
@@ -110,16 +109,14 @@ untouched**.
 > the outgoing project's connections, LSP roots are not restarted, and plugin/skill
 > discovery is not rescanned.
 
-### 8. Built-in Web UI and Context Insights
+### 8. Standalone Web Daemon, Web UI, Context Insights & LAN Model Gateway
 
-Type `/web` in the TUI and it spins up an **HTTP + SSE third session endpoint inside the
-same process** (over the same registry / hub / ledger semantics — not a separate
-backend), printing an authenticated loopback URL with a per-launch token. The browser
-gives you the full chat surface — a persistent session list with `New session` on the
-left, session and project switching, `Enter` to send, `Shift+Enter` for a newline,
-in-place model and permission-mode switches, and a live footer showing turns / steps /
-throughput / cache hit — so the TUI's capabilities are available on the Web unchanged,
-sharing the same sessions and context as the TUI.
+The Web gateway runs as a **single-instance local daemon** (`claude web` / `claude web -d` on
+fixed port `19845`). Running `/web` inside TUI reuses or detaches the daemon automatically so
+TUI sessions can start and exit independently without dropping browser tabs, and Web UI can
+also open standalone headless sessions, run scheduled cron tasks, supervise CC Connector
+sidecars, and optionally expose a stateless 4×4 cross-protocol LAN model relay (`sk-poco-*`).
+See [docs/web-gateway-architecture.md](docs/web-gateway-architecture.md) for full details.
 
 The **Context** tab is the companion **Context Insights** panel, which lays out what is
 actually *inside* the context window instead of showing you a single percentage:
@@ -135,99 +132,17 @@ actually *inside* the context window instead of showing you a single percentage:
 
 ![Context Insights panel](docs/acceptance-assets/context-insights-panel.png)
 
-## Architecture
+## Architecture & Engineering Contracts
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                claude-code-cli (Picocli)                    │
-│                 App entry / CLI parsing / composition root   │
-│  claude-code-sdk: separate JVM query transport + in-process SDK MCP │
-├─────────────────────────────────────────────────────────────┤
-│                  claude-code-ui (Lanterna)                  │
-│    Terminal UI: REPL, message rendering, input, Vim mode, Markdown │
-├──────────────────┬──────────────────┬───────────────────────┤
-│  claude-code-    │  claude-code-    │  claude-code-         │
-│  commands        │  tools           │  services             │
-│  slash commands  │  tool system     │  compact/hooks/memory  │
-├──────────────────┴──────────────────┴───────────────────────┤
-│                  claude-code-runtime                        │
-│    QuerySession │ turn/session orchestration │ ports       │
-├─────────────────────────────────────────────────────────────┤
-│                   claude-code-core                          │
-│  Protocol │ Message │ Value Object │ Pure Policy │ Config   │
-├──────────────────┬──────────────────────┬───────────────────┤
-│  claude-code-api │  claude-code-mcp     │  claude-code-lsp   │
-│  model routing   │  MCP client          │  Language Server    │
-│  + 3 protocols   │                      │   Protocol          │
-│  custom routing  │                      │                     │
-│  Anthropic/OpenAI│                      │                     │
-├──────────────────┴──────────────────────┴───────────────────┤
-│                   claude-code-http                          │
-│            shared OkHttp transport (api / mcp / lsp)         │
-├─────────────────────────────────────────────────────────────┤
-│  claude-code-session │ claude-code-permissions              │
-│        session persist │          permission engine          │
-└─────────────────────────────────────────────────────────────┘
-```
+The project uses a layered **Java 25 + Gradle 9.7** architecture (16 product modules + React/Vite `webui/` + Lean 4 `formal/` proofs), backed by single-source-of-truth executable tests rather than duplicated tables:
 
-| Module | Description |
-|--------|-------------|
-| `claude-code-core` | Stable model protocols, message system, pure policies & value objects |
-| `claude-code-http` | Shared OkHttp transport (api / mcp / lsp) |
-| `claude-code-api` | Model routing + 3 protocols (Anthropic / OpenAI Chat / OpenAI Responses) + Vertex, Bedrock adapters |
-| `claude-code-permissions` | Permission system (allow/deny/ask) |
-| `claude-code-runtime` | Query/session transaction orchestration & ports (the hub) |
-| `claude-code-tools` | Tool system (tool implementations + support classes) |
-| `claude-code-commands` | Slash command system + command adapters |
-| `claude-code-mcp` | Model Context Protocol integration |
-| `claude-code-session` | Session management (JSONL persistence) |
-| `claude-code-services` | Service layer: compact, hooks, memory, etc. |
-| `claude-code-ui` | Terminal UI: renderer, dialogs, menus, Vim mode |
-| `claude-code-lsp` | Language Server Protocol integration |
-| `claude-code-cli` | CLI entry point & composition root |
-| `claude-code-sdk` | Out-of-process Agent SDK, control protocol & in-process SDK MCP server |
-| `claude-code-app` | App packaging & distribution |
+- **Canonical Module Map & Standards**: [`CLAUDE.md`](CLAUDE.md) (enforced by `ModuleArchitectureTest` and `GuideOwnershipTest`)
+- **Runtime Process Topology**: [`docs/architecture.md`](docs/architecture.md) · [`docs/web-gateway-architecture.md`](docs/web-gateway-architecture.md)
+- **Dependency Versions**: [`gradle/libs.versions.toml`](gradle/libs.versions.toml)
 
 ### Dual launch: JVM & native binary
 
-The whole project is developed on **Java 25** and supports two runnable forms: as a
-fat JAR on the JVM, or compiled as a **GraalVM native binary**.
-
-| Aspect | JVM fat JAR | GraalVM native binary |
-|--------|-------------|------------------------|
-| Launch | `java -jar claude-code-app.jar` | execute the compiled binary directly |
-| Startup | < 2s | < 500ms |
-| Use case | everyday dev, fast iteration, debugging & logs | sub-second startup, scripting, CI integration |
-| Artifact | fat JAR with all deps | platform-bound standalone executable |
-
-The native binary offers three build tiers:
-
-- `nativeQuickCompile` (`-Ob`): full features, low build cost, for daily verification
-- `nativeCompile` (GraalVM default `-O2`): for performance bench & throughput regression
-- `nativeReleaseCompile` (`-Os`): prioritizes final size, for official releases
-
-## Tech stack
-
-| Category | Tech |
-|----------|------|
-| Language | Java 25+ (Records, Sealed Classes, Pattern Matching, Virtual Threads) |
-| Build | Gradle 9.7 + Kotlin DSL |
-| JSON | Jackson 2.18.9 |
-| HTTP | OkHttp 5.4.0 (shared transport) |
-| Terminal UI | **[Lanterna fork](https://github.com/aconeshana/lanterna) 3.2.0-cc4** — heavily modified terminal framework |
-| CLI | Picocli 4.7.6 |
-| Markdown | commonmark-java 0.22.0 |
-| Logging | SLF4J 2.0.13 + Logback 1.5.34 |
-| Utilities | Commons Lang3 3.18.0, Commons IO 2.16.1, Caffeine 3.1.8 |
-| LSP | Eclipse LSP4J 0.24.0 |
-| Platform | JNA 5.19.1 (Windows terminal backend) |
-| IM | **[cc-connect fork](https://github.com/aconeshana/cc-connect)** — Session Host sidecar bundled with the distribution |
-| Test | JUnit 5.10.3, jqwik 1.9.0 (property testing) |
-
-> The dev helper scripts under **`scripts/`** (`pty_ui_benchmark.py`, `pty_high_frequency_e2e.py`,
-> etc.) are for development / performance reproduction only; they do not participate in
-> building or runtime dependencies of the native binary or fat JAR. Optional Python deps
-> are in [`scripts/requirements.txt`](scripts/requirements.txt).
+Runs either as a **JVM fat JAR** (`java -jar poco.jar`) or a standalone **GraalVM native binary** (`poco`, `< 500ms` startup across `nativeQuickCompile` `-Ob`, `nativeCompile` `-O2`, and `nativeReleaseCompile` `-Os`). Helper scripts under `scripts/` are development-only benchmarks outside packaged artifacts.
 
 ## Quick start
 
@@ -242,10 +157,10 @@ Download the binary matching your platform from [Releases](../../releases):
 
 | Platform | Asset |
 |----------|-------|
-| macOS (native) | `claude-code-app-darwin-arm64` (Apple Silicon) or `claude-code-app-darwin-amd64` (Intel) |
-| Linux | `claude-code-app-linux-arm64` or `claude-code-app-linux-amd64` |
-| Windows | `claude-code-app-windows-amd64.exe` |
-| Any platform (JVM) | `claude-code-app.jar` (cross-platform, requires Java 25) |
+| macOS (native) | `poco-darwin-arm64` (Apple Silicon) or `poco-darwin-amd64` (Intel) |
+| Linux | `poco-linux-arm64` or `poco-linux-amd64` |
+| Windows | `poco-windows-amd64.exe` |
+| Any platform (JVM) | `poco.jar` (cross-platform, requires Java 25) |
 
 > **Binary cross-platform limits**: native binaries are bound to their build platform
 > and cannot be reused across OS/arch; Apple Silicon / Windows ARM must be built on a
@@ -259,13 +174,13 @@ it for raw downloads):
 **Recommended — native binary** (zero deps, fastest startup):
 
 ```bash
-chmod +x claude-code-app && ./claude-code-app
+chmod +x poco-darwin-arm64 && ./poco-darwin-arm64
 ```
 
 **Alt — JVM** (any platform, requires Java 25 installed):
 
 ```bash
-java -jar claude-code-app.jar
+java -jar poco.jar
 ```
 
 ## License

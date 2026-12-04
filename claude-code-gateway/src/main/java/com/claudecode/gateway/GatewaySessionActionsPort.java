@@ -5,19 +5,6 @@ package com.claudecode.gateway;
  * rename, fork, archive, and permanently delete. The CLI composition root
  * implements this port against {@code SessionOperationsService}, the same
  * instance backing the Agent SDK's local session facade.
- *
- * <p>Archive and delete diverge from the upstream deepseek-harness row menu:
- * archive is a one-way hide (no "unarchive" UI in this pass) and delete has
- * no upstream counterpart at all — it reuses the Java {@code /resume}
- * picker's permanent-deletion capability.
- *
- * <p><b>Failure vocabulary</b>: an id no session answers to is
- * {@link UnknownSessionException} (404); anything else escaping an
- * implementation describes a session that exists and an operation that failed
- * on it (500). The handler cannot infer the difference from exception types —
- * a disk-full transcript append arrives as an unchecked I/O wrapper, which is
- * a {@code RuntimeException} just like a lookup miss — so implementations must
- * signal it explicitly.
  */
 public interface GatewaySessionActionsPort {
 

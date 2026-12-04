@@ -10,25 +10,6 @@ import org.apache.commons.lang3.StringUtils;
 /**
  * Mutable per-question UI state for the {@code AskUserQuestion} card: which options are ticked,
  * where the focus sits, and the free-text buffer with its insertion point.
- *
- * <p>Authority is the {@code 2.1.236} bundle; the reverse-engineered 2.1.197 counterparts are
- * {@code components/CustomSelect/use-multi-select-state.ts} and
- * {@code AskUserQuestionPermissionRequest/use-multiple-choice-state.ts}.
- *
- * <ul>
- *   <li>Covers: the per-question slice of {@code questionStates} — {@code selectedValues},
- *       {@code textInputValue}, and the focus cursor.</li>
- *   <li>Covers: {@code TextInput}'s {@code cursorOffset} editing — insert, backspace, and
- *       bracketed paste all apply at the insertion point. See {@link #applyEdit(KeyStroke)}.</li>
- *   <li>Covers: {@code d$c}'s {@code g} (notes editing) and {@code m} (chat row focused) flags.
- *       See {@link #notesEditing()} and {@link #chatFocused()}.</li>
- *   <li>Covers: {@code YjT}'s {@code visibleFromIndex} — the first item of the list card's option
- *       window, remembered between key presses so scrolling moves the minimum needed to keep the
- *       focused item on screen. See {@link #windowStart()}.</li>
- * </ul>
- *
- * <p>Deliberately mutable and deliberately not thread-safe: it is only ever touched from the
- * Lanterna GUI thread, and the renderers read it in place rather than through a copy.
  */
 public final class QuestionState {
 

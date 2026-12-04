@@ -8,7 +8,6 @@ import java.util.Objects;
 /**
  * Drives the footer spinner through a manual {@code /compact} or auto-compact lifecycle.
  *
- * <p>TS coverage (paths relative to the claude-code repo root):
  * <ul>
  *   <li>{@code components/Spinner.tsx} + {@code screens/REPL.tsx} — the {@code isCompacting}
  *       spinner state: system-colored "Running PreCompact hooks…" / "Compacting conversation"
@@ -18,12 +17,7 @@ import java.util.Objects;
 final class CompactProgressPresenter implements ReplCommandUiBridge.Compact {
 
     private final SpinnerComponent spinner;
-    /**
-     * True when {@link #progress} started the spinner itself for a standalone
-     * {@code /compact} (no query in flight — the spinner is otherwise only running during
-     * turns). Cleared at {@code compact_end}, which then also stops the spinner; when compaction
-     * happens mid-turn (auto-compact), the spinner was already running and must be left running.
-     */
+
     private volatile boolean autostarted;
 
     CompactProgressPresenter(SpinnerComponent spinner) {

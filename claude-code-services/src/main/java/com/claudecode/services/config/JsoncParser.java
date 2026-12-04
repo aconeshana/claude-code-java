@@ -4,8 +4,8 @@ import org.apache.commons.lang3.StringUtils;
 /**
  * Parses JSONC (JSON with Comments) by stripping single-line (//) and
  * multi-line comments, plus trailing commas, producing valid JSON.
- * <p>
- * Comments inside JSON string literals are preserved.
+ *
+ * <p>Comments inside JSON string literals are preserved.
  */
 public final class JsoncParser {
 
@@ -67,10 +67,6 @@ public final class JsoncParser {
         return removeTrailingCommas(result.toString());
     }
 
-    /**
-     * Advances past a JSON string literal (handling escape sequences).
-     * Returns the index just past the closing quote.
-     */
     private static int skipString(String s, int start) {
         int i = start + 1; // skip opening quote
         while (i < s.length()) {
@@ -86,9 +82,6 @@ public final class JsoncParser {
         return i; // unterminated string — return end
     }
 
-    /**
-     * Removes trailing commas before } or ] (with optional whitespace between).
-     */
     private static String removeTrailingCommas(String json) {
         // Pattern: comma followed by optional whitespace then } or ]
         return json.replaceAll(",\\s*([}\\]])", "$1");

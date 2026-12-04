@@ -23,26 +23,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * One headless session's own Session Link endpoint.
- *
- * <p>A TUI exposes one link for the whole process and can only ever serve the
- * session it is currently showing ({@code SessionLinkServer.session.subscribe}
- * borrows the registry's one current activation). A headless session is never
- * that activation — it runs beside the TUI, not in front of it — so it cannot
- * reach IM through the TUI's link no matter what the listing says. It needs an
- * endpoint of its own, which is what this class builds: a registry whose single
- * activation <em>is</em> this session, the link server over it, and the
- * {@code web-workers} registration that makes the Web daemon find it.
- *
- * <p>The registry is per-session and never activates anything else, so the
- * one-activation rule the link server is written against holds exactly as it
- * does in a TUI. That is what lets a headless session be discovered, attached,
- * and driven by a supervisor without a single change to the link protocol.
- *
- * <p>Created when the session opens and closed with it, so a Web UI session
- * that goes away takes its endpoint and its sidecar's reason to exist with it.
- */
+/** One headless session's own Session Link endpoint. */
 @Explanation("Per-session Session Link endpoint so headless sessions are IM-attachable like TUIs")
 public final class HeadlessSessionLink implements AutoCloseable {
 
@@ -72,14 +53,9 @@ public final class HeadlessSessionLink implements AutoCloseable {
      * Starts an endpoint for {@code session} under {@code socketParent}, and
      * publishes it for the supervisor.
      *
-     * <p>A failure here is not fatal to the session: the Web UI can still drive
-     * it, exactly as before this endpoint existed, and reporting that would turn
-     * "IM cannot see this session" into "the session would not open". The
-     * caller gets empty and the session carries on unattachable.
-     *
-     * @param socketParent a private directory to hold the socket; the caller
+     * @param socketDirectory a private directory to hold the socket; the caller
      *     owns its lifetime
-     * @param registrationFile the directory the discovery record is written to
+     * @param workerDirectory the directory the discovery record is written to
      * @return the running endpoint, or empty when it could not be started
      */
     public static Optional<HeadlessSessionLink> start(
@@ -93,10 +69,7 @@ public final class HeadlessSessionLink implements AutoCloseable {
         try {
             SessionHostRegistry registry = new SessionHostRegistry(
                 new SingleSessionActivator(linkSession));
-            // Activate immediately: the link server serves the registry's
-            // current session, and subscribing to anything else is refused.
-            // This endpoint exists only for this session, so making it current
-            // is not a choice the user makes — there is nothing else to pick.
+
             registry.activateLocal(linkSession);
 
             String token = newAuthToken();
@@ -122,11 +95,6 @@ public final class HeadlessSessionLink implements AutoCloseable {
         }
     }
 
-    /**
-     * Wraps a headless session so {@code turn.submit} over Session Link acknowledges
-     * immediately upon starting the turn instead of blocking until the entire LLM turn
-     * finishes (matching TUI submitter semantics and preventing 30s RPC timeouts in IM clients).
-     */
     private static SessionHostSession nonBlockingSubmitSession(SessionHostSession session) {
         return new SessionHostSession(
             session.info(),
@@ -189,15 +157,6 @@ public final class HeadlessSessionLink implements AutoCloseable {
         return HexFormat.of().formatHex(value);
     }
 
-    /**
-     * Serves exactly one session: the one this endpoint was created for.
-     *
-     * <p>{@code activate} must answer with that same session for any request,
-     * because a supervisor that reconnects may ask again; handing back anything
-     * else would activate a session this endpoint has no right to serve.
-     * {@code list} reports only that session, which is the whole ownership
-     * claim a supervisor reads.
-     */
     private record SingleSessionActivator(SessionHostSession session)
             implements SessionHostRegistry.Activator {
 

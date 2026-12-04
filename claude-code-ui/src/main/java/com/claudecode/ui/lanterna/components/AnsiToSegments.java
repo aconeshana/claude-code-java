@@ -24,8 +24,8 @@ public final class AnsiToSegments {
     private AnsiToSegments() {}
 
     /**
-     * Parse an ANSI-coded string (output of {@link MarkdownRenderer}) into a list
-     * of display lines, each a list of colored {@link MessagePanel.Segment}s.
+     * Parse an ANSI-coded string (output of {@link com.claudecode.ui.MarkdownRenderer}) into a list
+     * of display lines, each a list of colored {@link com.claudecode.ui.lanterna.transcript.MessagePanel.Segment}s.
      */
     public static List<List<MessagePanel.Segment>> ansiToLines(String ansiText, TextColor defaultColor) {
 
@@ -45,10 +45,6 @@ public final class AnsiToSegments {
             // Defensive recovery for a damaged line-leading CSI opener. A terminal/output
             // boundary must never expose Chalk's payload as visible text (for example
 
-            // styling. Java normally receives ESC + '[' here, but if the single ESC byte
-            // was lost while a streamed/rendered row crossed an output boundary, recover
-            // only at the start of a logical line; this avoids treating ordinary inline
-            // bracket text as terminal control data.
             if (c == '[' && currentLine.isEmpty() && buf.isEmpty()) {
                 int sgrEnd = bareSgrEnd(ansiText, i);
                 if (sgrEnd >= 0) {
@@ -100,10 +96,7 @@ public final class AnsiToSegments {
                                     buf.setLength(0);
                                 }
                                 if (!linkText.isEmpty()) {
-                                    // The link text may itself carry SGR color codes.
-                                    // Parse them recursively so the codes don't leak
-                                    // into the segment as raw ESC bytes, and each
-                                    // colored run keeps the hyperlink URL.
+
                                     for (List<MessagePanel.Segment> subLine
                                             : ansiToLines(linkText, currentColor)) {
                                         for (MessagePanel.Segment seg : subLine) {
@@ -154,7 +147,6 @@ public final class AnsiToSegments {
         return lines;
     }
 
-    /** Returns the index of {@code m} for a supported line-leading bare SGR, else {@code -1}. */
     private static int bareSgrEnd(String text, int start) {
         int end = start + 1;
         while (end < text.length()) {
@@ -176,10 +168,6 @@ public final class AnsiToSegments {
             || code.matches("38;2;\\d{1,3};\\d{1,3};\\d{1,3}");
     }
 
-    /**
-     * Index of the next OSC terminator at/after {@code from} — either BEL
-     * ({@code U+0007}) or ST ({@code ESC \}). Returns -1 if none is found.
-     */
     private static int oscTerminatorStart(String s, int from) {
         for (int k = from; k < s.length(); k++) {
             char ch = s.charAt(k);
@@ -189,25 +177,10 @@ public final class AnsiToSegments {
         return -1;
     }
 
-    /** Byte length of the terminator at {@code at}: BEL is 1, ST ({@code ESC \}) is 2. */
     private static int terminatorLength(String s, int at) {
         return s.charAt(at) == BEL ? 1 : 2;
     }
 
-    /**
-     * Map an ANSI SGR code string to a Lanterna {@link TextColor}. Text modifiers
-     * are tracked separately by {@link #parseAnsiModifiers} and carried on the
-     * resulting {@link MessagePanel.Segment}.
-     * <p>
-     * Supports the three common foreground variants:
-     * <ul>
-     *   <li>3-bit named: {@code 31..37, 90}</li>
-     *   <li>8-bit indexed: {@code 38;5;n} (xterm 256-color)</li>
-     *   <li>24-bit RGB: {@code 38;2;r;g;b} — emitted by
-     *       {@link com.claudecode.ui.Ansi#coloredRgb} for theme-keyed colors
-     *       (e.g. markdown codespan → {@code theme.permission}).</li>
-     * </ul>
-     */
     private static TextColor parseAnsiSgr(String code, TextColor defaultColor, TextColor currentColor) {
         // 24-bit / 256-color compound codes always contain ';'
         if (code.indexOf(';') >= 0) {

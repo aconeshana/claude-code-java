@@ -134,7 +134,6 @@ class ConfigPanelTest {
         ConfigPanel p = new ConfigPanel(20);
         p.show(defaultSnapshot(), false, _ -> {}, _ -> {});
 
-
         assertEquals(13, p.getPreferredSize().getRows());
     }
 
@@ -657,11 +656,7 @@ class ConfigPanelTest {
 
     @Test
     void itemKeys_alignWithConfigCommand() {
-        // "model" is the one ConfigPanel item with no ConfigCommand.Setting row —
-        // it's a runtime-only setting (see ConfigPanel's class Javadoc). Symmetrically,
-        // "sideQueryModel" is a ConfigCommand row the official 197 panel inventory
-        // never had, so the panel intentionally omits it. The guard is "panel minus
-        // {model} equals command rows minus {sideQueryModel}", not full equality.
+
         List<String> panelKeys = new ArrayList<>(ConfigPanel.itemKeys());
         assertTrue(panelKeys.remove("model"), "ConfigPanel.itemKeys() must contain \"model\"");
         List<String> commandKeys = new ArrayList<>(ConfigCommand.settingKeys());

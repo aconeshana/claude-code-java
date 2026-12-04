@@ -17,9 +17,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
 
-/**
- * Reads and writes agent {@code .md} files.
- */
+/** Reads and writes agent {@code .md} files. */
 public final class AgentFileWriter {
 
     private AgentFileWriter() {}
@@ -54,7 +52,9 @@ public final class AgentFileWriter {
             + systemPrompt + "\n";
     }
 
-    /** {@code ~/.claude/agents/} for {@link AgentSource#USER}, {@code <cwd>/.claude/agents/} for {@link AgentSource#PROJECT}. */
+    /**
+ * {@code ~/.claude/agents/} for {@link AgentSource#USER}, {@code <cwd>/.claude/agents/} for {@link AgentSource#PROJECT}.
+ */
     public static Path directoryFor(AgentSource source, String cwd) {
         return switch (source) {
             case USER -> ClaudePaths.AGENTS_DIR;
@@ -81,9 +81,7 @@ public final class AgentFileWriter {
         throw new IllegalStateException("Agent has no known file path: " + agent.agentType());
     }
 
-    /**
-     * Writes a new agent file.
-     */
+    /** Writes a new agent file. */
     public static void save(AgentSource source, String cwd, String agentType, String whenToUse,
             List<String> tools, String systemPrompt, String color, String model, String memory,
             boolean checkExists) throws IOException {
@@ -117,9 +115,7 @@ public final class AgentFileWriter {
             StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
     }
 
-    /**
-     * Deletes an agent's file.
-     */
+    /** Deletes an agent's file. */
     public static void delete(BuiltInAgentDefinitions.AgentDefinition agent) throws IOException {
         if (agent.source() == AgentSource.BUILT_IN) throw new AgentFileException("Cannot delete built-in agents");
         Files.deleteIfExists(actualFilePath(agent));

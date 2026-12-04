@@ -32,7 +32,6 @@ import org.apache.commons.lang3.StringUtils;
 )
 public class TaskStopTool extends AnnotatedTool<JsonNode, String> {
 
-
     @Override
     public String searchHint() {
         return "kill a running background task";
@@ -71,14 +70,12 @@ public class TaskStopTool extends AnnotatedTool<JsonNode, String> {
         return schema;
     }
 
-
     @Override
     public Object toAutoClassifierInput(JsonNode input) {
         if (input == null) return "";
         String taskId = input.path("task_id").asText("");
         return !StringUtils.isBlank(taskId) ? taskId : input.path("shell_id").asText("");
     }
-
 
     @Override
     public ValidationResult validateInput(JsonNode input, ToolExecutionContext context) {
@@ -128,7 +125,6 @@ public class TaskStopTool extends AnnotatedTool<JsonNode, String> {
         // Re-read so the result reflects the post-kill state (status KILLED).
         TaskState stopped = taskStore.get(taskId).orElse(task);
 
-
         // object { message, task_id, task_type, command }.
         String command = stopped.description();
         ObjectNode out = mapper().createObjectNode();
@@ -142,7 +138,6 @@ public class TaskStopTool extends AnnotatedTool<JsonNode, String> {
             return error("Failed to serialize result: " + e.getMessage());
         }
     }
-
 
     @Override
     public ToolResult mapResult(Object rawResult, JsonNode input, ToolExecutionContext context) {
@@ -158,11 +153,9 @@ public class TaskStopTool extends AnnotatedTool<JsonNode, String> {
         return ToolResult.success(text);
     }
 
-
     private static String error(String message) {
         return "Error: " + message;
     }
-
 
     private static String toTsStatus(TaskStatus status) {
         return switch (status) {
@@ -174,7 +167,6 @@ public class TaskStopTool extends AnnotatedTool<JsonNode, String> {
             case KILLED    -> "killed";
         };
     }
-
 
     private static String toTsType(TaskType type) {
         return switch (type) {
@@ -190,6 +182,5 @@ public class TaskStopTool extends AnnotatedTool<JsonNode, String> {
     public PermissionDecision checkPermissions(JsonNode input, ToolPermissionContext permCtx) {
         return PermissionDecision.allow();
     }
-
 
 }

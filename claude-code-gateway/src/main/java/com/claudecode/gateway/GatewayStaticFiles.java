@@ -22,13 +22,8 @@ import org.apache.commons.lang3.Strings;
  */
 final class GatewayStaticFiles {
 
-    /** The index document served at both {@code /} and {@code /webui/}. */
     private static final String INDEX = "/webui/index.html";
 
-    /**
-     * Content types by file extension; anything else serves as octet-stream.
-     * Keys are lowercase without the leading dot.
-     */
     private static final Map<String, String> CONTENT_TYPES = Map.ofEntries(
         Map.entry("html", "text/html; charset=utf-8"),
         Map.entry("css", "text/css; charset=utf-8"),
@@ -45,7 +40,6 @@ final class GatewayStaticFiles {
         Map.entry("txt", "text/plain; charset=utf-8"),
         Map.entry("webmanifest", "application/manifest+json"));
 
-    /** Placeholder served when the bundle was not packaged into this build. */
     private static final String MISSING_ASSETS_PAGE = """
         <!doctype html>
         <html><head><meta charset="utf-8"><title>Claude Code</title></head>
@@ -127,7 +121,6 @@ final class GatewayStaticFiles {
         return true;
     }
 
-    /** Maps a request path to a classpath resource path, or null on traversal. */
     private static String normalize(String path) {
         String relative = path.substring("/webui/".length());
         if (relative.isEmpty() || relative.indexOf('\0') >= 0) return null;

@@ -5,9 +5,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * Resolves clipboard images through an ordered backend chain.
- */
+/** Resolves clipboard images through an ordered backend chain. */
 final class ClipboardImageService {
 
     private final List<ClipboardImageBackend> backends;

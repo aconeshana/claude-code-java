@@ -7,14 +7,6 @@ import com.googlecode.lanterna.gui2.EmptySpace;
 /**
  * The one place that declares the REPL scene: which inline overlays receive routed input and, in
  * render order, which components the root layout stacks beneath the message stream.
- *
- * <p>Mount order is z-order and layout position. Every component below {@code messagePanel}
- * collapses to (0,0) while idle so the layout hands those rows back to the transcript; when one
- * activates it appears exactly where it sits in this list relative to the spinner, the startup
- * gates and the prompt. {@code ReplSceneOrderSnapshotTest} pins the list.
- *
- * <p>Only one inline overlay is active at a time (see {@code OverlayHost}), so overlay
- * registration is grouped per feature rather than interleaved.
  */
 final class ReplSceneLayout {
 

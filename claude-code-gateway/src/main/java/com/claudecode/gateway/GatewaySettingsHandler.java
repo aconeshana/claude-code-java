@@ -17,14 +17,6 @@ import com.sun.net.httpserver.HttpExchange;
 /**
  * {@code GET/POST /api/settings}: reads the effective (merged, tier-attributed)
  * settings snapshot and applies one mutation op per request.
- *
- * <p>{@code POST} bodies are dispatched by their {@code op} field:
- * {@code userValue} ({@code key}, {@code value}), {@code permissionMode}
- * ({@code mode}, {@code tier}), {@code permissionRules} ({@code behavior},
- * {@code rules[]}, {@code tier}), {@code addDirectories}/
- * {@code removeDirectories} ({@code directories[]}, {@code tier}). Every
- * successful mutation responds with the refreshed effective snapshot so the
- * web client never has to re-fetch.
  */
 final class GatewaySettingsHandler {
 

@@ -6,9 +6,7 @@ import com.claudecode.core.message.AttachmentPayload;
 import com.claudecode.core.message.BudgetUsdAttachment;
 import com.claudecode.core.message.UsageSnapshot;
 
-/**
- * USD-budget usage reminder.
- */
+/** USD-budget usage reminder. */
 public final class BudgetUsdAttachmentProvider implements AttachmentProvider {
 
     @Override

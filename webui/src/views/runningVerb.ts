@@ -4,15 +4,6 @@ import type { MessageState, ToolCallState } from '../store/conversations'
 /**
  * The running status's verb, chosen the way the TUI spinner chooses its own
  * (`SpinnerVerbs` + `SpinnerStateMachine` in claude-code-ui):
- *
- * - a turn opens on a random active verb;
- * - once a tool starts, its fixed verb replaces it ("Read" → "Reading"), and
- *   a tool without one takes a fresh random active verb;
- * - the latest tool's verb holds until the next tool starts.
- *
- * "Random" here is a hash of the turn start or the tool-use id rather than
- * Math.random: a re-render, a remount, or a second tab on the same turn keeps
- * the same word instead of flickering through the list.
  */
 export function runningVerb(
   vocabulary: SpinnerVerbsListing,

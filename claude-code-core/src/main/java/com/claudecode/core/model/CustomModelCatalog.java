@@ -4,9 +4,7 @@ import com.claudecode.core.annotation.Explanation;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * Persistence boundary for user-defined model endpoints.
- */
+/** Persistence boundary for user-defined model endpoints. */
 @Explanation("Persistence boundary for user-defined model endpoints")
 public interface CustomModelCatalog {
     List<CustomModelConfig> list();
@@ -20,9 +18,7 @@ public interface CustomModelCatalog {
      */
     boolean remove(String modelName);
 
-    /**
-     * Returns only an explicitly configured context window.
-     */
+    /** Returns only an explicitly configured context window. */
     default Long contextWindow(String modelName) {
         return find(modelName).map(CustomModelConfig::contextWindow).orElse(null);
     }

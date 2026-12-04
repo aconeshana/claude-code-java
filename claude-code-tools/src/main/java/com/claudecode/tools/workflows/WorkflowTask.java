@@ -25,9 +25,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * Live, cancellable handle for one background dynamic-workflow execution.
- */
+/** Live, cancellable handle for one background dynamic-workflow execution. */
 public final class WorkflowTask {
 
     private static final Logger LOG = LoggerFactory.getLogger(WorkflowTask.class);
@@ -43,7 +41,7 @@ public final class WorkflowTask {
     private final WorkflowRunStore runStore;
     private final AtomicBoolean started = new AtomicBoolean();
     private final Map<String, AbortController> agentControllers = new ConcurrentHashMap<>();
-    /** Immutable snapshots; all reads and replacements are guarded by this task monitor. */
+
     private WorkflowRun run;
     private volatile Thread thread;
 
@@ -95,9 +93,6 @@ public final class WorkflowTask {
         registry.unregisterWorkflow(getTaskId());
         return true;
     }
-
-
-
 
     public synchronized boolean pause() {
         var state = registry.store().get(getTaskId()).orElse(null);

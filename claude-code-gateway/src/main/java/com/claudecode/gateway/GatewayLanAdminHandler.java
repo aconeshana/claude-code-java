@@ -25,7 +25,9 @@ final class GatewayLanAdminHandler {
 
     @FunctionalInterface
     interface ListenerRebinder {
-        /** Rebinds the HTTP listener to {@code "0.0.0.0"} when {@code shareOnLan} is true, else {@code "127.0.0.1"}. */
+        /**
+ * Rebinds the HTTP listener to {@code "0.0.0.0"} when {@code shareOnLan} is true, else {@code "127.0.0.1"}.
+ */
         void apply(boolean shareOnLan) throws IOException;
     }
 

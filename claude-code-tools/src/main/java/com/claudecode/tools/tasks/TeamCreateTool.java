@@ -32,7 +32,6 @@ import org.apache.commons.lang3.StringUtils;
 )
 public class TeamCreateTool extends AnnotatedTool<JsonNode, String> {
 
-
     private static final String TEAM_LEAD_NAME = "team-lead";
 
     private static final JsonNode SCHEMA = buildSchema();
@@ -63,7 +62,6 @@ public class TeamCreateTool extends AnnotatedTool<JsonNode, String> {
 
         prepareTeamTaskList(ClaudePaths.TASKS_DIR, leadSessionId, teamName);
         TeamTaskListRegistry.instance().getOrCreate(teamName);
-
 
         // → "team-lead@<teamName>".
         String leadAgentId = TEAM_LEAD_NAME + "@" + teamName;
@@ -97,7 +95,6 @@ public class TeamCreateTool extends AnnotatedTool<JsonNode, String> {
         // initial team file write. Explicit TeamDelete removes this entry.
         TeamSessionCleanup.register(teamName);
 
-
         ObjectNode result = mapper().createObjectNode();
         result.put("team_name", teamName);
         result.put("lead_agent_id", leadAgentId);
@@ -128,12 +125,9 @@ public class TeamCreateTool extends AnnotatedTool<JsonNode, String> {
     }
 
     static void prepareTeamTaskList(Path tasksRoot, String sessionId, String teamName) {
-        // Released 2.1.197 switches the active list id, then attempts the rename.
-        // It does not remove an existing destination; a collision simply leaves
-        // both the session source and existing team list untouched.
+
         migrateSessionTaskList(tasksRoot, sessionId, teamName);
     }
-
 
     private static String resolveUniqueTeamName(String desired) {
         TeamTaskListRegistry listRegistry = TeamTaskListRegistry.instance();
@@ -148,7 +142,6 @@ public class TeamCreateTool extends AnnotatedTool<JsonNode, String> {
         } while (listRegistry.get(candidate).isPresent() || TeamRegistry.instance().has(candidate));
         return candidate;
     }
-
 
     private static void writeConfig(Path configPath, String teamName, String description,
                                     String leadAgentId, String leadSessionId,
@@ -180,7 +173,6 @@ public class TeamCreateTool extends AnnotatedTool<JsonNode, String> {
         return PermissionDecision.allow();
     }
 
-
     @Override
     public ValidationResult validateInput(JsonNode input, ToolExecutionContext context) {
         String desiredName = input.hasNonNull("team_name") ? input.get("team_name").asText() : "";
@@ -201,14 +193,11 @@ public class TeamCreateTool extends AnnotatedTool<JsonNode, String> {
         return ValidationResult.valid();
     }
 
-
     @Override public String searchHint() { return "create a multi-agent swarm team"; }
-
 
     @Override public Object toAutoClassifierInput(JsonNode input) {
         return input == null ? "" : input.path("team_name").asText("");
     }
-
 
     @Override
     public ToolResult mapResult(Object rawResult, JsonNode input, ToolExecutionContext context) {
@@ -221,11 +210,9 @@ public class TeamCreateTool extends AnnotatedTool<JsonNode, String> {
         }
     }
 
-
     @Override public String prompt(ToolExecutionContext context) {
         return ToolTexts.prompt("TeamCreate");
     }
-
 
     private static JsonNode buildSchema() {
         ObjectNode schema = mapper().createObjectNode();

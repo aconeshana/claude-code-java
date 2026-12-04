@@ -26,10 +26,6 @@ import com.claudecode.ui.lanterna.theme.LanternaTheme;
  * paints the status-line command output: plain text, ANSI color preservation
  * (including colored bars), multi-line output, left padding, and collapse
  * to zero height when cleared.
- *
- * <p>Reads are relative to the component's global origin — the windowing GUI
- * places the borderless window at a small offset, so tests locate the
- * component and index from there rather than assuming (0,0).
  */
 class StatusLineComponentTest {
 
@@ -47,7 +43,6 @@ class StatusLineComponentTest {
         }
     }
 
-    /** Renders {@code comp} inside a borderless window and returns a reader anchored at its origin. */
     private static Rendered render(StatusLineComponent comp) throws Exception {
         DefaultVirtualTerminal term = new DefaultVirtualTerminal(new TerminalSize(80, 10));
         TerminalScreen screen = new TerminalScreen(term);

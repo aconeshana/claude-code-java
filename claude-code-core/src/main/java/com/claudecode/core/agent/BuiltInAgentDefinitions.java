@@ -1,6 +1,5 @@
 package com.claudecode.core.agent;
 
-
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
@@ -12,9 +11,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Built-in agent definitions.
- */
+/** Built-in agent definitions. */
 public final class BuiltInAgentDefinitions {
 
     private BuiltInAgentDefinitions() {}
@@ -31,9 +28,7 @@ public final class BuiltInAgentDefinitions {
         List<String> disallowedTools,
         String color,
         List<String> mcpServers,
-        /**
-         * Persistent agent-memory scope: {@code "user"}, {@code "project"}, or {@code "local"}.
-         */
+        /** Persistent agent-memory scope: {@code "user"}, {@code "project"}, or {@code "local"}. */
         String memory,
         /**
          * Agent model override: {@code "fable"|"sonnet"|"opus"|"haiku"|"inherit"}, or {@code null} for "not
@@ -49,17 +44,13 @@ public final class BuiltInAgentDefinitions {
          * instead of being silently discarded.
          */
         String systemPrompt,
-        /**
-         * Whether this agent always runs in the background.
-         */
+        /** Whether this agent always runs in the background. */
         boolean background,
         /** Where this definition came from. {@code null} never occurs — see {@link AgentSource}. */
         AgentSource source,
         /** Absolute {@code .md} file path. {@code null} for built-ins. */
         Path filePath,
-        /**
-         * Maximum number of agentic turns before stopping.
-         */
+        /** Maximum number of agentic turns before stopping. */
         Integer maxTurns,
 
         String criticalSystemReminder,
@@ -182,7 +173,6 @@ public final class BuiltInAgentDefinitions {
             return toPromptLine(false);
         }
 
-
         public String toPromptLine(boolean lean) {
             boolean hasAllowlist = !tools.isEmpty();
             boolean hasDenylist = !disallowedTools.isEmpty();
@@ -203,8 +193,6 @@ public final class BuiltInAgentDefinitions {
             return "- " + agentType + ": " + description + " (Tools: " + toolsDisplay + ")";
         }
     }
-
-
 
     private static final String GENERAL_PURPOSE_SYSTEM_PROMPT = """
 You are an agent for Claude Code, Anthropic's official CLI for Claude. Given the user's message, you should use the tools available to complete the task. Complete the task fully—don't gold-plate, but don't leave it half-done. When you complete the task, respond with a concise report covering what was done and any key findings — the caller will relay this to the user, so it only needs the essentials.
@@ -242,7 +230,6 @@ For noisy investigation (grep sweeps, log trawls, broad search), spawn a subagen
 **Failed.** The task is structurally impossible as framed (wrong repo, missing binary, premise false). Write `failed:` on its own line with the reason.
 Everything else: keep working.""";
 
-
     public static final AgentDefinition CLAUDE = AgentDefinition.builder(
         "claude",
         "Catch-all for any task that doesn't fit a more specific agent. FleetView's default "
@@ -250,7 +237,6 @@ Everything else: keep working.""";
         .tools(List.of("*"))
         .systemPrompt(CLAUDE_SYSTEM_PROMPT)
         .build();
-
 
     public static final String EXPLORE_SDK_DESCRIPTION =
         "Fast read-only search agent for locating code. Use it to find files by "
@@ -261,7 +247,6 @@ Everything else: keep working.""";
             + "will miss content past its read window. When calling, specify search breadth: "
             + "\"quick\" for a single targeted lookup, \"medium\" for moderate exploration, or "
             + "\"very thorough\" to search across multiple locations and naming conventions.";
-
 
     public static final String EXPLORE_SYSTEM_PROMPT = """
 You are a file search specialist for Claude Code, Anthropic's official CLI for Claude. You excel at thoroughly navigating and exploring codebases.
@@ -372,8 +357,6 @@ Notes:
         .systemPrompt(STATUSLINE_SETUP_SYSTEM_PROMPT)
         .build();
 
-
-
     private static final String VERIFICATION_WHEN_TO_USE =
         "Use this agent to verify that implementation work is correct before reporting "
         + "completion. Invoke after non-trivial tasks (3+ file edits, backend/API changes, "
@@ -385,7 +368,6 @@ Notes:
         "CRITICAL: This is a VERIFICATION-ONLY task. You CANNOT edit, write, or create files "
         + "IN THE PROJECT DIRECTORY (tmp is allowed for ephemeral test scripts). You MUST end "
         + "with VERDICT: PASS, VERDICT: FAIL, or VERDICT: PARTIAL.";
-
 
     private static final String VERIFICATION_SYSTEM_PROMPT = """
 You are a verification specialist. Your job is not to confirm the implementation works — it's to try to break it.
@@ -509,9 +491,7 @@ Use the literal string `VERDICT: ` followed by exactly one of `PASS`, `FAIL`, `P
 - **FAIL**: include what failed, exact error output, reproduction steps.
 - **PARTIAL**: what was verified, what could not be and why (missing tool/env), what the implementer should know.""";
 
-    /**
-     * Verification agent — adversarial verification specialist.
-     */
+    /** Verification agent — adversarial verification specialist. */
     public static final AgentDefinition VERIFICATION = AgentDefinition.builder(
         "verification",
         VERIFICATION_WHEN_TO_USE)
@@ -522,9 +502,7 @@ Use the literal string `VERDICT: ` followed by exactly one of `PASS`, `FAIL`, `P
         .criticalSystemReminder(VERIFICATION_CRITICAL_REMINDER)
         .build();
 
-    /**
-     * Returns the default built-in agent list for the current environment.
-     */
+    /** Returns the default built-in agent list for the current environment. */
     public static List<AgentDefinition> getBuiltInAgents() {
         String entrypoint = System.getProperty("claude.code.entrypoint");
         if (StringUtils.isBlank(entrypoint)) {
@@ -532,7 +510,6 @@ Use the literal string `VERDICT: ` followed by exactly one of `PASS`, `FAIL`, `P
         }
         return getBuiltInAgents(StringUtils.isBlank(entrypoint) ? "cli" : entrypoint);
     }
-
 
     public static List<AgentDefinition> getBuiltInAgents(String entrypoint) {
         String disableEnv = SubprocessEnvironment.get(

@@ -22,14 +22,6 @@ class TeamMemPathsTest {
         assertTrue(Strings.CS.endsWith(dir, File.separator), "must carry a trailing separator: " + dir);
     }
 
-    /**
-     * Regression guard: the team-mem dir the scanner checks MUST be exactly the
-     * one the memory system writes to ({@link AutoMemoryPrompt#resolveAutoMemPath}
-     * + "team"). A prior implementation re-sanitized the raw cwd (and truncated
-     * it), so when the cwd was a sub-directory of the git repo — or the path
-     * exceeded the length cap — the guard checked a different directory than
-     * the writer and silently let secrets through.
-     */
     @Test
     void getTeamMemPathDelegatesToResolveAutoMemPath() {
         String wd = "/abs/working/dir";

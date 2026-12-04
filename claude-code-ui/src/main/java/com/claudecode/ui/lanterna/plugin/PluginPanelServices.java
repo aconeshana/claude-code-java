@@ -5,9 +5,7 @@ import com.claudecode.runtime.mcp.McpManagementPort;
 
 import java.util.concurrent.Executor;
 
-/**
- * Bundle of everything {@link PluginSettingsPanel} needs from the application layer.
- */
+/** Bundle of everything {@link PluginSettingsPanel} needs from the application layer. */
 public record PluginPanelServices(
     PluginMarketplacePort plugins,
     Executor background,

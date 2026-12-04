@@ -79,7 +79,6 @@ class DiffSurvivesFollowupStreamTest {
         assertDiffPresent(rowsOf(panel), "after follow-up streaming assistant text");
     }
 
-    /** Multi-step loop: diff, then a tool-use-only assistant, then a text assistant — like a real turn. */
     @Test
     void editDiffSurvivesInterleavedToolCallAndTextStream() {
         LanternaMessageDispatcher dispatcher = new LanternaMessageDispatcher();

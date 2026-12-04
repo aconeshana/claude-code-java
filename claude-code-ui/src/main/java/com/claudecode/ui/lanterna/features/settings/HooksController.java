@@ -34,7 +34,6 @@ public final class HooksController implements ReplCommandUiBridge.Hooks, ReplFea
     private final Supplier<List<String>> toolNames;
     private final HookConfigurationPort hookConfiguration;
 
-    /** Active hot-reload subscription for the currently-open dialog; null while closed. */
     private AutoCloseable reloadSubscription;
 
     public HooksController(WindowBasedTextGUI gui, InputPanel inputPanel,
@@ -107,9 +106,6 @@ public final class HooksController implements ReplCommandUiBridge.Hooks, ReplFea
         });
     }
 
-    /**
-     * Callback invoked by the application hook port after a successful reload.
-     */
     private void refresh(String workingDir) {
         if (gui == null || dialog == null || !dialog.isActive()) return;
         Thread.ofVirtual().name("hooks-dialog-refresh").start(() -> {

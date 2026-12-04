@@ -14,9 +14,7 @@ import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
-/**
- * {@code /pokemon} — inspect the current Pokémon or explicitly hatch a replacement.
- */
+/** {@code /pokemon} — inspect the current Pokémon or explicitly hatch a replacement. */
 @Explanation("UI-only Pokémon status and confirmed hatch command; does not inject companion context into model requests.")
 @SlashCommand(name = "pokemon", description = "Show your Pokémon or hatch a new one")
 public final class PokemonCommand implements AnnotatedCommand {

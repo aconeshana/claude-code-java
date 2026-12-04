@@ -20,9 +20,7 @@ public record PartialCompactResult(
     int pivotIndex
 ) {
 
-    /**
-     * Returns true if the compacted portion was successfully summarized.
-     */
+    /** Returns true if the compacted portion was successfully summarized. */
     public boolean hasCompaction() {
         return compactionResult != null;
     }

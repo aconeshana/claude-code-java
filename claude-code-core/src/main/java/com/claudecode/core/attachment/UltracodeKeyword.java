@@ -14,16 +14,6 @@ import java.util.regex.Pattern;
 /**
  * Detects a bare {@code ultracode} mention in a prompt — the keyword that opts a single turn
  * into multi-agent orchestration.
- *
- * <p>TS coverage:
- * <ul>
- *   <li>{@code src/utils/keywords.ts} — keyword scanning that skips quoted, bracketed and
- *       tag-like spans so a keyword pasted inside code or a quotation does not fire.</li>
- * </ul>
- *
- * <p>The exclusions matter: prompts routinely quote the word while discussing it, and a
- * mention inside backticks or a code sample is talking <em>about</em> the keyword rather than
- * asking for it.
  */
 public final class UltracodeKeyword {
 
@@ -34,7 +24,6 @@ public final class UltracodeKeyword {
     private static final Pattern WORD =
         Pattern.compile("\\b" + KEYWORD + "\\b", Pattern.CASE_INSENSITIVE);
 
-    /** Opening delimiter to its closing counterpart. */
     private static final Map<Character, Character> PAIRS = Map.of(
         '`', '`', '"', '"', '\'', '\'', '<', '>', '{', '}', '[', ']', '(', ')');
 
@@ -56,15 +45,6 @@ public final class UltracodeKeyword {
         return false;
     }
 
-    /**
-     * Spans covered by a closed delimiter pair. Unterminated openers yield no span, so a lone
-     * apostrophe or bracket cannot swallow the rest of the prompt.
-     *
-     * <p>A span never crosses a line break. A delimiter left open at the end of its line is
-     * abandoned rather than paired with a closer further down the prompt: quotations and code
-     * spans that matter here are single-line, and pairing across lines let one stray {@code <}
-     * or {@code (} silently cover the rest of a multi-paragraph prompt.
-     */
     private static List<int[]> quotedSpans(String text) {
         List<int[]> spans = new ArrayList<>();
         char open = 0;
@@ -102,37 +82,8 @@ public final class UltracodeKeyword {
         return PAIRS.containsKey(c);
     }
 
-    /** Longest {@code <...>} run still treated as a tag; real tags are far shorter than prose. */
     private static final int MAX_TAG_SPAN = 48;
 
-    /**
-     * Index of the {@code >} closing a tag-like span that starts at {@code index}, or {@code -1}
-     * when the {@code <} is a less-than sign in prose.
-     *
-     * <p>A bare tag-name check is not enough. In {@code "if tokens<limit and ultracode is on,
-     * keep budget>0"} the name {@code limit} is perfectly plausible, and the old rule let that
-     * {@code <} pair with the {@code >} forty characters later, swallowing the keyword and
-     * silently dropping the orchestration attachment. So the whole run has to look like a tag:
-     *
-     * <ul>
-     *   <li>a plausible name after an optional {@code /} — {@code <thinking>}, {@code </div>},
-     *       {@code <a:b>}, {@code <br/>}, {@code <foo attr="x">};</li>
-     *   <li>closed by {@code >} on the same line and within {@link #MAX_TAG_SPAN} characters;</li>
-     *   <li>no sentence punctuation ({@code , ; ? !}) in the attribute list;</li>
-     *   <li>at most one unquoted word after the name, since real attributes are
-     *       {@code name="value"} pairs rather than a run of bare words.</li>
-     * </ul>
-     *
-     * <p>Those last three are what separate markup from a comparison clause. Ordinary prose like
-     * {@code n<10 ... k>2} or {@code a<b and ultracode then c>d} no longer opens a span.
-     *
-     * <p>Generics such as {@code List<String>} do match, so a keyword inside a type argument
-     * stays suppressed. That is deliberate: it is code being quoted, the same reason backticks
-     * and brackets suppress it.
-     *
-     * <p>Note this covers the tag itself, not a tag's <em>contents</em> — {@code <p>ultracode</p>}
-     * still fires, matching the previous behavior, because each tag closes its own span.
-     */
     private static int tagEnd(String text, int index) {
         int i = index + 1;
         if (i < text.length() && text.charAt(i) == '/') i++;

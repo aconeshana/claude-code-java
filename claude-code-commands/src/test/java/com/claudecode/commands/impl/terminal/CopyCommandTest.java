@@ -1,6 +1,5 @@
 package com.claudecode.commands.impl.terminal;
 
-
 import org.apache.commons.lang3.Strings;
 
 import com.claudecode.commands.CommandContext;
@@ -52,7 +51,6 @@ class CopyCommandTest {
         return new AssistantMessage("a-" + text.hashCode(),
             new AssistantContent("m1", List.of(new TextBlock(text)), null));
     }
-
 
     private static CopyCommand cmd() {
         return new CopyCommand(() -> false);

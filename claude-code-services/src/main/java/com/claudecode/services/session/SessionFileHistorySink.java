@@ -10,9 +10,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.function.Supplier;
 
-/**
- * Persists {@link FileHistoryManager.Snapshot}s to the active session's JSONL transcript.
- */
+/** Persists {@link FileHistoryManager.Snapshot}s to the active session's JSONL transcript. */
 public final class SessionFileHistorySink implements FileHistorySnapshotSink {
 
     private static final Logger log = LoggerFactory.getLogger(SessionFileHistorySink.class);

@@ -26,6 +26,18 @@ theorem recovery_count_bounded (cfg : LoopConfig) (s s' : LoopState) (ev : StepE
   | budgetExceeded => simp [step] at hStep
   | blockingLimitReached => simp [step] at hStep
   | streamError => simp [step] at hStep
+  | modelFallbackAttempt avail =>
+      simp only [step] at hStep
+      split at hStep <;> try contradiction
+      injection hStep with hState _
+      subst hState
+      exact hBound
+  | refusalFallbackRetry =>
+      simp only [step] at hStep
+      split at hStep <;> try contradiction
+      injection hStep with hState _
+      subst hState
+      exact hBound
   | reactiveCompactAttempt succeeded =>
       simp only [step] at hStep
       split at hStep <;> try contradiction
@@ -74,6 +86,16 @@ theorem stop_hook_reentry_sets_active (cfg : LoopConfig) (s : LoopState) (ev : S
   | budgetExceeded => simp [step] at h
   | blockingLimitReached => simp [step] at h
   | streamError => simp [step] at h
+  | modelFallbackAttempt avail =>
+      simp only [step] at h
+      split at h <;> try contradiction
+      injection h with _ hReason
+      contradiction
+  | refusalFallbackRetry =>
+      simp only [step] at h
+      split at h <;> try contradiction
+      injection h with _ hReason
+      contradiction
   | reactiveCompactAttempt succeeded =>
       simp only [step] at h
       split at h <;> try contradiction
@@ -152,5 +174,20 @@ theorem autocompact_circuit_breaker_trips (ac : AutoCompactState)
     ac.shouldRetry = false := by
   simp [AutoCompactState.shouldRetry]
   omega
+
+/-- Invariant 9 (Single-Shot Model Fallback):
+    Once `fallbackActive = true`, any subsequent overload fallback attempt MUST terminate
+    with `.streamError` rather than looping infinitely between primary and fallback models. -/
+theorem model_fallback_at_most_once (cfg : LoopConfig) (s : LoopState) (avail : Bool)
+    (hActive : s.fallbackActive = true) :
+    step cfg s (.modelFallbackAttempt avail) = .done .streamError := by
+  simp [step, hActive]
+
+/-- Invariant 10 (Single-Shot Refusal Fallback):
+    Once `fallbackActive = true`, a second refusal fallback retry cannot re-enter the loop. -/
+theorem refusal_fallback_at_most_once (cfg : LoopConfig) (s : LoopState)
+    (hActive : s.fallbackActive = true) :
+    step cfg s .refusalFallbackRetry = .done .normal := by
+  simp [step, hActive]
 
 end AgentLoop

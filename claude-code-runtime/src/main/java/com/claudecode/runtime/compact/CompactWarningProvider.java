@@ -5,9 +5,7 @@ import com.claudecode.core.message.Message;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * Presentation-safe view of the compact subsystem's token warning state.
- */
+/** Presentation-safe view of the compact subsystem's token warning state. */
 @FunctionalInterface
 public interface CompactWarningProvider {
 

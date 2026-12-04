@@ -31,9 +31,7 @@ public final class SettingsEditor {
         writeBoolean(SettingsPaths.userSettingsPath(), key, value);
     }
 
-    /**
-     * Writes or removes one top-level string in the user settings tier.
-     */
+    /** Writes or removes one top-level string in the user settings tier. */
     public static void writeUserString(String key, String value) {
         writeUserValue(key, value);
     }
@@ -142,9 +140,7 @@ public final class SettingsEditor {
         }
     }
 
-    /**
-     * Persists a {@code PermissionUpdate.removeRules} operation.
-     */
+    /** Persists a {@code PermissionUpdate.removeRules} operation. */
     public static void removePermissionRuleForUpdate(String cwd, PermissionBehavior behavior,
                                                      String rule, RuleSource tier) {
         Path settingsPath = editableSettingsPath(cwd, tier);
@@ -415,7 +411,6 @@ public final class SettingsEditor {
         return new RuntimeException("Failed to " + action + " " + tier.displayName(), cause);
     }
 
-    /** matches {@code updateSettingsForSource}: local writes keep the file gitignored. */
     private static void scheduleLocalSettingsGitignore(String cwd, RuleSource tier) {
         GitSettings.ensureLocalSettingsIgnored(cwd, tier);
     }

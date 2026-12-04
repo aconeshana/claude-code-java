@@ -6,9 +6,7 @@ import com.claudecode.ui.lanterna.transcript.MessagePanel;
 
 import java.util.List;
 
-/**
- * Renders the normal in-progress indicator: an animated spinner (blinking BLACK_CIRCLE).
- */
+/** Renders the normal in-progress indicator: an animated spinner (blinking BLACK_CIRCLE). */
 public final class SpinnerIndicatorRenderer implements ToolUseIndicatorRenderer {
 
     /** Singleton — this renderer is stateless. */
@@ -16,9 +14,7 @@ public final class SpinnerIndicatorRenderer implements ToolUseIndicatorRenderer 
 
     private SpinnerIndicatorRenderer() {}
 
-    /**
-     * {@inheritDoc} Appends an in-progress tool indicator and starts blinking it.
-     */
+    /** {@inheritDoc} Appends an in-progress tool indicator and starts blinking it. */
     @Override
     public void render(MessagePanel panel, RenderingContext ctx) {
         // Append the blinking dot line and immediately start the blink animation.

@@ -10,20 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Which user message a refusal was a refusal <em>of</em>.
- *
- * <ul>
- *   <li>the search for the last unanswered turn the user
- *       actually typed, recorded on the refusal-fallback announcement, and the
- *       compact-boundary slice that stops the search from reaching back past a
- *       summarized stretch of conversation.</li>
- *   <li>the predicate that separates a typed
- *       turn from the machinery that also arrives as a user message: tool
- *       results, meta rows, compact summaries, synthetic interrupts and the
- *       xml-wrapped bodies commands and hooks inject.</li>
- * </ul>
- */
+/** Which user message a refusal was a refusal <em>of</em>. */
 class HumanTurnsTest {
 
     private static UserMessage typed(String uuid, String text) {

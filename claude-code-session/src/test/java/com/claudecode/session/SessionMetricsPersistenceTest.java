@@ -56,11 +56,7 @@ class SessionMetricsPersistenceTest {
     @Test
     void midTurnInjectedPromptRowDoesNotEnterTheMetricsCoverageObligation(
         @TempDir Path dir) throws Exception {
-        // Historical poison shape: a queued prompt drained mid-turn was stamped
-        // with the then-current promptSource ("typed") while chained onto a
-        // tool_result row. It participates in an already-measured turn and must
-        // not require its own metrics turn, or the restore completeness check
-        // fails forever after every restart.
+
         Path file = dir.resolve("poisoned.jsonl");
         String toolResult = "{\"type\":\"user\",\"uuid\":\"tr-1\",\"isSidechain\":false,"
             + "\"message\":{\"role\":\"user\",\"content\":"

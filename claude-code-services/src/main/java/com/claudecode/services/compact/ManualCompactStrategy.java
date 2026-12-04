@@ -5,9 +5,7 @@ import com.claudecode.core.message.Message;
 
 import java.util.List;
 
-/**
- * Performs a full or partial compaction by calling an LLM summarizer.
- */
+/** Performs a full or partial compaction by calling an LLM summarizer. */
 interface ManualCompactStrategy {
 
     /** Maximum prompt-too-long retries before giving up. */

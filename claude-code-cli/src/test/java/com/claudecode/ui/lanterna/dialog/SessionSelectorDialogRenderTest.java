@@ -29,7 +29,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 
-
 class SessionSelectorDialogRenderTest {
 
     @Test
@@ -114,7 +113,6 @@ class SessionSelectorDialogRenderTest {
         gui.updateScreen();
         Thread.sleep(100);
 
-
         TextColor suggestionFg = LanternaTheme.suggestion();
         boolean foundSuggestionFg = false;
         for (int row = 0; row < 30 && !foundSuggestionFg; row++) {
@@ -195,7 +193,6 @@ class SessionSelectorDialogRenderTest {
         }
     }
 
-
     @Test
     void previewIsAnchoredToTheBottom(@TempDir Path sessionDir) throws Exception {
         DefaultVirtualTerminal term = new DefaultVirtualTerminal(new TerminalSize(104, 24));
@@ -232,7 +229,6 @@ class SessionSelectorDialogRenderTest {
             "The oldest message must have scrolled off the top:\n" + dump);
     }
 
-
     @Test
     void previewHasNoTitleDividerOrSearchBox(@TempDir Path sessionDir) throws Exception {
         DefaultVirtualTerminal term = new DefaultVirtualTerminal(new TerminalSize(104, 32));
@@ -263,7 +259,6 @@ class SessionSelectorDialogRenderTest {
         assertFalse(Strings.CS.contains(dump, "╭") || Strings.CS.contains(dump, "╰"),
             "The search box must not survive into the preview:\n" + dump);
     }
-
 
     @Test
     void previewFooterMatches197(@TempDir Path sessionDir) throws Exception {
@@ -300,7 +295,6 @@ class SessionSelectorDialogRenderTest {
         assertEquals(metaRow - 1, borderRow,
             "The dim top border sits directly above the metadata row:\n" + dump);
     }
-
 
     @Test
     void previewWheelScrollRevealsEarlierMessages(@TempDir Path sessionDir) throws Exception {
@@ -349,14 +343,12 @@ class SessionSelectorDialogRenderTest {
             "Scrolling up must push the newest message off the bottom:\n" + after);
     }
 
-    /** Index of the earliest {@code prefix + %02d} row still on screen, or -1. */
     private static int firstVisibleIndex(String dump, String prefix, int count) {
         for (int i = 0; i < count; i++) {
             if (rowContaining(dump, prefix + String.format("%02d", i)) >= 0) return i;
         }
         return -1;
     }
-
 
     @Test
     void previewDropsMessagesARefusalFallbackRetracted(@TempDir Path sessionDir) throws Exception {
@@ -400,7 +392,6 @@ class SessionSelectorDialogRenderTest {
             "The announcement itself is never dropped, and carries its config tip:\n" + dump);
     }
 
-
     @Test
     void ctrlVAlsoOpensPreview(@TempDir Path sessionDir) throws Exception {
         DefaultVirtualTerminal term = new DefaultVirtualTerminal(new TerminalSize(104, 32));
@@ -427,7 +418,6 @@ class SessionSelectorDialogRenderTest {
         assertTrue(Strings.CS.contains(dump, "ctrlv-probe"),
             "Ctrl+V must open the preview just like Space:\n" + dump);
     }
-
 
     @Test
     void previewLoadingShowsSpinnerWithoutMetadata(@TempDir Path sessionDir) throws Exception {
@@ -464,12 +454,6 @@ class SessionSelectorDialogRenderTest {
         assertTrue(loadingRow >= 1, "padding:1 leaves a blank first row:\n" + dump);
     }
 
-    /**
-     * The preview swaps the window's root component. Covered full-screen windows
-     * keep a retained buffer that is filled per-cell by the component tree, so a
-     * swap that leaves cells unwritten would show the old list through the new
-     * root.
-     */
     @Test
     void switchingBackToListLeavesNoPreviewResidue(@TempDir Path sessionDir) throws Exception {
         DefaultVirtualTerminal term = new DefaultVirtualTerminal(new TerminalSize(104, 32));
@@ -504,13 +488,6 @@ class SessionSelectorDialogRenderTest {
             "No preview footer may survive the swap back to the list:\n" + dump);
     }
 
-    /**
-     * Transcript text is not guaranteed to be plain — recorded tool output and
-     * pasted terminal buffers carry raw ANSI. Lanterna refuses a control
-     * character at paint time, and the throw used to unwind through
-     * {@code updateScreen()} into the GUI loop's fatal handler, freezing the TUI
-     * on the "Loading…" frame with even Esc dead.
-     */
     @Test
     void previewRendersTranscriptCarryingAnsiEscapes(@TempDir Path sessionDir) throws Exception {
         DefaultVirtualTerminal term = new DefaultVirtualTerminal(new TerminalSize(104, 32));
@@ -545,11 +522,6 @@ class SessionSelectorDialogRenderTest {
             "Erase/BEL codes should be dropped and the tab expanded:\n" + dump);
     }
 
-    /**
-     * The spinner is the only thing PREVIEW draws until the transcript arrives,
-     * so a load that dies must still clear it — otherwise the dialog sits on
-     * "Loading session…" for the rest of its life.
-     */
     @Test
     void previewClearsSpinnerWhenLoadFails(@TempDir Path sessionDir) throws Exception {
         DefaultVirtualTerminal term = new DefaultVirtualTerminal(new TerminalSize(104, 32));
@@ -602,7 +574,6 @@ class SessionSelectorDialogRenderTest {
         return dump;
     }
 
-    /** Pumps frames until {@code marker} appears, then returns the final dump. */
     private static String awaitPreview(MultiWindowTextGUI gui, DefaultVirtualTerminal term,
                                        int width, int height, String marker) throws Exception {
         String dump = "";
@@ -615,7 +586,6 @@ class SessionSelectorDialogRenderTest {
         return dump;
     }
 
-    /** A port whose transcript read dies with an {@code Error} (past any catch). */
     private static InteractiveSessionPort failingReadMessagesPort() {
         InteractiveSessionPort real = new CliInteractiveSessionAdapter();
         return (InteractiveSessionPort) Proxy.newProxyInstance(
@@ -632,7 +602,6 @@ class SessionSelectorDialogRenderTest {
                 }
             });
     }
-
 
     @Test
     void anInitialSearchQueryFiltersTheListAndStaysVisibleInTheSearchBox() throws Exception {
@@ -677,7 +646,6 @@ class SessionSelectorDialogRenderTest {
             "a bare -r seeds nothing, so every session stays listed:\n" + dump);
     }
 
-    /** Two sessions whose summaries differ, so a filter's effect is unambiguous. */
     private static SessionSelectorDialog titledDialog() {
         InteractiveSessionPort.SessionEntry nightly = new InteractiveSessionPort.SessionEntry(
             "aaaaaaaa-1234-5678-9abc-def012345678", Instant.now().minusSeconds(3600).toEpochMilli(),

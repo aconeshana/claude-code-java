@@ -9,9 +9,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Locale;
 
-/**
- * Strict v1 envelope for the local Session Link Protocol.
- */
+/** Strict v1 envelope for the local Session Link Protocol. */
 @Explanation("Adds a local semantic multi-end transport for linked sessions")
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record SessionLinkFrame(

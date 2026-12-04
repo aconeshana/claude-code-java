@@ -12,7 +12,6 @@ class RemainingPromptPortsTest {
     @Test
     void syntheticOutputTool_descriptionPorted() {
 
-
         // does not surface as description.
         String d = new SyntheticOutputTool(JsonUtils.getMapper().createObjectNode().put("type", "object"))
             .description();

@@ -15,16 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Caption reuse contract for the text-only-endpoint image fallback.
- *
- * <p>The router rewrites only the wire copy of the history, so an uncached router
- * re-describes every image on every turn — wasting one image round trip per image
- * per turn and, because captions are non-deterministic, invalidating the main
- * endpoint's prompt cache from the image's position onwards. These tests pin both
- * halves: exactly one request per distinct image, and byte-identical caption text
- * across requests.
- */
+/** Caption reuse contract for the text-only-endpoint image fallback. */
 class ImageContentRouterCacheTest {
 
     private static final String IMAGE_MODEL = "vision-custom";
@@ -188,14 +179,12 @@ class ImageContentRouterCacheTest {
         return (String) ((Map<?, ?>) blocks.get(index)).get("text");
     }
 
-    /** Numbers its captions so a reused one is distinguishable from a fresh one. */
     private static CountingImageClient distinctCaptionsPerCall() {
         AtomicInteger issued = new AtomicInteger();
         return new CountingImageClient(
             request -> ApiMessage.stub(request.model(), "caption-" + issued.incrementAndGet()));
     }
 
-    /** Image endpoint stand-in that counts how many descriptions were really requested. */
     private static final class CountingImageClient implements LlmClient {
         private final Function<CreateMessageRequest, ApiMessage> responder;
         private final AtomicInteger calls = new AtomicInteger();

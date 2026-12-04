@@ -7,11 +7,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Curated list of external tips shown beneath the spinner during long operations.
- */
+/** Curated list of external tips shown beneath the spinner during long operations. */
 public final class ExternalTips {
-
 
     public static final List<String> TIPS = List.of(
         // Core workflow
@@ -56,9 +53,7 @@ public final class ExternalTips {
 
     private ExternalTips() {}
 
-    /**
-     * Returns the next tip, choosing the one not shown for the longest time.
-     */
+    /** Returns the next tip, choosing the one not shown for the longest time. */
     public static String getNextTip() {
         int seq = GlobalConfigStore.getInt("tipsSeq", 0) + 1;
         Map<String, Integer> history = readTipsHistory();
@@ -92,6 +87,7 @@ public final class ExternalTips {
     /**
      * Returns a tip based on an external session counter (deterministic rotation,
      * retained for callers that supply their own sequence).
+     *
      * @param sessionCount total number of sessions so far
      */
     public static String getTipForSession(int sessionCount) {

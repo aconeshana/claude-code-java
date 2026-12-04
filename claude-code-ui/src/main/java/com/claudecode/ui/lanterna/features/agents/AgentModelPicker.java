@@ -57,9 +57,7 @@ final class AgentModelPicker extends Panel {
         keybindings.setStore(store);
     }
 
-    /**
-     * Activates the picker.
-     */
+    /** Activates the picker. */
     void activate(String currentModelOrNull, Consumer<String> onConfirm, Runnable onCancel) {
         activate(currentModelOrNull, onConfirm, onCancel,
             "Create new agent", "Select model", true, LanternaTheme.suggestion());

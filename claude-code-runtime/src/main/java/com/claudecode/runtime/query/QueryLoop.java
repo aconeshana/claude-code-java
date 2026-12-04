@@ -100,9 +100,7 @@ class QueryLoop implements SdkEventSequencedIterator {
 
     private static final int MAX_OUTPUT_TOKENS_RECOVERY_LIMIT = 3;
 
-    /**
-     * The abort reason a user who chose to rewrite a refused prompt is given.
-     */
+    /** The abort reason a user who chose to rewrite a refused prompt is given. */
     static final String REFUSAL_FALLBACK_EDIT = AbortController.REFUSAL_FALLBACK_EDIT;
 
     private final BlockingQueue<SequencedOutput> queue = new LinkedBlockingQueue<>();
@@ -113,30 +111,22 @@ class QueryLoop implements SdkEventSequencedIterator {
 
     private final ToolRunner toolRunner;
     private final LoopTraceObserver traceObserver;
-    /** Raw prompt when entered via {@code submitMessage(prompt, options)} (the
-     *  query wrapper path); {@code null} when entered directly with a fully
-     *  assembled {@link QueryParams} (the test/direct path). */
+
     private final Object prompt;
     private final SubmitOptions options;
-    /** Usage accumulated only within this submitted query; resets for the next stdin user turn. */
+
     private Usage queryUsage = Usage.EMPTY;
-    /** UserPromptSubmit context is produced before system/init, but committed
-     * after the normal attachment pass so transcript/request order remains
-     * user → initial listings → hook context, matching processUserInputBase. */
+
     private HookAdditionalContextAttachment pendingUserPromptHookContext;
-    /**
-     * Image source metadata is appended after the initial attachment list.
-     */
+
     private UserMessage pendingImageMetadataMessage;
 
     private AttachmentMessage pendingCommandPermissions;
-    /** Augmented system prompt computed in {@link #runPreamble} (base + auto-memory
-     *  mechanics); {@code null} on the direct-params path,
-     *  in which case {@link #runLoop} falls back to {@code params.systemPrompt}. */
+
     private String effectiveSystemPrompt;
     private boolean firstRequestLatencyLogged;
     private boolean firstStreamLatencyLogged;
-    /** Rows this invocation has already streamed, withdrawn on a model fallback. */
+
     private final TombstoneEmitter retraction = new TombstoneEmitter();
     private final TrajectoryHeaderCache trajectoryHeaderCache = new TrajectoryHeaderCache();
     private String lastHeaderSystem;
@@ -153,20 +143,22 @@ class QueryLoop implements SdkEventSequencedIterator {
         this.prompt = prompt;
         this.options = options;
         this.messageQueue = engine.getMessageQueue();
-        Thread.ofVirtual().name("query-loop-v2").start(() -> {
-            try {
-                runLoop(engine, params);
-            } catch (Exception e) {
-                log.error("[QUERY] Query loop failed unexpectedly [sessionId={}, model={}, "
-                        + "querySource={}, agentId={}, failureType={}]",
-                    engine.getSessionId(), params.model(), params.querySource(),
-                    engine.getConfig().agentId(), e.getClass().getName(),
-                    ErrorUtils.redactedForLogging(e));
-                emit(SDKMessage.error(e));
-            } finally {
-                emit(SDKMessage.SENTINEL);
-            }
-        });
+        SessionCostState boundCostState = SessionCostState.currentOrNull();
+        Thread.ofVirtual().name("query-loop-v2").start(() ->
+            SessionCostState.runWith(boundCostState, () -> {
+                try {
+                    runLoop(engine, params);
+                } catch (Exception e) {
+                    log.error("[QUERY] Query loop failed unexpectedly [sessionId={}, model={}, "
+                            + "querySource={}, agentId={}, failureType={}]",
+                        engine.getSessionId(), params.model(), params.querySource(),
+                        engine.getConfig().agentId(), e.getClass().getName(),
+                        ErrorUtils.redactedForLogging(e));
+                    emit(SDKMessage.error(e));
+                } finally {
+                    emit(SDKMessage.SENTINEL);
+                }
+            }));
     }
 
     @Override
@@ -201,10 +193,6 @@ class QueryLoop implements SdkEventSequencedIterator {
         queue.add(new SequencedOutput(msg, messageQueue.sdkEventSequence()));
     }
 
-    /**
-     * Emits a frame produced while draining tool execution, buffering the tool_result rows so a later
-     * fallback can withdraw them too.
-     */
     private void emitToolFrame(SDKMessage msg) {
         if (msg instanceof SDKMessage.User user) retraction.recordUser(user.message());
         emit(msg);
@@ -238,18 +226,8 @@ class QueryLoop implements SdkEventSequencedIterator {
         }
     }
 
-    /**
-     * Carrier for {@link #runAutoCompactPhase}: updated state + whether a
-     * compaction actually fired (used to skip the blocking-limit pre-check).
-     */
     private record AutoCompactStep(QueryState state, boolean compacted) {}
 
-    /**
-     * Carrier for {@link #consumeStream}: the accumulated turn state plus {@code fallbackModel} —
-     * non-null only when a {@link FallbackTriggeredError} was recovered mid-stream, signaling the
-     * caller to restart the whole turn (re-resolve the model, rebuild the request) rather than treat
-     * this as a completed turn.
-     */
     private record StreamResult(
         List<ContentBlock> toolUseBlocks,
         List<AssistantMessage> assistantMessages,
@@ -263,10 +241,7 @@ class QueryLoop implements SdkEventSequencedIterator {
         StopDetails stopDetails,
         String requestId
     ) {
-        /**
-         * A fallback abandons the current stream attempt before it can finish as either an error result or
-         * a user abort.
-         */
+
         private static StreamResult fallback(List<ContentBlock> toolUseBlocks,
                                              List<AssistantMessage> assistantMessages,
                                              Usage turnUsage,
@@ -278,9 +253,6 @@ class QueryLoop implements SdkEventSequencedIterator {
         }
     }
 
-    /**
-     * Builds this turn's dynamic attachments.
-     */
     private void collectAttachments(DefaultQuerySession engine, String input, String querySource) {
         var svc = engine.getAttachmentService();
         if (svc == null) return;
@@ -363,7 +335,6 @@ class QueryLoop implements SdkEventSequencedIterator {
         }
         return List.copyOf(reconstructed);
     }
-
 
     private enum LoopAction {
         CONTINUE,
@@ -741,9 +712,11 @@ class QueryLoop implements SdkEventSequencedIterator {
         } catch (FallbackTriggeredError fte) {
             recordLlmTrace(engine, traceCollector, traceTurn, traceStep, "assistant",
                 ctx.currentModel, headerSha256, "failed", fte);
-            String fallback = QueryHelpers.handleFallback(engine, fte, this::emit);
+            String fallback = !ctx.fallbackActive
+                ? QueryHelpers.handleFallback(engine, fte, this::emit) : null;
             if (fallback != null) {
                 activateModelFallback(ctx, fallback, call.requestMessages(), call.toolDefs());
+                recordTraceNext(ctx, new LoopTraceObserver.EventSnapshot.ModelFallbackAttempt(true));
                 return new ModelCallOutcome.ContinueLoop();
             }
             log.warn("[QUERY] Model request fallback failed [sessionId={}, model={}, "
@@ -753,7 +726,9 @@ class QueryLoop implements SdkEventSequencedIterator {
                 ErrorUtils.redactedForLogging(fte));
             emit(SDKMessage.error(fte));
             QueryHelpers.dispatchStopFailure(engine);
-            emitResult(engine, new Terminal.StreamError(fte.getMessage(), fte), fte,
+            Terminal terminal = new Terminal.StreamError(fte.getMessage(), fte);
+            recordTraceDone(ctx, new LoopTraceObserver.EventSnapshot.ModelFallbackAttempt(false), terminal);
+            emitResult(engine, terminal, fte,
                 ctx.state.turnCount(), ctx.lastStopReason, ctx.loopStartTime);
             return new ModelCallOutcome.Terminated();
         } catch (Exception e) {
@@ -761,9 +736,10 @@ class QueryLoop implements SdkEventSequencedIterator {
         }
 
         StreamResult sr = consumeStream(stream, engine, ctx.lastStopReason, ctx.lastError,
-            call.effectiveRequestMaxTokens());
+            call.effectiveRequestMaxTokens(), !ctx.fallbackActive);
         if (sr.fallbackModel() != null) {
             activateModelFallback(ctx, sr.fallbackModel(), call.requestMessages(), call.toolDefs());
+            recordTraceNext(ctx, new LoopTraceObserver.EventSnapshot.ModelFallbackAttempt(true));
             return new ModelCallOutcome.ContinueLoop();
         }
 
@@ -801,6 +777,7 @@ class QueryLoop implements SdkEventSequencedIterator {
         ctx.fallbackRetryToolDefs = List.copyOf(toolDefs);
         ctx.currentModel = fallbackModel;
         ctx.fallbackActive = true;
+        ctx.state = ctx.state.withTransition(new Continue.ModelFallback());
         stripSignatureBlocksIfThinking(ctx.engine, ctx.config);
     }
 
@@ -945,7 +922,6 @@ class QueryLoop implements SdkEventSequencedIterator {
             null);
     }
 
-    /** Handles a refused turn by replaying on a fallback model or surfacing the refusal. */
     private PhaseOutcome handleRefusal(LoopContext ctx, StreamResult sr) {
         if (!Strings.CS.equals("refusal", ctx.lastStopReason)) {
             return PhaseOutcome.PROCEED;
@@ -956,7 +932,8 @@ class QueryLoop implements SdkEventSequencedIterator {
             ApiProviderScope.usesFirstPartyModelIds(config.llmClient().provider());
         RefusalFallbackTarget.Inputs targetInputs = new RefusalFallbackTarget.Inputs(
             firstPartyLike, SubprocessEnvironment::get, config::isModelAllowed);
-        String refusalTarget = RefusalFallbackTarget.resolve(ctx.currentModel, targetInputs);
+        String refusalTarget = !ctx.fallbackActive
+            ? RefusalFallbackTarget.resolve(ctx.currentModel, targetInputs) : null;
         if (refusalTarget == null) {
             // Nothing to offer, so nothing to ask about.
             if (config.agentId() == null) {
@@ -981,6 +958,7 @@ class QueryLoop implements SdkEventSequencedIterator {
             String refusedModel = ctx.currentModel;
             ctx.currentModel = refusalTarget;
             ctx.fallbackActive = true;
+            ctx.state = ctx.state.withTransition(new Continue.RefusalFallback());
             if (config.agentId() == null && !ctx.hasTurnModelOverride) {
                 config.activateRefusalFallback(refusalTarget);
             }
@@ -989,6 +967,7 @@ class QueryLoop implements SdkEventSequencedIterator {
                 announceRefusalFallback(engine, ctx.params, refusedModel,
                     refusalTarget, sr.stopDetails(), sr.requestId(), withdrawn);
             }
+            recordTraceNext(ctx, new LoopTraceObserver.EventSnapshot.RefusalFallbackRetry());
             return PhaseOutcome.CONTINUE;
         }
         // The user was asked and declined the switch.
@@ -1002,7 +981,9 @@ class QueryLoop implements SdkEventSequencedIterator {
         }
         if (engine.getAbortController().isAborted()) {
             int resultTurns = emitVisibleInterruption(engine, ctx.state.turnCount(), false);
-            emitResult(engine, new Terminal.Aborted("aborted_streaming"), null,
+            Terminal terminal = new Terminal.Aborted("aborted_streaming");
+            recordTraceDone(ctx, new LoopTraceObserver.EventSnapshot.Aborted(), terminal);
+            emitResult(engine, terminal, null,
                 resultTurns, ctx.lastStopReason, ctx.loopStartTime);
             return PhaseOutcome.TERMINATED;
         }
@@ -1365,9 +1346,6 @@ class QueryLoop implements SdkEventSequencedIterator {
         return EffortHelpers.resolveAppliedEffort(model, effortValue, config.isCustomModel(model));
     }
 
-    /**
-     * Emits the visible synthetic user interruption unless this is a soft submit-interrupt.
-     */
     private int emitVisibleInterruption(DefaultQuerySession engine, int turnCount, boolean toolUse) {
         if (engine.isSoftInterruptRequested()
                 || Strings.CS.equals("interrupt", engine.getAbortController().getReason())
@@ -1379,9 +1357,6 @@ class QueryLoop implements SdkEventSequencedIterator {
         return turnCount + 1;
     }
 
-    /**
-     * Whether a refused turn may move to {@code fallbackModel}, asking the user when.
-     */
     private RefusalFallbackDecision.Choice refusalChoice(
             DefaultQuerySession engine, String refusedModel, String fallbackModel,
             String category, boolean firstPartyLike) {
@@ -1409,9 +1384,6 @@ class QueryLoop implements SdkEventSequencedIterator {
         return choice;
     }
 
-    /**
-     * Puts the refusal error line in front of the user for a turn that cannot be replayed anywhere.
-     */
     private void emitRefusalError(DefaultQuerySession engine, String refusedModel,
                                   StopDetails stopDetails, String requestId, Usage turnUsage,
                                   boolean fallbackTargetExists, boolean firstPartyLike) {
@@ -1424,10 +1396,6 @@ class QueryLoop implements SdkEventSequencedIterator {
         QueryHelpers.recordTranscript(engine, row);
     }
 
-    /**
-     * Tells the user their turn was refused and replayed somewhere else, and records which rows that
-     * cost them.
-     */
     private void announceRefusalFallback(DefaultQuerySession engine, QueryParams params,
                                          String refusedModel, String fallbackModel,
                                          StopDetails stopDetails, String requestId,
@@ -1440,7 +1408,6 @@ class QueryLoop implements SdkEventSequencedIterator {
         QueryHelpers.recordTranscript(engine, row);
     }
 
-    /** Emits the silent main-thread diagnostic frame that precedes a refusal error. */
     private void announceNoRefusalFallback(DefaultQuerySession engine, QueryParams params,
                                            String refusedModel, StopDetails stopDetails,
                                            String requestId) {
@@ -1451,12 +1418,6 @@ class QueryLoop implements SdkEventSequencedIterator {
         QueryHelpers.recordTranscript(engine, row);
     }
 
-    /**
-     * Whether this session has no user at the keyboard, which decides whether the
-     * refusal line may suggest pressing escape. Engines wired without a prompt
-     * runtime (tests, workers) read as interactive, matching the supplier's own
-     * default.
-     */
     private static boolean isNonInteractiveSession(DefaultQuerySession engine) {
         var supplier = engine.getConfig().promptRuntimeSupplier();
         if (supplier == null) return false;
@@ -1467,7 +1428,6 @@ class QueryLoop implements SdkEventSequencedIterator {
             return false;
         }
     }
-
 
     private void persistGoalTransition(DefaultQuerySession engine,
                                        HookDispatcher.GoalTransition transition) {
@@ -1492,7 +1452,6 @@ class QueryLoop implements SdkEventSequencedIterator {
         }
     }
 
-    /** Persist diagnostics produced by hook evaluators without adding model context. */
     private void persistHookMessages(DefaultQuerySession engine, List<Message> messages) {
         if (messages == null || messages.isEmpty()) return;
         boolean hasNonBlockingError = false;
@@ -1519,9 +1478,6 @@ class QueryLoop implements SdkEventSequencedIterator {
         }
     }
 
-    /**
-     * Phase 5 — run one proactive or reactive compaction attempt.
-     */
     private AutoCompactStep runAutoCompactPhase(DefaultQuerySession engine, QueryParams params,
         QueryState state, boolean reactive) {
         AutoCompactTrackingState tracking = state.autoCompactTracking();
@@ -1673,7 +1629,8 @@ class QueryLoop implements SdkEventSequencedIterator {
 
     private StreamResult consumeStream(Iterator<StreamingClient.StreamingEvent> stream,
                                         DefaultQuerySession engine, String lastStopReason,
-                                        Exception lastError, int effectiveMaxTokens) {
+                                        Exception lastError, int effectiveMaxTokens,
+                                        boolean allowFallback) {
         String messageId = null;
         String responseModel = null;
         String requestId = null;
@@ -1825,12 +1782,10 @@ class QueryLoop implements SdkEventSequencedIterator {
                 if (streamError || abortedDuringStream) break;
             }
         } catch (FallbackTriggeredError fte) {
-            String fallback = QueryHelpers.handleFallback(engine, fte, this::emit);
+            String fallback = allowFallback
+                ? QueryHelpers.handleFallback(engine, fte, this::emit) : null;
             if (fallback != null) {
-                // An overload can be reported while opening/reading the stream,
-                // before the model produced an assistant row. In that case the
-                // buffered users are the original prompt attachments and must be
-                // replayed on the fallback model, not tombstoned as output.
+
                 if (retraction.hasAssistantRows()) {
                     retraction.retractAll(engine, this::emit);
                 }
@@ -1886,7 +1841,6 @@ class QueryLoop implements SdkEventSequencedIterator {
             lastError, lastStopReason, null, stopDetails, requestId);
     }
 
-    /** matches SendMessageTool.backfillObservableInput before SDK/transcript emission. */
     private static ContentBlock backfillObservableToolInput(ContentBlock block) {
         if (!(block instanceof ToolUseBlock toolUse)
                 || !Strings.CS.equals("SendMessage", toolUse.name())
@@ -1901,11 +1855,6 @@ class QueryLoop implements SdkEventSequencedIterator {
         return toolUse;
     }
 
-    /**
-     * matches 's {@code content_block_stop}
-     * branch: one assistant message is yielded per completed block before the
-     * corresponding raw stop event is forwarded.
-     */
     private AssistantMessage emitAssistantBlock(DefaultQuerySession engine, String messageId,
                                                 String responseModel, String requestId,
                                                 ContentBlock block, Usage usage) {
@@ -1925,7 +1874,6 @@ class QueryLoop implements SdkEventSequencedIterator {
         return message;
     }
 
-    /** Apply final message-delta fields to the last yielded per-block response. */
     private static void updateLastAssistantEnvelope(DefaultQuerySession engine,
                                                     List<AssistantMessage> messages,
                                                     Usage usage,
@@ -1954,7 +1902,6 @@ class QueryLoop implements SdkEventSequencedIterator {
         }
     }
 
-    /** Forward only lossless API events; internal UI StreamEvent signals stay separate. */
     private void emitRawStreamEvent(StreamingClient.StreamingEvent event,
                                     DefaultQuerySession engine) {
         if (event.rawEvent() == null) return;
@@ -1966,7 +1913,6 @@ class QueryLoop implements SdkEventSequencedIterator {
         emit(new SDKMessage.RawStreamEvent(event.rawEvent(), ttftMs));
     }
 
-    /** Text projection used for hooks/attachment discovery; wire content stays structured. */
     private static String promptText(Object value) {
         if (value instanceof String text) return text;
         if (value instanceof MessageContent(String text, List<ContentBlock> blocks)) {
@@ -2032,10 +1978,6 @@ class QueryLoop implements SdkEventSequencedIterator {
             new TextBlock("[Image could not be processed: " + message + "]"), null);
     }
 
-    /**
-     * Query preamble for the {@code submitMessage(prompt, options)} entry point — runs only when this
-     * loop was constructed with a raw prompt.
-     */
     private Terminal runPreamble(DefaultQuerySession engine, QueryParams params) {
         QuerySessionSpec config = engine.getConfig();
         MessageContent structuredPrompt = prompt instanceof MessageContent content ? content : null;
@@ -2048,10 +1990,6 @@ class QueryLoop implements SdkEventSequencedIterator {
 
         // ---- Pasted-image → model wiring ----
 
-        // Pasted image chips become inline base64 ImageBlocks so the model actually
-        // receives the picture; ImageStore.storeImagesAsync() also persists each to disk so
-        // the model can later reference the saved file path; image metadata (dimensions
-        // + source path) rides along as an isMeta user message (addImageMetadataMessage).
         List<Integer> imagePasteIds = new ArrayList<>();
         List<ContentBlock> imageContentBlocks = new ArrayList<>();
         List<String> imageMetadataTexts = new ArrayList<>();
@@ -2094,17 +2032,16 @@ class QueryLoop implements SdkEventSequencedIterator {
         }
 
         boolean isSlash = options.isSlashCommand();
-        // Text block value: a slash/prompt/skill re-submission uses the raw command
-
-        // processTextPrompt (stdin trailing newlines are wire-significant).
-        String promptBody = isSlash ? promptText : processed.processedPrompt();
+        // Text block value: a slash/prompt/skill re-submission or built-in local slash command
+        // preserves the raw command text rather than processedPrompt (which is empty when !shouldQuery).
+        String promptBody = isSlash || !processed.shouldQuery()
+            ? promptText : processed.processedPrompt();
 
         MessageContent content;
         if (!imageContentBlocks.isEmpty() || structuredPrompt != null) {
             List<ContentBlock> blocks = new ArrayList<>();
             if (isSlash) {
 
-                // — pasted images FIRST, then the prompt text (#1).
                 blocks.addAll(imageContentBlocks);
                 if (structuredPrompt != null) blocks.addAll(structuredBlocks);
                 else if (promptBody != null && !promptBody.trim().isEmpty()) blocks.add(new TextBlock(promptBody));
@@ -2118,14 +2055,7 @@ class QueryLoop implements SdkEventSequencedIterator {
         } else if (promptBody != null && !promptBody.trim().isEmpty()) {
             content = MessageContent.ofText(promptBody);
         } else {
-            // Symmetric with the two branches above (both guard blank promptBody
-            // before building a TextBlock): a blank/empty promptBody here would
-            // otherwise reach the wire as a text content block with text:"", which
-            // strict downstream backends reject with "message content cannot be
-            // empty". The UI-edge queued-command drain
-            // (LanternaReplScreen.executeQueuedCommands) already guards against
-            // submitting this in the first place; this is defense-in-depth for
-            // any other caller of runPreamble.
+
             content = MessageContent.ofText(MessageConstants.NO_CONTENT_MESSAGE);
         }
 
@@ -2192,19 +2122,18 @@ class QueryLoop implements SdkEventSequencedIterator {
             emitPreambleInit(engine, config, querySource);
             String cmdResult = processed.localCommandResult().orElse("");
             SystemMessage localCmdMsg = MessageFactory.createCommandInputMessage(cmdResult);
-
-            // converts them to a user turn so the model can reference previous command output in
-            // later turns — must land in history, not just the SDK/UI stream.
-            engine.getMutableMessages().add(localCmdMsg);
             emit(new SDKMessage.System(localCmdMsg));
-            QueryHelpers.recordTranscript(engine, localCmdMsg);
+            if (Strings.CS.equals("Conversation cleared.", cmdResult)) {
+                engine.getMutableMessages().clear();
+            } else {
+                // MessageNormalizer converts local_command rows to a user turn so the model can
+                // reference previous command output in later turns — keep in history except /clear.
+                engine.getMutableMessages().add(localCmdMsg);
+                QueryHelpers.recordTranscript(engine, localCmdMsg);
+            }
             return new Terminal.Normal();
         }
 
-        // the original prompt (a system warning replaces it, nothing reaches the
-        // model), continue:false ends the turn while keeping the prompt in
-        // context, and additionalContext is injected (truncated) as a
-        // <system-reminder>.
         HookDispatcher hookDispatcher = engine.getHookDispatcher();
         if (hookDispatcher != null) {
             HookDispatcher.HookOutcome promptOutcome =
@@ -2251,9 +2180,6 @@ class QueryLoop implements SdkEventSequencedIterator {
             }
         }
 
-        // callbacks) before yielding the SDK init message. Keeping this after
-        // the hook is wire-observable because callback requests write directly
-        // to the shared stream-json stdout channel.
         emitPreambleInit(engine, config, querySource);
 
         // System prompt assembly: base + auto-memory mechanics (when a custom
@@ -2289,9 +2215,6 @@ class QueryLoop implements SdkEventSequencedIterator {
             || Strings.CS.startsWith(text1, "<local-command-stderr>");
     }
 
-    /**
-     * Materializes commands 2..N of a batched queue drain as their own user messages.
-     */
     private void appendAdditionalUserMessages(DefaultQuerySession engine, SubmitOptions options) {
         if (options.additionalUserMessages().isEmpty()) return;
         boolean taskNotification = Strings.CS.equals("task-notification", options.querySource());
@@ -2338,11 +2261,6 @@ class QueryLoop implements SdkEventSequencedIterator {
         QueryHelpers.loadSkillsAndPlugins(engine);
     }
 
-    /**
-     * Applies the request-only aggregate result budget and persists any new
-     * replacement decisions alongside the transcript. The transcript remains
-     * unchanged; only the API request view receives preview content.
-     */
     private static List<Message> applyToolResultBudget(
             DefaultQuerySession engine, QuerySessionSpec config) {
         List<Message> requestMessages = config.toolExecutor().applyToolResultBudget(
@@ -2378,9 +2296,6 @@ class QueryLoop implements SdkEventSequencedIterator {
         }
     }
 
-    /**
-     * Reads the consecutive stop-hook blocking ceiling from {@code CLAUDE_CODE_STOP_HOOK_BLOCK_CAP}.
-     */
     private static int parseStopHookBlockCap() {
         String raw = SubprocessEnvironment.get("CLAUDE_CODE_STOP_HOOK_BLOCK_CAP");
         if (StringUtils.isBlank(raw)) return 8;
@@ -2391,10 +2306,6 @@ class QueryLoop implements SdkEventSequencedIterator {
         }
     }
 
-    /**
-     * Builds the isMeta image-metadata line for a pasted image, preferring the post-resize dimensions
-     * but falling back to the paste-time dimensions.
-     */
     private static String buildImageMetadataText(
             ImageResizer.PastedDims rd, PastedContent.ImageDimensions od, String sourcePath) {
         if (rd != null) {
@@ -2407,7 +2318,6 @@ class QueryLoop implements SdkEventSequencedIterator {
         }
         return sourcePath != null ? "[Image source: " + sourcePath + "]" : null;
     }
-
 
     private static String createImageMetadataText(
             Integer origW, Integer origH, Integer dispW, Integer dispH, String sourcePath) {
@@ -2551,6 +2461,7 @@ class QueryLoop implements SdkEventSequencedIterator {
             hasSO,
             soCalls,
             ctx.hasAttemptedReactiveCompact,
+            ctx.fallbackActive,
             ctx.state.transition());
     }
 

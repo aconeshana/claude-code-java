@@ -5,17 +5,13 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
-/**
- * Interface for LSP server communication.
- */
+/** Interface for LSP server communication. */
 public interface LspServerInstance {
-
 
     String languageId();
 
     /** Initialize the LSP server for the given workspace. */
     void initialize(Path workspaceRoot);
-
 
     default void ensureStarted() {}
 
@@ -38,9 +34,7 @@ public interface LspServerInstance {
     /** Check if the server is running. */
     boolean isRunning();
 
-    /**
-     * Whether this server is still usable — i.e.
-     */
+    /** Whether this server is still usable — . */
     default boolean isHealthy() { return true; }
 
     /** Request diagnostics for a file. */
@@ -99,13 +93,9 @@ public interface LspServerInstance {
     /** Notify the server that a file was changed. */
     void didChange(Path filePath, String content);
 
-    /**
-     * Notify the server that a file was closed (textDocument/didClose).
-     */
+    /** Notify the server that a file was closed (textDocument/didClose). */
     void didClose(Path filePath);
 
-    /**
-     * Notify the server that a file was saved (textDocument/didSave).
-     */
+    /** Notify the server that a file was saved (textDocument/didSave). */
     void didSave(Path filePath);
 }

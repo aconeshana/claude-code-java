@@ -24,15 +24,6 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * Pins the field-for-field projection from a tool's {@link
  * ToolExecutionContext.ProgressUpdate} onto the streamed {@link ProgressMessage.ProgressData}.
- *
- * <p>The projection is positional — {@code ProgressData} carries eighteen
- * constructor arguments, several of them adjacent and type-compatible
- * ({@code totalLines}/{@code totalBytes} are both {@code Long}). A reordered
- * argument list would compile and silently mislabel the progress payload, so
- * each field is asserted by its wire name here rather than trusting the order.
- * The progress path has no other coverage: a minted update that never reaches
- * the stream, or one that arrives with fields shifted by one, is invisible to
- * every other runtime test.
  */
 class ToolExecutionProgressSinkTest {
 
@@ -55,7 +46,6 @@ class ToolExecutionProgressSinkTest {
         return new ToolUseBlock("tu-1", "Read", JsonUtils.getMapper().createObjectNode());
     }
 
-    /** A tool that mints exactly one structured progress update then succeeds. */
     private static ToolExecutor emitting(
             ToolExecutionContext.ProgressUpdate update,
             AtomicReference<ToolExecutionContext.ProgressUpdate> seen) {
@@ -101,23 +91,13 @@ class ToolExecutionProgressSinkTest {
         assertNull(data.taskId());
         // complete=false inverts to isIncomplete=true.
         assertEquals(Boolean.TRUE, data.isIncomplete());
-        // The two records disagree on where status text lives: ProgressUpdate keeps
-        // it in `message`, which ProgressData has no slot for, and ProgressData's
-        // own `message` slot is the agent child Message — a different thing sharing
-        // the name. So the "halfway" text is dropped by this projection, and the
-        // string that lands in `prompt` is ProgressUpdate.prompt, which this
-        // factory leaves null.
+
         assertNull(data.message());
         assertNull(data.prompt());
         assertNull(data.agentId());
         assertEquals("claude-x", data.resolvedModel());
     }
 
-    /**
-     * The agent_progress shape is the one case where {@code ProgressUpdate.prompt}
-     * is actually populated, so it is the only path that can prove the projection
-     * wires that slot through rather than leaving it permanently null.
-     */
     @Test
     void agentPromptAndAgentIdSurviveTheProjection() {
         ToolExecutionContext.ProgressUpdate update = ToolExecutionContext.ProgressUpdate.agent(
@@ -147,12 +127,6 @@ class ToolExecutionProgressSinkTest {
         assertEquals(Boolean.FALSE, firstProgressData(emitted).isIncomplete());
     }
 
-    /**
-     * The engine-level sink is the status-line side channel. It must observe every
-     * update — including ones that carry no structured dataType and are therefore
-     * never streamed — stamped with the tool-use identity the tool itself does not
-     * know ({@code ProgressUpdate.withIdentity(tub.id(), null)}).
-     */
     @Test
     void engineSinkReceivesStampedUpdatesEvenWhenNothingIsStreamed() {
         AtomicReference<ToolExecutionContext.ProgressUpdate> received = new AtomicReference<>();
@@ -172,10 +146,6 @@ class ToolExecutionProgressSinkTest {
             "a dataType-less update must not become a streamed progress message");
     }
 
-    /**
-     * The status-line affordance hint ({@code agent_background_hint}) is UI-only:
-     * it reaches the side channel but must never be streamed to the model.
-     */
     @Test
     void uiAffordanceOnlyUpdateNeverReachesTheStream() {
         AtomicReference<ToolExecutionContext.ProgressUpdate> received = new AtomicReference<>();
@@ -191,7 +161,6 @@ class ToolExecutionProgressSinkTest {
             "a uiAffordanceOnly update must not be streamed");
     }
 
-    /** A null emit consumer must not suppress the side channel, nor NPE. */
     @Test
     void nullEmitStillDrivesTheSideChannel() {
         AtomicReference<ToolExecutionContext.ProgressUpdate> received = new AtomicReference<>();

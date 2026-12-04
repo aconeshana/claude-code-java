@@ -8,9 +8,7 @@ import org.apache.commons.lang3.Strings;
 import com.claudecode.commands.impl.integration.PluginMarkdownCommand;
 import com.claudecode.commands.workflows.WorkflowPromptCommand;
 
-/**
- * Formats slash-command descriptions for user-facing catalogues.
- */
+/** Formats slash-command descriptions for user-facing catalogues. */
 public final class CommandDescriptionFormatter {
 
     private CommandDescriptionFormatter() {}

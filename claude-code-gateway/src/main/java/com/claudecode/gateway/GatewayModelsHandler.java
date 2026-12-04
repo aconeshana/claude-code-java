@@ -305,7 +305,9 @@ final class GatewayModelsHandler {
         return List.of(trimmed + "/models", trimmed + "/v1/models");
     }
 
-    /** Parses OpenAI (`data[]`), Anthropic (`data[]`), Gemini (`models[]`), or bare array responses. */
+    /**
+ * Parses OpenAI (`data[]`), Anthropic (`data[]`), Gemini (`models[]`), or bare array responses.
+ */
     static List<DiscoveredModel> parseDiscoveredModels(JsonNode root) {
         if (root == null || root.isMissingNode() || root.isNull()) return List.of();
         JsonNode array = root.isArray() ? root

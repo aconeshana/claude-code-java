@@ -176,10 +176,6 @@ class StatusLineControllerTest {
             () -> true,
             () -> 120);
 
-        // A stream delivers events far denser than the 300ms debounce window.
-        // scheduleUpdate() is a resetting debounce, so a naive per-event call
-        // would cancel its own pending run forever and never paint. The
-        // progress channel must still get exactly one paint out of the burst.
         for (int i = 0; i < 400; i++) {
             c.scheduleProgressUpdate();
             Thread.sleep(1);
@@ -421,7 +417,6 @@ class StatusLineControllerTest {
             "gpt-5.6-sol", stopReason, null));
     }
 
-    /** Polls {@code cond} for up to 3s (async: debounce + subprocess + thread hop). */
     private static boolean waitFor(BooleanSupplier cond) throws Exception {
         for (int i = 0; i < 300; i++) {
             if (cond.getAsBoolean()) return true;

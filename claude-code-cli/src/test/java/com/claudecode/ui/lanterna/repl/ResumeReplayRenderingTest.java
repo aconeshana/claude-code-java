@@ -44,12 +44,6 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * End-to-end replay pipeline for {@code /resume}: JSONL → SessionStorage →
  * MessagesDeserializer → SessionController.replayLoadedMessages → panel rows.
- *
- * <p>Regression for the "N messages loaded but transcript stays blank" bug:
- * text-shaped user rows ({@code {"message":{"text":...}}} — the shape every
- * plain prompt is persisted with) were dropped by renderUser's blocks-only
- * path, meta rows were never filtered, and the trailing
- * "[Request interrupted by user]" row rendered nothing.
  */
 class ResumeReplayRenderingTest {
 
@@ -118,7 +112,6 @@ class ResumeReplayRenderingTest {
         }
     }
 
-    /** Real newsnow session shape: a plain text-shaped prompt + an interrupt row. */
     private static final String LINE_PROMPT = """
         {"type":"user","uuid":"8acc56e0-e174-4835-9b18-cc3e47e8b0d0","message":{"text":"## Context\\n\\nBased on the above changes, create a single git commit."},"isMeta":false,"isCompactSummary":false,"origin":"USER","timestamp":"2026-07-10T08:45:17.865570Z","permissionMode":"default","sessionId":"d71c64a8","cwd":"/tmp","userType":"external","entrypoint":"cli","version":"1.0.0","isSidechain":false}""";
     private static final String LINE_INTERRUPT = """
@@ -748,9 +741,7 @@ class ResumeReplayRenderingTest {
 
     @Test
     void updateWithContentAndEmptyPatchRendersFullUpdatedLinesNotBareHeader() {
-        // 197's isResultTruncated never folds "update": an identical rewrite (empty
-        // structuredPatch) whose Write result still carries full content must render the
-        // full "Updated N lines" body, not fall through to the generic bare ⏺ header.
+
         Path file = Path.of(System.getProperty("user.dir"), "replayed-update.txt");
         Map<String, Object> toolUseResult = Map.of(
             "filePath", file.toString(),

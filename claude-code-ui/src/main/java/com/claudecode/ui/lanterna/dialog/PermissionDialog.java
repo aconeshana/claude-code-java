@@ -58,7 +58,6 @@ import java.util.function.Consumer;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-
 public class PermissionDialog extends Panel {
 
     // ── Dialog state ─────────────────────────────────────────────────────────
@@ -67,45 +66,33 @@ public class PermissionDialog extends Panel {
     private boolean active;
     private Runnable onClose;
 
-
     private Consumer<List<PermissionUpdate>> onApplySuggestions;
 
-    /** Cached context from the last {@link #show} call; used by ctrl+e. */
     private PermissionAskContext currentCtx;
 
-    /** Explainer callback — null means feature is disabled. */
     private PermissionExplainerCallback explainer;
 
-    /** GUI reference — needed to call invokeLater from the explainer thread. */
     private MultiWindowTextGUI guiRef;
 
-    /** Label where the explanation text is placed once loaded. */
     private Label explainerLabel;
 
-    /** Original tool description, hidden while the explainer replaces it. */
     private Label descriptionLabel;
 
-    /** True while the explanation is visible (toggled by ctrl+e). */
     private boolean explainerVisible;
 
-    /** True once the explanation has been fetched (prevents duplicate fetches). */
     private boolean explainerFetched;
 
-    /** The amendment TextBox — non-null when the user is in "amend mode". */
     private TextBox amendBox;
     private final List<ContentBlock> amendFeedbackBlocks = new ArrayList<>();
 
-    /** True when amending Yes; false when amending No. */
     private boolean amendingYes;
 
     private Label amendPrefixLabel;
 
-    /** Risk label with color (e.g., "   Low risk: read-only"). */
     private Label explainerRiskLabel;
     private Label debugLabel;
     private boolean debugVisible;
 
-    /** Options panel — stored to allow inline amend insertion. */
     private Panel optionsPanel;
 
     private AmendButton yesBtn;
@@ -113,7 +100,6 @@ public class PermissionDialog extends Panel {
     private AmendButton allowRuleBtn;  // null if no suggestion
     private AmendButton noBtn;
 
-    /** Footer hint label — updated dynamically when focus moves between options. */
     private Label hintLabel;
     private Label titleLabel;
     private Label subtitleLabel;
@@ -219,7 +205,6 @@ public class PermissionDialog extends Panel {
         // marginTop=1 — blank line above.
         addComponent(new EmptySpace(new TerminalSize(0, 1)));
 
-
         Label rule = new Label("─".repeat(240));
         rule.setForegroundColor(accent);
         addComponent(rule);
@@ -257,7 +242,6 @@ public class PermissionDialog extends Panel {
             planContentLabel = new Label(formatPlanContent(plan));
             addComponent(planContentLabel);
         }
-
 
         if (Strings.CS.equals("rule", ctx.decisionReasonType()) && ctx.decisionReasonDetail() != null) {
             Label ruleExpl = new Label("   Permission rule `" + ctx.decisionReasonDetail()
@@ -313,7 +297,6 @@ public class PermissionDialog extends Panel {
         debugLabel.setVisible(false);
         addComponent(debugLabel);
 
-
         if (StringUtils.isNotBlank(ctx.destructiveWarning())) {
             addComponent(new EmptySpace(new TerminalSize(0, 1)));
             Label warn = new Label("   " + ctx.destructiveWarning());
@@ -347,7 +330,6 @@ public class PermissionDialog extends Panel {
 
         optionsPanel = new Panel(new LinearLayout(Direction.VERTICAL));
 
-
         yesBtn = new AmendButton(enterPlanRequest ? "1. Yes, enter plan mode"
                 : emptyExitPlan ? "1. Yes" : primaryOptionLabel(ctx),
             clearContextExit ? () -> resolveClearContext(ctx) : this::resolvePrimaryApproval,
@@ -374,9 +356,6 @@ public class PermissionDialog extends Panel {
         } else {
             allowRuleBtn = null;
         }
-
-
-
 
         String noLabel = enterPlanRequest ? "2. No, start implementing now"
             : noNumber + (exitPlanRequest && !emptyExitPlan
@@ -411,9 +390,7 @@ public class PermissionDialog extends Panel {
         yesBtn.takeFocus();
     }
 
-    /**
-     * Cancellation-aware mount of an already prepared immutable prompt.
-     */
+    /** Cancellation-aware mount of an already prepared immutable prompt. */
     public PermissionAskCallback.Result showAndWait(MultiWindowTextGUI gui,
                         PreparedPermissionPrompt prepared,
                         PermissionExplainerCallback explainerCb,
@@ -707,7 +684,6 @@ public class PermissionDialog extends Panel {
         resolveWithFeedback(allowed, null);
     }
 
-    /** Resolve with optional accept/reject feedback (Tab amend text). */
     private void resolveWithFeedback(boolean allowed, String feedback) {
         if (!active) return;
         Consumer<PermissionAskCallback.Result> cb = resultConsumer;
@@ -777,9 +753,6 @@ public class PermissionDialog extends Panel {
         resolveWithFeedback(true, StringUtils.trimToNull(feedback));
     }
 
-    /** Called by the Yes/No buttons — closes amend mode before resolving.
-     *  When the dialog is in amend mode the {@code amendBox}'s current text is
-     *  read as feedback and routed via {@link #resolveWithFeedback}. */
     private void resolveFromButton(boolean allowed, boolean withAmend) {
         if (withAmend && amendBox != null) {
             String fb = amendBox.getText();
@@ -793,7 +766,6 @@ public class PermissionDialog extends Panel {
         }
         resolve(allowed);
     }
-
 
     private void resolveWithSuggestions(List<PermissionUpdate> suggestions) {
         if (!active) return;
@@ -829,7 +801,6 @@ public class PermissionDialog extends Panel {
     private static List<PermissionUpdate> exitPlanSecondaryUpdates(PermissionAskContext ctx) {
         return exitPlanUpdates(ctx, PermissionModeKind.DEFAULT);
     }
-
 
     private static List<PermissionUpdate> exitPlanUpdates(
             PermissionAskContext ctx, PermissionModeKind mode) {
@@ -910,7 +881,6 @@ public class PermissionDialog extends Panel {
         if (auto) return clearContext ? "use auto mode" : "Yes, and use auto mode";
         return clearContext ? "auto-accept edits" : "Yes, auto-accept edits";
     }
-
 
     private static String suggestionOptionLabel(PermissionAskContext ctx) {
         List<PermissionUpdate> suggestions = effectiveSuggestions(ctx);
@@ -1021,9 +991,6 @@ public class PermissionDialog extends Panel {
         return slash < 0 ? normalized : normalized.substring(slash + 1);
     }
 
-    /**
-     * Toggle Tab-to-amend mode on either the Yes (Allow) or No (Reject) option.
-     */
     private void toggleAmend(boolean forYes) {
         if (optionsPanel == null || yesBtn == null || noBtn == null) return;
         if (amendBox != null) { cancelAmend(); return; }
@@ -1040,7 +1007,6 @@ public class PermissionDialog extends Panel {
         inlineRow.addComponent(prefixLabel);
         // Store so afterLeaveFocus/afterEnterFocus on the TextBox can toggle "❯ " ↔ "  "
         amendPrefixLabel = prefixLabel;
-
 
         final String placeholder = exitPlanRequest && !forYes
             ? "Tell Claude what to change"
@@ -1069,7 +1035,6 @@ public class PermissionDialog extends Panel {
                 }
                 if (ks.getKeyType() == KeyType.ESCAPE) {
 
-
                     if (guiRef != null) {
                         guiRef.getGUIThread().invokeLater(() -> resolve(false));
                     }
@@ -1092,10 +1057,6 @@ public class PermissionDialog extends Panel {
                     return Result.HANDLED;
                 }
 
-                // `if (key.downArrow || key.upArrow) state.focusNextOption/PreviousOption`,
-                // which fires handleFocus(value) → useShellPermissionFeedback.handleFocus:
-                // `if (value !== 'yes' && yesInputMode && !acceptFeedback.trim) setYesInputMode(false)`.
-                // i.e. arrow navigates AND only exits amend mode when the TextBox is empty.
                 if (ks.getKeyType() == KeyType.ARROW_UP || ks.getKeyType() == KeyType.ARROW_DOWN) {
                     final boolean isUp = ks.getKeyType() == KeyType.ARROW_UP;
                     final String currentText = this.getText();
@@ -1114,12 +1075,7 @@ public class PermissionDialog extends Panel {
                     }
                     return Result.HANDLED;
                 }
-                // Lanterna's TextBox.handleKeyStroke mutates `lines`/`caretPosition` but only
-                // fires onTextChanged — it never invalidates. The main prompt still repaints
-                // because PromptTextBox notifies InputPanel on every key; this inline box has
-                // no such host, and the spinner is paused while a permission prompt is up, so
-                // nothing else marks the tree dirty. Without this the screen stays frozen on
-                // the frame that first drew the placeholder and typed text never appears.
+
                 Result result = super.handleKeyStroke(ks);
                 invalidate();
                 return result;
@@ -1233,7 +1189,6 @@ public class PermissionDialog extends Panel {
             && key.getCharacter() != null && Character.toLowerCase(key.getCharacter()) == 'v';
     }
 
-    /** Restore optionsPanel to icompatibility baseline button layout. */
     private void cancelAmend() {
         if (optionsPanel == null || yesBtn == null || noBtn == null || amendBox == null) return;
         boolean wasYes = amendingYes;
@@ -1248,9 +1203,6 @@ public class PermissionDialog extends Panel {
         (wasYes ? yesBtn : noBtn).takeFocus();
     }
 
-    /**
-     * Exit amend mode AND move focus to the previous/next button (cycling).
-     */
     private void cancelAmendAndNavigate(boolean up) {
         if (optionsPanel == null || yesBtn == null || noBtn == null || amendBox == null) return;
         // Determine the "current" button (the one being amended) before destroying state.
@@ -1272,9 +1224,6 @@ public class PermissionDialog extends Panel {
         target.takeFocus();
     }
 
-    /**
-     * Updates the footer hint when focus moves between option buttons.
-     */
     private void updateHintForButton(boolean canAmend) {
         if (hintLabel == null) return;
         boolean hasExplainer = (explainer != null);
@@ -1285,9 +1234,6 @@ public class PermissionDialog extends Panel {
         invalidate();
     }
 
-    /**
-     * Ordered list of focusable interactables matching the on-screen option rows.
-     */
     private List<Interactable> focusOrder() {
         List<Interactable> list = new ArrayList<>(3);
         if (amendBox != null && amendingYes) {
@@ -1304,8 +1250,6 @@ public class PermissionDialog extends Panel {
         return list;
     }
 
-    /** Ordered list of focusable option buttons (filters null allowRuleBtn).
-     *  Excludes the amendBox — used only when amend mode is off. */
     private List<AmendButton> optionButtons() {
         List<AmendButton> list = new ArrayList<>(3);
         if (yesBtn != null)       list.add(yesBtn);
@@ -1314,7 +1258,6 @@ public class PermissionDialog extends Panel {
         return list;
     }
 
-    /** Returns the interactable after the focused one (wraps to first). */
     private Interactable nextOption() {
         List<Interactable> opts = focusOrder();
         if (opts.isEmpty()) return null;
@@ -1323,7 +1266,6 @@ public class PermissionDialog extends Panel {
         return opts.get(idx < 0 ? 0 : (idx + 1) % opts.size());
     }
 
-    /** Returns the interactable before the focused one (wraps to last). */
     private Interactable previousOption() {
         List<Interactable> opts = focusOrder();
         if (opts.isEmpty()) return null;
@@ -1332,9 +1274,6 @@ public class PermissionDialog extends Panel {
         return opts.get(idx < 0 ? opts.size() - 1 : (idx - 1 + opts.size()) % opts.size());
     }
 
-    /**
-     * Toggle the Ctrl+E explainer section.
-     */
     private void toggleExplainer() {
         if (explainer == null) return;
         if (explainerLabel == null) return;
@@ -1342,7 +1281,6 @@ public class PermissionDialog extends Panel {
         explainerVisible = !explainerVisible;
 
         if (!explainerVisible) {
-
 
             guiRef.getGUIThread().invokeLater(() -> {
                 explainerLabel.setVisible(false);
@@ -1465,7 +1403,6 @@ public class PermissionDialog extends Panel {
         invalidate();
     }
 
-    /** Main explanation text (white): explanation + reasoning lines. */
     private static String buildExplainerMainText(PermissionExplanation e) {
         if (e == null) return "   Explanation unavailable.";
         StringBuilder sb = new StringBuilder();
@@ -1476,9 +1413,6 @@ public class PermissionDialog extends Panel {
         return sb.toString();
     }
 
-    /**
-     * Risk line text: " [High|Medium|Low] risk: [description]" — colored separately.
-     */
     private static String buildExplainerRiskText(PermissionExplanation e) {
         if (e == null || e.risk() == null || StringUtils.isBlank(e.risk())) return "";
         String label = switch (e.riskLevel() == null ? "" : e.riskLevel().toUpperCase(Locale.ROOT)) {
@@ -1489,9 +1423,6 @@ public class PermissionDialog extends Panel {
         return "   " + label + e.risk();
     }
 
-    /**
-     * Maps {@code riskLevel} to the semantic theme color.
-     */
     private static TextColor riskTextColor(String riskLevel) {
         if (riskLevel == null) return LanternaTheme.toolSuccess();
         return switch (riskLevel.toUpperCase(Locale.ROOT)) {
@@ -1503,10 +1434,8 @@ public class PermissionDialog extends Panel {
 
     // ── PermissionOptionRenderer — no <> brackets, ❯ tracks focus ────────────
 
-
     private class PermissionOptionRenderer implements Button.ButtonRenderer {
 
-        /** PermissionDialog contributes paddingX=1 around the Select. */
         private static final String CURSOR = " ❯ ";
 
         @Override
@@ -1518,12 +1447,6 @@ public class PermissionDialog extends Panel {
             return new TerminalSize(w, 1);
         }
 
-        /** Source-of-truth focus check.  Lanterna's {@code button.isFocused} reads
-         *  a cached {@code inFocus} field maintained by onEnter/onLeaveFocus.  After
-         *  removeAllComponents + re-add reflows during {@link #toggleAmend}, that
-         *  field can lag the actual window focus pointer (causes stray "❯" on
-         *  yes-apply-suggestions / noBtn).  Comparing against
-         *  {@code Window.getFocusedInteractable} is the authoritative check. */
         private boolean reallyFocused(Button button) {
             if (guiRef != null && guiRef.getActiveWindow() != null) {
                 return guiRef.getActiveWindow().getFocusedInteractable() == button;
@@ -1557,10 +1480,9 @@ public class PermissionDialog extends Panel {
 
     // ── AmendButton — intercepts Tab / Ctrl+E before Lanterna handles them ──
 
-
     private class AmendButton extends Button {
         private final boolean canAmend;
-        /** true → "Yes" semantics (allow+feedback); false → "No" semantics (reject+feedback). */
+
         private final boolean isAllowOption;
         private final Runnable selectionAction;
 
@@ -1777,9 +1699,6 @@ public class PermissionDialog extends Panel {
         }
     }
 
-    /**
-     * TextBox renderer that draws a dim placeholder string when the box is empty.
-     */
     private static class PlaceholderTextBoxRenderer extends TextBox.DefaultTextBoxRenderer {
         private final String placeholder;
 
@@ -1808,9 +1727,7 @@ public class PermissionDialog extends Panel {
 
     // ── Static helpers ────────────────────────────────────────────────────────
 
-    /**
-     * Per-tool human-readable title.
-     */
+    /** Per-tool human-readable title. */
     static String toolTitle(String toolName) {
         if (toolName == null) return "Tool use";
         McpNameParts mcp = parseMcpToolName(toolName);
@@ -1836,7 +1753,6 @@ public class PermissionDialog extends Panel {
         };
     }
 
-    /** Extracts a one-line summary of the tool input for display. */
     private static String summarizeInput(String toolName, JsonNode input) {
         if (input == null) {
             return "";
@@ -1880,9 +1796,7 @@ public class PermissionDialog extends Panel {
         return String.join("\n", output);
     }
 
-    /**
-     * MCP tool name parts extracted from the wire format {@code mcp__server__tool}.
-     */
+    /** MCP tool name parts extracted from the wire format {@code mcp__server__tool}. */
     record McpNameParts(String server, String tool) {}
 
     static McpNameParts parseMcpToolName(String toolName) {
@@ -1896,10 +1810,6 @@ public class PermissionDialog extends Panel {
         return new McpNameParts(server, tool);
     }
 
-    /**
-     * Renders MCP tool input as {@code "k1: v1, k2: v2"} with each rendered value truncated at 80
-     * chars.
-     */
     private static String renderMcpInputSummary(JsonNode input) {
         if (input == null || !input.isObject() || input.isEmpty()) return "";
         StringBuilder sb = new StringBuilder();

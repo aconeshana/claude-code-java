@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.runtime.sessionlink.SessionLinkCodec;
+import com.claudecode.runtime.sessionlink.SessionLinkEndpoint;
 import com.claudecode.runtime.sessionlink.SessionLinkFrame;
 import com.claudecode.runtime.sessionhost.SessionHostInfo;
 import com.claudecode.runtime.sessionhost.SessionHostRegistry;
@@ -23,6 +24,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.apache.commons.lang3.Strings;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -101,7 +103,7 @@ class RemoteWorkerFeedTest {
     void selfHostedFeedSkipsSubscribeAndSessionMirroringButForwardsCollaborationChanged() throws Exception {
         MirrorHub hub = new MirrorHub(registry);
         RemoteWorkerFeed feed = new RemoteWorkerFeed(
-            hub, new com.claudecode.runtime.sessionlink.SessionLinkEndpoint.UnixDomain(socketPath),
+            hub, new SessionLinkEndpoint.UnixDomain(socketPath),
             "tok", true, null);
         CompletableFuture<Void> ccChanged = new CompletableFuture<>();
         CompletableFuture<String> unexpectedRequest = new CompletableFuture<>();
@@ -133,8 +135,8 @@ class RemoteWorkerFeedTest {
             });
 
             feed.start();
-            ccChanged.get(5, java.util.concurrent.TimeUnit.SECONDS);
-            assertThat(feed.subscribe("headless-1").get(5, java.util.concurrent.TimeUnit.SECONDS)).isNull();
+            ccChanged.get(5, TimeUnit.SECONDS);
+            assertThat(feed.subscribe("headless-1").get(5, TimeUnit.SECONDS)).isNull();
             Thread.sleep(150);
             feed.close();
             host.join(Duration.ofSeconds(5).toMillis());

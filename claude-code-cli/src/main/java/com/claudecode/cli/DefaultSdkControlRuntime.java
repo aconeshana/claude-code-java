@@ -37,9 +37,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Default adapter from SDK control operations to the live CLI session.
- */
+/** Default adapter from SDK control operations to the live CLI session. */
 final class DefaultSdkControlRuntime implements SdkControlRuntime {
 
     private final QuerySession engine;
@@ -381,7 +379,6 @@ final class DefaultSdkControlRuntime implements SdkControlRuntime {
         return response;
     }
 
-
     static List<SdkInboundControlHandler.AgentInfo> reloadAgentOrder(
             List<SdkInboundControlHandler.AgentInfo> agents) {
         List<SdkInboundControlHandler.AgentInfo> remaining =
@@ -464,10 +461,6 @@ final class DefaultSdkControlRuntime implements SdkControlRuntime {
                 // settings object.  Preserve aliases such as "opusplan" too.
                 String requested = requestedModel.asText();
 
-                // filters it before every turn and falls back to the built-in
-                // default. Java's config model is the already-effective value,
-                // so materialize that same fallback instead of exposing the
-                // rejected id to the request builder.
                 engine.configuration().setModel(ModelAllowlist.isAllowed(requested)
                     ? requested : ModelNames.defaultMainLoopModel());
             } else {

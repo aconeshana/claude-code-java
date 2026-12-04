@@ -57,7 +57,6 @@ public class ExtractMemoriesService implements MemoryExtractor {
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     private final Set<CompletableFuture<Void>> inFlight = ConcurrentHashMap.newKeySet();
 
-
     private volatile String lastMemoryMessageUuid;
     private volatile boolean inProgress;
     private volatile PendingContext pendingContext;
@@ -189,7 +188,6 @@ public class ExtractMemoriesService implements MemoryExtractor {
         }
     }
 
-
     static int countModelVisibleMessagesSince(List<Message> messages, String sinceUuid) {
         if (sinceUuid == null) {
             return (int) messages.stream().filter(ExtractMemoriesService::isModelVisible).count();
@@ -214,7 +212,6 @@ public class ExtractMemoriesService implements MemoryExtractor {
     private static boolean isModelVisible(Message m) {
         return m instanceof UserMessage || m instanceof AssistantMessage;
     }
-
 
     static boolean hasMemoryWritesSince(List<Message> messages, String sinceUuid, Path workingDirectory) {
         boolean found = sinceUuid == null;

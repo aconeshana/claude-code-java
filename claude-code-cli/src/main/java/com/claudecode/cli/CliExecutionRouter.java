@@ -2,18 +2,7 @@ package com.claudecode.cli;
 
 import java.util.function.IntSupplier;
 
-/**
- * Selects the CLI execution mode after a session has been fully assembled.
- *
- * <ul>
- *   <li>routes structured SDK input before ordinary
- *       print/no-interactive handling.</li>
- *   <li>runs a finite headless turn when a prompt
- *       is present and exits cleanly for no-interactive launches without one.</li>
- *   <li>starts the interactive terminal only
- *       after every non-interactive route has been excluded.</li>
- * </ul>
- */
+/** Selects the CLI execution mode after a session has been fully assembled. */
 final class CliExecutionRouter {
 
     private CliExecutionRouter() {}

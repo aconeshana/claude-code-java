@@ -75,7 +75,6 @@ class MorePromptPortsTest {
         String d = new NotebookEditTool().description();
         // Verbatim phrases from the product's canonical description
 
-
         assertTrue(Strings.CS.contains(d, "Replaces, inserts, or deletes a single cell in a Jupyter notebook"));
         assertTrue(Strings.CS.contains(d, "notebook_path` must be an absolute path"));
         assertTrue(Strings.CS.contains(d, "cell_id` is the `id` attribute shown in the Read tool's `<cell id=\"...\">` output"));

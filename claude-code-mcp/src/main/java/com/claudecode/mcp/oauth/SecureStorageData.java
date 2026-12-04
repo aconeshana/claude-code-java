@@ -3,9 +3,7 @@ package com.claudecode.mcp.oauth;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * Root record persisted by {@link SecureStorage} implementations.
- */
+/** Root record persisted by {@link SecureStorage} implementations. */
 public record SecureStorageData(Map<String, McpOAuthEntry> mcpOAuth,
                                 Map<String, McpOAuthClientConfigEntry> mcpOAuthClientConfig,
                                 Map<String, Map<String, String>> pluginSecrets,
@@ -44,7 +42,6 @@ public record SecureStorageData(Map<String, McpOAuthEntry> mcpOAuth,
         return copy;
     }
 
-
     public record McpOAuthEntry(
         String serverName,
         String serverUrl,
@@ -59,9 +56,7 @@ public record SecureStorageData(Map<String, McpOAuthEntry> mcpOAuth,
 
     }
 
-    /**
-     * DCR result kept separately from token entry so it survives a token refresh cycle.
-     */
+    /** DCR result kept separately from token entry so it survives a token refresh cycle. */
     public record McpOAuthClientConfigEntry(
         String clientId,
         String clientSecret,

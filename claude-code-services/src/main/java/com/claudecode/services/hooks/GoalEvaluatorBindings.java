@@ -17,13 +17,6 @@ import org.apache.commons.lang3.Strings;
  * identity, Messages API metadata, effort, tool definitions, and the model's
  * context window used for transcript budgeting. Every read is fail-safe so a
  * broken supplier degrades to the unbound default instead of failing the hook.
- *
- * <ul>
- *   <li>{@code src/utils/hooks/execPromptHook.ts} — Stop-hook evaluator request
- *       parameters mirrored from the main query (effort, tools, metadata).</li>
- *   <li>{@code src/utils/hooks/execPromptHook.ts} — transcript budget derived
- *       from the evaluator model's context window.</li>
- * </ul>
  */
 public final class GoalEvaluatorBindings {
 

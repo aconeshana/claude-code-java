@@ -14,20 +14,7 @@ import java.util.function.Predicate;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Provider/authentication capability used by model and sub-agent catalogues.
- *
- * <ul>
- *   <li>a direct Anthropic
- *       route is usable only when an API key is actually resolved.</li>
- *   <li>built-in
- *       families are projected separately from explicit provider mappings and
- *       custom model routes.</li>
- *   <li>Java gateway adaptation — an explicit Anthropic-compatible base URL
- *       requires either an API key or bearer token before built-in families are
- *       advertised; custom catalogue routes remain independent.</li>
- * </ul>
- */
+/** Provider/authentication capability used by model and sub-agent catalogues. */
 record ModelAvailability(
         ApiConfig.ApiProvider provider,
         String baseUrl,

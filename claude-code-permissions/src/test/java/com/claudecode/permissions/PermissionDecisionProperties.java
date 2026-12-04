@@ -13,20 +13,10 @@ import net.jqwik.api.Property;
 import net.jqwik.api.Provide;
 import java.nio.file.Path;
 import java.util.List;
+import org.apache.commons.lang3.Strings;
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * CP-3 Permission decision consistency property-based tests.
- * <p>
- * Validates: Requirements CP-3 (权限决策一致性)
- * <p>
- * Properties verified:
- * - Same rules + same input → same decision (determinism)
- * - Deny rules always take precedence over allow rules
- * - BYPASS_PERMISSIONS mode always returns ALLOW
- * - Rule CRUD operations preserve other rules
- * - Mode transitions are valid
- */
+/** CP-3 Permission decision consistency property-based tests. */
 class PermissionDecisionProperties {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -34,11 +24,6 @@ class PermissionDecisionProperties {
 
     // ========== Property: Determinism — same rules + same input → same decision ==========
 
-    /**
-     * CP-3: Given the same rules and input, the engine always returns the same decision.
-     * <p>
-     * Validates: Requirements CP-3
-     */
     @Property(tries = 200)
     void sameRulesAndInputProduceSameDecision(
         @ForAll("toolNames") String toolName,
@@ -54,11 +39,6 @@ class PermissionDecisionProperties {
 
     // ========== Property: Deny rules take precedence over allow rules ==========
 
-    /**
-     * CP-3: When both deny and allow rules exist for the same tool, deny wins.
-     * <p>
-     * Validates: Requirements CP-3
-     */
     @Property(tries = 200)
     void denyRulesTakePrecedenceOverAllowRules(
         @ForAll("toolNames") String toolName,
@@ -85,11 +65,6 @@ class PermissionDecisionProperties {
 
     // ========== Property: BYPASS_PERMISSIONS mode always returns ALLOW ==========
 
-    /**
-     * CP-3: In BYPASS_PERMISSIONS mode with no deny rules, the engine always returns ALLOW.
-     * <p>
-     * Validates: Requirements CP-3
-     */
     @Property(tries = 200)
     void bypassPermissionsModeAlwaysAllows(
         @ForAll("toolNames") String toolName,
@@ -110,11 +85,6 @@ class PermissionDecisionProperties {
 
     // ========== Property: Rule CRUD operations preserve other rules ==========
 
-    /**
-     * CP-3: Adding rules preserves existing rules.
-     * <p>
-     * Validates: Requirements CP-3
-     */
     @Property(tries = 200)
     void addRulesPreservesExistingRules(
         @ForAll("permissionRuleLists") List<PermissionRule> existingRules,
@@ -145,11 +115,6 @@ class PermissionDecisionProperties {
             "Total rules count must be sum of existing + new");
     }
 
-    /**
-     * CP-3: Removing rules does not affect non-matching rules.
-     * <p>
-     * Validates: Requirements CP-3
-     */
     @Property(tries = 200)
     void removeRulesPreservesNonMatchingRules(
         @ForAll("permissionRuleLists") List<PermissionRule> rules,
@@ -172,11 +137,6 @@ class PermissionDecisionProperties {
             "Non-matching rules must be preserved after removeRules");
     }
 
-    /**
-     * CP-3: replaceRules completely replaces all rules.
-     * <p>
-     * Validates: Requirements CP-3
-     */
     @Property(tries = 200)
     void replaceRulesReplacesAllRules(
         @ForAll("permissionRuleLists") List<PermissionRule> originalRules,
@@ -196,11 +156,6 @@ class PermissionDecisionProperties {
 
     // ========== Property: Mode transitions preserve rules and directories ==========
 
-    /**
-     * CP-3: Changing mode preserves all rules and directories.
-     * <p>
-     * Validates: Requirements CP-3
-     */
     @Property(tries = 200)
     void modeTransitionsPreserveRulesAndDirs(
         @ForAll("permissionContexts") ToolPermissionContext original,
@@ -220,11 +175,6 @@ class PermissionDecisionProperties {
 
     // ========== Property: Directory CRUD preserves rules and mode ==========
 
-    /**
-     * CP-3: Adding directories preserves rules and mode.
-     * <p>
-     * Validates: Requirements CP-3
-     */
     @Property(tries = 100)
     void addDirectoriesPreservesRulesAndMode(
         @ForAll("permissionContexts") ToolPermissionContext original,
@@ -246,11 +196,6 @@ class PermissionDecisionProperties {
 
     // ========== Property: Immutability — original context is never modified ==========
 
-    /**
-     * CP-3: All mutation operations return new instances; original is unchanged.
-     * <p>
-     * Validates: Requirements CP-3
-     */
     @Property(tries = 100)
     void mutationOperationsAreImmutable(
         @ForAll("permissionContexts") ToolPermissionContext original,
@@ -276,11 +221,93 @@ class PermissionDecisionProperties {
         assertEquals(origDirs, List.copyOf(original.additionalDirs().keySet()), "Original dirs must not change");
     }
 
+    // ========== Property: DONT_ASK mode never returns Ask ==========
+
+    @Property(tries = 200)
+    void dontAskModeNeverProducesAskDecision(
+        @ForAll("toolNames") String toolName,
+        @ForAll("toolInputs") JsonNode input,
+        @ForAll("permissionRuleLists") List<PermissionRule> rules
+    ) {
+        ToolPermissionContext context = ToolPermissionContext.builder()
+            .workingDirectory(Path.of("."))
+            .mode(PermissionMode.DONT_ASK)
+            .rules(rules)
+            .build();
+
+        PermissionDecision decision = engine.evaluateDetailed(toolName, input, context).decision();
+        assertFalse(decision instanceof PermissionDecision.Ask,
+            "DONT_ASK mode must convert every Ask into Deny and never prompt: got " + decision);
+    }
+
+    // ========== Property: PLAN mode never auto-allows write tools and denies file writes ==========
+
+    @Property(tries = 200)
+    void planModeBlocksWriteToolsWithoutAllowRules(
+        @ForAll("writeToolNames") String writeTool,
+        @ForAll("toolInputs") JsonNode input,
+        @ForAll("nonAllowRuleLists") List<PermissionRule> nonAllowRules
+    ) {
+        ToolPermissionContext context = ToolPermissionContext.builder()
+            .workingDirectory(Path.of("/workspace/project"))
+            .mode(PermissionMode.PLAN)
+            .rules(nonAllowRules)
+            .build();
+
+        PermissionDecision decision = engine.evaluateDetailed(writeTool, input, context).decision();
+        assertFalse(decision instanceof PermissionDecision.Allow,
+            "PLAN mode must never allow write/shell tools when no explicit allow rule matches: " + writeTool);
+
+        if (!Strings.CS.equals("Bash", writeTool)) {
+            JsonNode fileTarget = createInput("file_path", "/workspace/project/src/App.java");
+            PermissionDecision fileDecision = engine.evaluateDetailed(writeTool, fileTarget, context).decision();
+            assertInstanceOf(PermissionDecision.Deny.class, fileDecision,
+                "PLAN mode must strictly deny non-plan file writes: " + writeTool);
+        }
+    }
+
+    // ========== Property: Bypass-immune AskBreaker survives BYPASS_PERMISSIONS unless denied ==========
+
+    @Property(tries = 200)
+    void bypassImmuneAskBreakerSurvivesBypassPermissionsUnlessDenied(
+        @ForAll("toolNames") String toolName,
+        @ForAll("toolInputs") JsonNode input,
+        @ForAll("allowOnlyRules") List<PermissionRule> allowRules
+    ) {
+        ToolPermissionContext context = ToolPermissionContext.builder()
+            .workingDirectory(Path.of("."))
+            .mode(PermissionMode.BYPASS_PERMISSIONS)
+            .rules(allowRules)
+            .build();
+        PermissionDecision.Ask dangerousAsk = new PermissionDecision.Ask(
+            "/", input, "Dangerous rm operation", null, null, List.of(),
+            PermissionDecision.Ask.AskBreaker.DANGEROUS_REMOVAL);
+
+        PermissionDecision merged = engine.evaluateDetailed(
+            toolName, input, context, dangerousAsk).decision();
+        assertInstanceOf(PermissionDecision.Ask.class, merged,
+            "Bypass-immune AskBreaker must still surface in BYPASS_PERMISSIONS mode");
+    }
+
     // ========== Arbitraries ==========
 
     @Provide
+    Arbitrary<String> writeToolNames() {
+        return Arbitraries.of("Bash", "Write", "Edit", "NotebookEdit");
+    }
+
+    @Provide
+    Arbitrary<List<PermissionRule>> nonAllowRuleLists() {
+        return Combinators.combine(
+            toolNames(),
+            Arbitraries.of(PermissionBehavior.DENY, PermissionBehavior.ASK),
+            ruleSources()
+        ).as(PermissionRule::of).list().ofMinSize(0).ofMaxSize(4);
+    }
+
+    @Provide
     Arbitrary<String> toolNames() {
-        return Arbitraries.of("Bash", "FileWrite", "FileEdit", "FileRead", "GrepTool", "GlobTool", "NotebookEdit");
+        return Arbitraries.of("Bash", "Write", "Edit", "Read", "Grep", "Glob", "NotebookEdit");
     }
 
     @Provide
@@ -351,7 +378,6 @@ class PermissionDecisionProperties {
         );
     }
 
-    /** Builds a dir→SESSION map for constructing a ToolPermissionContext in tests. */
     private static Map<Path, RuleSource> dirMap(List<Path> dirs) {
         Map<Path, RuleSource> map = new LinkedHashMap<>();
         for (Path d : dirs) {

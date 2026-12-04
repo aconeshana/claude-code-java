@@ -10,13 +10,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 
-/**
- * Headless orchestration for an in-process session switch.
- */
+/** Headless orchestration for an in-process session switch. */
 public final class SessionLifecycle {
-
-
-
 
     public record TranscriptSnapshot(
             List<Message> messages,
@@ -47,8 +42,6 @@ public final class SessionLifecycle {
      * are normally assembled by the CLI from services, session persistence, and tools.
      */
     public interface Ports {
-
-
 
         void captureCost(String sessionId);
 
@@ -91,9 +84,7 @@ public final class SessionLifecycle {
         this.ports = Objects.requireNonNull(ports, "ports");
     }
 
-    /**
-     * Runs the blocking half of resume and returns an immutable switch snapshot.
-     */
+    /** Runs the blocking half of resume and returns an immutable switch snapshot. */
     public PreparedSessionResume prepare(SessionResumeRequest request, String currentCwd)
         throws Exception {
         Objects.requireNonNull(request, "request");

@@ -40,9 +40,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-/**
- * Inline {@code /btw} side-question surface.
- */
+/** Inline {@code /btw} side-question surface. */
 public final class BtwSideQuestionDialog extends Panel implements InlineOverlay {
 
     public record RetryStatus(int status, int retryAttempt, int maxRetries,
@@ -106,7 +104,6 @@ public final class BtwSideQuestionDialog extends Panel implements InlineOverlay 
         this.guiInvoker = guiInvoker != null ? guiInvoker : Runnable::run;
     }
 
-
     public synchronized void show(String question,
                                   int terminalRows,
                                   Function<String, String> runner,
@@ -167,7 +164,6 @@ public final class BtwSideQuestionDialog extends Panel implements InlineOverlay 
             });
         });
     }
-
 
     public void showRetry(int status, int retryAttempt,
                           int maxRetries, long retryInMillis) {

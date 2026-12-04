@@ -11,7 +11,6 @@ import java.util.function.Function;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-
 public final class SystemPromptProfileResolver {
 
     public enum Profile {
@@ -53,19 +52,16 @@ public final class SystemPromptProfileResolver {
         return harness ? Profile.HARNESS : Profile.LONG;
     }
 
-
     static boolean hasCapability(String canonicalModelId, String capability) {
         Set<String> capabilities = MODEL_CAPABILITIES.get(canonicalModelId);
         return capabilities != null && capabilities.contains(capability);
     }
-
 
     static boolean usesFable5Mitigations(String modelId) {
         String canonical = canonicalModelId(modelId);
         return hasCapability(canonical, FABLE_5_MITIGATIONS)
             || Strings.CS.equals(canonical, "claude-mythos-5");
     }
-
 
     static boolean isFableFamily(String modelId) {
         return Strings.CS.startsWith(canonicalModelId(modelId), "claude-fable-");
@@ -81,7 +77,6 @@ public final class SystemPromptProfileResolver {
             return false;
         }
         if (isReleasedLongPromptFamily(canonicalModelId)) return true;
-
 
         return !ApiProviderScope.usesFirstPartyModelIds(apiProvider);
     }
@@ -107,7 +102,6 @@ public final class SystemPromptProfileResolver {
             .map(pattern -> pattern.trim().toLowerCase(Locale.ROOT))
             .anyMatch(canonicalModelId::contains);
     }
-
 
     static String canonicalModelId(String modelId) {
         if (modelId == null) return "";

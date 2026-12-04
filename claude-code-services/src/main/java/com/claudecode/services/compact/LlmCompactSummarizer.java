@@ -59,11 +59,7 @@ public final class LlmCompactSummarizer implements CompactSummarizer {
                                 Supplier<QuerySession> engineSupplier) {
         this.streamingClient = Objects.requireNonNull(streamingClient, "streamingClient");
         this.engineSupplier = Objects.requireNonNull(engineSupplier, "engineSupplier");
-        // Both fork shapes are delegated rather than forwarded through one
-        // method reference: `buildWithoutTools` has a delegating default on
-        // CacheSharingForkBuilder, so a method reference to
-        // buildCacheSharingRequest alone would silently rebuild the tool
-        // catalog on what is supposed to be the tool-less retry.
+
         this.forkBuilder = new CacheSharingForkBuilder() {
             @Override
             public StreamingClient.StreamRequest build(List<Message> messages, String prompt,
@@ -138,9 +134,7 @@ public final class LlmCompactSummarizer implements CompactSummarizer {
         try {
             return runFork(client, forkBuilder.build(messages, compactPrompt, "compact"));
         } catch (ToolOnlySummaryException toolOnly) {
-            // The model spent its turn calling tools instead of writing the
-            // summary. The 2.1.236 bundle treats this as recoverable; re-issuing
-            // the fork with an empty tool catalog removes the option entirely.
+
             log.warn("Compact fork produced no summary (tool calls: {}); retrying without tools",
                 String.join(", ", toolOnly.toolNames()));
             try {
@@ -159,7 +153,6 @@ public final class LlmCompactSummarizer implements CompactSummarizer {
         }
     }
 
-    /** Runs one fork request to completion, recording cost and translating PTL. */
     private SummaryResult runFork(StreamingClient client, StreamingClient.StreamRequest request) {
         try {
             long startedAt = System.currentTimeMillis();
@@ -183,11 +176,6 @@ public final class LlmCompactSummarizer implements CompactSummarizer {
         }
     }
 
-    /**
-     * Signals a summarization turn that produced only tool calls. Distinct from a
-     * real API error or a malformed response so the caller retries exactly this
-     * recoverable case and nothing else.
-     */
     private static final class ToolOnlySummaryException extends RuntimeException {
         private final transient List<String> toolNames;
         private final transient Usage usage;
@@ -216,10 +204,7 @@ public final class LlmCompactSummarizer implements CompactSummarizer {
             StreamingClient.StreamingEvent event = stream.next();
             switch (event) {
                 case StreamingClient.StreamingEvent.MessageStartEvent start -> {
-                    // Anthropic stream usage fields are cumulative snapshots,
-                    // not deltas. In particular message_delta repeats the
-                    // final output token count; adding start + delta would
-                    // double-count the compact-summary request in billing.
+
                     if (start.usage() != null) usage = usage.updateCumulative(start.usage());
                     if (start.content() != null) {
                         if (!start.content().isEmpty()) sawContentBlock = true;

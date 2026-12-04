@@ -12,11 +12,11 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Unit tests for PermissionEngine.
- */
+/** Unit tests for PermissionEngine. */
 class PermissionEngineTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -171,7 +171,6 @@ class PermissionEngineTest {
         assertInstanceOf(PermissionDecision.Ask.class, decision);
     }
 
-
     @Test
     void workingDirectoryAutoAllowAndSafetyThroughMerge() {
         ToolPermissionContext defaultCtx = ToolPermissionContext.builder()
@@ -189,13 +188,11 @@ class PermissionEngineTest {
 
         Path inWd = tempDir.resolve("file.txt");
 
-
         assertInstanceOf(PermissionDecision.Allow.class,
             engine.evaluateDetailed("Read", createInput("file_path", inWd.toString()), defaultCtx, new PermissionDecision.Ask()).decision());
         // Grep is read-only too → Allow unconditionally inside WD.
         assertInstanceOf(PermissionDecision.Allow.class,
             engine.evaluateDetailed("Grep", createInput("path", inWd.toString()), defaultCtx, new PermissionDecision.Ask()).decision());
-
 
         assertInstanceOf(PermissionDecision.Ask.class,
             engine.evaluateDetailed("Write", createInput("file_path", inWd.toString()), defaultCtx, new PermissionDecision.Ask()).decision());
@@ -203,7 +200,6 @@ class PermissionEngineTest {
             engine.evaluateDetailed("Edit", createInput("file_path", inWd.toString()), defaultCtx, new PermissionDecision.Ask()).decision());
         assertInstanceOf(PermissionDecision.Ask.class,
             engine.evaluateDetailed("NotebookEdit", createInput("notebook_path", inWd.toString()), defaultCtx, new PermissionDecision.Ask()).decision());
-
 
         assertInstanceOf(PermissionDecision.Allow.class,
             engine.evaluateDetailed("Write", createInput("file_path", inWd.toString()), acceptCtx, new PermissionDecision.Ask()).decision());
@@ -260,8 +256,8 @@ class PermissionEngineTest {
     void planModeAllowsInternalPlanFileEdits() {
         Path planDir = Path.of("/tmp/claude-plans-test").toAbsolutePath().normalize();
         PermissionEngine planEngine = new PermissionEngine(new PermissionPaths() {
-            @Override public java.util.Set<Path> internalEditablePaths() { return java.util.Set.of(planDir); }
-            @Override public java.util.Set<Path> internalReadablePaths() { return java.util.Set.of(planDir); }
+            @Override public Set<Path> internalEditablePaths() { return Set.of(planDir); }
+            @Override public Set<Path> internalReadablePaths() { return Set.of(planDir); }
         });
         ToolPermissionContext ctx = ToolPermissionContext.builder()
             .workingDirectory(Path.of("."))

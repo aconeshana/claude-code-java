@@ -20,14 +20,10 @@ public final class HighlightedThinkingRenderer {
     /** Singleton — this renderer is stateless. */
     public static final HighlightedThinkingRenderer INSTANCE = new HighlightedThinkingRenderer();
 
-    /**
-     * Label text shown before the thinking token.
-     */
+    /** Label text shown before the thinking token. */
     static final String LABEL = "∴ Thinking";
 
-    /**
-     * Indent prefix applied to the token text lines.
-     */
+    /** Indent prefix applied to the token text lines. */
     static final String INDENT = "  ";
 
     private HighlightedThinkingRenderer() {}
@@ -35,12 +31,6 @@ public final class HighlightedThinkingRenderer {
     /**
      * Emits the thinking label and token text into {@code panel}, using
      * colors derived from {@link ThinkingStyle#forContext(RenderingContext)}.
-     *
-     * <p>Output format (two lines):
-     * <pre>
-     *   ∴ Thinking          ← label color
-     *     &lt;token text&gt;      ← token color, 2-space indent
-     * </pre>
      *
      * @param thinkingText the raw thinking text content; must not be {@code null}
      * @param panel        the target panel; must not be {@code null}
@@ -69,18 +59,14 @@ public final class HighlightedThinkingRenderer {
         }
     }
 
-    /**
-     * Maps the {@code ThinkingStyle.labelStyle} token to a Lanterna {@link TextColor}.
-     */
+    /** Maps the {@code ThinkingStyle.labelStyle} token to a Lanterna {@link TextColor}. */
     static TextColor resolveLabelColor(ThinkingStyle style) {
         return Strings.CS.equals("briefLabelYou", style.labelStyle())
             ? LanternaTheme.briefLabelYou()
             : LanternaTheme.queuedText();
     }
 
-    /**
-     * Maps the {@code ThinkingStyle.tokenStyle} token to a Lanterna {@link TextColor}.
-     */
+    /** Maps the {@code ThinkingStyle.tokenStyle} token to a Lanterna {@link TextColor}. */
     static TextColor resolveTokenColor(ThinkingStyle style) {
         return Strings.CS.equals("text", style.tokenStyle())
             ? LanternaTheme.inputText()

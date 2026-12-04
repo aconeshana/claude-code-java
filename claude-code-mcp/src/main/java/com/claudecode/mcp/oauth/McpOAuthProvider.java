@@ -30,9 +30,7 @@ import okhttp3.Response;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Front door for MCP OAuth.
- */
+/** Front door for MCP OAuth. */
 public final class McpOAuthProvider {
 
     private static final Logger LOG = LoggerFactory.getLogger(McpOAuthProvider.class);
@@ -40,9 +38,7 @@ public final class McpOAuthProvider {
     /** How long we wait for the user to complete the browser flow. */
     static final Duration CALLBACK_TIMEOUT = Duration.ofMinutes(5);
 
-    /**
-     * Preemptive refresh window: refresh a token when it has less than this left.
-     */
+    /** Preemptive refresh window: refresh a token when it has less than this left. */
     static final long REFRESH_LEEWAY_MS = 60_000;
 
     private final SecureStorage storage;
@@ -50,7 +46,7 @@ public final class McpOAuthProvider {
     private final DynamicClientRegistration dcr;
     private final OAuthTokenClient tokens;
     private final BrowserLauncher browser;
-    /** Reused for pasted callback submissions across the OAuth provider lifetime. */
+
     private final OkHttpClient callbackClient;
 
     public McpOAuthProvider() {
@@ -278,12 +274,6 @@ public final class McpOAuthProvider {
         }
     }
 
-    /**
-     * Assembles the authorize URL from pre-generated PKCE + state. Same
-     * shape as {@link AuthorizeUrlBuilder#build} but takes the values in
-     * (instead of generating fresh ones) so authorize URL and callback
-     * server state stay in sync.
-     */
     private static String buildAuthorizeUrl(
         String authorizationEndpoint,
         String clientId,

@@ -87,10 +87,7 @@ final class GatewayWorkspaceFileHandler {
         }
         boolean reveal = req.path("reveal").asBoolean(false);
         String application = StringUtils.trimToNull(req.path("application").asText(""));
-        // 422 means the path names no openable file on this host — it was
-        // removed after the tool recorded it, or never resolved to a regular
-        // file. It is NOT a workspace-boundary verdict: an absolute path
-        // outside the workspace opens normally.
+
         GatewayWorkspaceFilePort.OpenOutcome outcome =
             files.openInHost(sessionId, path, reveal, application);
         switch (outcome) {

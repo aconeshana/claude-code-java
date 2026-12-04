@@ -19,9 +19,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
-/**
- * Inline session thinking-mode picker opened by {@code chat:thinkingToggle}.
- */
+/** Inline session thinking-mode picker opened by {@code chat:thinkingToggle}. */
 public final class ThinkingToggleDialog extends Panel implements InlineOverlay {
 
     private static final int LEFT_PAD = 2;

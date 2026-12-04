@@ -172,10 +172,6 @@ class LogoPanelTest {
         LogoPanel.WelcomeBlock after =
             logo.updateWebLine(panel, before, 120, "claude-opus-4-6", url);
 
-        // The metadata column re-centers inside the sprite when the web row
-        // appears, so the model row may shift by one line — what must hold is
-        // that the model TEXT is still rendered and the block grows by at
-        // most one line (sprite-dominated blocks may not grow at all).
         assertTrue(panel.snapshotLineCount() == beforeCount
                 || panel.snapshotLineCount() == beforeCount + 1,
             "the appearing web row adds at most one line");

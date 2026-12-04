@@ -11,8 +11,8 @@ import java.util.Locale;
  * name is already taken by the unrelated background-task lifecycle enum
  * ({@link TaskStatus}: PENDING/RUNNING/COMPLETED/FAILED/KILLED) — the two
  * systems share the word "task" but not a type.
- * <p>
- * {@code deleted} is intentionally absent: it is not a resting state but a
+ *
+ * <p>{@code deleted} is intentionally absent: it is not a resting state but a
  * TaskUpdate action that removes the task outright (see
  * {@code TaskUpdateTool}), so it never appears as a stored {@link Task#status}.
  */

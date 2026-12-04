@@ -316,14 +316,6 @@ class RemoteWorkerPoolTest {
         }
     }
 
-    /**
-     * A headless session publishes its own endpoint so IM can attach to it, and
-     * the pool must list it — that listing is what puts it in the CC Connector
-     * target list. It must not, however, treat it as remote-owned: a session this
-     * process hosts is not a remote claim on itself, and claiming it would route
-     * its turns back over the link instead of to the engine holding it — and make
-     * the gateway's TUI-claim handoff close the session the moment it opened.
-     */
     @Test
     void aSelfPublishedHeadlessEndpointIsListedButNotRemotelyOwned() throws Exception {
         WebWorkerDirectory directory = new WebWorkerDirectory(root.resolve("workers"));
@@ -360,14 +352,6 @@ class RemoteWorkerPoolTest {
         }
     }
 
-    /**
-     * Regression test for double-rendered assistant text / thinking in Web UI:
-     * {@code SessionLinkServer} pushes {@code session.activated} immediately after the
-     * {@code hello} handshake. A self-hosted headless worker is already followed directly
-     * in-process by {@link MirrorHub}, so its control-only feed must not auto-subscribe
-     * on {@code session.activated} or republish session events into {@link MirrorHub},
-     * while still forwarding {@code collaboration.changed} notifications.
-     */
     @Test
     void aSelfPublishedHeadlessEndpointDoesNotAutoSubscribeOrMirrorEventsOnActivation() throws Exception {
         WebWorkerDirectory directory = new WebWorkerDirectory(root.resolve("workers"));
@@ -435,7 +419,6 @@ class RemoteWorkerPoolTest {
         }
     }
 
-    /** A process-wide registration is another process's TUI, and stays remote-owned. */
     @Test
     void aProcessWideRegistrationIsStillRemotelyOwned() throws Exception {
         WebWorkerDirectory directory = new WebWorkerDirectory(root.resolve("workers"));

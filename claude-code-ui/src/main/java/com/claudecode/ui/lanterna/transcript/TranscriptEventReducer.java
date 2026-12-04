@@ -3,9 +3,7 @@ package com.claudecode.ui.lanterna.transcript;
 import com.claudecode.core.message.SDKMessage;
 import java.util.function.BooleanSupplier;
 
-/**
- * Applies one SDK event to authoritative replay state and the visible panel.
- */
+/** Applies one SDK event to authoritative replay state and the visible panel. */
 public final class TranscriptEventReducer {
 
     private final MessageHistory history;

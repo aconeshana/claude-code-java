@@ -1,8 +1,6 @@
 package com.claudecode.ui.lanterna.theme;
 
-/**
- * The full color palette.
- */
+/** The full color palette. */
 public record Theme(
     RgbColor autoAccept,
     RgbColor bashBorder,

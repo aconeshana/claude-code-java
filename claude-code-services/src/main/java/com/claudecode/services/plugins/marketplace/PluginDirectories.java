@@ -8,9 +8,7 @@ import com.claudecode.core.process.SubprocessEnvironment;
 
 import java.nio.file.Path;
 
-/**
- * Path layout of the plugins root directory.
- */
+/** Path layout of the plugins root directory. */
 public final class PluginDirectories {
 
     private final Path root;
@@ -48,7 +46,6 @@ public final class PluginDirectories {
         return root.resolve("flagged-plugins.json");
     }
 
-
     public Path installCountsCacheFile() {
         return root.resolve("install-counts-cache.json");
     }
@@ -81,7 +78,6 @@ public final class PluginDirectories {
         return root.resolve("data").resolve(sanitizeComponent(pluginId));
     }
 
-
     static String sanitizeComponent(String value) {
         return value.replaceAll("[^a-zA-Z0-9\\-_]", "-");
     }
@@ -93,7 +89,6 @@ public final class PluginDirectories {
 
     /** Parsed {@code plugin@marketplace} identifier (marketplace may be absent). */
     public record PluginId(String name, String marketplace) {
-
 
         public static PluginId parse(String pluginId) {
             int at = pluginId.indexOf('@');

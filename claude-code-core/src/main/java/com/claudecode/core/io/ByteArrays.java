@@ -67,7 +67,9 @@ public final class ByteArrays {
         return combined;
     }
 
-    /** Returns {@code true} if {@code bytes} matches the ASCII characters of {@code value} at {@code offset}. */
+    /**
+ * Returns {@code true} if {@code bytes} matches the ASCII characters of {@code value} at {@code offset}.
+ */
     public static boolean asciiEquals(byte[] bytes, int offset, String value) {
         if (bytes == null || value == null || offset < 0 || offset + value.length() > bytes.length) {
             return false;

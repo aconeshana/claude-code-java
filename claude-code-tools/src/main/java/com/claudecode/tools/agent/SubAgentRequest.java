@@ -10,9 +10,7 @@ import com.claudecode.permissions.PermissionMode;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.List;
 
-/**
- * Request parameters for creating a sub-agent.
- */
+/** Request parameters for creating a sub-agent. */
 public record SubAgentRequest(
     String prompt,
     String subagentType,
@@ -121,15 +119,10 @@ public record SubAgentRequest(
         return toBuilder().awaitParentToolResultEmission(callback).build();
     }
 
-    /**
-     * Callback for sub-agent progress updates.
-     */
+    /** Callback for sub-agent progress updates. */
     @FunctionalInterface
     public interface ProgressCallback {
         void onProgress(String status, double progressPercent);
-
-
-
 
         default void onAgentMessage(Message message, String agentId) {}
 

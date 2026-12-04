@@ -149,7 +149,6 @@ class NestedMemoryAttachmentProviderTest {
             .build();
     }
 
-    /** Minimal HookDispatcher double capturing INSTRUCTIONS_LOADED events. */
     private static final class RecordingHookDispatcher implements HookDispatcher {
         final List<String> loadedPaths = new ArrayList<>();
         final List<String> loadedTypes = new ArrayList<>();

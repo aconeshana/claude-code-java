@@ -28,7 +28,6 @@ final class DefaultAutoCompactStrategy implements AutoCompactStrategy {
     private static final long MAX_AUTO_COMPACT_WINDOW = 1_000_000L;
     private static final Pattern DECIMAL_PREFIX = Pattern.compile("^\\s*([+-]?\\d+)");
 
-
     private static final Set<String> FOUR_CHARS_PER_TOKEN_FAMILIES = Set.of(
         "claude-3-opus",
         "claude-3-sonnet",
@@ -73,7 +72,6 @@ final class DefaultAutoCompactStrategy implements AutoCompactStrategy {
         if (!autoCompactEnabled) {
             return false;
         }
-
 
         long tokenCount = Math.max(0L,
             tokenEstimator.tokenCountWithEstimation(
@@ -129,7 +127,6 @@ final class DefaultAutoCompactStrategy implements AutoCompactStrategy {
         return isAtBlockingLimit(tokenUsage, model, autoCompactEnabled);
     }
 
-
     static int charsPerTokenForModel(String model) {
         if (StringUtils.isBlank(model)) return 4;
         if (TokenEstimator.isGptModel(model)) return 4;
@@ -144,9 +141,7 @@ final class DefaultAutoCompactStrategy implements AutoCompactStrategy {
         return 3;
     }
 
-    /**
-     * Auto-compact threshold: effective context window minus a fixed buffer.
-     */
+    /** Auto-compact threshold: effective context window minus a fixed buffer. */
     @Override
     public long getAutoCompactThreshold(String model) {
         return getAutoCompactThreshold(
@@ -154,7 +149,6 @@ final class DefaultAutoCompactStrategy implements AutoCompactStrategy {
             SubprocessEnvironment.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW"),
             SubprocessEnvironment.get("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"));
     }
-
 
     @Override
     public String getAutoCompactSource(String model) {
@@ -182,9 +176,7 @@ final class DefaultAutoCompactStrategy implements AutoCompactStrategy {
         return effectiveWindow - AUTOCOMPACT_BUFFER_TOKENS;
     }
 
-    /**
-     * Effective context window = model context window - reserved summary tokens.
-     */
+    /** Effective context window = model context window - reserved summary tokens. */
     long getEffectiveContextWindowSize(String model) {
         return getEffectiveContextWindowSize(
             model, SubprocessEnvironment.get(
@@ -223,9 +215,6 @@ final class DefaultAutoCompactStrategy implements AutoCompactStrategy {
         return Math.max(MIN_AUTO_COMPACT_WINDOW, parsed.longValue());
     }
 
-    /**
-     * Get the context window size for a model.
-     */
     private long resolveModelContextWindow(String model) {
         Long customWindow = customContextWindow(model);
         if (customWindow != null) return customWindow;

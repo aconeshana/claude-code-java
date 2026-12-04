@@ -1,6 +1,5 @@
 package com.claudecode.commands.impl.config;
 
-
 import org.apache.commons.lang3.Strings;
 
 import org.junit.jupiter.api.Test;
@@ -12,7 +11,6 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
-
 
 class AddDirValidationTest {
 

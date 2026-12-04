@@ -36,7 +36,6 @@ public sealed interface MarketplaceSource
         return this instanceof File || this instanceof Directory;
     }
 
-
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Url(String url, Map<String, String> headers) implements MarketplaceSource {
         public Url(String url) {
@@ -70,10 +69,8 @@ public sealed interface MarketplaceSource
         }
     }
 
-
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Npm(@JsonProperty("package") String packageName) implements MarketplaceSource {}
-
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record File(String path) implements MarketplaceSource {}

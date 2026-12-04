@@ -7,9 +7,7 @@ import java.nio.file.Path;
 import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 
-/**
- * Shared persistence primitives for binary MCP output.
- */
+/** Shared persistence primitives for binary MCP output. */
 public final class McpOutputStorage {
 
     private static final long SIX_BASE36_DIGITS = 2_176_782_336L;
@@ -49,7 +47,6 @@ public final class McpOutputStorage {
                 ? error.getClass().getSimpleName() : detail);
         }
     }
-
 
     public static String extensionForMimeType(String mimeType) {
         if (StringUtils.isBlank(mimeType)) return "bin";

@@ -33,9 +33,9 @@ public class TaskStore {
     private static final Logger LOG = LoggerFactory.getLogger(TaskStore.class);
 
     private final Map<String, TaskState> tasks = new ConcurrentHashMap<>();
-    /** Original agent prompt for TaskOutput's local_agent structured result. */
+
     private final Map<String, String> prompts = new ConcurrentHashMap<>();
-    /** Selected local-agent definition type, e.g. general-purpose or Explore. */
+
     private final Map<String, String> agentTypes = new ConcurrentHashMap<>();
 
     private final Map<String, Instant> evictAfter = new ConcurrentHashMap<>();
@@ -67,16 +67,12 @@ public class TaskStore {
         this.persistent = persistent;
     }
 
-    /**
-     * Creates a new PENDING task.
-     */
+    /** Creates a new PENDING task. */
     public TaskState create(TaskType type, String description) {
         return create(type, description, null);
     }
 
-    /**
-     * Creates a task owned by a specific agent.
-     */
+    /** Creates a task owned by a specific agent. */
     public TaskState create(TaskType type, String description, String agentId) {
         return createWithPrefix(type, description, agentId, type.prefix());
     }
@@ -99,9 +95,7 @@ public class TaskStore {
         return task;
     }
 
-    /**
-     * Registers a task under an already-minted runtime id.
-     */
+    /** Registers a task under an already-minted runtime id. */
     public TaskState createWithId(String id, TaskType type, String description,
                                   String agentId) {
         Objects.requireNonNull(id, "id");
@@ -154,9 +148,6 @@ public class TaskStore {
         return Optional.ofNullable(prompts.get(taskId));
     }
 
-
-
-
     public void updateAgentType(String taskId, String agentType) {
         if (StringUtils.isBlank(agentType)) {
             agentTypes.remove(taskId);
@@ -169,7 +160,6 @@ public class TaskStore {
     public Optional<String> agentType(String taskId) {
         return Optional.ofNullable(agentTypes.get(taskId));
     }
-
 
     public void setEvictAfter(String taskId, Instant deadline) {
         if (deadline == null) {
@@ -194,9 +184,7 @@ public class TaskStore {
             .toList();
     }
 
-    /**
-     * Waits until a task reaches a terminal state, disappears, or the timeout expires.
-     */
+    /** Waits until a task reaches a terminal state, disappears, or the timeout expires. */
     public Optional<TaskState> awaitTerminal(String taskId, Duration timeout)
             throws InterruptedException {
         Objects.requireNonNull(taskId, "taskId");
@@ -232,9 +220,7 @@ public class TaskStore {
         }
     }
 
-    /**
-     * Atomically transitions a task's status.
-     */
+    /** Atomically transitions a task's status. */
     public TaskState updateStatus(String taskId, TaskStatus newStatus) {
         return updateStatus(taskId, newStatus, false);
     }
@@ -284,9 +270,7 @@ public class TaskStore {
         return result;
     }
 
-    /**
-     * Records a background-agent progress summary.
-     */
+    /** Records a background-agent progress summary. */
     public TaskState updateProgressSummary(String taskId, String summary) {
         TaskState updated = tasks.compute(taskId, (_, current) -> {
             if (current == null) {
@@ -311,7 +295,6 @@ public class TaskStore {
         return updated;
     }
 
-
     public TaskState initializeDream(String taskId, int sessionsReviewing) {
         TaskState updated = tasks.compute(taskId, (_, current) -> {
             if (current == null) {
@@ -325,7 +308,6 @@ public class TaskStore {
         save(updated);
         return updated;
     }
-
 
     public TaskState addDreamTurn(String taskId, DreamTaskDetails.DreamTurn turn,
             List<String> touchedPaths) {
@@ -343,9 +325,7 @@ public class TaskStore {
         return updated;
     }
 
-    /**
-     * Records a background-agent failure message.
-     */
+    /** Records a background-agent failure message. */
     public TaskState updateError(String taskId, String errorMessage) {
         TaskState updated = tasks.compute(taskId, (_, current) -> {
             if (current == null) {
@@ -357,9 +337,7 @@ public class TaskStore {
         return updated;
     }
 
-    /**
-     * Records a background-agent completion result.
-     */
+    /** Records a background-agent completion result. */
     public TaskState updateFinalMessage(String taskId, String finalMessage) {
         TaskState updated = tasks.compute(taskId, (_, current) -> {
             if (current == null) {
@@ -371,9 +349,7 @@ public class TaskStore {
         return updated;
     }
 
-    /**
-     * Records a background-agent aggregated usage.
-     */
+    /** Records a background-agent aggregated usage. */
     public TaskState updateUsage(String taskId, TaskUsage usage) {
         TaskState updated = tasks.compute(taskId, (_, current) -> {
             if (current == null) {
@@ -385,9 +361,7 @@ public class TaskStore {
         return updated;
     }
 
-    /**
-     * Records a background-agent worktree path.
-     */
+    /** Records a background-agent worktree path. */
     public TaskState updateWorktree(String taskId, String worktreePath) {
         TaskState updated = tasks.compute(taskId, (_, current) -> {
             if (current == null) {
@@ -399,9 +373,7 @@ public class TaskStore {
         return updated;
     }
 
-    /**
-     * Records a background bash task's exit code.
-     */
+    /** Records a background bash task's exit code. */
     public TaskState updateExitCode(String taskId, int exitCode) {
         TaskState updated = tasks.compute(taskId, (_, current) -> {
             if (current == null) {
@@ -413,9 +385,7 @@ public class TaskStore {
         return updated;
     }
 
-    /**
-     * Marks a task as notified without touching its status.
-     */
+    /** Marks a task as notified without touching its status. */
     public TaskState markNotified(String taskId) {
         TaskState updated = tasks.compute(taskId, (_, current) -> {
             if (current == null) {
@@ -485,15 +455,6 @@ public class TaskStore {
         return tasks.size();
     }
 
-
-
-    
-
-
-
-
-
-
     private synchronized String nextId() {
         // Only reachable for persistent stores — in-memory (background) stores
         // take the TaskIdGenerator path in create(); see class Javadoc.
@@ -516,10 +477,6 @@ public class TaskStore {
         }
     }
 
-    /**
-     * Loads tasks from disk on construction. Malformed files are skipped with
-     * a warning — one bad file should not block the whole store.
-     */
     private void loadFromDisk() {
         if (!persistent || tasksDir == null || !Files.isDirectory(tasksDir)) return;
         try {

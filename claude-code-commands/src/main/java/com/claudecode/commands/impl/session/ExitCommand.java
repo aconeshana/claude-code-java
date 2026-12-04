@@ -22,7 +22,6 @@ import java.util.concurrent.ThreadLocalRandom;
 )
 public class ExitCommand implements AnnotatedCommand {
 
-
     private static final String[] GOODBYE_MESSAGES = {
         "Goodbye!", "See ya!", "Bye!", "Catch you later!"
     };
@@ -34,7 +33,6 @@ public class ExitCommand implements AnnotatedCommand {
     public CommandResult execute(CommandContext context, String args) {
         return CommandResult.exit(getRandomGoodbyeMessage(), "prompt_input_exit");
     }
-
 
     static String getRandomGoodbyeMessage() {
         return GOODBYE_MESSAGES[ThreadLocalRandom.current().nextInt(GOODBYE_MESSAGES.length)];

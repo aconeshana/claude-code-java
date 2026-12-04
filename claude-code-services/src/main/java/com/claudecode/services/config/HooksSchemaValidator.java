@@ -16,9 +16,7 @@ import static com.claudecode.services.config.SettingsSchema.expectedMsg;
 import static com.claudecode.services.config.SettingsSchema.isValidUrl;
 import static com.claudecode.services.config.SettingsSchema.present;
 
-/**
- * Validates the {@code hooks} settings structure for {@link SettingsSchema}.
- */
+/** Validates the {@code hooks} settings structure for {@link SettingsSchema}. */
 final class HooksSchemaValidator {
 
     private HooksSchemaValidator() {}
@@ -31,7 +29,6 @@ final class HooksSchemaValidator {
         "TaskCreated", "TaskCompleted", "Elicitation", "ElicitationResult",
         "ConfigChange", "WorktreeCreate", "WorktreeRemove", "InstructionsLoaded",
         "CwdChanged", "FileChanged", "MessageDisplay");
-
 
     private static final List<String> SHELL_TYPES = List.of("bash", "powershell");
 
@@ -76,7 +73,6 @@ final class HooksSchemaValidator {
             }
         }
     }
-
 
     private static void validateHookCommand(JsonNode hook, String path, List<FieldError> errors) {
         if (!hook.isObject()) {
@@ -131,7 +127,6 @@ final class HooksSchemaValidator {
         }
     }
 
-    /** {@code if?} / {@code timeout?} / {@code statusMessage?} / {@code once?} shared by all arms. */
     private static void checkCommonHookFields(JsonNode hook, String path, List<FieldError> errors) {
         checkString(hook, path, "if", errors);
         JsonNode timeout = hook.get("timeout");

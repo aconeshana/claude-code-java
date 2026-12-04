@@ -313,7 +313,6 @@ export function ContextCapabilitiesCard({
     </div>
   )
 
-
   const renderDetailPane = (): ReactElement => {
     if (selected === null) {
       return <div className={css.detailEmpty}>{t('caps.detail.empty')}</div>

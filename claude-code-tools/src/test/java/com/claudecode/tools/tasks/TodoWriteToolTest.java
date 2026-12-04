@@ -11,11 +11,9 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 
-
 import static org.junit.jupiter.api.Assertions.*;
 import com.claudecode.tools.ToolTexts;
 import com.claudecode.tools.ValidationResult;
-
 
 class TodoWriteToolTest {
 
@@ -111,8 +109,6 @@ class TodoWriteToolTest {
             assertFalse(Strings.CS.contains(result, NUDGE), result);
         }, FeatureGate.Flag.VERIFICATION_AGENT_NUDGE);
     }
-
-
 
     @Test
     void checkPermissions_alwaysAllows() {

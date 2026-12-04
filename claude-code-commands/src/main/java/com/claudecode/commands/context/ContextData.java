@@ -63,7 +63,6 @@ public record ContextData(
     public static final String AUTOCOMPACT_BUFFER = "Autocompact buffer";
     public static final String MANUAL_COMPACT_BUFFER = "Compact buffer";
 
-
     public enum ContextColor {
         PROMPT_BORDER, INACTIVE, CYAN, PERMISSION, CLAUDE, WARNING, PURPLE
     }
@@ -99,9 +98,7 @@ public record ContextData(
         long unattributedTokens,
         List<ToolIo> toolCallsByType
     ) {
-        /**
-         * Compatibility constructor for callers without.
-         */
+        /** Compatibility constructor for callers without. */
         public MessageBreakdown(
                 long totalTokens, long toolCallTokens, long toolResultTokens,
                 long assistantMessageTokens, long userMessageTokens,

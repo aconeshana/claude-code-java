@@ -23,7 +23,6 @@ import org.apache.commons.lang3.Strings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 
-
 class ToolPromptResourceParityTest {
 
     @BeforeEach

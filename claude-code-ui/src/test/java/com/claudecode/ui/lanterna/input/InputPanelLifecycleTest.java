@@ -12,9 +12,7 @@ import com.googlecode.lanterna.gui2.Panel;
 import java.util.concurrent.ScheduledFuture;
 import org.junit.jupiter.api.Test;
 
-/**
- * Characterisation tests for InputPanel's attached-only footer refresh lifecycle.
- */
+/** Characterisation tests for InputPanel's attached-only footer refresh lifecycle. */
 class InputPanelLifecycleTest {
 
     @Test

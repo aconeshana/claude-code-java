@@ -15,9 +15,7 @@ import com.claudecode.core.message.SkillListingEntry;
 import com.claudecode.core.message.TodoItem;
 import com.claudecode.core.message.UsageSnapshot;
 
-/**
- * Per-turn inputs handed to every {@link AttachmentProvider}.
- */
+/** Per-turn inputs handed to every {@link AttachmentProvider}. */
 public record AttachmentContext(
     /** The session working directory (absolute path string). */
     String workingDirectory,
@@ -25,9 +23,7 @@ public record AttachmentContext(
     List<Message> messages,
     /** The current turn's user input; empty on tool-result-only turns. */
     String input,
-    /**
-     * Session read-before-write cache (LRU 100).
-     */
+    /** Session read-before-write cache (LRU 100). */
     FileStateCache fileStateCache,
 
     Predicate<String> fileReadDenied,
@@ -49,32 +45,46 @@ public record AttachmentContext(
     List<AgentDefinition> activeAgents,
 
     Map<String, String> mcpServerInstructions,
-    /** Enabled tool names from the PREVIOUS turn (the engine snapshots the
+    /**
+     * Enabled tool names from the PREVIOUS turn (the engine snapshots the
      *  current turn's tools after each request build); feeds
-     *  {@code deferred_tools_delta}. {@code null} on the first turn. */
+     *  {@code deferred_tools_delta}. {@code null} on the first turn.
+     */
     List<String> previousTurnTools,
-    /** True once an auto/manual compaction has run this session; feeds
-     *  {@code compaction_reminder}. */
+    /**
+     * True once an auto/manual compaction has run this session; feeds
+     *  {@code compaction_reminder}.
+     */
     boolean compactionOccurred,
-    /** Resolved output style (e.g. "default" / "concise" / "formal"); feeds
-     *  {@code output_style}. {@code null} or {@code "default"} suppresses it. */
+    /**
+     * Resolved output style (e.g. "default" / "concise" / "formal"); feeds
+     *  {@code output_style}. {@code null} or {@code "default"} suppresses it.
+     */
     String outputStyle,
     /** Current agent's todo items; feeds {@code todo_reminder}. Empty when none. */
     List<TodoItem> todos,
-    /** One-time plan-mode-exit signal; feeds {@code plan_mode_exit}. {@code null}
-     *  when plan mode was not just exited. */
+    /**
+     * One-time plan-mode-exit signal; feeds {@code plan_mode_exit}. {@code null}
+     *  when plan mode was not just exited.
+     */
     PlanModeExitInfo planModeExit,
-    /** Dynamic-skill trigger directories detected this turn; feeds {@code
-     *  dynamic_skill}. Empty in Java (no such trigger state yet). */
+    /**
+     * Dynamic-skill trigger directories detected this turn; feeds {@code
+     *  dynamic_skill}. Empty in Java (no such trigger state yet).
+     */
     Set<String> dynamicSkillDirTriggers,
     /** Available skills for the Skill tool; feeds {@code skill_listing}. */
     List<SkillListingEntry> skills,
-    /** Reads an MCP resource by {@code (server, uri) -> content}; feeds {@code
+    /**
+     * Reads an MCP resource by {@code (server, uri) -> content}; feeds {@code
      *  mcp_resource}. Returns {@code null} when unavailable. Injected as a
-     *  function so core never depends on the MCP module. */
+     *  function so core never depends on the MCP module.
+     */
     BiFunction<String, String, String> mcpResourceReader,
-    /** Per-session token / USD-budget / output-token usage; feeds {@code
-     *  token_usage} / {@code budget_usd} / {@code output_token_usage}. */
+    /**
+     * Per-session token / USD-budget / output-token usage; feeds {@code
+     *  token_usage} / {@code budget_usd} / {@code output_token_usage}.
+     */
     UsageSnapshot usage
 ) {
     public static Builder builder(String workingDirectory) {

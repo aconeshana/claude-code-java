@@ -20,9 +20,7 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Loads skills from multiple sources: managed, user, project, bundled, and MCP paths.
- */
+/** Loads skills from multiple sources: managed, user, project, bundled, and MCP paths. */
 public class SkillLoader {
 
     private static final Logger LOG = LoggerFactory.getLogger(SkillLoader.class);
@@ -39,32 +37,19 @@ public class SkillLoader {
     private enum SourceLayout { SKILLS, LEGACY_COMMANDS }
     private record SourcePath(Skill.SkillSource source, Path directory, SourceLayout layout) {}
 
-    /**
-     * Skill roots contributed by enabled plugins. Unlike {@link #sourcePaths},
-     * plugins each bring their own root, and skill
-     * names are namespaced {@code <plugin>:<skill>} — so this is a separate,
-     * wholesale-replaceable channel (swapped on {@code /reload-plugins}).
-     */
     private volatile List<PluginSkillRoot> pluginSkillRoots = List.of();
 
-    /** Parsed {@code commands/} entries contributed by enabled plugins. */
     private volatile List<Skill> pluginCommandSkills = List.of();
 
-    /** Built-in skills registered before enabled plugin skills. */
     private volatile List<Skill> bundledSkillsBeforePlugins = List.of();
 
-    /** Built-in skills shipped inside the CLI binary, appended after plugins. */
     private volatile List<Skill> bundledSkills = List.of();
 
-    /** Skills discovered from connected MCP servers, appended after local inventory. */
     private volatile List<Skill> mcpSkills = List.of();
 
-    /** Nested project skills discovered by file operations during this session. */
     private final Map<String, Skill> dynamicProjectSkills = new LinkedHashMap<>();
 
-    /**
-     * One plugin's skill root.
-     */
+    /** One plugin's skill root. */
     public record PluginSkillRoot(
             String pluginName, Path directory, String directSkillName) {
         public PluginSkillRoot(String pluginName, Path directory) {
@@ -83,9 +68,7 @@ public class SkillLoader {
             this.sourcePaths.add(new SourcePath(source, directory, SourceLayout.SKILLS)));
     }
 
-    /**
-     * Configure a source path for skill loading.
-     */
+    /** Configure a source path for skill loading. */
     public void addSource(Skill.SkillSource source, Path directory) {
         SourcePath candidate = new SourcePath(source, directory, SourceLayout.SKILLS);
         synchronized (cacheLock) {
@@ -140,9 +123,7 @@ public class SkillLoader {
         return filter.test(sessionId != null ? sessionId : "", skillName);
     }
 
-    /**
-     * Loads all skills currently enabled for {@code sessionId}.
-     */
+    /** Loads all skills currently enabled for {@code sessionId}. */
     public List<Skill> loadEnabled(String sessionId) {
         List<Skill> all = loadAll();
         BiPredicate<String, String> filter = this.sessionSkillFilter;
@@ -153,9 +134,7 @@ public class SkillLoader {
             .toList();
     }
 
-    /**
-     * Replaces the plugin skill roots in one atomic swap ({@code null} clears).
-     */
+    /** Replaces the plugin skill roots in one atomic swap ({@code null} clears). */
     public void setPluginSkillRoots(List<PluginSkillRoot> roots) {
         synchronized (cacheLock) {
             this.pluginSkillRoots = roots == null ? List.of() : List.copyOf(roots);
@@ -191,16 +170,13 @@ public class SkillLoader {
         }
     }
 
-    /**
-     * Replaces the connected MCP skill snapshot atomically.
-     */
+    /** Replaces the connected MCP skill snapshot atomically. */
     public void setMcpSkills(List<Skill> skills) {
         synchronized (cacheLock) {
             this.mcpSkills = skills == null ? List.of() : List.copyOf(skills);
             cachedSkills = null;
         }
     }
-
 
     void mergeDynamicProjectSkills(List<Skill> skills, Path workingDirectory) {
         if (skills == null || skills.isEmpty()) return;
@@ -223,9 +199,7 @@ public class SkillLoader {
         }
     }
 
-    /**
-     * Load all skills from all configured sources.
-     */
+    /** Load all skills from all configured sources. */
     public List<Skill> loadAll() {
         if (!enabled) return List.of();
         List<Skill> snapshot = cachedSkills;
@@ -472,9 +446,7 @@ public class SkillLoader {
         }
     }
 
-    /**
-     * Loads one plugin skill root.
-     */
+    /** Loads one plugin skill root. */
     List<Skill> loadPluginSkills(PluginSkillRoot root) {
         Path dir = root.directory();
         if (dir == null || !Files.isDirectory(dir)) {
@@ -568,9 +540,7 @@ public class SkillLoader {
         return skills;
     }
 
-    /**
-     * Load a single skill from {@code file}.
-     */
+    /** Load a single skill from {@code file}. */
     Skill loadSkillFile(Path file, String skillName, Skill.SkillSource source) throws IOException {
         String content = Files.readString(file);
         FrontmatterParser.ParseResult parsed = frontmatterParser.parse(content);

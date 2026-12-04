@@ -14,18 +14,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Locks in the "absent vs malformed" contract for the extracted settings readers.
- *
- * <p>Missing files must degrade quietly to empty defaults — a fresh install
- * with no  yet is normal. But a file that
- * <em>exists</em> and fails to parse must raise {@link SettingsParseException}
- * so the hot-reload orchestrator can preserve the previous in-memory state
- * instead of nuking it (a user mid-edit typing {@code { broken} should not
- * lose their live rules).
- *
- * <p>All tests inject paths directly — no {@code user.home} override required.
- */
+/** Locks in the "absent vs malformed" contract for the extracted settings readers. */
 class SettingsMalformedTest {
 
     @TempDir Path tempDir;

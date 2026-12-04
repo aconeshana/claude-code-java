@@ -38,7 +38,6 @@ class LocalShellTaskTest {
         TaskRegistry.resetGlobalForTest();
     }
 
-    /** Polls {@code condition} until true or a 10s deadline, sleeping 20ms between checks. */
     private static void awaitTrue(BooleanSupplier condition) {
         Instant deadline = Instant.now().plusSeconds(10);
         while (!condition.getAsBoolean()) {
@@ -308,9 +307,6 @@ class LocalShellTaskTest {
         assertEquals(List.of("fake-sandbox", "echo hi"), argv);
     }
 
-
-
-    /** Newline count — for output terminated by a trailing '\n' this equals the line count. */
     private static int nl(String s) {
         return (int) s.chars().filter(c -> c == '\n').count();
     }
@@ -378,10 +374,6 @@ class LocalShellTaskTest {
             "output and fullOutput must be distinct (the pre-alignment bug returned the same tail for both)");
         assertEquals(200, finalTick.totalLines(), "totalLines should reflect the whole 200-line file");
 
-        // At least one live (incomplete) tick was emitted by the 1000ms ticker
-        // before completion (its payload may be empty if the command finished
-        // within the first tick interval — that is fine; the final tick below
-        // is what carries the fully-written output).
         assertTrue(updates.stream().anyMatch(u -> !u.complete()),
             "expected at least one live (incomplete) progress tick");
 

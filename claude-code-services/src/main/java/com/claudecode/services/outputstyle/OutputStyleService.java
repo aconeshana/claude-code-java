@@ -25,9 +25,7 @@ import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
-/**
- * Discovers, merges, and resolves built-in, plugin, user, project, and managed output styles.
- */
+/** Discovers, merges, and resolves built-in, plugin, user, project, and managed output styles. */
 public final class OutputStyleService implements OutputStyleCatalog {
 
     private static final Logger LOG = LoggerFactory.getLogger(OutputStyleService.class);

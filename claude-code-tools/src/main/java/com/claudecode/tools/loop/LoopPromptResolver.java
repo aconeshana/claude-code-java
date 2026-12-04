@@ -9,7 +9,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.function.BooleanSupplier;
 
-
 public final class LoopPromptResolver {
 
     public static final String AUTONOMOUS_SENTINEL = "<<autonomous-loop>>";

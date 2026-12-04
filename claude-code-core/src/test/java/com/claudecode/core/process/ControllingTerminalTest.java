@@ -13,11 +13,6 @@ import org.junit.jupiter.api.Test;
 
 class ControllingTerminalTest {
 
-    /**
-     * The guarantee the interactive launchers depend on. {@code inheritIO} cannot provide it: the
-     * TUI points its own stdout at a log file, so a child that inherits the descriptor fails
-     * {@code isatty} and an editor launched that way refuses to draw.
-     */
     @Test
     void childSeesATerminalOnStdoutExactlyWhenThisProcessHasOne() throws Exception {
         assumeTrue(Platform.IS_DARWIN || Platform.IS_LINUX);

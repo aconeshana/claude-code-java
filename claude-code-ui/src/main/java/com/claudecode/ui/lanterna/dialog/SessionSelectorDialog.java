@@ -17,7 +17,6 @@ import com.claudecode.ui.lanterna.input.KillRing;
 import com.claudecode.ui.lanterna.input.MouseScrollHandler;
 import com.claudecode.ui.lanterna.input.SessionPreviewKey;
 import com.claudecode.ui.lanterna.repl.InteractiveSessionPort;
-import com.claudecode.ui.lanterna.repl.LanternaReplScreen;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 import com.claudecode.ui.lanterna.transcript.LanternaMessageDispatcher;
 import com.claudecode.ui.lanterna.transcript.MessageCollapser;
@@ -66,9 +65,7 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Full-screen session picker for {@code /resume}.
- */
+/** Full-screen session picker for {@code /resume}. */
 public class SessionSelectorDialog extends BasicWindow {
 
     private static final Logger log = LoggerFactory.getLogger(SessionSelectorDialog.class);
@@ -84,7 +81,6 @@ public class SessionSelectorDialog extends BasicWindow {
     private Supplier<InteractiveSessionPort.SessionListing> allProjectsListingFactory;
     private int progressiveInitialLoad = 50;
 
-
     private volatile String pendingExitKey = null;
     private final ScheduledExecutorService exitTimer =
         Executors.newSingleThreadScheduledExecutor(r -> {
@@ -94,7 +90,6 @@ public class SessionSelectorDialog extends BasicWindow {
         });
     private ScheduledFuture<?> exitTimerFuture;
 
-    /** GUI-thread invoker for async preview callbacks — set by {@link LanternaReplScreen}. */
     private Consumer<Runnable> guiInvoker = null;
 
     private Supplier<List<InteractiveSessionPort.SessionEntry>> allProjectsLoader = null;
@@ -105,9 +100,9 @@ public class SessionSelectorDialog extends BasicWindow {
     private CompletableFuture<?> loadMoreFuture = null;
     private long loadMoreGeneration;
     private boolean loadMoreInFlight;
-    /** The cwd-scoped list to restore when all-projects mode is toggled off. */
+
     private List<InteractiveSessionPort.SessionEntry> currentDirSessions = null;
-    /** Running async preview load — cancelled when Esc is pressed in PREVIEW mode. */
+
     private CompletableFuture<?> previewLoadFuture = null;
     private long previewLoadGeneration;
     private Predicate<InteractiveSessionPort.SessionEntry> deleteSessionCallback = null;
@@ -119,7 +114,7 @@ public class SessionSelectorDialog extends BasicWindow {
     private final Set<String> expandedGroups = new HashSet<>();
     private List<String> uniqueTags = new ArrayList<>();
     private int selectedTagIndex = 0;
-    /** Flattened view: each item is either a plain entry, a group header, or a child. */
+
     private record FlatItem(DisplayEntry entry, boolean isHeader, boolean isChild, SessionGroup group) {}
     private List<FlatItem> flatList = new ArrayList<>();
     private final Panel listRoot;
@@ -136,8 +131,6 @@ public class SessionSelectorDialog extends BasicWindow {
     private final Label[] metaRows;     // metadata rows under each title
     private final Label[] blankRows;
 
-
-    /** Content tree: transcript viewport + pinned dim-bordered footer. */
     private final Panel previewRoot;
 
     private final Panel previewLoadingRoot;
@@ -152,9 +145,7 @@ public class SessionSelectorDialog extends BasicWindow {
         MouseScrollHandler.newState();
 
     private final StringBuilder searchQuery = new StringBuilder();
-    /**
-     * Cursor position within searchQuery.
-     */
+
     private int searchCursorOffset = 0;
     private int selectedIndex;
     private int scrollOffset;
@@ -175,13 +166,11 @@ public class SessionSelectorDialog extends BasicWindow {
     private final int visibleCount;
     private final ContextKeybindingDispatcher keybindings =
         new ContextKeybindingDispatcher();
-    /** Prevents lazy/all-project loaders from resurrecting a deleted entry in the open dialog. */
+
     private final Set<String> deletedSessionIds = new HashSet<>();
 
-    /** Augmented session info with display title + metadata. */
     private record DisplayEntry(InteractiveSessionPort.SessionEntry info, String title, String meta, String groupKey, String tag) {}
 
-    /** A group of forked sessions sharing the same sessionId. */
     private record SessionGroup(String groupKey, DisplayEntry header, List<DisplayEntry> children, boolean expanded) {}
 
     public SessionSelectorDialog(List<InteractiveSessionPort.SessionEntry> sessions, InteractiveSessionPort storage,
@@ -218,7 +207,6 @@ public class SessionSelectorDialog extends BasicWindow {
         divider = new Label("");
         divider.setForegroundColor(LanternaTheme.suggestion());
         root.addComponent(divider);
-
 
         root.addComponent(new Label(" "));
 
@@ -313,9 +301,7 @@ public class SessionSelectorDialog extends BasicWindow {
         keybindings.setStore(store);
     }
 
-    /**
- * Opens the dialog already searching for {@code query}.
-     */
+    /** Opens the dialog already searching for {@code query}. */
     public void setInitialSearchQuery(String query) {
         if (StringUtils.isBlank(query)) return;
         viewMode = ViewMode.SEARCH;
@@ -328,9 +314,6 @@ public class SessionSelectorDialog extends BasicWindow {
         refreshDisplay();
     }
 
-    /**
-     * Build grouped entry list from raw InteractiveSessionPort.SessionEntry.
-     */
     private void rebuildEntries() {
         String q = searchQuery.toString().toLowerCase(Locale.ROOT);
         // Build entries with groupKey (sessionId from first message)
@@ -341,7 +324,6 @@ public class SessionSelectorDialog extends BasicWindow {
             String gk = buildGroupKey(s);
             String tag = s.tag();
             if (!q.isEmpty()) {
-
 
                 // has no {type:"pr-link"} JSONL entry writer yet (add matching
                 // to the OR chain when PR-tracking commands are implemented).
@@ -369,22 +351,14 @@ public class SessionSelectorDialog extends BasicWindow {
             all = all.stream().filter(e -> filterTag.equals(e.tag())).toList();
         }
 
-
         if (branchFilter && currentBranch != null) {
             all = all.stream().filter(e -> currentBranch.equals(e.info().gitBranch())).toList();
         }
 
-
-
-        // "any session with a different cwd" heuristic misfired catastrophically
-        // in all-projects mode, filtering every cross-project session right back
-        // out of the Ctrl+A list (found via tmux while implementation cross-project
-        // resume, 2026-07-12).
         if (!showAllWorktrees && currentCwd != null && hasMultipleWorktrees) {
             all = all.stream().filter(e -> e.info().alias()
                 || currentCwd.equals(e.info().cwd())).toList();
         }
-
 
         Map<String, List<DisplayEntry>> byGroup = new LinkedHashMap<>();
         for (DisplayEntry e : all) {
@@ -409,7 +383,6 @@ public class SessionSelectorDialog extends BasicWindow {
         rebuildFlatList();
     }
 
-    /** Build flat display list from groups — header + expanded children. */
     private void rebuildFlatList() {
         flatList = new ArrayList<>();
         filtered = new ArrayList<>();
@@ -427,12 +400,10 @@ public class SessionSelectorDialog extends BasicWindow {
         }
     }
 
-
     private String buildGroupKey(InteractiveSessionPort.SessionEntry s) {
         return s.id();
     }
 
-    /** Flattened display size (groups expanded → header + children; collapsed → header only). */
     private int flatSize() {
         int n = 0;
         for (SessionGroup g : groups) {
@@ -447,7 +418,6 @@ public class SessionSelectorDialog extends BasicWindow {
         // the lite-log summary. This matters when the title has fallen outside
         // the 4 KiB lite head/tail window but is still present in the wider
         // metadata tail scan.
-
 
         // SessionManager.buildSessionInfo filters sidechain sessions using the
         // first-line "isSidechain":true check, so the picker never
@@ -615,7 +585,6 @@ public class SessionSelectorDialog extends BasicWindow {
                 boolean selected = (ei == selectedIndex) && viewMode != ViewMode.SEARCH;
                 String title = FormatUtils.truncate(e.title, termWidth - 10);
 
-
                 String prefix;
                 if (fi.isHeader() && g != null && !g.children().isEmpty()) {
                     String treePrefix = g.expanded() ? "▼ " : "▶ ";
@@ -629,7 +598,6 @@ public class SessionSelectorDialog extends BasicWindow {
                     prefix = selected ? "❯ " : "  ";
                 }
                 String titleLine = prefix + title;
-
 
                 String metaIndent = fi.isChild() ? "      " : "  ";
                 String metaLine = metaIndent + FormatUtils.truncate(e.meta, termWidth - metaIndent.length() - 1);
@@ -657,7 +625,6 @@ public class SessionSelectorDialog extends BasicWindow {
                 blankRows[i].setText(" ");
             }
         }
-
 
         if (viewMode == ViewMode.SEARCH) {
             setFooter("  Type to Search · Enter to select · Esc to clear");
@@ -690,11 +657,6 @@ public class SessionSelectorDialog extends BasicWindow {
         setFooter(FormatUtils.truncate(footer.toString(), termWidth));
     }
 
-    /**
-     * The expand/collapse hint for the selected row, or {@code null} when there is
-     * none to give. Only a group header with children has something to toggle — a
-     * leaf row would get a hint pointing at an action that does nothing.
-     */
     private String selectedGroupToggleHint() {
         if (flatList.isEmpty() || selectedIndex < 0 || selectedIndex >= flatList.size()) {
             return null;
@@ -705,7 +667,6 @@ public class SessionSelectorDialog extends BasicWindow {
         }
         return fi.group().expanded() ? "← to collapse" : "→ to expand";
     }
-
 
     private void renderPreview(int termWidth) {
         if (!previewHasTranscript) {
@@ -721,13 +682,11 @@ public class SessionSelectorDialog extends BasicWindow {
             : "  Enter to resume · Esc to cancel");
     }
 
-    /** Loading-branch hint, honouring the pending double-press exit override. */
     private String previewLoadingHintText() {
         return pendingExitKey != null
             ? " Press " + pendingExitKey + " again to exit"
             : " Esc to cancel";
     }
-
 
     private void renameSelected() {
         if (flatList.isEmpty() || selectedIndex >= flatList.size()) return;
@@ -914,7 +873,6 @@ public class SessionSelectorDialog extends BasicWindow {
         refreshDisplay();
     }
 
-    /** Reads the stored transcript off the GUI thread. Returns a new list. */
     private List<Message> readPreviewMessages(InteractiveSessionPort.SessionEntry s) {
         if (sessionStorage == null || s.transcriptPath() == null) return List.of();
         // The preview bypasses the recovery pipeline, so it has to drop
@@ -923,9 +881,6 @@ public class SessionSelectorDialog extends BasicWindow {
         return RetractedMessages.filter(sessionStorage.readMessages(s.transcriptPath()));
     }
 
-    /**
-     * Commit an async preview load, on the GUI thread when one is wired.
-     */
     private void applyPreviewResult(long generation, List<Message> msgs, Throwable failure) {
         if (failure != null && !(failure instanceof CancellationException)) {
             log.warn("Failed to load session preview", failure);
@@ -1483,7 +1438,6 @@ public class SessionSelectorDialog extends BasicWindow {
         }
         // Ctrl+W — toggle worktree filter; only has effect when hasMultipleWorktrees
 
-
         if (key.getKeyType() == KeyType.CHARACTER && key.getCharacter() == 'w' && key.isCtrlDown()) {
             if (hasMultipleWorktrees) {
                 showAllWorktrees = !showAllWorktrees;
@@ -1526,14 +1480,11 @@ public class SessionSelectorDialog extends BasicWindow {
         refreshDisplay();
     }
 
-
     private static boolean isPreviewTriggerKey(KeyStroke key) {
         return SessionPreviewKey.isTrigger(key);
     }
 
-    /**
-     * Scrolls the preview transcript. Returns true when the key was consumed.
-     */
+    /** Scrolls the preview transcript. Returns true when the key was consumed. */
     @Explanation("197's preview has no scroll keys or wheel handler: it renders an "
         + "unbounded free-flow tree, so overflow lands in the terminal's own scrollback "
         + "and the native mouse/trackpad scroll reaches it. Lanterna paints into a fixed "
@@ -1609,7 +1560,6 @@ public class SessionSelectorDialog extends BasicWindow {
         return relative + " · " + Math.max(0, messageCount) + " messages" + branch;
     }
 
-
     public void setHasMultipleWorktrees(boolean v) {
         this.hasMultipleWorktrees = v;
     }
@@ -1677,12 +1627,6 @@ public class SessionSelectorDialog extends BasicWindow {
         return result;
     }
 
-
-
-    /**
-     * Handle a Ctrl+C / Ctrl+D press — first press shows "Press X again to exit", second press within
-     * 800 ms closes the dialog.
-     */
     private void handleExitKeyPress(String keyName) {
         if (keyName.equals(pendingExitKey)) {
             // Second press within timeout → cancel
@@ -1704,11 +1648,6 @@ public class SessionSelectorDialog extends BasicWindow {
         refreshDisplay();
     }
 
-
-
-    /**
-     * Called after each navigation step — loads more sessions when near the bottom.
-     */
     private void maybeLoadMore() {
         if (activeListing == null || loadMoreInFlight || !activeListing.hasMore()) return;
         int buffer = visibleCount * 2;
@@ -1781,9 +1720,6 @@ public class SessionSelectorDialog extends BasicWindow {
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-    /**
-     * Set footer text, applying the double-press exit override when pending.
-     */
     private void setFooter(String normal) {
         footerLabel.setText(pendingExitKey != null
             ? "  Press " + pendingExitKey + " again to exit"
@@ -1797,19 +1733,13 @@ public class SessionSelectorDialog extends BasicWindow {
         return new String(arr);
     }
 
-    /**
-     * Normalizes whitespace (collapses runs to single space, trims) then truncates.
-     */
+    /** Normalizes whitespace (collapses runs to single space, trims) then truncates. */
     static String normalizeAndTruncateToWidth(String text, int maxWidth) {
         if (text == null) return "";
         String normalized = TerminalSafeText.sanitize(text).replaceAll("\\s+", " ").trim();
         return FormatUtils.truncate(normalized, maxWidth);
     }
 
-
-    /**
-     * Return the offset of the previous word start before {@code offset}.
-     */
     private static int prevWordOffset(StringBuilder text, int offset) {
         if (offset <= 0) return 0;
         BreakIterator wb = BreakIterator.getWordInstance();
@@ -1824,9 +1754,6 @@ public class SessionSelectorDialog extends BasicWindow {
         return start == BreakIterator.DONE ? 0 : Math.max(0, start);
     }
 
-    /**
-     * Return the offset of the next word start after {@code offset}.
-     */
     private static int nextWordOffset(StringBuilder text, int offset) {
         if (offset >= text.length()) return text.length();
         BreakIterator wb = BreakIterator.getWordInstance();
@@ -1842,7 +1769,6 @@ public class SessionSelectorDialog extends BasicWindow {
         return boundary;
     }
 
-
     private static boolean searchIsKillKey(KeyStroke key) {
         if (key.getKeyType() == KeyType.CHARACTER && key.getCharacter() != null && key.isCtrlDown()) {
             char lc = Character.toLowerCase(key.getCharacter());
@@ -1850,7 +1776,6 @@ public class SessionSelectorDialog extends BasicWindow {
         }
         return key.getKeyType() == KeyType.BACKSPACE && key.isAltDown();
     }
-
 
     private static boolean searchIsYankKey(KeyStroke key) {
         if (key.getKeyType() != KeyType.CHARACTER || key.getCharacter() == null) return false;

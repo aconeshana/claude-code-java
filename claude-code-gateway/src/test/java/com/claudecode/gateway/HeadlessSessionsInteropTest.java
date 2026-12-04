@@ -57,7 +57,6 @@ class HeadlessSessionsInteropTest {
     private static final String TOKEN = "h".repeat(48);
     private static final MediaType JSON = MediaType.get("application/json");
 
-    /** Scripted headless sessions: every open mints a session with turn body. */
     private static final class ScriptedHeadless implements GatewayHeadlessSessions {
         final AtomicInteger opened = new AtomicInteger();
         final AtomicReference<Consumer<SessionEventHub>> turnBody =
@@ -119,12 +118,7 @@ class HeadlessSessionsInteropTest {
         });
 
     private final ScriptedHeadless headless = new ScriptedHeadless();
-    /**
-     * Sessions the CC Connector port was told had closed. Closing a headless
-     * session withdraws the Session Link endpoint it published, and nothing else
-     * in the process can see that — no pid exits — so this callback is the only
-     * thing that stops the IM sidecar dialled to the withdrawn endpoint.
-     */
+
     private final List<String> ccConnectClosedSessions = new CopyOnWriteArrayList<>();
     private GatewayServer server;
     private final OkHttpClient client = new OkHttpClient.Builder()
@@ -193,7 +187,7 @@ class HeadlessSessionsInteropTest {
     @Timeout(20)
     void protocolRoutesToHeadlessSessionById() throws Exception {
         startServer();
-        post("/api/sessions/open", "{\"session_id\":\"ws-route\"}");
+        post("/api/sessions/open", "{\"session_id\":\"ws-route\"}").close();
         headless.turnBody.set(hub -> {
             hub.onMessage(textMessage("routed to headless"));
             hub.onTurnComplete(new TurnOutcome(
@@ -230,8 +224,8 @@ class HeadlessSessionsInteropTest {
     @Timeout(20)
     void concurrentHeadlessSessionsAreNotBlockedByEachOther() throws Exception {
         startServer();
-        post("/api/sessions/open", "{\"session_id\":\"ws-a\"}");
-        post("/api/sessions/open", "{\"session_id\":\"ws-b\"}");
+        post("/api/sessions/open", "{\"session_id\":\"ws-a\"}").close();
+        post("/api/sessions/open", "{\"session_id\":\"ws-b\"}").close();
         // ws-a's turn never completes: its in-flight slot must not gate ws-b.
         CountDownLatch aStarted = new CountDownLatch(1);
         headless.turnBody.set(hub -> {
@@ -268,7 +262,7 @@ class HeadlessSessionsInteropTest {
     @Timeout(20)
     void busySessionReturnsProtocolErrorWhileTurnInFlight() throws Exception {
         startServer();
-        post("/api/sessions/open", "{\"session_id\":\"ws-busy\"}");
+        post("/api/sessions/open", "{\"session_id\":\"ws-busy\"}").close();
         headless.turnBody.set(hub -> {
             hub.onMessage(textMessage("busy started"));
             // No onTurnComplete: the turn stays in flight.
@@ -310,7 +304,7 @@ class HeadlessSessionsInteropTest {
             .headless(headless)
             .build();
         server.start();
-        post("/api/sessions/open", "{\"session_id\":\"ws-a\"}");
+        post("/api/sessions/open", "{\"session_id\":\"ws-a\"}").close();
         try (Response response = client.newCall(new Request.Builder()
                 .url(url("/api/sessions?token=" + TOKEN))
                 .get().build()).execute()) {
@@ -322,7 +316,7 @@ class HeadlessSessionsInteropTest {
             assertThat(body).contains("ws-a").contains("sess-disk");
         }
         // A closed session loses the annotation.
-        post("/api/sessions/close", "{\"session_id\":\"ws-a\"}");
+        post("/api/sessions/close", "{\"session_id\":\"ws-a\"}").close();
         try (Response response = client.newCall(new Request.Builder()
                 .url(url("/api/sessions?token=" + TOKEN))
                 .get().build()).execute()) {
@@ -363,7 +357,7 @@ class HeadlessSessionsInteropTest {
         }
         assertThat(warmupFrame).contains("warmup");
 
-        post("/api/sessions/open", "{\"session_id\":\"ws-mirror\"}");
+        post("/api/sessions/open", "{\"session_id\":\"ws-mirror\"}").close();
         headless.turnBody.set(hub -> {
             hub.onMessage(textMessage("headless work"));
             hub.onTurnComplete(new TurnOutcome(

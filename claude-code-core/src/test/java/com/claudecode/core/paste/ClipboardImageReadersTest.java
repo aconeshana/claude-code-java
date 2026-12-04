@@ -16,9 +16,7 @@ import javax.imageio.ImageIO;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
-/**
- * Clipboard backend orchestration tests.
- */
+/** Clipboard backend orchestration tests. */
 class ClipboardImageReadersTest {
 
     @Test

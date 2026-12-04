@@ -3,24 +3,7 @@ package com.claudecode.tools.tasks;
 import java.time.Instant;
 import java.util.Optional;
 
-/**
- * Full task state record.
- *
- * <ul>
- *   <li>{@code
- *       LocalAgentTaskState.progress?.summary} (background 1-2 sentence
- *       progress summary, set by {@code updateAgentSummary}) and {@code
- *       LocalAgentTaskState.error} (set by {@code failAgentTask}); represented
- *       here by {@link #progressSummary} / {@link #errorMessage}. Live
- *       {@code tokenCount}/{@code toolUseCount} are projected through
- *       {@link #usage} while the task is running; the summary string is sourced
- *       from {@link LocalAgentTask#updateProgress}'s {@code step} argument.</li>
- *   <li>common
- *       {@code DreamTaskState} fields live here; dream-only phase/session/file/
- *       turn history is composed through {@link #dreamDetails} and
- *       {@link DreamTaskDetails}.</li>
- * </ul>
- */
+/** Full task state record. */
 public record TaskState(
     String id,
     TaskType type,
@@ -36,9 +19,7 @@ public record TaskState(
     Optional<TaskUsage> usage,
     Optional<String> worktreePath,
     Optional<Integer> exitCode,
-    /**
-     * The agent that owns this task, or empty for a task created by the main thread.
-     */
+    /** The agent that owns this task, or empty for a task created by the main thread. */
     Optional<String> agentId,
     /**
      * The agent/leader that has claimed this task for work, or empty when it is unclaimed/available.
@@ -164,20 +145,17 @@ public record TaskState(
             dreamDetails);
     }
 
-
     public TaskState withProgressSummary(String progressSummary) {
         return new TaskState(id, type, status, description, toolUseId, startTime, endTime, notified,
             Optional.ofNullable(progressSummary), errorMessage, finalMessage, usage, worktreePath, exitCode, agentId, claimedBy,
             dreamDetails);
     }
 
-
     public TaskState withErrorMessage(String errorMessage) {
         return new TaskState(id, type, status, description, toolUseId, startTime, endTime, notified,
             progressSummary, Optional.ofNullable(errorMessage), finalMessage, usage, worktreePath, exitCode, agentId, claimedBy,
             dreamDetails);
     }
-
 
     public TaskState withFinalMessage(String finalMessage) {
         return new TaskState(id, type, status, description, toolUseId, startTime, endTime, notified,

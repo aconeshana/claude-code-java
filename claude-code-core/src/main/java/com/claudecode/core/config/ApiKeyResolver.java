@@ -5,7 +5,6 @@ import com.claudecode.core.process.SubprocessEnvironment;
 import java.util.Optional;
 import java.util.function.Supplier;
 
-
 public final class ApiKeyResolver {
 
     public static final String ENV_API_KEY = "ANTHROPIC_API_KEY";

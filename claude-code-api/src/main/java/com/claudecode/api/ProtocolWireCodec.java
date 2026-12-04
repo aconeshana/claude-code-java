@@ -85,9 +85,7 @@ public final class ProtocolWireCodec {
         }
     }
 
-    /**
-     * Translates a wire request JSON string from {@code from} protocol to {@code to} protocol.
-     */
+    /** Translates a wire request JSON string from {@code from} protocol to {@code to} protocol. */
     public static String translateRequest(
             ModelApiProtocol from, ModelApiProtocol to, String jsonBody, String targetBaseUrl) {
         CreateMessageRequest ir = parseRequest(from, jsonBody);
@@ -154,7 +152,6 @@ public final class ProtocolWireCodec {
             request.streamConnectTimeout());
     }
 
-
     /**
      * Parses a non-streaming wire response JSON string from {@code sourceProtocol} into the
      * canonical {@link ApiMessage}, rescuing text-written tool calls when {@code offeredTools}
@@ -184,9 +181,7 @@ public final class ProtocolWireCodec {
         }
     }
 
-    /**
-     * Translates a non-streaming response body from {@code from} protocol to {@code to} protocol.
-     */
+    /** Translates a non-streaming response body from {@code from} protocol to {@code to} protocol. */
     public static String translateResponse(
             ModelApiProtocol from, ModelApiProtocol to, String jsonBody, Set<String> offeredTools) {
         ApiMessage ir = parseResponse(from, jsonBody, offeredTools);
@@ -214,7 +209,9 @@ public final class ProtocolWireCodec {
      * protocol's wire SSE chunks, used by live streaming gateways for zero-buffering forwarding.
      */
     public interface StreamProjector {
-        /** Projects one incremental {@link StreamEvent} into zero or more SSE frames (ending in {@code \n\n}). */
+        /**
+ * Projects one incremental {@link StreamEvent} into zero or more SSE frames (ending in {@code \n\n}).
+ */
         List<String> onEvent(StreamEvent event);
 
         /** Emits any closing SSE frames when the stream completes. */

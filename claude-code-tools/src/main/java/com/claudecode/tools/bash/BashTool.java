@@ -67,9 +67,7 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Shell command execution tool.
- */
+/** Shell command execution tool. */
 @BuiltInTool(
     name = "Bash",
     strict = true,
@@ -79,13 +77,10 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
 
     private static final Logger log = LoggerFactory.getLogger(BashTool.class);
 
-
     @Override
     public String searchHint() {
         return "execute shell commands";
     }
-
-
 
     private static final long PROGRESS_THRESHOLD_MS = 2_000L;
     private static final long PROGRESS_INTERVAL_MS = 1_000L;
@@ -93,10 +88,8 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
     private static final String GIT_INSTRUCTIONS_MARKER =
         "\n\n\n# Committing changes with git\n";
 
-    /** Maximum output size before persisting to disk (64MB). */
     private static final int MAX_OUTPUT_SIZE = StringUtils.MAX_STRING_LENGTH;
 
-    /** Maximum output lines to return inline. */
     private static final int MAX_INLINE_LINES = 10000;
 
     // Read-only / search commands that don't modify the filesystem
@@ -133,24 +126,16 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         "git branch -d", "git branch -D"
     );
 
-    /** Commands whose successful execution normally produces no stdout. */
     private static final Set<String> SILENT_COMMANDS = Set.of(
         "mv", "cp", "rm", "mkdir", "rmdir", "chmod", "chown", "chgrp",
         "touch", "ln", "cd", "export", "unset", "wait");
 
-    /** Output/status-only commands ignored after a fallback operator. */
     private static final Set<String> SEMANTIC_NEUTRAL_COMMANDS = Set.of(
         "echo", "printf", "true", "false", ":");
 
-    /**
-     * Pattern to detect trailing incomplete operators.
-     */
     private static final Pattern INCOMPLETE_COMMAND_PATTERN =
         Pattern.compile("(\\|\\s*|&&\\s*|\\|\\|\\s*)$");
 
-    /**
-     * Leading {@code sleep N} (integer seconds) guard.
-     */
     private static final Pattern SLEEP_PATTERN = Pattern.compile("^sleep\\s+(\\d+)\\s*$");
 
     // Task 56.9: Claude Code hints — the parser + single-slot store live in
@@ -159,18 +144,14 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
     // surfaced to the user as a plugin-install prompt; they are NOT appended to
     // the model-visible output.
 
-
-    // is an image data URI is returned as a real image block, not a text note).
     private static final Pattern DATA_URI_RE =
         Pattern.compile("^data:([^;]+);base64,(.+)$", Pattern.DOTALL);
 
-    /** Env lookup seam for {@code BASH_MAX_OUTPUT_LENGTH} — see {@link OutputLimits}. */
     private final Function<String, String> envLookup;
     private final JsonNode inputSchema;
     private final Supplier<Boolean> includeGitInstructionsSupplier;
     private final BiFunction<String, String, Path> toolResultsDirectoryResolver;
 
-    /** Native sandbox backend (selected by platform). Injected for tests. */
     private final SandboxManager sandboxManager;
     private volatile Supplier<String> modelSupplier = () -> ModelNames.DEFAULT_MAIN_LOOP_MODEL;
     private volatile Supplier<JsonNode> attributionSettingsSupplier = () -> null;
@@ -217,7 +198,6 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
             ? modelSupplier : () -> ModelNames.DEFAULT_MAIN_LOOP_MODEL;
     }
 
-
     public void setAttributionSettingsSupplier(Supplier<JsonNode> attributionSettingsSupplier) {
         this.attributionSettingsSupplier = attributionSettingsSupplier != null
             ? attributionSettingsSupplier : () -> null;
@@ -248,7 +228,6 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
             .replace("after 120000ms (2 minutes)", "after " + defaultTimeoutMs
                 + "ms (" + (defaultTimeoutMs / 60_000) + " minutes)");
     }
-
 
     @Override
     public String description(JsonNode input, ToolExecutionContext context) {
@@ -347,19 +326,10 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         if (timeoutMs <= 0) timeoutMs = defaultTimeoutMs;
         timeoutMs = Math.min(timeoutMs, maxTimeoutMs);
         boolean runInBackground = input.has("run_in_background") && input.get("run_in_background").asBoolean(false);
-        // Sandbox decision. `dangerouslyDisableSandbox` is the model's per-call
-        // opt-OUT of a sandbox; it only matters when a sandbox is configured.
-        // When no sandbox is configured (the default) or the command is
-        // excluded, commands run unsandboxed — matching pre-sandbox behavior.
-        // When a sandbox IS wanted but the native backend is unavailable, the
-        // decision is REJECT (per settings.sandbox.failIfUnavailable, default
-        // true) so we surface the error instead of silently running unsandboxed.
+
         boolean dangerouslyDisableSandbox =
             input.has("dangerouslyDisableSandbox") && input.get("dangerouslyDisableSandbox").asBoolean(false);
-        // context is nullable at the API boundary; downstream executors
-        // dereference workingDirectory/abortController/etc., so resolve a
-        // minimal fallback (cwd = user.dir, NOOP progress sink) once here
-        // instead of re-guarding at every call site.
+
         if (context == null) {
             context = ToolExecutionContext.of(new AbortController(), "unknown");
         }
@@ -451,7 +421,6 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         }
     }
 
-
     public static boolean isSilentBashCommand(String command) {
         List<ShellQuoteParse.Token> tokens;
         try {
@@ -526,19 +495,15 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
             ShellWorkingDirectoryTracker.start(effectiveCwd, context.workingDirectoryController(), envLookup);
         String commandToExecute = sudoCommand == null ? command : sudoCommand.command();
         String executableCommand = cwdTracker.wrap(commandToExecute);
-        Path bareGitCwd = effectiveCwd;
-        List<String> argv = resolveCommandLine(executableCommand, bareGitCwd, decision, sandboxConfig);
+        List<String> argv = resolveCommandLine(executableCommand, effectiveCwd, decision, sandboxConfig);
         ProcessBuilder pb = new ProcessBuilder(argv);
         SubprocessEnvironment.applyTo(pb.environment());
         RipGrepUtil.ensureInPath(pb.environment());
         if (Platform.IS_WINDOWS) {
             pb.environment().put("SHELL", ExecutableFinder.bashExecutable());
         }
-        pb.directory(bareGitCwd.toFile());
-        // Domain-allowlist proxy env (sandbox.network.allowedDomains): routes
-        // the sandboxed command's network through the parent proxy that enforces
-        // the allowlist. Only meaningful when actually sandboxed (the proxy is
-        // part of the sandbox runtime); with no sandbox there is nothing to filter.
+        pb.directory(effectiveCwd.toFile());
+
         if (decision.isSandboxed()) {
             pb.environment().putAll(sandboxManager.sandboxEnvironment(sandboxConfig));
         }
@@ -548,7 +513,7 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         // the (sandboxed) command — prevents a later unsandboxed git from being
         // fooled into treating cwd as a bare repo (anthropics/claude-code#29316).
         Set<Path> bareGitBefore = decision.isSandboxed()
-            ? SandboxManager.bareGitFilesSnapshot(bareGitCwd) : Set.of();
+            ? SandboxManager.bareGitFilesSnapshot(effectiveCwd) : Set.of();
 
         Process process;
         try {
@@ -629,14 +594,14 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
             }
         });
 
-
-        final long progressStart = System.currentTimeMillis();
+        final long progressStartNanos = System.nanoTime();
         final boolean[] progressDone = {false};
         ScheduledExecutorService progressScheduler =
             Executors.newSingleThreadScheduledExecutor(Thread.ofVirtual().factory());
         ScheduledFuture<?> progressFuture = progressScheduler.scheduleAtFixedRate(() -> {
             if (progressDone[0] || !process.isAlive()) return;
-            long elapsedSec = (System.currentTimeMillis() - progressStart) / 1000;
+            long elapsedNanos = Math.max(0L, System.nanoTime() - progressStartNanos);
+            long elapsedSec = TimeUnit.NANOSECONDS.toSeconds(elapsedNanos);
 
             // lines -> fullOutput, both taken from the trailing PROGRESS_TAIL_CHARS
             // window of the live buffer.
@@ -646,24 +611,24 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
                 "bash · %d lines · %d bytes · %ds",
                 lineCount.get(), totalBytes.get(), elapsedSec);
 
-
             context.reportProgress(ToolExecutionContext.ProgressUpdate.of(
                 0.0, summary, "bash_progress", null, null,
                 t.last5(), t.last100(), lineCount.get(), totalBytes.get(),
-                (System.currentTimeMillis() - progressStart) / 1000.0, timeoutMs, false));
+                elapsedNanos / 1_000_000_000.0, timeoutMs, false));
         }, PROGRESS_THRESHOLD_MS, PROGRESS_INTERVAL_MS, TimeUnit.MILLISECONDS);
 
-        long waitStarted = System.currentTimeMillis();
+        long waitStartedNanos = System.nanoTime();
         boolean completed = false;
         while (!completed) {
-            long elapsed = System.currentTimeMillis() - waitStarted;
+            long elapsed = TimeUnit.NANOSECONDS.toMillis(Math.max(0L, System.nanoTime() - waitStartedNanos));
             long remaining = Math.max(0L, timeoutMs - elapsed);
             if (remaining == 0L) break;
             completed = process.waitFor(Math.min(remaining, 50L), TimeUnit.MILLISECONDS);
             if (!completed && process.isAlive() && foregroundRegistry != null
                     && context.progressSink() != ToolExecutionContext.ProgressSink.NOOP
                     && foregroundHandle.get() == null
-                    && System.currentTimeMillis() - progressStart >= PROGRESS_THRESHOLD_MS) {
+                    && TimeUnit.NANOSECONDS.toMillis(Math.max(0L, System.nanoTime() - progressStartNanos))
+                        >= PROGRESS_THRESHOLD_MS) {
                 TaskState foregroundTask = foregroundRegistry.store().create(
                     TaskType.LOCAL_BASH, command, context.agentId());
                 if (context.toolUseId() != null) {
@@ -701,11 +666,12 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
             if (!completed && liveForegroundHandle != null
                     && liveForegroundHandle.backgroundSignal().isDone()) {
                 long detachedRemaining = Math.max(0L,
-                    timeoutMs - (System.currentTimeMillis() - waitStarted));
+                    timeoutMs - TimeUnit.NANOSECONDS.toMillis(
+                        Math.max(0L, System.nanoTime() - waitStartedNanos)));
                 Thread.ofVirtual().name("fg-shell-detached-" + liveForegroundHandle.getTaskId())
                     .start(() -> finishDetachedShell(process, stdoutThread, stderrThread,
                         progressDone, progressFuture, progressScheduler, detachedOutput,
-                        decision, bareGitCwd, bareGitBefore, cwdTracker,
+                        decision, effectiveCwd, bareGitBefore, cwdTracker,
                         liveForegroundHandle, detachedRemaining));
                 backgroundHint.disarm();
                 context.reportProgress(ToolExecutionContext.ProgressUpdate.builder()
@@ -727,7 +693,7 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
             stdoutThread.join(1000);
             stderrThread.join(1000);
             if (decision.isSandboxed()) {
-                SandboxManager.scrubBareGitRepoFiles(bareGitCwd, bareGitBefore);
+                SandboxManager.scrubBareGitRepoFiles(effectiveCwd, bareGitBefore);
             }
             cwdTracker.discard();
             ForegroundShellTask liveForegroundHandle = foregroundHandle.get();
@@ -749,7 +715,7 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
             closeDetachedOutput(detachedOutput.get());
             liveForegroundHandle.complete(exitCode);
             if (decision.isSandboxed()) {
-                SandboxManager.scrubBareGitRepoFiles(bareGitCwd, bareGitBefore);
+                SandboxManager.scrubBareGitRepoFiles(effectiveCwd, bareGitBefore);
             }
             cwdTracker.finish();
             return "Command was manually backgrounded by user with ID: "
@@ -760,19 +726,12 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         String rawOutput = stdout.toString();
         String cwdResetWarning = cwdTracker.finish();
 
-
         // URI, return a real image block so the model sees the image — not a text note.
         ToolResult imageResult = tryImageResult(rawOutput);
         if (imageResult != null) {
             return imageResult;
         }
 
-
-        // before the model sees the output (hints are a harness-only side channel
-        // surfaced to the user as a plugin-install prompt, never appended to the
-        // model's view). Hints may appear on stdout or in the merged stderr stream,
-        // so both are scanned and stripped; accepted plugin hints are recorded in
-        // the single-slot store for the UI to surface (once per session).
         HintExtraction outExtraction = ClaudeCodeHints.extractClaudeCodeHints(rawOutput, command);
         HintExtraction errExtraction =
             ClaudeCodeHints.extractClaudeCodeHints(stderr.toString(), command);
@@ -834,7 +793,7 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         }
 
         if (decision.isSandboxed()) {
-            SandboxManager.scrubBareGitRepoFiles(bareGitCwd, bareGitBefore);
+            SandboxManager.scrubBareGitRepoFiles(effectiveCwd, bareGitBefore);
         }
         return result.toString();
     }
@@ -897,7 +856,6 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         }
     }
 
-
     private static void cacheShellReadFiles(String command, ToolExecutionContext context) {
         Path cwd = Path.of(context.workingDirectory());
         for (Path path : BashPermissions.extractReadableFilePaths(command, cwd)) {
@@ -926,9 +884,6 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         return List.of(ExecutableFinder.bashExecutable(), "-c", command);
     }
 
-    /**
-     * Task 56.2: Execute command in background.
-     */
     private String executeBackgroundCommand(String command,
                                              Path effectiveCwd,
                                              ToolExecutionContext context,
@@ -944,24 +899,16 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         try {
             handle.start(effectiveCwd.toString());
         } catch (IOException | RuntimeException e) {
-            // The process never started: evict the just-created PENDING task
-            // so it doesn't linger forever as an un-killable phantom row in
-            // /tasks. The handle is registered only after a successful start
-            // for the same reason.
+
             registry.store().remove(task.id());
             throw e;
         }
         registry.registerShell(handle);
 
-
-
         return "Command running in background with ID: " + task.id()
             + ". Output is being written to: " + handle.getOutputPath();
     }
 
-    /**
-     * Task 56.8: Track git operations and detect .git/index.lock errors.
-     */
     private void trackGitOperation(String command, String workingDirectory) {
         if (!Strings.CS.startsWith(command, "git ")) return;
 
@@ -981,9 +928,7 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         }
     }
 
-
     private ToolResult tryImageResult(String output) {
-
 
         String body = output.strip();
         Matcher m = DATA_URI_RE.matcher(body);
@@ -1013,12 +958,10 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         return BashPermissions.check(command, permCtx);
     }
 
-
     @Override
     public Object toAutoClassifierInput(JsonNode input) {
         return input != null ? input.path("command").asText("") : "";
     }
-
 
     @Override
     public boolean isConcurrencySafe(JsonNode input) {
@@ -1032,11 +975,6 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         return isReadOnlyCommand(command);
     }
 
-    /**
-     * Compound-aware read-only check built on the shell-aware tokenizer (replacing the old naive {@code
-     * command.split(...)}): every segment between control operators ({@code; && || |}) must be a
-     * read-only command.
-     */
     private boolean isReadOnlyCommand(String command) {
         if (hasOutputRedirection(command)) return false;
         List<String> segments = segmentLeadingCommands(command);
@@ -1046,9 +984,7 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         return true;
     }
 
-    /**
-     * Determines if a command is a search or read-only command.
-     */
+    /** Determines if a command is a search or read-only command. */
     public static boolean isSearchOrReadCommand(String command) {
         if (org.apache.commons.lang3.StringUtils.isBlank(command)) return false;
         List<String> segments = segmentLeadingCommands(command);
@@ -1093,7 +1029,6 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
             new SearchReadClassification(false, false, false);
     }
 
-    /** True when the command contains an output redirection ({@code >}/{@code >>}/{@code >&}). */
     private static boolean hasOutputRedirection(String command) {
         for (ShellQuoteParse.Token t : ShellQuoteParse.parse(command)) {
             if (t instanceof ShellQuoteParse.Op(String o)) {
@@ -1105,11 +1040,6 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         return false;
     }
 
-    /**
-     * Splits a command into per-segment leading commands using the shell-aware {@link ShellQuoteParse}
-     * tokenizer (replacing the previous naive {@code split}), so quoted operators/pipes are not
-     * mistaken for separators.
-     */
     private static List<String> segmentLeadingCommands(String command) {
         List<String> segments = new ArrayList<>();
         List<String> curWords = new ArrayList<>();
@@ -1160,18 +1090,12 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         return false;
     }
 
-    /**
-     * Checks if a command appears incomplete (trailing pipe, &&, etc.).
-     */
+    /** Checks if a command appears incomplete (trailing pipe, &&, etc.). */
     public static boolean isIncompleteCommand(String command) {
         if (org.apache.commons.lang3.StringUtils.isBlank(command)) return false;
         return INCOMPLETE_COMMAND_PATTERN.matcher(command.trim()).find();
     }
 
-    /**
-     * Detects a leading {@code sleep N} (integer seconds, N &ge; 2) that would block the assistant and
-     * should run in the background.
-     */
     private static String detectBlockedSleepPattern(String command) {
         StringBuilder first = new StringBuilder();
         StringBuilder rest = new StringBuilder();
@@ -1221,7 +1145,6 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         schema.put("type", "object");
 
         ObjectNode properties = schema.putObject("properties");
-
 
         ObjectNode commandProp = properties.putObject("command");
         commandProp.put("description", "The command to execute");

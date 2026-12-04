@@ -66,44 +66,11 @@ import { useWorkspacePrefs } from '../store/workspacePrefs'
  * (via `ModelsSection`) the `/model` command's custom model catalogue.
  * Every write's response is the refreshed snapshot, so the view updates
  * without a second fetch.
- *
- * Chrome (overlay/mask/nav-rail panel/header/options scroll) is vendored
- * verbatim from dsh's `SettingsRoot.module.css`; field rows reuse
- * `PermissionRow.module.css`'s row/selector pattern. Four real differences
- * from dsh's own Settings panel: (1) the section list here is
- * general/permissions/directories/models/schedule, not dsh's
- * models/agent-presets/plugins, because that's the write surface
- * `SettingsEditor` actually exposes; (2) the permission section edits raw
- * allow/deny/ask rule arrays per tier rather than dsh's three named presets
- * — `SettingsEditor` has no preset concept, only `replacePermissionRules`,
- * so a literal port of dsh's `PermissionRow` preset picker is not possible
- * without a backend change; (3) the models section is a flat
- * `CustomModelConfig` list, not dsh's provider-grouped `ModelsSection` with
- * per-provider `ProviderEditor` cards — our backend catalogue has no
- * provider grouping concept; (4) the scheduled-task section exposes the
- * gateway schedule port's add/remove round-trips (dsh's own schedule surface
- * is a conversation-header read-only catalog — "creating and deleting
- * reminders remain with the Schedule tools", its README).
  */
 
 type SectionId = 'general' | 'permissions' | 'models' | 'plugins' | 'lan-gateway' | 'cc-connect' | 'schedule' | 'context'
 
-/**
- * Settings navigation rail sections.
- *
- * **Icon uniqueness rule**: Every section MUST use a distinct icon — never reuse
- * an icon already assigned to another section below. Prefer upstream icons from
- * `@primitives` (or the owning vendored module, e.g. `ContextIcon`) that match
- * the section's semantics:
- * - `general`     → `IconSettingsOutline16`  (gear)
- * - `permissions` → `IconChecklistOutline14` (rule switches/checklist)
- * - `models`      → `IconDataOutline16`      (upstream `dsh-model-select` Models glyph)
- * - `plugins`     → `IconCordisPluginOutline14` (upstream plugin glyph)
- * - `lan-gateway` → `IconGlobeOutline14`     (network / multi-protocol LAN relay)
- * - `cc-connect`  → `IconLinkOutline16`      (external IM bridge / connector link)
- * - `schedule`    → `IconClockOutline16`     (scheduled tasks clock)
- * - `context`     → `ContextIcon`            (upstream `@dsh-context` glyph)
- */
+/** Settings navigation rail sections. */
 const SECTIONS: readonly { id: SectionId; label: string; icon: ReactNode }[] = [
   { id: 'general', label: '常规', icon: <IconSettingsOutline16 className={css.navIcon} size={16} /> },
   { id: 'permissions', label: '权限', icon: <IconChecklistOutline14 className={css.navIcon} size={16} /> },

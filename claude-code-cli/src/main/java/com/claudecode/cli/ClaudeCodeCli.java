@@ -127,7 +127,6 @@ public class ClaudeCodeCli implements Callable<Integer> {
     @Option(names = {"--max-tokens"}, description = "Maximum tokens per response (default: model-specific)")
     private Integer maxTokens;
 
-
     @Option(names = {"--max-turns"},
         description = "Maximum number of agentic turns in non-interactive mode. "
             + "This will early exit the conversation after the specified number "
@@ -173,8 +172,6 @@ public class ClaudeCodeCli implements Callable<Integer> {
     @Option(names = {"--no-interactive"}, description = "Disable interactive REPL mode (process single prompt and exit)")
     private boolean noInteractive;
 
-
-
     @Option(names = {"--verbose", "-v"}, description = "Verbose output — include full API response metadata")
     private boolean verbose;
 
@@ -190,7 +187,6 @@ public class ClaudeCodeCli implements Callable<Integer> {
 
     @Option(names = {"--continue", "-c"}, description = "Continue the most recent session")
     private boolean continueLastSession;
-
 
     @Option(names = {"--resume", "-r"}, arity = "0..1",
         description = "Resume a conversation by session ID, or open the interactive picker")
@@ -231,7 +227,6 @@ public class ClaudeCodeCli implements Callable<Integer> {
     @Option(names = {"--strict-mcp-config"},
         description = "Use only servers supplied by --mcp-config")
     private boolean strictMcpConfig;
-
 
     @Option(names = {"--add-dir"}, arity = "1..*", split = ",",
         description = "Additional directories to allow tool access to (repeatable)")
@@ -310,7 +305,6 @@ public class ClaudeCodeCli implements Callable<Integer> {
     @Option(names = "--thinking-display", hidden = true)
     private String thinkingDisplay;
 
-
     @Option(names = {"--agent-teams"}, hidden = true,
         description = "Enable the experimental agent-teams subsystem")
     private boolean agentTeams;
@@ -351,9 +345,7 @@ public class ClaudeCodeCli implements Callable<Integer> {
     private CliOutput outputOverride;
     private CliOutput errorOutputOverride;
 
-    /**
-     * Main entry point.
-     */
+    /** Main entry point. */
     public static void main(String[] args) {
         var daemonWorker = DaemonWorkerDispatcher.tryRun(
             args, CliOutput.systemInStream(), CliOutput.systemOutStream(),
@@ -362,15 +354,7 @@ public class ClaudeCodeCli implements Callable<Integer> {
             System.exit(daemonWorker.getAsInt());
             return;
         }
-        // Suppress the macOS Dock icon + app-switcher entry. ImageResizer uses
-        // java.awt.Graphics2D / ImageIO to resize pasted images, which normally
-        // triggers macOS to promote the Java process to a foreground app the
-        // first time AWT initialises (the "Java coffee-cup pops up in the Dock"
-        // symptom). apple.awt.UIElement=true tells LaunchServices to treat the
-        // process as a background UI element (status-bar-app style) so no Dock
-        // icon appears — AWT itself still functions normally. Must be set
-        // before ANY AWT class loads, so this stays at the top of main.
-        // Also skip when explicitly overridden (e.g. dev debugging).
+
         if (System.getProperty("apple.awt.UIElement") == null) {
             System.setProperty("apple.awt.UIElement", "true");
         }
@@ -399,7 +383,6 @@ public class ClaudeCodeCli implements Callable<Integer> {
             return 1;
         }
     }
-
 
     /**
      * Captures every Picocli-populated option and explicit test seam exactly

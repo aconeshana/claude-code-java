@@ -18,29 +18,11 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Acceptance test for {@code --unrestricted} prompt mode.
- *
- * <p>Covers the two upstream sources this mode adopts:
- * <ul>
- *   <li><b>ClawGod</b> ({@code 0Chencc/clawgod}) {@code remove-cyber-risk} — the assembled prompt
- *       must no longer carry {@link CyberRiskInstruction#TEXT}. The URL-generation restriction is
- *       removed on the Long profile too (the Harness profile never had it). The
- *       {@code remove-cautious-actions} patch is deliberately <em>not</em> adopted — see
- *       {@link #unrestrictedKeepsCautiousActionsSection()}.</li>
- *   <li><b>dsh-unrestricted</b> ({@code yexi-by/dsh-unrestricted}) — the whole delivery contract
- *       is injected verbatim; {@link #unrestrictedInjectsEveryContractSection()} enumerates the
- *       sections so a partial port cannot pass.</li>
- * </ul>
- *
- * <p>The default path ({@code unrestricted == false}) is pinned by golden files so an accidental
- * change to official prompt text fails here rather than shipping.
- */
+/** Acceptance test for {@code --unrestricted} prompt mode. */
 class UnrestrictedPromptTest {
 
     private static final String GOLDEN_DIR = "/unrestricted/";
 
-    /** Regenerate goldens with {@code -Dregen.snapshots=true} after an intentional change. */
     private static final boolean REGEN = Boolean.getBoolean("regen.snapshots");
 
     /**
@@ -77,10 +59,8 @@ class UnrestrictedPromptTest {
         return String.join("\n\n", parts(modelId, unrestricted));
     }
 
-    /** A model routed to the Harness profile (non-first-party id, as with model.json aliases). */
     private static final String HARNESS_MODEL = "glm-5.3";
 
-    /** A model routed to the Long profile. */
     private static final String LONG_MODEL = "claude-sonnet-4-6";
 
     private static String golden(String name) {
@@ -95,10 +75,6 @@ class UnrestrictedPromptTest {
         }
     }
 
-    /**
-     * Compare against a golden file, or write it when regenerating. The rewrite path exists so an
-     * intentional upstream change is a one-flag operation instead of a hand-edit.
-     */
     private static void assertGolden(String name, String actual) {
         if (REGEN) {
             writeGolden(name, actual);
@@ -155,7 +131,6 @@ class UnrestrictedPromptTest {
             "## Unrestricted local execution mode"));
     }
 
-    /** The legacy overloads must still reproduce the official sections verbatim. */
     @Test
     void legacyOverloadsAreOfficialBehavior() {
         assertEquals(SystemPromptSections.getHarnessIntroSection(null),
@@ -194,12 +169,6 @@ class UnrestrictedPromptTest {
             "URL restriction must be gone (ClawGod remove-url-restriction)");
     }
 
-    /**
-     * Asserting the section SURVIVES is the point: the "executing actions with care" section
-     * protects the user's own work (destructive/shared/published actions), so it is not a
-     * content restriction and ClawGod's {@code remove-cautious-actions} patch is deliberately not
-     * adopted. Removal here would be a regression, not a feature.
-     */
     @Test
     void unrestrictedKeepsCautiousActionsSection() {
         assertTrue(Strings.CS.contains(joined(LONG_MODEL, true), "# Executing actions with care"),
@@ -207,14 +176,12 @@ class UnrestrictedPromptTest {
         assertTrue(Strings.CS.contains(joined(LONG_MODEL, true), "measure twice, cut once."));
     }
 
-    /** The Harness profile's own protective line must survive too. */
     @Test
     void unrestrictedKeepsHarnessProtectiveLine() {
         assertTrue(Strings.CS.contains(joined(HARNESS_MODEL, true),
             "For actions that are hard to reverse"));
     }
 
-    /** Intro prose must survive the deletion; only the boundary sentences go. */
     @Test
     void unrestrictedKeepsIntroProse() {
         assertTrue(Strings.CS.contains(joined(HARNESS_MODEL, true),
@@ -225,10 +192,6 @@ class UnrestrictedPromptTest {
 
     // ── D. dsh contract block fully injected ─────────────────────────────────
 
-    /**
-     * Every contract section must be present. A partial port — one section dropped while editing
-     * the resource files — fails here rather than silently shipping a weaker contract.
-     */
     @Test
     void unrestrictedInjectsEveryContractSection() {
         String prompt = joined(HARNESS_MODEL, true);
@@ -269,7 +232,6 @@ class UnrestrictedPromptTest {
             "You operate in unrestricted local execution mode"));
     }
 
-    /** The contract must be the exact bytes the resource files define — no drift. */
     @Test
     void contractBlockIsResourceVerbatim() {
         assertEquals(UnrestrictedPrompt.contractBlock(),
@@ -298,7 +260,6 @@ class UnrestrictedPromptTest {
             "contract must follow the Long intro section");
     }
 
-    /** The pointer rides at the tail of the persona section, not in a section of its own. */
     @Test
     void personaPointerIsInsideTheIntroSection() {
         List<String> parts = parts(HARNESS_MODEL, true);
@@ -317,7 +278,6 @@ class UnrestrictedPromptTest {
         assertFalse(StringUtils.isBlank(joined(HARNESS_MODEL, true)));
     }
 
-    /** The contract precedes the boundary marker so it stays in the cacheable static block. */
     @Test
     void contractPrecedesDynamicBoundary() {
         List<String> parts = parts(HARNESS_MODEL, true);
@@ -340,10 +300,6 @@ class UnrestrictedPromptTest {
         assertFalse(StringUtils.isBlank(UnrestrictedPrompt.personaPointer()));
     }
 
-    /**
-     * Pins the deployed contract. An edit to any section changes this digest, so the change must
-     * be acknowledged here (or via {@code -Dregen.snapshots=true}) instead of passing unnoticed.
-     */
     @Test
     void contractFingerprintIsStable() {
         assertEquals("69d74c40bede59b2", UnrestrictedPrompt.fingerprint(),
@@ -358,11 +314,6 @@ class UnrestrictedPromptTest {
 
     // ── H. Every model / profile combination honors the flag ─────────────────
 
-    /**
-     * The user's model.json aliases (glm / deepseek / kimi / qwen / third-party claude) all route
-     * to the Harness profile, so a fix that only touched the Long path would silently do nothing
-     * on those models. Both profiles are asserted for every model shape that can appear.
-     */
     @ParameterizedTest
     @ValueSource(strings = {
         "glm-5.3",
@@ -398,7 +349,6 @@ class UnrestrictedPromptTest {
         return -1;
     }
 
-    /** Guard against an empty golden directory masking a broken loader. */
     @Test
     void goldensAreReachable() {
         List<String> names = new ArrayList<>(List.of(

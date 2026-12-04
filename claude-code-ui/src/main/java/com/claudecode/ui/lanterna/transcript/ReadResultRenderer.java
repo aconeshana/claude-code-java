@@ -16,25 +16,6 @@ import java.util.Set;
  * An image, a PDF or a rasterized page set has no text to fold, so the row states the
  * medium and its original size; text states the line count; a deduplicated re-read states
  * that nothing changed.
- *
- * <p>Authority: the shipped 2.1.197 bundle's {@code kOl}, registered as FileReadTool's
- * {@code renderToolResultMessage}. It takes no {@code verbose} flag and never renders the
- * file body, so the summary row is the complete result presentation in every mode. The
- * {@code Wn} wrapper it returns contributes only the {@code ⎿} gutter at {@code height:1}
- * ({@code Wn} emits {@code "  " + "⎿  "} dim, i.e. {@link ToolResultLines#INDENT_PREFIX}),
- * which is why no expand hint belongs on this row. Sizes come from {@code qa}, byte-for-byte
- * {@link FormatUtils#formatFileSize}.
- *
- * <p>Deviation: {@code kOl}'s empty-notebook arm is the one that returns a bare error
- * {@code Text} with no {@code Wn} wrapper, so upstream drops the gutter for it. This row keeps
- * the gutter, because the surrounding Lanterna transcript has no ink layout to inherit an
- * indent from and an unprefixed row would start at column 0.
- *
- * <ul>
- *   <li>{@code src/tools/FileReadTool/UI.tsx} — {@code renderToolResultMessage}: the
- *       {@code image} / {@code notebook} / {@code pdf} / {@code parts} / {@code text} /
- *       {@code file_unchanged} arms of the structured Read output.</li>
- * </ul>
  */
 final class ReadResultRenderer {
 
@@ -78,7 +59,6 @@ final class ReadResultRenderer {
                 TextColor.ANSI.DEFAULT));
     }
 
-    /** A notebook with no cells is the one Read outcome upstream paints in the error colour. */
     private static List<MessagePanel.Segment> notebookRow(JsonNode file) {
         JsonNode cells = file.path("cells");
         if (!cells.isArray() || cells.isEmpty()) {

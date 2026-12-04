@@ -6,17 +6,12 @@ import org.apache.commons.lang3.Strings;
 import java.net.URI;
 import java.util.Locale;
 
-/**
- * Anthropic provider URL predicates shared by request and feature gates.
- */
+/** Anthropic provider URL predicates shared by request and feature gates. */
 public final class AnthropicProviderUrls {
 
     private static final String FIRST_PARTY_HOST = "api.anthropic.com";
 
     private AnthropicProviderUrls() {}
-
-
-
 
     public static boolean isFirstPartyBaseUrl(String baseUrl) {
         if (StringUtils.isEmpty(baseUrl)) return true;
@@ -31,7 +26,6 @@ public final class AnthropicProviderUrls {
         }
     }
 
-    /** WHATWG URL.host omits a scheme's default port but retains custom ports. */
     private static int normalizedPort(URI uri) {
         int port = uri.getPort();
         if (port == -1) return -1;

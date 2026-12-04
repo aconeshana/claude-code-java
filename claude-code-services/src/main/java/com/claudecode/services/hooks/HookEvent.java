@@ -39,15 +39,10 @@ public enum HookEvent {
     FILE_CHANGED,
     MESSAGE_DISPLAY;
 
-    /**
-     * Returns the lowercase snake_case name for config matching (e.g., "pre_tool_use").
-     */
+    /** Returns the lowercase snake_case name for config matching (e.g., "pre_tool_use"). */
     public String configKey() {
         return name().toLowerCase(Locale.ROOT);
     }
-
-
-
 
     public String displayName() {
         String[] parts = name().split("_");
@@ -59,15 +54,6 @@ public enum HookEvent {
         }
         return sb.toString();
     }
-
-
-
-
-
-
-
-
-
 
     public static HookEvent fromConfigKey(String key) {
         if (StringUtils.isBlank(key)) throw new IllegalArgumentException("blank key");

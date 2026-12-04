@@ -126,14 +126,11 @@ public final class SettingsTabContainer extends Panel implements InlineOverlay {
         return renderer;
     }
 
-
     static int contentHeightForTerminalRows(int terminalRows) {
         return Math.clamp((int) Math.floor(terminalRows * 0.8), 15, 30);
     }
 
-    /**
-     * Activates the container.
-     */
+    /** Activates the container. */
     synchronized void show(Tab defaultTab,
                            Map<String, String> configValues,
                            boolean hasAssistantMessage,
@@ -179,7 +176,6 @@ public final class SettingsTabContainer extends Panel implements InlineOverlay {
         if (cb != null) cb.accept(pending);
     }
 
-    /** Closes the container from the tab header while preserving already-applied config edits. */
     private void closeWithoutChanges() {
         active = false;
         renderedHeaderSize = null;

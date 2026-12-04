@@ -21,9 +21,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-/**
- * Append-only resume journal for one workflow run.
- */
+/** Append-only resume journal for one workflow run. */
 public final class WorkflowJournal {
 
     private static final Set<String> KEY_OPTIONS = Set.of(

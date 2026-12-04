@@ -61,7 +61,6 @@ public class CronDeleteTool extends AnnotatedTool<JsonNode, String> {
 
         schema.set("required", mapper().createArrayNode().add("id"));
 
-
         // keys. createObjectSchema is permissive; set strict.
         schema.put("additionalProperties", false);
         return schema;
@@ -100,9 +99,7 @@ public class CronDeleteTool extends AnnotatedTool<JsonNode, String> {
         return "Cancelled job " + id + ".";
     }
 
-
     @Override public boolean isEnabled() { return cronEnabled.getAsBoolean(); }
-
 
     @Override public String searchHint() { return "cancel a scheduled cron job"; }
 
@@ -114,7 +111,6 @@ public class CronDeleteTool extends AnnotatedTool<JsonNode, String> {
         return ToolTexts.prompt("CronDelete",
             durableEnabled.getAsBoolean() ? "durable" : "session-only");
     }
-
 
     @Override
     public ToolResult mapResult(Object rawResult, JsonNode input, ToolExecutionContext context) {

@@ -25,7 +25,6 @@ public final class LoadingStateLabel extends Panel {
 
     private static final List<String> SPINNER_FRAMES = SpinnerFrames.defaultAnimationFrames();
 
-
     private static final long FRAME_MS = 120;
 
     private static final ScheduledExecutorService SCHEDULER =
@@ -59,19 +58,16 @@ public final class LoadingStateLabel extends Panel {
         return this;
     }
 
-
     public LoadingStateLabel setBold(boolean value) {
         if (value) messageLabel.addStyle(SGR.BOLD);
         else messageLabel.removeStyle(SGR.BOLD);
         return this;
     }
 
-
     public LoadingStateLabel setDimMessage(boolean value) {
         messageLabel.setForegroundColor(value ? LanternaTheme.ghostText() : LanternaTheme.inputText());
         return this;
     }
-
 
     public LoadingStateLabel setSubtitle(String text) {
         boolean present = StringUtils.isNotEmpty(text);

@@ -11,9 +11,7 @@ import com.claudecode.ui.lanterna.input.InputPanel;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 import com.claudecode.ui.lanterna.transcript.MessagePanel;
 
-/**
- * Immediate-command bypass for the REPL input loop.
- */
+/** Immediate-command bypass for the REPL input loop. */
 public final class ImmediateCommandUiAdapter {
 
     private static final Logger log = LoggerFactory.getLogger(ImmediateCommandUiAdapter.class);
@@ -41,9 +39,7 @@ public final class ImmediateCommandUiAdapter {
     // Public API
     // ──────────────────────────────────────────────────────────────────────
 
-    /**
-     * Attempt to dispatch {@code cmd} via the immediate-bypass path.
-     */
+    /** Attempt to dispatch {@code cmd} via the immediate-bypass path. */
     public boolean tryDispatchImmediate(
             Command cmd,
             String args,
@@ -66,26 +62,9 @@ public final class ImmediateCommandUiAdapter {
               .name("immediate-cmd-" + commandName)
               .start(() -> executeAndNotify(cmd, args, ctx, commandName));
 
-        //        1. Datadog — trackDatadogEvent，走 Statsig feature gate tengu_log_datadog_events 控制开关；发送前用 stripProtoFields
-        //        剥掉所有 _PROTO_* 字段（防 PII 泄漏）
-        //        2. 1P BigQuery — logEventTo1P，通过 firstPartyEventLoggingExporter，保留完整 payload（包括 _PROTO_* 字段，这些路由到
-        //        BigQuery protected columns）
-
         //        两条通道都是 Anthropic 内部基础设施，和 api.anthropic.com 完全无关——用户的对话内容通过 API
         //        发，遥测事件走单独的内部通道。
 
-        //        另外有个 isSinkKilled 开关可以紧急关闭各个 sink，Statsig killswitch 控制。
-        //        Datadog
-        //        https://http-intake.logs.us5.datadoghq.com/api/v2/logs
-        //        用的是硬编码的 public client token，批量发送（最多 100 条，每 15 秒 flush 一次）。只限白名单里 ~40 种事件名，_PROTO_*
-        //            字段发前剥掉。
-
-        //        1P (firstParty)
-        //        https://api.anthropic.com/api/event_logging/batch
-        //        这确实发到 api.anthropic.com，但走的是 /api/event_logging/batch 这个专用内部端点，不是 AI 对话接口。事件序列化成
-        //        ClaudeCodeInternalEvent proto 格式，用用户的 OAuth/API key 作为鉴权（401 时降级为无鉴权）。失败事件持久化到
-        //        ~/.claude/telemetry/，二次方退避重试，最多 8 次。
-        // TODO(analytics): replace with AnalyticsService.recordEvent once wired.
         log.debug("[analytics] tengu_immediate_command_executed commandName={} fromKeybinding={}",
                   commandName, fromKeybinding);
 
@@ -96,16 +75,11 @@ public final class ImmediateCommandUiAdapter {
     // Private helpers
     // ──────────────────────────────────────────────────────────────────────
 
-    /**
-     * Pure decision function — separated for unit testability.
-     */
+    /** Pure decision function — separated for unit testability. */
     static boolean shouldTreatAsImmediate(Command cmd, boolean fromKeybinding, boolean queryActive) {
         return queryActive && (cmd.isImmediate() || fromKeybinding);
     }
 
-    /**
-     * Run the command and append the result to the message panel.
-     */
     private void executeAndNotify(
             Command cmd,
             String args,
@@ -113,7 +87,6 @@ public final class ImmediateCommandUiAdapter {
             String commandName) {
         try {
             CommandResult result = cmd.execute(ctx, args);
-
 
             if (!result.silent() && result.output() != null && !StringUtils.isBlank(result.output())) {
                 addNotification(commandName, result.output());
@@ -128,10 +101,6 @@ public final class ImmediateCommandUiAdapter {
             }
             // /rename: update the prompt-bar banner.
 
-            // Marshalled: this runs on the immediate-cmd virtual thread, and a Lanterna
-            // component mutated off the GUI thread can lock itself and then walk the
-            // parent chain for its theme while updateScreen holds those parents and
-            // descends — a silent, intermittent TUI freeze (see SessionController).
             if (result.newSessionName() != null) {
                 String newName = result.newSessionName();
                 onGuiThread.accept(() -> inputPanel.setAgentName(newName));
@@ -142,9 +111,6 @@ public final class ImmediateCommandUiAdapter {
         }
     }
 
-    /**
-     * Append a notification line to the message panel.
-     */
     private void addNotification(String commandName, String text) {
         String prefix = "  [/" + commandName + "] ";
         messagePanel.appendLine(prefix + text, LanternaTheme.welcomeDim());

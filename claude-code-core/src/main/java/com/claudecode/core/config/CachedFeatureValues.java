@@ -4,20 +4,7 @@ import com.claudecode.core.serialization.JsonUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.file.Files;
 
-/**
- * Typed reads of the locally cached remote feature values.
- *
- * <p>The released client resolves {@code tengu_*} switches through its remote
- * configuration channel; those values are persisted into
- * {@code cachedGrowthBookFeatures} inside the global config, which is the only
- * channel available to this port. A missing cache therefore means "use the
- * caller's default", exactly like an unresolved remote value.
- *
- * <ul>
- *   <li>{@code cachedGrowthBookFeatures} cache reads for
- *       boolean and numeric {@code tengu_*} switches.</li>
- * </ul>
- */
+/** Typed reads of the locally cached remote feature values. */
 public final class CachedFeatureValues {
 
     private CachedFeatureValues() {}

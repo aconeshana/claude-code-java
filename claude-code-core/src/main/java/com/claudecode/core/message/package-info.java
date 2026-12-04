@@ -1,4 +1,2 @@
-/**
- * Message type hierarchy for Claude Code.
- */
+/** Message type hierarchy for Claude Code. */
 package com.claudecode.core.message;

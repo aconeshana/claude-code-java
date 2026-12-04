@@ -28,9 +28,7 @@ public final class InputModes {
         return m == InputPanel.Mode.NORMAL ? null : m;
     }
 
-    /**
-     * Strip the leading mode-prefix character if present.
-     */
+    /** Strip the leading mode-prefix character if present. */
     static String stripPrefix(String text) {
         if (text == null) return null;
         return fromPrefix(text) == InputPanel.Mode.NORMAL ? text : text.substring(1);

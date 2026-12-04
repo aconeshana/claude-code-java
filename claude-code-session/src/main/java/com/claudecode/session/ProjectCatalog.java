@@ -26,35 +26,11 @@ import org.slf4j.LoggerFactory;
  * as {@link SessionCatalog}'s enrichment and Wake's claude adapter: the transcript's
  * content {@code cwd} ({@code relocatedCwd} wins), because the sanitized directory
  * name is not reversible.
- *
- * <p>Revalidation is per transcript directory: a fingerprint of file count + newest
- * mtime is compared against the {@link ProjectIndexStore} cache (and this instance's
- * memory), so unchanged directories are served without re-reading transcripts while
- * appends/additions/deletions — ours or an external tool's — trigger a rescan of
- * exactly the affected directory. User preferences (pinned/collapsed) persist in
- * the same store and survive cache rebuilds.
- *
- * <p>Three properties keep the drawer's open latency bounded on a large history
- * (thousands of directories, gigabytes of transcripts):
- * <ul>
- *   <li>the whole revalidation is one flat stat pass plus <b>one</b> batched
- *       enrichment, both running on {@link SessionCatalog}'s shared concurrent
- *       pool, rather than a per-directory loop;</li>
- *   <li>directories whose transcripts are all filtered out cache an <b>empty</b>
- *       bucket, so they are not re-read on every call;</li>
- *   <li>index writes are handed to a background executor and collapsed, so a
- *       listing never blocks on serializing the full snapshot — the live project's
- *       directory changes fingerprint on every keystroke, so this path is hit
- *       every single time the drawer opens.</li>
- * </ul>
- * {@link #cachedProjects()} exposes the cache-only view so a caller can paint
- * immediately and refresh once {@link #listProjects()} has revalidated.
  */
 public final class ProjectCatalog {
 
     private static final Logger log = LoggerFactory.getLogger(ProjectCatalog.class);
 
-    /** Shared writer: index writes are rare, tiny and must never block a listing. */
     private static final Executor DEFAULT_PERSIST_EXECUTOR =
         Executors.newSingleThreadExecutor(
             runnable -> Thread.ofVirtual().name("project-index-writer").unstarted(runnable));
@@ -151,7 +127,6 @@ public final class ProjectCatalog {
         revalidate();
     }
 
-    /** Drops vanished directories and incrementally rescans only changed files. */
     private void revalidate() {
         Map<String, List<SessionCatalog.Candidate>> perDir =
             SessionCatalog.candidatesByDirectory(SessionCatalog.allProjectSources(manager));
@@ -229,11 +204,6 @@ public final class ProjectCatalog {
         persistLater();
     }
 
-    /**
-     * Re-enriches one directory's moved files and joins them with the carried
-     * rows: moved ids replace their previous rows (or drop out if newly filtered),
-     * unmoved ids keep their cached rows, and vanished ids drop out.
-     */
     private List<ProjectSessionRef> incrementalScan(
             DirState previous, Set<String> liveIds, List<SessionCatalog.Candidate> moved) {
         Set<String> movedIds = new HashSet<>(moved.size() * 2);
@@ -259,7 +229,6 @@ public final class ProjectCatalog {
             .toList();
     }
 
-    /** Cross-dir merge then cwd grouping; cached until memory changes. */
     private List<ProjectInfo> aggregate() {
         if (cachedAggregate != null) return cachedAggregate;
         // A session id may appear in several directories (aliases/copies) — keep
@@ -325,7 +294,6 @@ public final class ProjectCatalog {
         persistExecutor.execute(this::flushPending);
     }
 
-    /** Collapses write bursts: an earlier task may already have flushed this state. */
     private void flushPending() {
         ProjectIndexSnapshot snapshot = pendingWrite.getAndSet(null);
         if (snapshot == null) return;

@@ -27,7 +27,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import com.claudecode.ui.lanterna.input.InputPanel;
 
-
 class ToolApprovalInteractionPromptLifecycleTest {
 
     @Test
@@ -209,7 +208,6 @@ class ToolApprovalInteractionPromptLifecycleTest {
         assertFalse(dialog.isActive(),
             "a remotely resolved request must not mount a stale local permission dialog");
     }
-
 
     private static void recordActivePrompt(AtomicInteger active, AtomicInteger maxActive) {
         int current = active.incrementAndGet();

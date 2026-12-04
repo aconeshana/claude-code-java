@@ -6,9 +6,7 @@ import org.apache.commons.lang3.Strings;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Immutable identity metadata shared by static and definition-driven commands.
- */
+/** Immutable identity metadata shared by static and definition-driven commands. */
 public record CommandMetadata(String name, String description, List<String> aliases) {
 
     public CommandMetadata(String name, String description) {

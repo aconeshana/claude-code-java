@@ -98,11 +98,6 @@ class ToolResultPlacementTest {
             .isGreaterThan(indexOfRowContaining(rows, "c.txt"));
     }
 
-    /**
-     * A folded call gets no card while the group owns it. When text seals the group before the
-     * result arrives, the result can no longer be absorbed — so the card is painted on arrival and
-     * the body files under it, instead of an unattributed body drifting to the bottom.
-     */
     @Test
     void paintsACardForAFoldedResultTheGroupCouldNoLongerAbsorb() {
         MessagePanel panel = new MessagePanel();
@@ -150,7 +145,6 @@ class ToolResultPlacementTest {
         return Figures.RESULT_PREFIX + text;
     }
 
-    /** A Read whose structured payload never arrived keeps the generic text body. */
     @Test
     void fallsBackToTheGenericBodyWithoutAStructuredPayload() {
         MessagePanel panel = new MessagePanel();

@@ -112,7 +112,6 @@ final class ToolExecution {
         QueryHelpers.recordTranscript(engine, ts.resultMsg());
         // Inject any extra conversation messages the tool run produced
 
-        // ~1566) being appended right after the tool_result.
         if (ts.newMessages() != null) {
             for (Message m : ts.newMessages()) {
                 engine.getMutableMessages().add(m);
@@ -158,11 +157,6 @@ final class ToolExecution {
         JsonNode input = tub.input();
         AbortController abortCtrl = (siblingAbort != null) ? siblingAbort : engine.getAbortController();
 
-
-        // placeholders for every tool skipped after the query is aborted.
-        // A sibling-error cascade (siblingAbort aborted but the engine itself
-        // is NOT aborted) gets the distinct sibling-error message so the model
-        // doesn't read it as a user reject (matches StreamingToolExecutor).
         if (abortCtrl.isAborted()) {
 
             // sibling error (hasErrored) wins over a plain engine abort, so the
@@ -344,21 +338,11 @@ final class ToolExecution {
             }
         }
 
-
         ToolContextModifier modifier = result.contextModifier();
         if (modifier != null && !modifier.isEmpty()) {
             engine.applyContextModifier(modifier);
         }
 
-
-        // concurrency-safe tools. The engine-level abort never sets siblingAbort,
-        // so this only affects concurrent batches that self-abort. When the engine
-        // itself is aborted (user interrupt), the user-reject CANCEL_MESSAGE is
-        // used instead.
-
-        // with `thisToolErrored` so the tool that triggered the cascade keeps its
-        // own real error result (it is the cause, not a victim). Without this, a
-        // Bash error would be swallowed and replaced by the sibling-cancel text.
         if (siblingAbort != null && siblingAbort.isAborted()
                 && !steerSparesThisTool(engine, tub) && !result.isError()) {
             String cancelText = engine.getAbortController().isAborted()
@@ -372,7 +356,6 @@ final class ToolExecution {
                 sourceAssistantUuid);
             return new ToolStep(tub, cancelMsg, null, false, null, preventContinuation, stopReason, null, null);
         }
-
 
         JsonNode hookUpdatedOutput = null;
         if (hooks != null) {
@@ -432,7 +415,6 @@ final class ToolExecution {
             }
         }
 
-
         UserMessage resultMsg;
         if (result.acceptFeedback() != null || !result.userFeedbackBlocks().isEmpty()) {
             ToolResultBlock trb = new ToolResultBlock(
@@ -483,20 +465,6 @@ final class ToolExecution {
      * Wraps the engine's progress sink for one tool call, adding the tool-use identity
      * the tool itself does not know and fanning each update out to two consumers.
      *
-     * <p>The update is stamped with {@code toolUseId} first because a progress event is
-     * minted deep inside a tool that has no idea which call it belongs to, and the
-     * status line needs that identity to attach the text to the right row.
-     *
-     * <p>Fan-out is not unconditional. The engine sink is the status-line side channel
-     * and receives <em>every</em> stamped update, including ones carrying no structured
-     * payload. The {@code emit} consumer is the streamed {@code SDKMessage.Progress}
-     * path and is stricter — it is skipped for updates with no {@code dataType} (nothing
-     * for the client to dispatch on) and for UI affordance hints, which exist purely to
-     * draw a control and would otherwise be replayed to the model as tool output.
-     *
-     * <p>Returns {@link ToolExecutionContext.ProgressSink#NOOP} when there is nothing
-     * downstream to notify, so the common no-listener case allocates no closure.
-     *
      * @param parentSink the engine's configured sink; {@code NOOP} when unset
      * @param emit       the message-stream consumer, or {@code null} when unset
      * @param toolUseId  the id of the tool call these updates belong to
@@ -522,22 +490,6 @@ final class ToolExecution {
         };
     }
 
-    /**
-     * Projects a stamped tool progress update onto the payload streamed to the client.
-     *
-     * <p>The transfer is positional and cross-record: {@code ProgressData} takes
-     * eighteen arguments and the two records do not name their slots the same way. Two
-     * differences are deliberate and easy to misread as bugs. The {@code taskId} slot
-     * is passed a literal {@code null} because {@code ProgressUpdate} has no such field
-     * — it is an engine-side concept, not something a tool reports. And
-     * {@code ProgressData.message} is the agent child {@link Message}, a different thing
-     * from {@code ProgressUpdate.message} (the status string, which the payload has no
-     * slot for and therefore drops); only the {@code agent_progress} path populates the
-     * {@code prompt}/{@code agentId} pair that the payload does carry.
-     *
-     * <p>Adjacent same-typed slots make a reordering compile cleanly, so the mapping is
-     * pinned field-by-field by {@code ToolExecutionProgressSinkTest}.
-     */
     private static ProgressMessage.ProgressData toProgressData(
             ToolExecutionContext.ProgressUpdate stamped) {
         return new ProgressMessage.ProgressData(
@@ -561,14 +513,6 @@ final class ToolExecution {
             stamped.resolvedModel());
     }
 
-    /**
-     * Whether the current abort is a mid-turn steer (reason {@code "interrupt"}) that
-     * must spare this BLOCK-declared tool: a steered BLOCK tool runs to completion and
-     * keeps its real result (the runner's twin of {@code StreamingToolExecutor.getAbortReason}'s
-     * {@code reason === 'interrupt' && behavior !== 'cancel' → null} branch). Reads the
-     * engine controller's reason, not the sibling controller's — the runner propagates
-     * the steer reason into {@code siblingAbort} too.
-     */
     private static boolean steerSparesThisTool(DefaultQuerySession engine, ToolUseBlock tub) {
         if (!Strings.CS.equals("interrupt", engine.getAbortController().getReason())) {
             return false;

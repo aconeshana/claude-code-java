@@ -1,6 +1,5 @@
 package com.claudecode.commands.impl.session;
 
-
 import org.apache.commons.lang3.Strings;
 import com.claudecode.commands.CommandContext;
 import com.claudecode.commands.CommandResult;
@@ -47,7 +46,6 @@ class RenameCommandTest {
         CommandResult r = cmd.execute(ctx, "My Cool PR");
         assertTrue(Strings.CS.contains(r.output(), "My Cool PR"), r.output());
 
-
         // (JSONL is the single source of truth).
         Path jsonl = mgr.getSessionFile(id);
         assertTrue(Files.isRegularFile(jsonl),
@@ -89,13 +87,11 @@ class RenameCommandTest {
         return builder.build();
     }
 
-    /** A bare /rename asks the model for a name, so the REPL must show it as working. */
     @Test
     void isLongRunning() {
         assertTrue(new RenameCommand().isLongRunning());
     }
 
-    /** 236 aborts generateSessionName on Esc: no name, so the session is not renamed. */
     @Test
     void cancellingTheNameGenerationRenamesNothing() throws Exception {
         RenameCommand cmd = new RenameCommand();

@@ -50,7 +50,7 @@ public final class SdkControlTransport implements McpTransport {
     }
 
     /** Sends an SDK MCP request tied to the current query abort signal. */
-    public JsonNode sendRequest(String method, JsonNode params,
+    @Override public JsonNode sendRequest(String method, JsonNode params,
                                 AbortController abortController) {
         if (closed) throw new McpException("Transport is closed");
         int id = ids.getAndIncrement();

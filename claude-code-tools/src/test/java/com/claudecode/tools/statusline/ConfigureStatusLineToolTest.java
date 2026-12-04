@@ -1,6 +1,5 @@
-package com.claudecode.cli;
+package com.claudecode.tools.statusline;
 
-import org.apache.commons.lang3.Strings;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -20,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import org.apache.commons.lang3.Strings;
 import org.junit.jupiter.api.Test;
 
 class ConfigureStatusLineToolTest {

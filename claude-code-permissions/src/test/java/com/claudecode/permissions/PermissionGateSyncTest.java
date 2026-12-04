@@ -9,7 +9,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class PermissionGateSyncTest {
 
     @Test
@@ -62,7 +61,6 @@ class PermissionGateSyncTest {
         PermissionRule cliArg =
             PermissionRule.of("Grep", PermissionBehavior.ALLOW, RuleSource.CLI_ARG);
         gate.addRules(List.of(userDisk, localDisk, cliArg));
-
 
         gate.syncFromDisk(List.of());
 
@@ -156,7 +154,6 @@ class PermissionGateSyncTest {
             PermissionRule.of("Edit", PermissionBehavior.DENY, RuleSource.POLICY_SETTINGS);
         gate.addRules(List.of(flagAllow, flagDeny, policyAllow, policyDeny));
 
-
         // groups, but does not emit empty replacements for missing DENY groups.
         PermissionRule newFlagAllow =
             PermissionRule.of("Grep", PermissionBehavior.ALLOW, RuleSource.FLAG_SETTINGS);
@@ -193,7 +190,6 @@ class PermissionGateSyncTest {
         gate.applyUpdates(List.of(new PermissionUpdate.SetMode(
             PermissionModeKind.BYPASS_PERMISSIONS,
             PermissionUpdate.Destination.SESSION)));
-
 
         // availability check belongs to explicit set_permission_mode only.
         assertEquals(PermissionMode.BYPASS_PERMISSIONS, gate.currentMode());

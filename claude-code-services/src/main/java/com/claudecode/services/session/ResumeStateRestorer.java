@@ -69,9 +69,7 @@ public final class ResumeStateRestorer {
         this.goalRestoreAllowed = goalRestoreAllowed;
     }
 
-    /**
-     * Best-effort SessionEnd hook fire on the outgoing session.
-     */
+    /** Best-effort SessionEnd hook fire on the outgoing session. */
     public void preSwitch() {
         exitCurrentWorktreeBeforeSwitch();
         if (hookEngine == null) return;
@@ -82,7 +80,6 @@ public final class ResumeStateRestorer {
         }
     }
 
-
     void exitCurrentWorktreeBeforeSwitch() {
         WorktreeSession current = WorktreeService.getCurrentWorktreeSession();
         if (current == null) return;
@@ -92,7 +89,6 @@ public final class ResumeStateRestorer {
             Path originalCwd = Path.of(current.originalCwd());
             if (Files.isDirectory(originalCwd)) {
                 System.setProperty("user.dir", current.originalCwd());
-
 
                 CwdState.setOriginalCwd(originalCwd);
             }
@@ -109,7 +105,6 @@ public final class ResumeStateRestorer {
     public void postSwitch(Path sessionFile, List<Message> msgs, String cwd) {
         postSwitch(sessionFile, msgs, cwd, true);
     }
-
 
     public void postSwitch(Path sessionFile, List<Message> msgs, String cwd,
                            boolean persistRecoveryTranscript) {
@@ -132,7 +127,6 @@ public final class ResumeStateRestorer {
         restoreOrphanedBackgroundWorkflows(msgs);
         fireSessionStart();
     }
-
 
     void restoreOrphanedBackgroundWorkflows(List<Message> messages) {
         if (messages == null || messages.isEmpty()) return;
@@ -315,9 +309,7 @@ public final class ResumeStateRestorer {
     private record WorkflowLaunch(
         String taskId, String toolUseId, String workflowName, String runId) {}
 
-    /**
-     * Persists only messages that the recovery pipeline synthesized in memory.
-     */
+    /** Persists only messages that the recovery pipeline synthesized in memory. */
     public void persistRecoveredMessages(Path sessionFile, List<Message> msgs) {
         persistRecoveredMessages(sessionFile, msgs, null);
     }
@@ -381,10 +373,7 @@ public final class ResumeStateRestorer {
             Usage summed = preloaded != null
                 ? preloaded.totalAssistantUsage()
                 : storage.sumAssistantUsage(sessionFile);
-            // Seed the engine's running total — Java tracks cumulative usage
-            // directly on QuerySession (no separate CostTracker in the CLI wiring).
-            // Keeping the CostTracker branch below so services that DO wire one
-            // stay consistent.
+
             engine.execution().setTotalUsage(summed);
             if (costTracker != null) {
                 costTracker.reset();
@@ -463,7 +452,6 @@ public final class ResumeStateRestorer {
         }
     }
 
-
     void restoreWorktreeState(Path sessionFile) {
         restoreWorktreeState(sessionFile, null);
     }
@@ -487,7 +475,6 @@ public final class ResumeStateRestorer {
             }
             System.setProperty("user.dir", persisted.worktreePath());
 
-            // setOriginalCwd(getCwd)).
             CwdState.setOriginalCwd(worktreePath);
             WorktreeService.restoreWorktreeSession(persisted);
             WorktreeService.resetLatches();

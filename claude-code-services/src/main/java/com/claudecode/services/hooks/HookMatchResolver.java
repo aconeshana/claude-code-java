@@ -10,9 +10,7 @@ import org.apache.commons.lang3.Strings;
 import com.claudecode.core.text.EscapedCharScanner;
 import com.claudecode.core.tool.LegacyToolNames;
 
-/**
- * Resolves hook source snapshots into the commands eligible for one dispatch.
- */
+/** Resolves hook source snapshots into the commands eligible for one dispatch. */
 final class HookMatchResolver {
 
     List<MatchedHook> resolve(HookEvent event, HookInput input,

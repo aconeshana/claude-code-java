@@ -8,14 +8,9 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Utility for substituting $ARGUMENTS placeholders in skill/command prompts.
- */
+/** Utility for substituting $ARGUMENTS placeholders in skill/command prompts. */
 public final class ArgumentSubstitutor {
 
-    /**
-     * Pattern template for named argument substitution.
-     */
     private static final String NAMED_ARG_PATTERN_TEMPLATE = "\\$%s(?![\\[\\w])";
     private static final Pattern INDEXED_ARGS_PATTERN = Pattern.compile("\\$ARGUMENTS\\[(\\d+)]");
     private static final Pattern POSITIONAL_PATTERN = Pattern.compile("\\$(\\d+)(?!\\w)");
@@ -39,7 +34,6 @@ public final class ArgumentSubstitutor {
         // Shell-quote tokenisation. On failure (signalled by tryParseShellTokens
         // returning null — e.g. an unterminated quote) fall back to a lossless
 
-
         // character-preserving result instead of silently dropping characters.
         List<String> result = tryParseShellTokens(rawArgs);
         if (result != null) {
@@ -59,13 +53,6 @@ public final class ArgumentSubstitutor {
      * Accepts either a space-separated {@link String} or a {@link List} of strings.
      * Purely-numeric names are filtered out because they conflict with the
      * {@code $0}, {@code $1} positional shorthand.
-     *
-     * <p>Examples:
-     * <pre>
-     *   "foo bar baz"        -> ["foo", "bar", "baz"]
-     *   ["foo", "bar", "baz"] -> ["foo", "bar", "baz"]
-     *   null                 -> []
-     * </pre>
      *
      * @param frontmatterValue the raw value from YAML/frontmatter; may be null,
      *                         a {@link String}, or a {@link List}
@@ -103,13 +90,6 @@ public final class ArgumentSubstitutor {
 
     /**
      * Generates an argument hint showing the remaining unfilled argument names.
-     *
-     * <p>Examples:
-     * <pre>
-     *   argNames=["a","b","c"], typedArgs=["x"]   -> Optional.of("[b] [c]")
-     *   argNames=["a","b"],     typedArgs=["x","y"] -> Optional.empty
-     *   argNames=[],            typedArgs=[]         -> Optional.empty
-     * </pre>
      *
      * @param argNames   all declared argument names from frontmatter
      * @param typedArgs  arguments already typed by the user
@@ -175,7 +155,6 @@ public final class ArgumentSubstitutor {
             result = sb.toString();
         }
 
-
         {
             Matcher m = POSITIONAL_PATTERN.matcher(result);
             StringBuilder sb = new StringBuilder();
@@ -204,10 +183,6 @@ public final class ArgumentSubstitutor {
     // Private helpers
     // -------------------------------------------------------------------------
 
-    /**
-     * A name is valid when it is non-empty, non-blank, and not purely numeric.
-     * Purely-numeric names conflict with the {@code $0/$1} positional shorthand.
-     */
     private static boolean isValidArgumentName(String name) {
         if (StringUtils.isBlank(name)) return false;
         String trimmed = name.trim();
@@ -218,7 +193,6 @@ public final class ArgumentSubstitutor {
         }
         return false; // all digits
     }
-
 
     static List<String> tryParseShellTokens(String input) {
         List<String> tokens = new ArrayList<>();
@@ -282,7 +256,6 @@ public final class ArgumentSubstitutor {
                 // If there is a next char, consume both and append the escaped char.
                 // If the backslash is at EOF (trailing backslash), discard it per
 
-                // appends, so the lone backslash disappears).
                 if (i + 1 < input.length()) {
                     inToken = true;
                     current.append(input.charAt(i + 1));

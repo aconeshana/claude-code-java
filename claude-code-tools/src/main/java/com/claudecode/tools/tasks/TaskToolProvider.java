@@ -13,8 +13,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Provider for task management tools.
- * <p>
- * Wires two unrelated systems into the registry: the model-facing to-do list
+ *
+ * <p>Wires two unrelated systems into the registry: the model-facing to-do list
  * (TaskCreate/TaskGet/TaskList/TaskUpdate, backed by {@link TodoStore}) and
  * the background-task tools (TaskStop/TaskOutput, backed by {@link TaskStore}
  * / {@link TaskRegistry}). See {@link TodoStore}'s Javadoc for why these two
@@ -65,10 +65,7 @@ public class TaskToolProvider implements AutoCloseable {
         registry.register(new TaskGetTool(taskBoard));
         registry.register(new TaskListTool(taskBoard));
         registry.register(new TaskUpdateTool(taskBoard));
-        // Background-task tools use the process-wide TaskRegistry store.
-        // TaskStop must read the SAME in-memory store (and live handles) as
-        // BashTool/AgentTool use — TaskRegistry.global — or it can never
-        // find a real background task.
+
         registry.register(new TaskStopTool(TaskRegistry.global().store()));
         // TaskOutput reads BACKGROUND task output — those tasks live only in TaskRegistry.global's
         // in-memory store.

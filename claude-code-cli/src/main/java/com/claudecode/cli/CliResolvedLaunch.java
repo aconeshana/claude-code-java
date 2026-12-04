@@ -1,18 +1,6 @@
 package com.claudecode.cli;
 
-/**
- * Launch values resolved after settings, agent selection, and stdin processing.
- *
- * <ul>
- *   <li>combines argv and text stdin
- *       before startup continues.</li>
- *   <li>applies selected
- *       agent model, system prompt, and initial prompt without mutating argv.</li>
- *   <li>resolves the
- *       nullable startup preference separately from the concrete model used
- *       for requests after trusted settings environment overlays.</li>
- * </ul>
- */
+/** Launch values resolved after settings, agent selection, and stdin processing. */
 record CliResolvedLaunch(
         CliLaunchRequest request,
         String model,

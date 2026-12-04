@@ -15,55 +15,26 @@ import org.slf4j.LoggerFactory;
  * window can roll back to, the accumulated Markdown source, the stable/unstable prefix
  * split used to re-render only the still-changing tail, and the spinner-facing
  * "visible streaming text" transition callback.
- *
- * <p>The window opens on the first non-blank {@code content_block_delta}, stays open across
- * tool execution so an unstable-text rollback can never erase a committed tool row, and is
- * closed by the dispatcher whenever a row commits below it (final text block, tool
- * result, turn reset). 197 has no snapshot truncation at all — its streamed text is a
- * per-message override — so the rollback here only ever retracts a not-yet-stable suffix
- * of the current block.
- *
- * <ul>
- *   <li>{@code src/screens/REPL.tsx} — {@code streamingText} / {@code visibleStreamingText}:
- *       accumulated on {@code text_delta}, cleared on every {@code content_block_start},
- *       so a {@code tool_use} block start ends the visible-text phase before the tool
- *       result commits.</li>
- *   <li>{@code src/components/messages/AssistantTextMessage.tsx} — the committed
- *       Markdown projection the final Assistant message repaints; when it equals the
- *       streamed source nothing is redrawn.</li>
- * </ul>
  */
 final class StreamingTextRenderer {
 
     private static final Logger log = LoggerFactory.getLogger(StreamingTextRenderer.class);
     private static final MarkdownRenderer MARKDOWN_RENDERER = MarkdownRenderer.shared();
 
-    /**
-     * Optional callback fired on transitions of the render-layer "visible streaming text"
-     * state. Deliberately NOT the rollback window ({@link #isOpen()}): that window stays
-     * open across tool execution for snapshot-rollback safety, while the spinner-facing
-     * visibility must close at {@code tool_streaming_start}. Invoked with {@code true} when
-     * visible streaming text starts (first {@code content_block_delta} of a text phase) and
-     * {@code false} when it ends (a tool stream starts, the text commits, or the turn
-     * resets). Fires only on actual transitions. Wired by {@code LanternaSessionSink} to
-     * drive {@code SpinnerStateMachine#onStreamTextVisibility}. Null when no consumer is
-     * registered (e.g. replay-only dispatch).
-     */
     private Consumer<Boolean> onVisibility;
 
-    /** True while a streaming text block is open and may still be rolled back. */
     private boolean open;
-    /** Panel line count before streaming started this block. */
+
     private int startSnapshot = -1;
-    /** First line of the replaceable (unstable) tail of the Markdown block. */
+
     private int tailSnapshot = -1;
     private final StringBuilder markdownText = new StringBuilder();
     private String strippedMarkdownText = "";
     private int stablePrefixLength;
-    /** Diagnostic contract: characters handed to the stable-boundary parser per delta. */
+
     private final List<Integer> boundaryParseInputLengths = new ArrayList<>();
     private boolean hasStableContent;
-    /** Spinner-facing visibility — see {@link #onVisibility}. */
+
     private boolean textVisible;
 
     /** Register a consumer notified when the visible-streaming-text window opens/closes. */
@@ -113,7 +84,7 @@ final class StreamingTextRenderer {
      * Closes the window and restores the state the live stream owns, so the next
      * {@code content_block_delta} takes a fresh snapshot at the panel's CURRENT line count
      * — after any tool result — and a later unstable-text rollback never erases a tool
-     * result / diff committed in between.
+     * result / diff committed in.
      */
     void close() {
         open = false;

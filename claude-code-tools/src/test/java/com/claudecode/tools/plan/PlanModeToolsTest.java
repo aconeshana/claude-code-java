@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.claudecode.core.engine.AbortController;
 import com.claudecode.core.engine.ToolExecutionContext;
-import com.claudecode.core.message.MessageConstants;
 import com.claudecode.core.message.TextBlock;
 import com.claudecode.permissions.PermissionGate;
 import com.claudecode.permissions.PermissionDecision;
@@ -108,11 +107,9 @@ class PlanModeToolsTest {
         // Enter plan mode through the tool.
         registry.execute("EnterPlanMode", MAPPER.createObjectNode(), ctx);
 
-
         var blockedResult = registry.execute("Write", writeInput, ctx);
         assertTrue(blockedResult.isError(), "headless Write should be denied after entering plan mode");
-        assertTrue(((TextBlock) blockedResult.content().getFirst()).text()
-            .toLowerCase(java.util.Locale.ROOT).contains("denied"));
+        assertTrue(Strings.CI.contains(((TextBlock) blockedResult.content().getFirst()).text(), "denied"));
     }
 
     @Test

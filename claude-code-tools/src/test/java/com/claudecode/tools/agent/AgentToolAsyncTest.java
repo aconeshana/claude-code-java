@@ -40,7 +40,6 @@ import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class AgentToolAsyncTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -60,7 +59,6 @@ class AgentToolAsyncTest {
         }
     }
 
-    /** A factory whose runSubAgent blocks until the test releases it. */
     private static class BlockingFactory implements SubAgentFactory {
         final CountDownLatch started = new CountDownLatch(1);
         final CountDownLatch release = new CountDownLatch(1);
@@ -79,7 +77,6 @@ class AgentToolAsyncTest {
         }
     }
 
-    /** Production-like factory that exposes the child request-dispatch boundary. */
     private static final class StartupAwareFactory extends BlockingFactory {
         final CountDownLatch allowFirstRequest = new CountDownLatch(1);
 
@@ -167,11 +164,6 @@ class AgentToolAsyncTest {
         input.put("prompt", "do something slow");
         input.put("run_in_background", true);
 
-        // No wall-clock threshold here on purpose. "call() does not wait for the
-        // sub-agent" is already established deterministically below: the factory parks
-        // the sub-agent on `release` (held for the whole test), and the registry is
-        // still observed RUNNING rather than COMPLETED by the time call() returns. A
-        // timing assertion would only add the runner's speed as a failure mode.
         ToolResult toolResult = tool.call(input, context);
         String result = text(toolResult);
         @SuppressWarnings("unchecked")
@@ -218,11 +210,6 @@ class AgentToolAsyncTest {
             "released 2.1.197 uses one id for task state, output, and agent routing");
         assertEquals("toolu_agent_bg", registry.listBackground().getFirst().toolUseId().orElseThrow());
 
-        // Let it finish and verify the output file gets written. The id is the one
-        // already asserted above rather than a fresh listBackground() read: releasing
-        // the child lets it complete, and a completed task may leave the background
-        // list before this thread observes it — reading the list again here made the
-        // assertion depend on that race instead of on the child finishing.
         factory.release.countDown();
         awaitTrue(() -> registry.get(agentId).map(t -> t.status() == TaskStatus.COMPLETED).orElse(false));
 

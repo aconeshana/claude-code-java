@@ -10,9 +10,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-/**
- * Owns the one-shot first-real-user-message title-generation lifecycle for the REPL.
- */
+/** Owns the one-shot first-real-user-message title-generation lifecycle for the REPL. */
 final class SessionTopicTitleCoordinator {
 
     private final Function<String, CompletableFuture<String>> generator;
@@ -82,10 +80,7 @@ final class SessionTopicTitleCoordinator {
         if (generation != requestGeneration || !attempted
                 || acceptedGeneration == requestGeneration) return;
         acceptedGeneration = requestGeneration;
-        // Keep the acceptance marker and observable sink application atomic. Otherwise
-        // the completion thread can set acceptedGeneration, the bounded waiter can see
-        // the completed future and return, and the main turn can start before this sink
-        // actually appends ai-title.
+
         titleSink.accept(title);
     }
 

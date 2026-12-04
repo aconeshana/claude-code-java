@@ -57,16 +57,12 @@ import com.claudecode.runtime.settings.SettingsManagementPort;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Factory that creates a CommandRegistry pre-populated with all default commands.
- */
+/** Factory that creates a CommandRegistry pre-populated with all default commands. */
 public final class CommandFactory {
 
     private CommandFactory() {}
 
-    /**
-     * Create a registry with all built-in commands registered.
-     */
+    /** Create a registry with all built-in commands registered. */
     public static CommandRegistry createDefault() {
         return createDefault(SettingsManagementPort.none(), ToolingCommandPorts.none());
     }
@@ -115,8 +111,6 @@ public final class CommandFactory {
         builtIns.add(new WebCommand());
         builtIns.add(new ThemeCommand());
 
-        // into the session-history picker (LogSelector), not as a standalone
-        // slash command.
         builtIns.add(new CopyCommand());
         // /mcp is registered by the CLI startup path — it requires a live
         // McpClientManager (built after CommandFactory runs) and must not
@@ -155,10 +149,7 @@ public final class CommandFactory {
             "Toggle brief-only mode"));
         builtIns.add(new StubCommand("install",
             "Install Claude Code native build"));
-        // /code-review (+ the /review alias): prompt-type command — the staged
-        // multi-angle review prompt (ported from the 236 bundle) runs in the
-        // main loop; the old standalone /review stub predates 236 merging
-        // /review into /code-review as an alias.
+
         builtIns.add(new CodeReviewCommand());
         builtIns.add(new StubCommand("ultrareview",
             "~10–20 min · Finds and verifies bugs in your branch. "
@@ -181,7 +172,6 @@ public final class CommandFactory {
             "Commit, push, and open a PR"));
         builtIns.add(new StubCommand("files",
             "List all files currently in context"));
-
 
         builtIns.add(new StubCommand("feedback",
             "Submit feedback about Claude Code", List.of("bug")));
@@ -225,9 +215,6 @@ public final class CommandFactory {
         builtIns.add(new StubCommand("env", "Reserved (TS-side disabled stub)"));
         builtIns.add(new StubCommand("share", "Reserved (TS-side disabled stub)"));
 
-        // Misc stub commands — kept at the bottom alongside the other stubs.
-        // (Previously interleaved in the P2 block above.)
-        // Account-bound commands remain stubs because subscriber login state is unavailable.
         builtIns.add(new StubCommand("login", "Authenticate with API provider"));
         builtIns.add(new StubCommand("logout", "Sign out from your Anthropic account"));
         builtIns.add(new StubCommand("mobile", "Show QR code to download the Claude mobile app",

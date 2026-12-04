@@ -21,9 +21,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 
-/**
- * Enterprise / MDM managed-settings helpers backing {@link ManagedSettingsSecurityDialog}.
- */
+/** Enterprise / MDM managed-settings helpers backing {@link ManagedSettingsSecurityDialog}. */
 public final class ManagedSettingsUtils {
 
     /** Shell settings whose mere presence can execute arbitrary code / exfiltrate. */
@@ -35,9 +33,7 @@ public final class ManagedSettingsUtils {
         "otelHeadersHelper",
         "statusLine");
 
-    /**
-     * Environment variables that are safe to apply before the trust dialog.
-     */
+    /** Environment variables that are safe to apply before the trust dialog. */
     static final Set<String> SAFE_ENV_VARS = Set.of(
         "ANTHROPIC_CUSTOM_HEADERS",
         "ANTHROPIC_CUSTOM_MODEL_OPTION",
@@ -171,7 +167,6 @@ public final class ManagedSettingsUtils {
         return merged;
     }
 
-    /** Recursively merges {@code src} into {@code dst} (object fields combined, scalars overwritten). */
     private static void mergeInto(ObjectNode dst, ObjectNode src) {
         for (Map.Entry<String, JsonNode> e : src.properties()) {
             String key = e.getKey();
@@ -231,14 +226,11 @@ public final class ManagedSettingsUtils {
         return new DangerousSettings(shell, env, hasHooks);
     }
 
-    /**
-     * True when any dangerous setting is present.
-     */
+    /** True when any dangerous setting is present. */
     public static boolean hasDangerousSettings(DangerousSettings d) {
         return d != null
             && (!d.shellSettings().isEmpty() || !d.envVars().isEmpty() || d.hasHooks());
     }
-
 
     public static List<String> formatDangerousSettingsList(DangerousSettings d) {
         List<String> items = new ArrayList<>();

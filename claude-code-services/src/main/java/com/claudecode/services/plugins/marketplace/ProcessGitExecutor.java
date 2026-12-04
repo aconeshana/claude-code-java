@@ -13,9 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-/**
- * {@link GitExecutor} backed by {@link ProcessBuilder}.
- */
+/** {@link GitExecutor} backed by {@link ProcessBuilder}. */
 public final class ProcessGitExecutor implements GitExecutor {
 
     private static final Logger LOG = LoggerFactory.getLogger(ProcessGitExecutor.class);

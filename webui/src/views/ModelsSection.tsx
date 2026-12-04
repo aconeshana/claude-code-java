@@ -15,11 +15,6 @@ import cardCss from './ModelsSection.module.css'
  * layout mirrors dsh's `ModelsSection` visually; headers are edited as
  * key/value row pairs and are only assembled into a `Record<string,string>`
  * when the save button actually calls the models API.
- *
- * The gateway rebuilds the whole `CustomModelConfig` on every save (only
- * `api_key` has real missing/null/string tri-state semantics — headers and
- * context_window are replaced wholesale), so the edit form always resends
- * the current headers and context window rather than leaving them out.
  */
 
 const PROTOCOL_LABELS: Readonly<Record<ModelProtocol, string>> = {

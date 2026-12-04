@@ -10,7 +10,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.file.Files;
 import java.util.Map;
 
-
 public final class McpSkillsFeatureGate {
 
     private static final String FEATURE = "tengu_mcp_skills";

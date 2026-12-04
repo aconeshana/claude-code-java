@@ -12,9 +12,7 @@ import java.util.List;
 import java.util.Optional;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Shared phase-one sudo preparation for model Bash and local {@code !} Bash mode.
- */
+/** Shared phase-one sudo preparation for model Bash and local {@code !} Bash mode. */
 public final class SudoCommandAdapter {
 
     private SudoCommandAdapter() {}
@@ -89,7 +87,6 @@ public final class SudoCommandAdapter {
         }
     }
 
-    /** Finds a root-owned, non-writable system sudo without consulting PATH. */
     private static Optional<Path> trustedSudoExecutable() {
         if (Platform.IS_WINDOWS) return Optional.empty();
         for (Path candidate : List.of(Path.of("/usr/bin/sudo"), Path.of("/bin/sudo"))) {

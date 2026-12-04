@@ -5,9 +5,7 @@ import com.claudecode.core.process.ExecutableFinder;
 
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Checks whether an LSP server launch command resolves to an installed binary.
- */
+/** Checks whether an LSP server launch command resolves to an installed binary. */
 final class BinaryCheck {
 
     private static final ConcurrentHashMap<String, Boolean> CACHE = new ConcurrentHashMap<>();

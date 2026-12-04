@@ -6,9 +6,7 @@ import com.googlecode.lanterna.TextColor;
 
 import java.util.Objects;
 
-/**
- * RGB color tuple — 8-bit channels.
- */
+/** RGB color tuple — 8-bit channels. */
 public record RgbColor(int r, int g, int b, TextColor.ANSI ansi) {
 
     public RgbColor {
@@ -21,7 +19,6 @@ public record RgbColor(int r, int g, int b, TextColor.ANSI ansi) {
     public RgbColor(int r, int g, int b) {
         this(r, g, b, null);
     }
-
 
     public static RgbColor parse(String tsRgb) {
         if (tsRgb == null) throw new IllegalArgumentException("null color string");
@@ -38,7 +35,6 @@ public record RgbColor(int r, int g, int b, TextColor.ANSI ansi) {
             Integer.parseInt(parts[1].trim()),
             Integer.parseInt(parts[2].trim()));
     }
-
 
     public String toRgbString() {
         return "rgb(" + r + "," + g + "," + b + ")";

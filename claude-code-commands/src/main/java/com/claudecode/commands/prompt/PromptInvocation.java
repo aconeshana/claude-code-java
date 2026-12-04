@@ -9,7 +9,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-
 public record PromptInvocation(
     List<ContentBlock> content,
     String progressMessage,

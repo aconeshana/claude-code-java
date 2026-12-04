@@ -22,9 +22,7 @@ import java.util.function.Predicate;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Message-level aggregate tool-result budget.
- */
+/** Message-level aggregate tool-result budget. */
 public final class ToolResultBudget {
 
     /** Serializable decision record persisted with a session transcript. */

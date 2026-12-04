@@ -10,28 +10,7 @@ import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-/**
- * Routes {@code !} bash-mode submissions through the REPL's busy state.
- *
- * <p>2.1.236 queues a bash-mode submission like a prompt whenever the query guard is active
- * ({@code if(A.isActive||R){if(I!=="prompt"&&I!=="bash")return; … enqueue}}), and runs
- * {@code processBashCommand} after {@code queryGuard.reserve()}, so the guard stays active for
- * the whole command and anything submitted meanwhile queues behind it. This class supplies both
- * halves: queue while busy, and be busy while running. Esc is 236's {@code cancel()}, which
- * {@code forceEnd}s the guard at once, so the queue drains while the killed shell is still
- * winding down; the late result then learns it was force-ended.
- *
- * <p>TS coverage (paths relative to the claude-code repo root):
- * <ul>
- *   <li>{@code utils/handlePromptSubmit.ts} — the busy branch that enqueues {@code mode:"bash"}
- *       submissions, and {@code queryGuard.reserve()} ahead of the bash command's await.</li>
- *   <li>{@code utils/processUserInput/processUserInput.ts} — a dequeued {@code bash} entry runs
- *       the shell command locally instead of becoming a model turn.</li>
- *   <li>{@code screens/REPL.tsx} {@code cancel} — {@code queryGuard.forceEnd()} releases the
- *       reserved guard without waiting for the aborted command (authoritative logic from the
- *       2.1.236 bundle).</li>
- * </ul>
- */
+/** Routes {@code !} bash-mode submissions through the REPL's busy state. */
 final class BashModeSubmissions {
 
     /** Runs one shell command; {@code onFinished} fires once on the GUI thread afterwards. */
@@ -43,7 +22,6 @@ final class BashModeSubmissions {
         void run(String command, BooleanSupplier forceEnded, Runnable onFinished);
     }
 
-    /** One run; identity tells a force-ended run's late completion from the current one. */
     private static final class Run {
         private volatile boolean forceEnded;
     }

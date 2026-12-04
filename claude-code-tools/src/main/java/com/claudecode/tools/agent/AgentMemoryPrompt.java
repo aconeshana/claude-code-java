@@ -115,7 +115,6 @@ public final class AgentMemoryPrompt {
         return String.join("\n", lines);
     }
 
-
     public static Path resolveDirectory(String agentType, String scope, Path cwd, Path configHome) {
         if (agentType == null || scope == null || cwd == null) return null;
         String safeName = agentType.replace(':', '-');

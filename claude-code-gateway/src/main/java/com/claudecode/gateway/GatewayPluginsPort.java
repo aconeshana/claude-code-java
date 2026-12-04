@@ -72,7 +72,9 @@ public interface GatewayPluginsPort {
     /** Invalidates cached dynamic model lists after plugin-side account/plugin mutations. */
     default void invalidateProviderModels() {}
 
-    /** Helper returning the current options map for every installed plugin keyed by {@code pluginId}. */
+    /**
+ * Helper returning the current options map for every installed plugin keyed by {@code pluginId}.
+ */
     default Map<String, Map<String, Object>> allPluginOptions() {
         PluginMarketplacePort port = marketplace();
         if (port == null) return Map.of();

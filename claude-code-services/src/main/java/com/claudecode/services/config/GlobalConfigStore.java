@@ -21,7 +21,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.UnaryOperator;
 
-
 public final class GlobalConfigStore {
 
     private static final long FRESHNESS_POLL_MS = 1_000L;
@@ -38,15 +37,12 @@ public final class GlobalConfigStore {
     private record FileStamp(boolean exists, long modifiedMillis, long size) {}
     private record CachedConfig(ObjectNode root, FileStamp stamp) {}
 
-
     public static final String API_KEY_FIELD = "primaryApiKey";
 
     /** Legacy field name retained as a read-only fallback. */
     public static final String LEGACY_API_KEY_FIELD = "apiKey";
 
-    /**
-     * In-process monitor serializing every read-modify-write.
-     */
+    /** In-process monitor serializing every read-modify-write. */
     static final Object WRITE_MONITOR = new Object();
 
     private GlobalConfigStore() {}
@@ -209,7 +205,6 @@ public final class GlobalConfigStore {
         return readKey(path, key);
     }
 
-
     public static Map<String, String> getEnvironment() {
         JsonNode env = readKey(ClaudePaths.GLOBAL_JSON, "env");
         if (env == null || !env.isObject()) return Map.of();
@@ -220,7 +215,6 @@ public final class GlobalConfigStore {
         return Collections.unmodifiableMap(values);
     }
 
-    /** String conversion with recursive comma-joining for array elements. */
     private static String javascriptString(JsonNode value, boolean arrayElement) {
         if (value == null || value.isNull()) return arrayElement ? "" : "null";
         if (value.isTextual()) return value.asText();
@@ -237,7 +231,6 @@ public final class GlobalConfigStore {
     public static Map<String, Double> getSkillUsageScores() {
         return getSkillUsageScores(ClaudePaths.GLOBAL_JSON, System.currentTimeMillis());
     }
-
 
     public static Map<String, Double> getSkillUsageScores(Path path, long nowEpochMs) {
         JsonNode usage = readKey(path, "skillUsage");
@@ -259,7 +252,9 @@ public final class GlobalConfigStore {
         return Collections.unmodifiableMap(scores);
     }
 
-    /** Sets {@code key} to {@code value} in {@link ClaudePaths#GLOBAL_JSON}, or removes it when {@code value} is {@code null}. */
+    /**
+ * Sets {@code key} to {@code value} in {@link ClaudePaths#GLOBAL_JSON}, or removes it when {@code value} is {@code null}.
+ */
     public static void set(String key, Object value) {
         set(ClaudePaths.GLOBAL_JSON, key, value);
     }
@@ -338,7 +333,6 @@ public final class GlobalConfigStore {
         }
     }
 
-
     public static void writeAtomicLocked(Path file, ObjectNode root) throws IOException {
         Files.createDirectories(file.getParent());
         try (LockHolder ignored = lock(file.resolveSibling(file.getFileName() + ".lock"))) {
@@ -348,13 +342,11 @@ public final class GlobalConfigStore {
         writeThroughDefaultCache(file, root);
     }
 
-    /**
-     * Acquires an exclusive lock file, retrying for a few seconds.
-     */
+    @SuppressWarnings("PMD.NoBusyWaitThreadSleepInLoop")
     private static LockHolder lock(Path lockPath) throws IOException {
-        long deadline = System.currentTimeMillis() + 3000;
+        long deadlineNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
         Exception last = null;
-        while (System.currentTimeMillis() < deadline) {
+        while (System.nanoTime() - deadlineNanos < 0) {
             FileChannel ch = null;
             try {
                 ch = FileChannel.open(lockPath, StandardOpenOption.CREATE,
@@ -376,12 +368,6 @@ public final class GlobalConfigStore {
             }
             try {
 
-                // provides the same companion-lock exclusion. Java's FileChannel.lock has
-                // no timeout parameter, and tryLock exposes no release notification that
-                // could replace polling while retaining this port's explicit three-second
-                // acquisition window. This bounded 40 ms sleep is intentional contention
-                // backoff, not an unbounded busy-spin; interruption is restored and stops
-                // acquisition below.
                 //noinspection BusyWait
                 Thread.sleep(40);
             } catch (InterruptedException _) {
@@ -392,9 +378,6 @@ public final class GlobalConfigStore {
         throw new IOException("Could not acquire lock for " + lockPath, last);
     }
 
-    /**
-     * Holds the lock channel open for the lock's lifetime.
-     */
     private record LockHolder(FileChannel channel, FileLock lock) implements AutoCloseable {
 
         @Override

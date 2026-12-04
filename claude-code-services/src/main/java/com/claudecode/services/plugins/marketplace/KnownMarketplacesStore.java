@@ -1,6 +1,5 @@
 package com.claudecode.services.plugins.marketplace;
 
-
 import com.claudecode.core.serialization.JsonUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -8,7 +7,6 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-
 
 public final class KnownMarketplacesStore {
 

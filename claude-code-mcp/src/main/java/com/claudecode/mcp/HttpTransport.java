@@ -23,9 +23,7 @@ import okhttp3.Response;
 import okhttp3.ResponseBody;
 import okio.BufferedSource;
 
-/**
- * MCP Streamable HTTP transport (spec revision 2025-06-18).
- */
+/** MCP Streamable HTTP transport (spec revision 2025-06-18). */
 public class HttpTransport implements McpTransport {
 
     private static final Logger LOG = LoggerFactory.getLogger(HttpTransport.class);
@@ -159,11 +157,6 @@ public class HttpTransport implements McpTransport {
         }
     }
 
-    /**
-     * Extracts the JSON-RPC frame with the matching request id from an SSE
-     * body. Streamable HTTP servers may emit multiple {@code data:} frames
-     * (e.g. progress notifications) before the actual response.
-     */
     private JsonNode parseSseFrame(BufferedSource source, int expectedId) throws Exception {
         StringBuilder data = new StringBuilder();
         String line;
@@ -192,14 +185,6 @@ public class HttpTransport implements McpTransport {
         body.source().timeout().deadlineNanoTime(System.nanoTime() + timeout.toNanos());
     }
 
-    /**
-     * Applies configured static headers to the request, then attaches an
-     * OAuth Bearer if a token is stored and the caller didn't already supply
-     * an {@code Authorization} header via config (PAT overrides OAuth).
-     * Reserved headers {@code Accept} / {@code Content-Type} are set by the
-     * caller and skipped here to avoid Lanterna-fork-style duplicate-header
-     * exceptions at build time.
-     */
     private void applyHeaders(Request.Builder builder) {
         boolean explicitAuth = false;
         for (Map.Entry<String, String> entry : headers.entrySet()) {

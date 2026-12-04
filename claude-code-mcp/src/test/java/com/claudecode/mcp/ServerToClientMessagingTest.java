@@ -124,13 +124,6 @@ class ServerToClientMessagingTest {
             // but replace transport creation via a subclass path. Simplest:
             // manually match what connect does, minus createTransport.
 
-            // We bypass the parent's connect entirely and call the handler
-            // registration paths via reflection-free means: construct the
-            // connection, put it in the map via a small workaround (parent's
-            // 'connections' field is private). Instead, exercise handler
-            // registration by delegating to a package-private helper that
-            // just runs the two registerXxxHandlers on any transport.
-
             // Simpler path: keep an in-memory alt-manager and register both
             // handler groups directly — matches production behaviour without
             // needing the connections map.

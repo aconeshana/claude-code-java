@@ -44,9 +44,7 @@ public final class GitDiffCollector {
         this.workingDirectory = workingDirectory;
     }
 
-    /**
-     * Fetches diff stats, per-file rows, and hunks comparing working tree to HEAD.
-     */
+    /** Fetches diff stats, per-file rows, and hunks comparing working tree to HEAD. */
     public DiffData collect() {
         GitResult isGit = runGit("rev-parse", "--is-inside-work-tree");
         if (isGit == null || isGit.code() != 0) return null;
@@ -79,7 +77,6 @@ public final class GitDiffCollector {
                 perFileStats.putAll(untracked);
             }
         }
-
 
         // fetchGitDiffHunks preamble reduces to the diff call itself.
         Map<String, List<StructuredPatchHunk>> hunks = fetchHunks();
@@ -155,9 +152,7 @@ public final class GitDiffCollector {
         return new NumstatResult(new DiffData.Stats(validFileCount, added, removed), perFileStats);
     }
 
-    /**
-     * Parses full {@code git diff HEAD} output into per-file hunks.
-     */
+    /** Parses full {@code git diff HEAD} output into per-file hunks. */
     static Map<String, List<StructuredPatchHunk>> parseGitDiff(String stdout) {
         LinkedHashMap<String, List<StructuredPatchHunk>> result = new LinkedHashMap<>();
         if (stdout == null || stdout.trim().isEmpty()) return result;
@@ -218,11 +213,6 @@ public final class GitDiffCollector {
 
     // ── git plumbing ─────────────────────────────────────────────────────────
 
-    /**
-     * True while a merge / rebase / cherry-pick / revert is in flight — the
-     * working tree then contains incoming changes that were not intentionally
-     * made by the user, so diff collection is skipped (returns {@code null}).
-     */
     private boolean isInTransientGitState() {
         GitResult gitDirResult = runGit("rev-parse", "--git-dir");
         if (gitDirResult == null || gitDirResult.code() != 0) return false;
@@ -239,7 +229,6 @@ public final class GitDiffCollector {
         return false;
     }
 
-    /** Untracked (non-ignored) file names, capped at {@code maxFiles}; no content reads. */
     private Map<String, PerFileStat> fetchUntrackedFiles(int maxFiles) {
         GitResult result = runGit("--no-optional-locks", "ls-files", "--others", "--exclude-standard");
         if (result == null || result.code() != 0 || result.stdout().trim().isEmpty()) return null;
@@ -253,16 +242,12 @@ public final class GitDiffCollector {
         return perFileStats.isEmpty() ? null : perFileStats;
     }
 
-
     private Map<String, List<StructuredPatchHunk>> fetchHunks() {
         GitResult diff = runGit("--no-optional-locks", "diff", "HEAD");
         if (diff == null || diff.code() != 0) return Map.of();
         return parseGitDiff(diff.stdout());
     }
 
-    /**
-     * Runs git with the given args in {@link #workingDirectory}.
-     */
     private GitResult runGit(String... args) {
         List<String> command = new ArrayList<>(args.length + 1);
         command.add("git");
@@ -284,13 +269,10 @@ public final class GitDiffCollector {
 
     // ── internal shapes ──────────────────────────────────────────────────────
 
-
     record PerFileStat(int added, int removed, boolean isBinary, boolean isUntracked) {}
-
 
     record NumstatResult(DiffData.Stats stats, Map<String, PerFileStat> perFileStats) {}
 
-    /** Mutable accumulator for one hunk while scanning a file diff. */
     private static final class HunkBuilder {
         final int oldStart;
         final int oldLines;

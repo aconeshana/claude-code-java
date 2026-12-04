@@ -1,6 +1,5 @@
 package com.claudecode.runtime.query;
 
-
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import com.claudecode.core.engine.FallbackTriggeredError;
@@ -11,9 +10,7 @@ import com.claudecode.core.message.Usage;
 
 import java.util.*;
 
-/**
- * Production implementation of {@link QueryDeps}.
- */
+/** Production implementation of {@link QueryDeps}. */
 class CallModelAdapter implements QueryDeps {
 
     private final StreamingClient client;
@@ -111,13 +108,6 @@ class CallModelAdapter implements QueryDeps {
         return UUID.randomUUID().toString();
     }
 
-    /**
-     * Wraps a base stream iterator so a {@link FallbackTriggeredError} raised
-     * mid-stream fires {@code request.onStreamingFallback} before it continues
-     * up to the loop, which withdraws the abandoned rows and retries
-     * {@code callModel} on the fallback model. The error is rethrown as itself:
-     * the loop's fallback handling keys on this exact type.
-     */
     private static class FallbackAwareIterator implements Iterator<StreamingClient.StreamingEvent> {
 
         private final Iterator<StreamingClient.StreamingEvent> base;

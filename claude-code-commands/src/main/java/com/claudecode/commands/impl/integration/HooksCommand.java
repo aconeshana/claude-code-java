@@ -5,10 +5,7 @@ import com.claudecode.commands.metadata.SlashCommand;
 import com.claudecode.commands.CommandContext;
 import com.claudecode.commands.CommandResult;
 
-
-/**
- * /hooks — opens the read-only hook configuration browser.
- */
+/** /hooks — opens the read-only hook configuration browser. */
 @SlashCommand(
     name = "hooks",
     description = "View hook configurations for tool events"

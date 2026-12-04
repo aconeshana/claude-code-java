@@ -1,6 +1,5 @@
 package com.claudecode.tools.tasks;
 
-
 final class TodoStatusWire {
 
     private TodoStatusWire() {}

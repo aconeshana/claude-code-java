@@ -3,9 +3,6 @@ package com.claudecode.core.paste;
 import java.nio.file.Path;
 import java.util.List;
 
-/**
- * macOS AppleScript clipboard image fallback.
- */
 final class AppleScriptClipboardImageBackend implements ClipboardImageBackend {
 
     @Override

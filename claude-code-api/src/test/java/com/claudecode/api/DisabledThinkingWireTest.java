@@ -14,7 +14,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The first-party wire only carries {@code thinking:{type:"disabled"}} for models that
- * 2.1.236 {@code KDr} lets disable thinking; everything else omits the field.
+ * 2.1. lets disable thinking; everything else omits the field.
  */
 class DisabledThinkingWireTest {
 

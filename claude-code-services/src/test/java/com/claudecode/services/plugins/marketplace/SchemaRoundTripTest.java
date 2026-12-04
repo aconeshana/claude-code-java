@@ -14,12 +14,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-
 class SchemaRoundTripTest {
 
     private final ObjectMapper mapper = JsonUtils.getMapper();
-
-
 
     @Test
     void parsesMarketplaceJsonWithStringAndObjectSources() throws Exception {
@@ -118,8 +115,6 @@ class SchemaRoundTripTest {
         assertTrue(Strings.CS.contains(mapper.writeValueAsString(new PluginSource.GitRepo("u", null, null)), "\"source\":\"url\""));
         assertTrue(Strings.CS.contains(mapper.writeValueAsString(new PluginSource.GitSubdir("u", "p", null, null)), "\"source\":\"git-subdir\""));
     }
-
-
 
     @Test
     void commandsAsSingleStringPath() throws Exception {

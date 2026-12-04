@@ -12,8 +12,8 @@ import java.util.function.BiConsumer;
 /**
  * Abstraction for the LLM streaming client, defined in core to avoid
  * circular dependency between core and api modules.
- * <p>
- * The {@code LlmClient} in claude-code-api implements this interface
+ *
+ * <p>The {@code LlmClient} in claude-code-api implements this interface
  * (or an adapter bridges the two).
  *
  * <ul>
@@ -39,9 +39,7 @@ public interface StreamingClient {
      */
     Iterator<StreamingEvent> createStream(StreamRequest request);
 
-    /**
-     * Returns the current model name.
-     */
+    /** Returns the current model name. */
     String getModel();
 
     /**
@@ -55,8 +53,8 @@ public interface StreamingClient {
 
     /**
      * A simplified request record for the streaming client.
-     * <p>
-     * Phase 1 additions: {@code fallbackModel}, {@code maxOutputTokensOverride},
+     *
+     * <p>Phase 1 additions: {@code fallbackModel}, {@code maxOutputTokensOverride},
      * {@code taskBudget}, {@code toolChoice}, {@code onStreamingFallback}.
      * All Phase 1 fields default to {@code null} via the existing convenience constructors.
      */
@@ -68,40 +66,26 @@ public interface StreamingClient {
         boolean stream,
         List<ToolDef> tools,
         JsonNode jsonSchema,
-        /**
-         * Effort level — one of {@code "low" | "medium" | "high" | "max"} or {@code null} for unset.
-         */
+        /** Effort level — one of {@code "low" | "medium" | "high" | "max"} or {@code null} for unset. */
         String effort,
-        /**
-         * Phase 1: optional fallback model name.
-         */
+        /** Phase 1: optional fallback model name. */
         String fallbackModel,
-        /**
-         * Phase 1: override the API's {@code max_tokens} for this request only.
-         */
+        /** Phase 1: override the API's {@code max_tokens} for this request only. */
         Integer maxOutputTokensOverride,
-        /**
-         * Phase 1: API task budget ({@code output_config.task_budget}).
-         */
+        /** Phase 1: API task budget ({@code output_config.task_budget}). */
         Object taskBudget,
         /**
          * Phase 1: tool-choice directive ({@code "auto"}, {@code "any"}, {@code "none"}, or a specific tool
          * name).
          */
         String toolChoice,
-        /**
-         * Phase 1: callback invoked by the adapter when a streaming fallback is triggered.
-         */
+        /** Phase 1: callback invoked by the adapter when a streaming fallback is triggered. */
         Runnable onStreamingFallback,
-        /**
-         * Whether extended thinking is enabled for this request.
-         */
+        /** Whether extended thinking is enabled for this request. */
         boolean thinkingEnabled,
 
         String sessionId,
-        /**
-         * Sub-agent id (or {@code null} for the main REPL thread).
-         */
+        /** Sub-agent id (or {@code null} for the main REPL thread). */
         String agentId,
         /**
          * Moves the prompt-cache message breakpoint one non-system message backward for a cache-sharing
@@ -118,8 +102,6 @@ public interface StreamingClient {
          * ignore it unless adaptive thinking is explicitly disabled.
          */
         Integer thinkingBudgetTokens,
-
-
 
         boolean fastMode,
         /** Notifies the session that a Fast Mode request must enter cooldown. */
@@ -168,10 +150,12 @@ public interface StreamingClient {
                 onStreamingFallback, thinkingEnabled, null, null, false);
         }
 
-        /** Canonical shape with sessionId but no agentId — kept explicit now that
+        /**
+         * Canonical shape with sessionId but no agentId — kept explicit now that
          *  the record carries a 16th component (agentId); previously this was the
          *  implicit canonical, so callers passing 15 args (tests, side queries)
-         *  continue to resolve here with agentId defaulting to null. */
+         *  continue to resolve here with agentId defaulting to null.
+         */
         public StreamRequest(String model, int maxTokens, String systemPrompt,
                              List<RequestMessage> messages, boolean stream,
                              List<ToolDef> tools, JsonNode jsonSchema, String effort,
@@ -258,18 +242,6 @@ public interface StreamingClient {
          * Derives a fork from this request, preserving every component this
          * record carries except the ones a fork must own.
          *
-         * <p>Forks previously re-listed the whole component list positionally.
-         * That is a trap: the record grows a component, the fork site keeps
-         * compiling against a shorter convenience constructor (the 20-argument
-         * pre-Fast-Mode shape is still on this record), and the new component is
-         * silently replaced by that overload's default. It cost us
-         * {@code fastMode}/{@code onFastModeFailure} on both the {@code /recap}
-         * fork and the cache-safe snapshot it derives from — a Fast Mode session
-         * issued forks without {@code speed: "fast"} and with no cooldown
-         * callback, so a rate-limited fork never backed off. Deriving from the
-         * parent instead means the next component added is carried by default,
-         * and a fork that genuinely must override one says so by name.
-         *
          * @param messages      fork conversation (prefix verbatim plus the fork turn)
          * @param querySource   fork's retry classification, e.g. {@code "away_summary"}
          * @param abortController fork's cancellation signal
@@ -326,23 +298,7 @@ public interface StreamingClient {
                 fastMode, onFastModeFailure);
         }
 
-        /**
-         * Copy of this request with its tool catalog emptied.
-         *
-         * <p>This is the compaction fallback. A compaction fork consumes the
-         * response as a plain text stream with no execution loop, so a model
-         * that answers it with a tool call spends the whole turn and leaves no
-         * summary behind. Every other component is kept, which is what makes
-         * the retry a cache-sharing request rather than a fresh one: the
-         * conversation prefix, system prompt and cache breakpoint are
-         * unchanged, so it still reads the session's cached prefix.
-         *
-         * <p>Expressed by clearing {@code tools} rather than by setting
-         * {@code toolChoice} to {@code "none"} because an empty catalog is the
-         * portable spelling: {@code tool_choice: "none"} is rejected outright
-         * by several OpenAI-compatible servers, while a declared-tool-free
-         * request is universally valid.
-         */
+        /** Copy of this request with its tool catalog emptied. */
         public StreamRequest withoutTools() {
             return new StreamRequest(
                 model, maxTokens, systemPrompt, messages, stream, List.of(), jsonSchema,
@@ -354,9 +310,7 @@ public interface StreamingClient {
 
         public record RequestMessage(String role, Object content) {}
 
-        /**
-         * Tool definition for the API request.
-         */
+        /** Tool definition for the API request. */
         public record ToolDef(String name, String description, Object inputSchema,
                                String type, Integer maxUses,
                                List<String> allowedDomains, List<String> blockedDomains,
@@ -399,9 +353,7 @@ public interface StreamingClient {
         }
     }
 
-    /**
-     * Simplified stream event types used by the engine.
-     */
+    /** Simplified stream event types used by the engine. */
     sealed interface StreamingEvent permits
         StreamingEvent.MessageStartEvent,
         StreamingEvent.ContentBlockStartEvent,
@@ -516,7 +468,6 @@ public interface StreamingClient {
                 this(null);
             }
         }
-
 
         record FallbackBeganEvent() implements StreamingEvent {
             @Override public JsonNode rawEvent() { return null; }

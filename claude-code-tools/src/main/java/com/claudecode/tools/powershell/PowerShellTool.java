@@ -1,6 +1,5 @@
 package com.claudecode.tools.powershell;
 
-
 import com.claudecode.core.engine.AbortController;
 import com.claudecode.core.engine.SandboxConfig;
 import com.claudecode.core.engine.SandboxDecision;
@@ -49,9 +48,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.apache.commons.lang3.Strings;
 
-/**
- * PowerShellTool — execute PowerShell commands (Windows / cross-platform pwsh).
- */
+/** PowerShellTool — execute PowerShell commands (Windows / cross-platform pwsh). */
 @BuiltInTool(
     name = "PowerShell",
     strict = true,
@@ -59,13 +56,10 @@ import org.apache.commons.lang3.Strings;
 )
 public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
 
-
     @Override
     public String searchHint() {
         return "execute Windows PowerShell commands";
     }
-
-
 
     private static final int MAX_RESULT_CHARS = 30_000;
     private static final Set<String> TASK_ACTIVITY_SEARCH_CMDLETS = Set.of(
@@ -77,8 +71,6 @@ public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
     private static final Set<String> TASK_ACTIVITY_NEUTRAL_CMDLETS = Set.of(
         "write-output", "write-host");
 
-
-    /** Native sandbox backend (selected by platform). Injected for tests. */
     private final SandboxManager sandboxManager;
     private final Function<String, String> envLookup;
     private final JsonNode inputSchema;
@@ -108,7 +100,6 @@ public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
         // Implements  (canonical default branch).
         return PowerShellToolPrompt.getPrompt(envLookup);
     }
-
 
     @Override
     public String description(JsonNode input, ToolExecutionContext context) {
@@ -158,7 +149,6 @@ public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
     public Object call(JsonNode input, ToolExecutionContext context) {
         String command = input.has("command") ? input.get("command").asText("") : "";
 
-
         // Clamped to the documented max; values <=0 fall back to the default
 
         long defaultTimeoutMs = BashTimeouts.defaultTimeoutMs(envLookup);
@@ -169,7 +159,6 @@ public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
         boolean runInBackground = input.has("run_in_background") && input.get("run_in_background").asBoolean(false);
         boolean dangerouslyDisableSandbox =
             input.has("dangerouslyDisableSandbox") && input.get("dangerouslyDisableSandbox").asBoolean(false);
-
 
         // model already asked to background it.
         if (!runInBackground && !BackgroundTaskGate.disabled()
@@ -196,9 +185,6 @@ public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
         }
         SandboxConfig sandboxConfig = context.sandboxConfig();
 
-
-        // errorCode 11). The policy forbids unsandboxed commands but no Windows
-        // sandbox backend exists → reject rather than silently run unsandboxed.
         if (Platform.CURRENT == Platform.WIN32 && sandboxConfig != null
                 && sandboxConfig.enabled() && !sandboxConfig.allowUnsandboxedCommands()) {
             return "Error: sandbox mode is enabled but no Windows sandbox backend is available; "
@@ -224,12 +210,6 @@ public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
         }
     }
 
-    /**
-     * Foreground execution: builds the PowerShell argv (sandbox-wrapped when
-     * required), captures stdout/stderr, then applies the shared output pipeline
-     * — image data-URI detection, inline truncation at {@link #MAX_RESULT_CHARS},
-     * and large-output persistence (F7).
-     */
     private Object executeCommand(String command, long timeoutMs,
                                    ToolExecutionContext context,
                                    SandboxDecision decision, SandboxConfig cfg) throws IOException, InterruptedException {
@@ -333,13 +313,6 @@ public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
         return result.toString();
     }
 
-    /**
-     * Builds the argv to exec: non-sandboxed uses {@code -NoProfile
-     * -NonInteractive -Command <command>}; sandboxed wraps a UTF-16LE base64
-     * {@code -EncodedCommand} invocation through {@link SandboxManager#wrap}
-     * (matches {@code powershellProvider.buildPowerShellArgs} +
-     * {@code encodePowerShellCommand}).
-     */
     private List<String> buildArgv(String shell, String command, String cwdStr,
                                    SandboxDecision decision, SandboxConfig cfg) {
         if (decision.isSandboxed()) {
@@ -350,13 +323,6 @@ public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
         return List.of(shell, "-NoProfile", "-NonInteractive", "-Command", command);
     }
 
-    /**
-     * F3 (run_in_background): registers a real {@link TaskState} backed by
-     * {@link LocalShellTask}, which streams the process output to the task's
-     * {@code .output} file that {@code TaskOutputTool} reads back. The task runs
-     * the PowerShell argv verbatim (no {@code bash -c} wrapping) via the
-     * {@code explicitArgv} seam.
-     */
     private String executeBackgroundCommand(String command,
                                              ToolExecutionContext context,
                                              SandboxDecision decision,
@@ -387,7 +353,6 @@ public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
             + ". Output is being written to: " + handle.getOutputPath();
     }
 
-
     private ToolResult tryImageResult(String output) {
         String body = output.strip();
         Matcher m = DATA_URI_RE.matcher(body);
@@ -407,7 +372,6 @@ public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
         }
     }
 
-
     private static String truncateToolOutput(String s, int max) {
         if (s.length() <= max) return s;
         return s.substring(0, max) + "\n... [output truncated, " + s.length() + " chars total] ...";
@@ -415,13 +379,8 @@ public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
 
     // ── F8: PowerShell discovery (cached, snap-avoidant) ────────────────────
 
-    /**
-     * Cached resolved PowerShell binary. {@code null} = not yet probed; {@code ""}
-     * = probed and not found (sentinel so we don't re-spawn on every call).
-     */
     private static volatile String cachedPowerShellPath;
 
-    /** Returns the cached PowerShell binary, probing once on first use (F8). */
     private static String getPowerShellPath() {
         String cached = cachedPowerShellPath;
         if (cached != null) return cached.isEmpty() ? null : cached;
@@ -492,20 +451,13 @@ public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
 
     // ── F6: start-sleep / sleep guard ──────────────────────────────────────
 
-
     private static String encodeCommand(String command) {
         return Base64.getEncoder().encodeToString(command.getBytes(StandardCharsets.UTF_16LE));
     }
 
-    /** stdout image data-URI detector (matches BashTool DATA_URI_RE). */
     private static final Pattern DATA_URI_RE =
         Pattern.compile("^data:([^;]+);base64,(.+)$", Pattern.DOTALL);
 
-    /**
-     * Detects a leading {@code start-sleep}/{@code sleep} of &ge; 2s that would
-     * block the assistant. Only the first segment is inspected, and sub-2s sleeps
-     * are allowed as legitimate pacing. Returns the reason or {@code null}.
-     */
     private static final Pattern PS_SLEEP_PATTERN =
         Pattern.compile("^(?:start-sleep|sleep)(?:\\s+-s(?:econds)?)?\\s+(\\d+)\\s*$", Pattern.CASE_INSENSITIVE);
 

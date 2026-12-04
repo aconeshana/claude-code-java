@@ -14,23 +14,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * The gateway's remote presenter for permission asks and user questions.
- *
- * <p>A tool waiting at ASK blocks inside the shared {@code
- * InteractionCoordinator.request} call; the TUI dialog and every connected
- * web client are two observers of the same pending ask — first responder
- * wins, matching the {@code FIRST_RESPONDER} policy of {@code
- * InteractionFeatures.PERMISSION}. This presenter projects the ask into the
- * mirror stream ({@code permission.asked}) and the resolution back ({
- * {@code permission.resolved}), so a web client renders the ask and may
- * answer it through {@code POST /api/permissions/respond}.
- *
- * <p>Projection shape follows the local alignment spec: the ask frame carries
- * the interaction {@code request_id} (the respond endpoint's routing key,
- * not the tool use id), the tool name, the raw input, and the human-facing
- * reason metadata.
- */
+/** The gateway's remote presenter for permission asks and user questions. */
 @Explanation("Remote web observer of the shared permission ask coordinator")
 final class GatewayInteractionPresenter implements InteractionPresenter<
         PermissionAskContext, PermissionAskCallback.Result> {
@@ -75,11 +59,6 @@ final class GatewayInteractionPresenter implements InteractionPresenter<
         mirror.publishPermissionAsked(request.descriptor().sessionId(), payload);
     }
 
-    /**
-     * Projects an AskUserQuestion input's question definitions, so a web client
-     * renders the same choices the TUI dialog does. Non-AskUserQuestion tools
-     * carry no {@code questions} array and the field stays absent.
-     */
     private static void putQuestions(ObjectNode payload, JsonNode input) {
         JsonNode raw = input == null ? null : input.get("questions");
         if (raw == null || !raw.isArray() || raw.isEmpty()) return;

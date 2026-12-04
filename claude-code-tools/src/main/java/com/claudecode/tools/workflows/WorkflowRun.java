@@ -12,9 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Process-visible state for one dynamic-workflow invocation.
- */
+/** Process-visible state for one dynamic-workflow invocation. */
 public record WorkflowRun(
     String runId,
     String taskId,
@@ -85,7 +83,6 @@ public record WorkflowRun(
             .error(null)
             .build();
     }
-
 
     public WorkflowRun withProgress(JsonNode update, long now) {
         if (update == null || !update.isObject()) return this;

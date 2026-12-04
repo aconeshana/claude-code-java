@@ -1,14 +1,11 @@
 package com.claudecode.tools.bash;
 
-
 import com.claudecode.permissions.PermissionDecision;
 import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Conservative, side-effect-free Bash security preflight.
- */
+/** Conservative, side-effect-free Bash security preflight. */
 final class BashSecurity {
 
     private static final Pattern CONTROL_CHARS = Pattern.compile(
@@ -146,10 +143,7 @@ final class BashSecurity {
                     dbl = false;
                     quote = 0;
                 }
-                // Double quotes still expand $, ${}, and $[] in Bash. The
-                // the compatibility contract validator intentionally checks those expansions after
-                // quote extraction, so do the same before consuming the
-                // quoted character here.
+
                 if (c == '$' && i + 1 < command.length()
                         && "([{ ".indexOf(command.charAt(i + 1)) >= 0) {
                     substitution = true;
@@ -207,11 +201,7 @@ final class BashSecurity {
                     commentQuoteDesync = true;
                 }
             }
-            // Quoted newlines are already flagged by the single/double-quote
-            // branches above (both continue before reaching this point), and an
-            // unquoted newline is not a quoted newline — there is deliberately
-            // no bare-LF quotedNewline check here. The stripCommentLines
-            // differential is caught by the post-loop pattern below.
+
             if (c == '\r') carriageReturn = true;
         }
 
@@ -238,7 +228,6 @@ final class BashSecurity {
             || trimmed.matches("^(?:&&|\\|\\||;|>>?|<).*");
     }
 
-    /** matches shellQuote.hasShellQuoteSingleQuoteBug without invoking a shell. */
     private static boolean hasShellQuoteSingleQuoteBug(String command) {
         boolean single = false;
         boolean dbl = false;

@@ -6,9 +6,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
 import java.util.Optional;
 
-/**
- * A tombstone message marking a deleted or replaced message.
- */
+/** A tombstone message marking a deleted or replaced message. */
 public record TombstoneMessage(
     @JsonProperty("uuid") String uuid,
     @JsonProperty("replacedUuid") String replacedUuid,

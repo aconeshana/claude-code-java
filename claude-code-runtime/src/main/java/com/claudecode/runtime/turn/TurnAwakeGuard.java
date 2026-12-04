@@ -1,8 +1,6 @@
 package com.claudecode.runtime.turn;
 
-/**
- * Port for keeping the host awake while a model turn is active.
- */
+/** Port for keeping the host awake while a model turn is active. */
 public interface TurnAwakeGuard {
 
     void preventSleep();

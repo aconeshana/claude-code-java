@@ -325,7 +325,6 @@ class SessionSelectorInteractionTest {
         }
     }
 
-
     @Test
     void ctrlA_swapsToAllProjectsAndBack() {
         InteractiveSessionPort.SessionEntry local = new InteractiveSessionPort.SessionEntry("aaaa1111-aaaa", Instant.now().minusSeconds(3600), 5, null);

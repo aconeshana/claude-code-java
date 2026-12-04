@@ -1,6 +1,5 @@
 package com.claudecode.commands.impl.context;
 
-
 import org.apache.commons.lang3.Strings;
 
 import com.claudecode.commands.CommandContext;
@@ -49,10 +48,6 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class CompactCommandTest {
 
-    /**
-     * What a real summarizer returns: the compact prompt asks for a {@code <summary>} block, and
-     * compaction rejects a response without one so a refusal can never replace the conversation.
-     */
     private static final String MODEL_SUMMARY =
         "<summary>\nSummary of the conversation.\n</summary>";
 
@@ -81,7 +76,6 @@ class CompactCommandTest {
         }
     }
 
-    
     private static class CapturingSummarizer implements CompactSummarizer {
         String lastPrompt;
         List<Message> lastMessages;
@@ -94,7 +88,6 @@ class CompactCommandTest {
         }
     }
 
-    /** Captures dispatchPreCompactWithOutcome/dispatchPostCompactWithOutcome arguments. */
     private static class CapturingHooks implements HookDispatcher {
         String preCustomInstructions;
         String postCompactSummary;

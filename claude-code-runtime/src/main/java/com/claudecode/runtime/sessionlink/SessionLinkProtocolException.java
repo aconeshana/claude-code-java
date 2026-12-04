@@ -1,8 +1,6 @@
 package com.claudecode.runtime.sessionlink;
 
-/**
- * Protocol validation failure on the local Session Link transport.
- */
+/** Protocol validation failure on the local Session Link transport. */
 public final class SessionLinkProtocolException extends RuntimeException {
 
     public SessionLinkProtocolException(String message) {

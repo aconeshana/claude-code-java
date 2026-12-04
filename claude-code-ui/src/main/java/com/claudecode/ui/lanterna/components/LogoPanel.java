@@ -22,9 +22,7 @@ import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * Renders the borderless condensed welcome block shown on startup and after {@code /clear}.
- */
+/** Renders the borderless condensed welcome block shown on startup and after {@code /clear}. */
 public final class LogoPanel {
 
     private static final int OUTER_INDENT = 1;
@@ -57,10 +55,7 @@ public final class LogoPanel {
     private volatile PokemonProfile pokemon;
     private volatile SpriteVariant cachedSpriteVariant;
     private volatile RenderSprite cachedPokemonSprite;
-    /**
-     * Quick-entry web-gateway URL (token-embedded) shown as a welcome row;
-     * {@code null} keeps the row absent until the gateway finishes starting.
-     */
+
     private volatile String webUrl;
 
     private record SpriteVariant(String name, boolean shiny) {}
@@ -150,12 +145,10 @@ public final class LogoPanel {
             panel.contentEpoch());
     }
 
-    /** Number of metadata rows before the optional web quick-entry row. */
     private int metadataRowCount() {
         return pokemon == null ? 3 : 4;
     }
 
-    /** Metadata height including the web quick-entry row when present. */
     private int welcomeMetadataHeight() {
         return metadataRowCount() + (webUrl == null ? 0 : 1);
     }
@@ -197,13 +190,6 @@ public final class LogoPanel {
         return List.copyOf(rows);
     }
 
-    /**
-     * Quick-entry row for the started web gateway. The visible text shows the
-     * token-free origin (the token itself never belongs in the transcript);
-     * the OSC 8 hyperlink carries the full token-embedded URL so a
-     * terminal-native click opens an authenticated page, and {@code /web}
-     * remains the copyable fallback.
-     */
     private List<MessagePanel.Segment> webEntrySegments(int available) {
         String origin = webOrigin(webUrl);
         // One combined truncation: the " (/web)" suffix hint must survive
@@ -313,13 +299,6 @@ public final class LogoPanel {
         return Math.max(sprite.height(), metadataHeight);
     }
 
-    /**
-     * Keeps large pixel sprites subordinate to the welcome metadata. Small
-     * sprites retain their native size; only oversized sprites are sampled down
-     * proportionally into the fixed-height welcome stage. Full-size artwork is
-     * still returned by {@link #spriteArtwork(PokemonProfile)} for cards and the
-     * evolution cut-in.
-     */
     @Explanation("Caps the UI-only Pokémon welcome stage without changing full-size artwork.")
     private static RenderSprite fitWelcomeStage(RenderSprite source) {
         if (source == null || source.height() <= WELCOME_POKEMON_STAGE_HEIGHT) return source;

@@ -75,9 +75,7 @@ final class AgentToolsPicker extends Panel {
         keybindings.setStore(store);
     }
 
-    /**
-     * Activates the picker.
-     */
+    /** Activates the picker. */
     void activate(List<String> initialTools, List<String> availableToolNames,
             Consumer<List<String>> onConfirm, Runnable onCancel) {
         activate(initialTools, availableToolNames, onConfirm, onCancel,

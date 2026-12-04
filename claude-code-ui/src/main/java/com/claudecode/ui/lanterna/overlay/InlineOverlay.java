@@ -12,9 +12,7 @@ public interface InlineOverlay {
     /** Whether this overlay remains mounted and visible in the scene. */
     default boolean isVisibleInScene() { return isActive(); }
 
-    /**
-     * Whether the active component paints over transcript rows.
-     */
+    /** Whether the active component paints over transcript rows. */
     default boolean overlaysTranscript() { return true; }
 
     /**

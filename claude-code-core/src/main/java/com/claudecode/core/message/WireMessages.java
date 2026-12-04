@@ -4,14 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * Names the messages a retraction takes back, in the shape the reader looks for.
- */
+/** Names the messages a retraction takes back, in the shape the reader looks for. */
 public final class WireMessages {
 
-    /**
-     * The sentinels a wire message may consist of without counting as content.
-     */
     private static final List<String> PLACEHOLDER_BODIES = List.of(
         MessageConstants.NO_CONTENT_MESSAGE,
         MessageConstants.INTERRUPT_MESSAGE_FOR_TOOL_USE);
@@ -79,18 +74,11 @@ public final class WireMessages {
         }
     }
 
-    /**
-     * Whether a wire message consisting of this single block was worth showing.
-     * Anything but text counts — a tool call has no body to be empty — while
-     * text has to be more than whitespace and must not be one of the placeholder
-     * bodies the client writes when it has nothing from the model.
-     */
     private static boolean hasVisibleContent(ContentBlock block) {
         if (!(block instanceof TextBlock(String text1))) return true;
         return hasVisibleText(text1);
     }
 
-    /** Whether a text body is more than whitespace and is not a placeholder. */
     private static boolean hasVisibleText(String body) {
         return StringUtils.isNotBlank(body) && !PLACEHOLDER_BODIES.contains(body);
     }

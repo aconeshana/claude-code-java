@@ -1,6 +1,5 @@
 package com.claudecode.services.statusline;
 
-
 import com.claudecode.services.process.PlatformShellCommand;
 import java.io.InputStream;
 import org.slf4j.Logger;
@@ -16,11 +15,9 @@ import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
-
 public final class StatusLineExecutor {
 
     private static final Logger LOG = LoggerFactory.getLogger(StatusLineExecutor.class);
-
 
     static final int TIMEOUT_SECONDS = 5;
 
@@ -58,11 +55,6 @@ public final class StatusLineExecutor {
                 // Command may exit without reading stdin (EPIPE) — not fatal.
             }
 
-            // Drain BOTH streams on virtual threads. Reading stdout on this
-            // thread would block in readLine until the process closes its
-            // pipe — which for a hung command never happens, so waitFor's
-            // timeout below would never be reached. Off-thread drains let us
-            // enforce the timeout and kill a stalled command.
             Process p = process;
             StringBuilder stdout = new StringBuilder();
             Thread stdoutDrain = Thread.ofVirtual().start(() -> drain(p.getInputStream(), stdout));
@@ -93,7 +85,6 @@ public final class StatusLineExecutor {
         }
     }
 
-    /** Reads a stream fully into {@code sink} (or discards when {@code sink} is null). */
     private static void drain(InputStream in, StringBuilder sink) {
         try (BufferedReader r = new BufferedReader(
                 new InputStreamReader(in, StandardCharsets.UTF_8))) {
@@ -105,7 +96,6 @@ public final class StatusLineExecutor {
             }
         } catch (IOException _) { /* best-effort capture */ }
     }
-
 
     static Optional<String> normalizeOutput(String rawStdout) {
         String[] lines = rawStdout.strip().split("\n", -1);

@@ -36,11 +36,9 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
-
 public final class StatsAggregator {
 
     private static final Logger LOG = LoggerFactory.getLogger(StatsAggregator.class);
-
 
     private static final int BATCH_SIZE = 20;
 
@@ -84,7 +82,6 @@ public final class StatsAggregator {
         this.transcriptScanner = new TranscriptStatsScanner();
     }
 
-
     @Explanation("Caps the 20-file stats batch according to the JVM heap budget.")
     static int defaultScanConcurrency() {
         long readerBudget = Math.max(ESTIMATED_READER_BUDGET_BYTES,
@@ -93,9 +90,7 @@ public final class StatsAggregator {
         return (int) Math.min(BATCH_SIZE, readers);
     }
 
-
     public enum StatsDateRange { SEVEN_DAYS, THIRTY_DAYS, ALL }
-
 
     public record ProcessedStats(
         List<DailyActivity> dailyActivity,
@@ -112,7 +107,6 @@ public final class StatsAggregator {
     }
 
     // ── public entry points ─────────────────────────────────────────────────
-
 
     public ClaudeCodeStats aggregateAll() {
         List<Path> files = enumerator.listAllSessionFiles();
@@ -150,7 +144,6 @@ public final class StatsAggregator {
         return cacheToStats(updatedCache, todayStats);
     }
 
-
     public ClaudeCodeStats aggregateForRange(StatsDateRange range) {
         if (range == StatsDateRange.ALL) return aggregateAll();
 
@@ -164,9 +157,6 @@ public final class StatsAggregator {
         return processedToStats(stats);
     }
 
-
-
-    /** One file's extracted contribution — merged sequentially in file order. */
     private record FileScan(
         Path file, boolean skipped, boolean subagent, String sessionId,
         long speculationMs, long mainCount,
@@ -271,7 +261,6 @@ public final class StatsAggregator {
             modelUsage, sessions, hourCounts, totalMessages, speculationMs);
     }
 
-    /** Streams one transcript and extracts its contribution. */
     private FileScan scanFile(Path file, String fromDate) {
 
         BasicFileAttributes attributes = null;
@@ -366,9 +355,6 @@ public final class StatsAggregator {
 
     private record CachedFileScan(FileFingerprint fingerprint, FileScan scan) {}
 
-
-
-
     ClaudeCodeStats cacheToStats(PersistedStatsCache cache, ProcessedStats todayStats) {
         Map<String, DailyActivity> activityByDate = new TreeMap<>();
         for (DailyActivity day : cache.dailyActivity()) activityByDate.put(day.date(), day);
@@ -428,7 +414,6 @@ public final class StatsAggregator {
             cache.totalSpeculationTimeSavedMs() + todayStats.totalSpeculationTimeSavedMs());
     }
 
-
     ClaudeCodeStats processedToStats(ProcessedStats stats) {
         List<DailyActivity> dailyActivity = stats.dailyActivity();  // already date-sorted
         StreakInfo streaks = calculateStreaks(dailyActivity);
@@ -457,7 +442,6 @@ public final class StatsAggregator {
             peakActivityDay(dailyActivity), peakActivityHour(stats.hourCounts()),
             stats.totalSpeculationTimeSavedMs());
     }
-
 
     StreakInfo calculateStreaks(List<DailyActivity> dailyActivity) {
         if (dailyActivity.isEmpty()) return StreakInfo.EMPTY;
@@ -514,7 +498,6 @@ public final class StatsAggregator {
             c.modelUsage(), c.totalSessions(), c.totalMessages(), c.longestSession(),
             c.firstSessionDate(), c.hourCounts(), c.totalSpeculationTimeSavedMs());
     }
-
 
     private static long totalDaysBetween(String firstSessionDate, String lastSessionDate) {
         Instant first = StatsDates.parseFlexible(firstSessionDate);

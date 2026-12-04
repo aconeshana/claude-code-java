@@ -230,7 +230,6 @@ final class AgentsPanel extends Panel implements InlineOverlay {
         invalidate();
     }
 
-    /** Re-reads live agent definitions and resets to LIST mode. */
     private void reload() {
         String cwd = cwdSupplier != null ? cwdSupplier.get() : null;
         applyInventory(loadInventory(cwd));

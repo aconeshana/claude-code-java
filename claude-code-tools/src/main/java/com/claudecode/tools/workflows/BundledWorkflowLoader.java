@@ -4,9 +4,7 @@ import com.claudecode.tools.bundled.BundledResourceCatalog;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Loads verbatim built-in workflow scripts from the currently bound bundled release.
- */
+/** Loads verbatim built-in workflow scripts from the currently bound bundled release. */
 public final class BundledWorkflowLoader {
 
     private BundledWorkflowLoader() {}

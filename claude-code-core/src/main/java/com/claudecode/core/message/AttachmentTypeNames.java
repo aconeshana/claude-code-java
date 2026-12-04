@@ -9,14 +9,6 @@ import java.util.Map;
  * The JSON discriminator each {@link AttachmentPayload} serialises under, taken
  * from that interface's {@link JsonSubTypes} table so there is one list of names
  * rather than two that can drift.
- *
- * <p>Exists so that callers who want only the name do not serialise the payload
- * to read it. {@code valueToTree} walks the whole object graph — a
- * {@link FileContentAttachment} can carry tens of kilobytes of file text — and
- * in a native image it also pulls Jackson's reflective type resolution into the
- * caller's failure surface: the context-timeline fold read this name that way
- * and started answering {@code MissingReflectionRegistrationError} for
- * {@code TodoItem[]} once a to-do reminder reached it.
  */
 public final class AttachmentTypeNames {
 

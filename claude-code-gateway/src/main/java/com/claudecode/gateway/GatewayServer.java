@@ -1,6 +1,5 @@
 package com.claudecode.gateway;
 
-
 import com.claudecode.core.message.Message;
 import com.claudecode.runtime.capabilities.SessionCapabilityPort;
 import com.claudecode.runtime.interaction.InteractionCoordinator;
@@ -14,6 +13,7 @@ import java.io.IOException;
 import java.net.BindException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
@@ -33,23 +33,6 @@ import org.slf4j.LoggerFactory;
 /**
  * The gateway HTTP server: token-authenticated REST plus the SSE mirror
  * stream, all served in-process from the application instance.
- *
- * <p>Every route requires the launch token (see {@link GatewayAuthFilter}).
- * The SSE mirror runs one {@link SseConnection} lane per client on top of the
- * {@link MirrorHub} journal, so a stuck browser tab disconnects itself
- * instead of stalling the turn pipeline.
- *
- * <p>Protocol faces route per session: a request carrying
- * {@code metadata.session_id} submits to that headless session (opened through
- * {@code POST /api/sessions/open}, possibly in another project directory),
- * while requests without one keep submitting to the registry's active
- * (TUI) session. One shared in-flight guard bounds each session to one
- * concurrent turn without blocking other sessions.
- *
- * <p><b>Contract discipline</b>: this class's routing is the ground truth for
- * the gateway's web-facing wire contract. Any route, request/response shape,
- * or status-code change here must be mirrored in the root {@code openapi.yaml}
- * (paths, schemas, and tags) in the same change.
  */
 public final class GatewayServer implements AutoCloseable {
 
@@ -63,7 +46,6 @@ public final class GatewayServer implements AutoCloseable {
             this(host, port, 4_096, Duration.ofSeconds(20));
         }
     }
-
 
     private static final Logger log = LoggerFactory.getLogger(GatewayServer.class);
 
@@ -102,17 +84,13 @@ public final class GatewayServer implements AutoCloseable {
     private final LanModelProxyHandler lanModelProxy;
     private final GatewayLanAdminHandler lanAdminApi;
     private final GatewayCcConnectHandler ccConnectApi;
-    /**
-     * The bound CC Connector port, for lifecycle paths that must reclaim a
-     * session's sidecar. Assigned after {@code sessionsApi} is constructed —
-     * that handler's close hook reads it lazily, only once a request arrives.
-     */
+
     private volatile GatewayCcConnectPort ccConnectPort;
     private final GatewayPluginsHandler pluginsApi;
     private final MacAwakeGuard awakeGuard = new MacAwakeGuard();
     private final ContextTimelineLedger contextTimeline;
     private final GatewayContextTimelineHandler contextTimelineApi;
-    /** The registry activation feed; released by {@link #close()}. */
+
     private final AutoCloseable registrySubscription;
     private final RemoteWorkerPool remoteWorkers;
     private final AtomicBoolean started = new AtomicBoolean();
@@ -125,18 +103,6 @@ public final class GatewayServer implements AutoCloseable {
     /**
      * Assembles a server from its required facts plus the optional capability
      * ports, each defaulting to an inert implementation.
-     *
-     * <p>The wiring used to be a fifteen-rung telescoping constructor chain
-     * whose full arity reached nineteen positional arguments. That shape made
-     * every added port a change to every rung above it and to every call site
-     * below it — twenty-eight call sites spread over thirteen distinct
-     * argument counts, each one an opportunity to hand a port to the wrong
-     * slot, which is exactly how two interop tests broke when cancellation was
-     * added. Here a port is named, added once, and existing call sites are
-     * untouched.
-     *
-     * <p>{@code config}, {@code token} and {@code registry} have no defaults:
-     * a server without them has nothing to serve and no one to serve.
      */
     public static Builder builder(Config config, String token, SessionHostRegistry registry) {
         return new Builder(config, token, registry);
@@ -370,37 +336,16 @@ public final class GatewayServer implements AutoCloseable {
         if (builder.remoteSessionState && remoteWorkers != null) {
             sessionContext = new RemoteSessionContextPort(sessionContext,
                 remoteWorkers, sessionMessages, builder.remoteMetrics);
-            // The file preview follows the same sessions the context surface
-            // does: a gateway that runs no engine of its own cannot resolve a
-            // remote session's workspace root from its own project directory,
-            // so the remote sessions it lists open their files through the work
-            // directory their owning process reported.
+
             workspaceFile = new RemoteWorkspaceFilePort(workspaceFile, remoteWorkers);
-            // The session row menu's four mutating actions follow the same
-            // sessions, and are the one remote surface whose owner does not
-            // matter: rename/archive/delete edit a transcript, fork derives one,
-            // and all four resolve by bare id against the configuration home.
-            // The composition root that starts a standalone `claude web` gateway
-            // wires no session storage, so without this the four routes answered
-            // "not configured" for rows the same webui had just listed.
+
             sessionActions = new TranscriptSessionActions(actions,
                 TranscriptSessionActions.configurationHomeOf(builder.webWorkers));
             actions = sessionActions;
-            // The listing follows the same rule. A gateway that serves no
-            // catalog of its own listed live sessions only, so a row that
-            // existed purely on disk — a fork, or a session whose TUI had
-            // exited — never appeared however many turns it held, and the
-            // custom title or archive flag a rename and archive had just
-            // written were invisible because nothing read the transcript.
+
             catalog = TranscriptSessionCatalog.decorate(catalog,
                 TranscriptSessionActions.configurationHomeOf(builder.webWorkers));
-            // fileDiff needs no decorator here: it reads a transcript and no
-            // live session state, so the gateway-side adapter never consults
-            // the registry. The composition root that starts a gateway over
-            // other processes' sessions therefore supplies a port that resolves
-            // each transcript under the working directory its owning worker
-            // reported, which is the one root that answers for every session a
-            // client can address.
+
         }
         // The context-timeline ledger follows the same sessions the mirror
         // does: it must observe every hub message so compaction's in-place
@@ -411,11 +356,7 @@ public final class GatewayServer implements AutoCloseable {
         // per session, and concurrent headless sessions must not block each
         // other through per-handler state.
         InFlightGuard inFlight = new InFlightGuard();
-        // metadata.session_id routes by id across both session kinds: an open
-        // headless session first, then the active TUI session (the id is
-        // visible in /api/sessions, so a web client can address the TUI
-        // conversation directly); absent id keeps the legacy behavior of
-        // targeting whatever session is active.
+
         ProtocolTurnRunner.SessionResolver resolver = new ProtocolTurnRunner.SessionResolver() {
             @Override public Optional<SessionHostSession> resolve(String sessionId) {
                 if (sessionId == null) {
@@ -472,14 +413,7 @@ public final class GatewayServer implements AutoCloseable {
                 : Optional.empty());
         if (this.remoteWorkers != null) {
             this.remoteWorkers.setOnSessionClaimed(sessionId -> {
-                // Orthogonal Matrix M5: when a live TUI /resumes a session that was
-                // previously open as a local headless handle, hand off ownership cleanly
-                // to the TUI so two engines never race on the same transcript.
-                //
-                // Only genuinely remote claims arrive here. The pool keeps this
-                // daemon's own headless endpoints out of its ownership maps, so a
-                // session publishing itself is never mistaken for such a race —
-                // otherwise opening it would close it.
+
                 if (headless.isOpen(sessionId)) {
                     headless.close(sessionId);
                     mirror.detachSession(sessionId);
@@ -493,21 +427,13 @@ public final class GatewayServer implements AutoCloseable {
         }
         this.rewindApi = new GatewayRewindHandler(headless, this.remoteWorkers, inFlight::isInFlight);
         this.catalog = Objects.requireNonNull(catalog, "catalog");
-        // The shared interaction coordinator (when wired) makes the gateway a
-        // remote observer of every pending permission ask: asks project into
-        // the mirror stream and the respond endpoint answers them first-come.
-        // The remote endpoint is a broadcast list, so the IM link's presenter
-        // (if the Turn Collaboration endpoint is running) keeps receiving
-        // asks beside this one.
+
         if (interactions != null) {
             GatewayInteractionPresenter presenter = new GatewayInteractionPresenter(mirror);
             interactions.register(InteractionFeatures.PERMISSION, presenter);
             interactions.register(InteractionFeatures.USER_QUESTION, presenter);
             this.permissionsApi = new GatewayPermissionsHandler(interactions, remoteWorkers);
-            // Sudo needs no presenter here: the ask is raised by the process
-            // that owns the session and reaches the browser as a sudo.asked
-            // mirror frame, so this endpoint only has to carry the answer
-            // back to that process.
+
             this.sudoApi = new GatewaySudoRespondHandler(interactions, remoteWorkers);
         } else {
             this.permissionsApi = null;
@@ -519,7 +445,7 @@ public final class GatewayServer implements AutoCloseable {
             headless.isOpen(sessionId)
                 || registry.isCurrent(sessionId)
                 || (remoteWorkers != null && remoteWorkers.owns(sessionId));
-        java.nio.file.Path gatewayConfigHome = builder.webWorkers != null
+        Path gatewayConfigHome = builder.webWorkers != null
             ? TranscriptSessionActions.configurationHomeOf(builder.webWorkers)
             : null;
         this.messagesSnapshotApi = new GatewayMessagesSnapshotHandler(headless,
@@ -791,7 +717,7 @@ public final class GatewayServer implements AutoCloseable {
         }
     }
 
-    /** The mirror fan-out hub, for interaction presenters to publish into. */
+    /** The mirror fan-out hub, for interaction presenters to publish. */
     public MirrorHub mirror() {
         return mirror;
     }

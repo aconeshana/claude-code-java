@@ -20,19 +20,25 @@ public interface SdkQueryExtensions {
     CompletableFuture<JsonNode> readFile(Path path, Long maxBytes, String encoding);
     CompletableFuture<Void> updateEnvironmentVariables(Map<String, String> variables);
 
-    /** @deprecated Use {@link #mcpAuthenticate(String)}. */
+    /**
+ *  @deprecated Use {@link #mcpAuthenticate(String)}.
+ */
     @Deprecated
     default CompletableFuture<JsonNode> authenticateMcp(String serverName) {
         return mcpAuthenticate(serverName);
     }
 
-    /** @deprecated Use {@link #mcpClearAuth(String)}. */
+    /**
+ *  @deprecated Use {@link #mcpClearAuth(String)}.
+ */
     @Deprecated
     default CompletableFuture<JsonNode> clearMcpAuth(String serverName) {
         return mcpClearAuth(serverName);
     }
 
-    /** @deprecated Use {@link #mcpSubmitOAuthCallbackUrl(String, String)}. */
+    /**
+ *  @deprecated Use {@link #mcpSubmitOAuthCallbackUrl(String, String)}.
+ */
     @Deprecated
     default CompletableFuture<JsonNode> submitMcpOAuthCallback(String serverName,
                                                                String callbackUrl) {

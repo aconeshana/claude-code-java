@@ -25,9 +25,7 @@ import okhttp3.WebSocket;
 import okhttp3.WebSocketListener;
 import okio.ByteString;
 
-/**
- * Live WebSocket-backed Monitor task.
- */
+/** Live WebSocket-backed Monitor task. */
 public final class MonitorWebSocketTask extends WebSocketListener implements MonitorTaskHandle {
 
     private static final int MAX_FRAME_BYTES = 1_048_576;

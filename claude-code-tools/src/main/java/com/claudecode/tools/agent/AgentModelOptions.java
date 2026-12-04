@@ -26,7 +26,9 @@ public final class AgentModelOptions {
         return OPTIONS;
     }
 
-    /** {@code null} → "Inherit from parent (default)"; {@code "inherit"} → "Inherit from parent"; else capitalized. */
+    /**
+ * {@code null} → "Inherit from parent (default)"; {@code "inherit"} → "Inherit from parent"; else capitalized.
+ */
     public static String displayName(String model) {
         if (model == null) return "Inherit from parent (default)";
         if (Strings.CS.equals(model, "inherit")) return "Inherit from parent";

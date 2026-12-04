@@ -1,8 +1,6 @@
 package com.claudecode.core.engine;
 
-/**
- * Sink for persisting {@link FileHistoryManager.Snapshot}s to a session transcript.
- */
+/** Sink for persisting {@link FileHistoryManager.Snapshot}s to a session transcript. */
 public interface FileHistorySnapshotSink {
 
     /**

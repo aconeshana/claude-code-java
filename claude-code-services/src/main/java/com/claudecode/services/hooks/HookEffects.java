@@ -23,15 +23,6 @@ import org.apache.commons.lang3.Strings;
  * effects through the application-owned {@link HookEffectSink}, model wake-ups
  * through the session message queue, and attachment messages queued for
  * re-injection on the next turn.
- *
- * <ul>
- *   <li>{@code src/utils/hooks.ts} — {@code systemMessage}, success-output
- *       display, and non-blocking hook error attachments.</li>
- *   <li>{@code src/utils/hooks.ts} — SessionStart {@code sessionTitle} /
- *       {@code reloadSkills} and {@code watchPaths} validation.</li>
- *   <li>{@code src/utils/hooks.ts} — {@code asyncRewake} task-notification
- *       enqueued when a Stop hook exits 2.</li>
- * </ul>
  */
 public final class HookEffects {
 

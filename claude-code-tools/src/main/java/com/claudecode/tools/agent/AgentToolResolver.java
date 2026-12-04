@@ -10,9 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Resolves and buckets tool names for the {@code /agents} tools picker and validator.
- */
+/** Resolves and buckets tool names for the {@code /agents} tools picker and validator. */
 public final class AgentToolResolver {
 
     private AgentToolResolver() {}
@@ -25,7 +23,6 @@ public final class AgentToolResolver {
     private static final String SELF_TOOL_NAME = "Agent";
 
     public record Resolved(boolean hasWildcard, List<String> validTools, List<String> invalidTools) {}
-
 
     public static Resolved resolve(List<String> agentTools, Collection<String> availableToolNames) {
         if (agentTools == null || agentTools.contains("*")) {
@@ -44,7 +41,9 @@ public final class AgentToolResolver {
 
     public record Bucketed(Map<Bucket, List<String>> byBucket) {}
 
-    /** Groups {@code availableToolNames} into the 5 UI buckets, excluding the {@code Agent} tool itself. */
+    /**
+ * Groups {@code availableToolNames} into the 5 UI buckets, excluding the {@code Agent} tool itself.
+ */
     public static Bucketed bucket(Collection<String> availableToolNames) {
         Map<Bucket, List<String>> byBucket = new EnumMap<>(Bucket.class);
         for (Bucket b : Bucket.values()) byBucket.put(b, new ArrayList<>());

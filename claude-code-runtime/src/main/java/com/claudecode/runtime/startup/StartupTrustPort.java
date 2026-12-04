@@ -2,9 +2,7 @@ package com.claudecode.runtime.startup;
 
 import java.nio.file.Path;
 
-/**
- * Persistence boundary for interactive startup trust decisions.
- */
+/** Persistence boundary for interactive startup trust decisions. */
 public interface StartupTrustPort {
 
     default void migrateLegacyTrust() {}

@@ -1,6 +1,5 @@
 package com.claudecode.runtime.query;
 
-
 import com.claudecode.core.engine.MessageCompactor;
 import com.claudecode.core.engine.StreamingClient;
 import com.claudecode.core.message.Message;
@@ -9,9 +8,7 @@ import com.claudecode.core.message.Usage;
 import java.util.Iterator;
 import java.util.List;
 
-/**
- * I/O dependencies for the query loop, injectable for testing.
- */
+/** I/O dependencies for the query loop, injectable for testing. */
 interface QueryDeps {
 
     /** Calls the model and returns the streaming event iterator. */
@@ -23,9 +20,7 @@ interface QueryDeps {
     /** Returns whether auto-compaction should be triggered for the given messages. */
     boolean shouldAutoCompact(List<Message> messages, String model, String querySource);
 
-    /**
-     * Runs one auto-compaction attempt, applying the consecutive-failure circuit breaker.
-     */
+    /** Runs one auto-compaction attempt, applying the consecutive-failure circuit breaker. */
     AutoCompactResult autocompact(List<Message> messages, String model, String querySource,
                                   AutoCompactTrackingState tracking, String customInstructions,
                                   long snipTokensFreed);
@@ -48,24 +43,17 @@ interface QueryDeps {
     /** Returns a new random UUID string. */
     String uuid();
 
-    /**
-     * Returns the tool runner used to execute the assistant's tool_use blocks (defaults to {@link
-     * ConcurrentToolRunner}, which.
-     */
+    /** Returns the tool runner used to execute the assistant's tool_use blocks. */
     default ToolRunner toolRunner() {
         return ToolRunner.resolve();
     }
 
-    /**
-     * Optional read-only observer for formal-verification trace recording (no-op in production).
-     */
+    /** Optional read-only observer for formal-verification trace recording (no-op in production). */
     default LoopTraceObserver traceObserver() {
         return LoopTraceObserver.NOOP;
     }
 
-    /**
-     * Result of an {@link #autocompact} attempt.
-     */
+    /** Result of an {@link #autocompact} attempt. */
     record AutoCompactResult(MessageCompactor.CompactionResult compactionResult,
                              Integer consecutiveFailures,
                              String compactError,

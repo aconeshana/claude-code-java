@@ -5,9 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 
-/**
- * Delta of the available Agent-tool agent types since the last turn.
- */
+/** Delta of the available Agent-tool agent types since the last turn. */
 public record AgentListingDeltaAttachment(
     @JsonProperty("addedTypes") List<String> addedTypes,
     @JsonProperty("addedLines") List<String> addedLines,

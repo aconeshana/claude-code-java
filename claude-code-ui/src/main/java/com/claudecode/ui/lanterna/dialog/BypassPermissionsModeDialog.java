@@ -16,9 +16,7 @@ import com.googlecode.lanterna.input.KeyStroke;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * Startup warning shown before entering a session that bypasses all permission checks.
- */
+/** Startup warning shown before entering a session that bypasses all permission checks. */
 public final class BypassPermissionsModeDialog extends Panel implements InlineOverlay {
 
     private static final int LEFT_PAD = 2;

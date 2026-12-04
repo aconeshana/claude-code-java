@@ -1,6 +1,5 @@
 package com.claudecode.runtime.query;
 
-
 import com.claudecode.core.message.ContentBlock;
 import com.claudecode.core.message.SDKMessage;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -8,9 +7,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.util.List;
 import java.util.function.Consumer;
 
-/**
- * Runs the tool calls requested in one assistant turn.
- */
+/** Runs the tool calls requested in one assistant turn. */
 interface ToolRunner {
 
     /**
@@ -35,7 +32,6 @@ interface ToolRunner {
     ) {
         return run(toolUseBlocks, engine, structuredOutputMode, currentTurn, emit, null);
     }
-
 
     RunOutcome run(
         List<ContentBlock> toolUseBlocks,
@@ -64,14 +60,11 @@ interface ToolRunner {
         return run(toolUseBlocks, engine, structuredOutputMode, currentTurn, emit, sourceAssistantUuid);
     }
 
-
     static ToolRunner resolve() {
         return new ConcurrentToolRunner();
     }
 
-    /**
-     * Outcome of running one turn's tool calls.
-     */
+    /** Outcome of running one turn's tool calls. */
     record RunOutcome(boolean errorDuringExecution, Exception lastError, int errorWatermarkTurn,
                       boolean preventContinuation, String stopReason, JsonNode structuredOutput) {
     }

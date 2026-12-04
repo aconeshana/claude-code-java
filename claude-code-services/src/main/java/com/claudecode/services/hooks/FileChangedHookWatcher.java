@@ -29,9 +29,7 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Session-scoped watcher that dispatches.
- */
+/** Session-scoped watcher that dispatches. */
 public final class FileChangedHookWatcher implements AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(FileChangedHookWatcher.class);
     private static final Duration STABLE_WINDOW = Duration.ofMillis(500);

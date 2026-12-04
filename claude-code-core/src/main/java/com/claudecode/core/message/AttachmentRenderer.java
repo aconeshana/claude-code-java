@@ -25,7 +25,6 @@ public final class AttachmentRenderer {
     private static final Pattern CHANNEL_SERVER_PATTERN =
         Pattern.compile("<channel[^>]*name=\"([^\"]+)\"");
 
-
     private static final String COMPACTION_REMINDER_TEXT =
         "Auto-compact is enabled. When the context window is nearly full, older messages will be "
             + "automatically summarized so you can continue working seamlessly. There is no need to "
@@ -94,8 +93,8 @@ public final class AttachmentRenderer {
     /**
      * Renders a full turn's attachments into a single string of {@code
      * isMeta} system-reminder blocks, ready to be concatenated onto the
-     * eager claudeMd user-context turn. Used by {@link
-     * com.claudecode.runtime.query.QueryHelpers#buildRequestMessages} so
+     * eager claudeMd user-context turn. Used by
+     * {@code QueryHelpers.buildRequestMessages} so
      * per-turn dynamic attachments (e.g. {@code nested_memory}) ride the same
      * user turn as the claudeMd tail — they would be merged anyway by
      * {@code mergeConsecutiveUserMessages}.
@@ -191,9 +190,7 @@ public final class AttachmentRenderer {
             + attachment.snippet();
     }
 
-    /**
-     * Renders durable post-compact attachments as one raw {@code role:system} message.
-     */
+    /** Renders durable post-compact attachments as one raw {@code role:system} message. */
     public static String renderSystemContent(List<AttachmentPayload> payloads) {
         if (payloads == null || payloads.isEmpty()) return "";
         StringBuilder all = new StringBuilder();
@@ -307,7 +304,6 @@ public final class AttachmentRenderer {
             they can make.""";
     }
 
-    /** Prompt text for a turn whose input mentioned the {@code ultracode} keyword. */
     private static final String WORKFLOW_KEYWORD_TEXT =
         "The user included the keyword \"ultracode\", opting this turn into multi-agent "
         + "orchestration — use the Workflow tool to fulfill the request.";
@@ -428,12 +424,6 @@ public final class AttachmentRenderer {
             + skillsContent;
     }
 
-    /**
-     * Three mutually exclusive forms, selected by status. The comparisons stay null-safe
-     * ({@code Strings.CS.equals}) rather than becoming a status switch: a null status is
-     * neither "killed" nor "running", so it renders the finished-task form with a literal
-     * {@code null} for the status — a bare switch would NPE instead.
-     */
     private static String renderTaskStatus(TaskStatusAttachment a) {
         if (Strings.CS.equals("killed", a.status())) {
             return "Task \"" + a.description() + "\" (" + a.taskId() + ") was stopped by the user.";
@@ -443,10 +433,6 @@ public final class AttachmentRenderer {
             : renderFinishedTaskStatus(a);
     }
 
-    /**
-     * A background agent still running: its progress delta when one is available, then either
-     * the partial-output path or the TaskOutput fallback.
-     */
     private static String renderRunningTaskStatus(TaskStatusAttachment a) {
         List<String> parts = new ArrayList<>();
         parts.add("Background agent \"" + a.description() + "\" (" + a.taskId() + ") is still running.");
@@ -462,7 +448,6 @@ public final class AttachmentRenderer {
         return String.join(" ", parts);
     }
 
-    /** A task that finished (or has no recognized status), reported as a field list. */
     private static String renderFinishedTaskStatus(TaskStatusAttachment a) {
         List<String> parts = new ArrayList<>();
         parts.add("Task " + a.taskId());
@@ -481,7 +466,6 @@ public final class AttachmentRenderer {
     private static UserMessage isMetaReminder(String content) {
         return isMetaReminder(content, true);
     }
-
 
     private static String renderAgentListingDelta(AgentListingDeltaAttachment a) {
         List<String> parts = new ArrayList<>();
@@ -506,7 +490,6 @@ public final class AttachmentRenderer {
         return String.join("\n\n", parts);
     }
 
-
     private static String renderMcpInstructionsDelta(McpInstructionsDeltaAttachment a) {
         List<String> parts = new ArrayList<>();
         if (a.addedBlocks() != null && !a.addedBlocks().isEmpty()) {
@@ -520,7 +503,6 @@ public final class AttachmentRenderer {
         }
         return String.join("\n\n", parts);
     }
-
 
     private static String renderDeferredToolsDelta(DeferredToolsDeltaAttachment a) {
         List<String> parts = new ArrayList<>();
@@ -538,7 +520,6 @@ public final class AttachmentRenderer {
         return String.join("\n\n", parts);
     }
 
-
     private static List<UserMessage> renderOutputStyle(OutputStyleAttachment a) {
         String text = renderOutputStyleText(a);
         return StringUtils.isBlank(text) ? List.of() : List.of(isMetaReminder(text));
@@ -551,12 +532,10 @@ public final class AttachmentRenderer {
             + " output style is active. Remember to follow the specific guidelines for this style.";
     }
 
-
     private static String renderAgentMention(AgentMentionAttachment a) {
         return "The user has expressed a desire to invoke the agent \"" + a.agentType()
             + "\". Please invoke the agent appropriately, passing in the required context to it. ";
     }
-
 
     private static List<UserMessage> renderMcpResource(McpResourceAttachment a) {
         return List.of(isMetaReminder(renderMcpResourceText(a)));
@@ -571,7 +550,6 @@ public final class AttachmentRenderer {
             + "\nDo NOT read this resource again unless you think it may have changed, "
             + "since you already have the full contents.";
     }
-
 
     private static String renderTodoReminder(TodoReminderAttachment a) {
         String message = "The TodoWrite tool hasn't been used recently. If you're working on "
@@ -610,7 +588,6 @@ public final class AttachmentRenderer {
             SubprocessEnvironment.get("CLAUDE_CODE_ENABLE_TASKS"));
     }
 
-
     private static String renderPlanModeExit(PlanModeExitAttachment a) {
         String planReference = a.planExists()
             ? " The plan file is located at " + a.planFilePath() + " if you need to reference it."
@@ -618,7 +595,6 @@ public final class AttachmentRenderer {
         return "## Exited Plan Mode\n\nYou have exited plan mode. You can now make edits, run "
             + "tools, and take actions." + planReference;
     }
-
 
     private static String renderSkillListing(SkillListingAttachment a) {
         List<String> parts = new ArrayList<>();
@@ -638,16 +614,13 @@ public final class AttachmentRenderer {
         return String.join("\n\n", parts);
     }
 
-
     private static String renderTokenUsage(TokenUsageAttachment a) {
         return "Token usage: " + a.used() + "/" + a.total() + "; " + a.remaining() + " remaining";
     }
 
-
     private static String renderBudgetUsd(BudgetUsdAttachment a) {
         return "USD budget: $" + a.used() + "/$" + a.total() + "; $" + a.remaining() + " remaining";
     }
-
 
     private static String renderOutputTokenUsage(OutputTokenUsageAttachment a) {
         String turnText = a.budget() != null
@@ -655,7 +628,6 @@ public final class AttachmentRenderer {
             : FormatUtils.formatGroupedNumber(a.turn());
         return "Output tokens — turn: " + turnText + " · session: " + FormatUtils.formatGroupedNumber(a.session());
     }
-
 
     private static String renderAsyncHookResponse(AsyncHookResponseAttachment a) {
         String event = a.hookEvent() != null ? a.hookEvent() : "hook";
@@ -684,7 +656,6 @@ public final class AttachmentRenderer {
         return MessageFactory.createUserMessage(MessageConstants.wrapInSystemReminder(content), isMeta);
     }
 
-
     public static String wrapQueuedCommandText(String raw, String mode, String originKind) {
 
         // queued-command payload family but a dedicated peer-session wrapper.
@@ -704,7 +675,6 @@ public final class AttachmentRenderer {
                 + "your current task, decide whether/how to respond (reply via SendMessage to the "
                 + "`from=` address).";
         }
-
 
         if (Strings.CS.equals("channel", originKind)) {
             String server = extractChannelServer(raw);
@@ -728,7 +698,6 @@ public final class AttachmentRenderer {
             .replace(">", "&gt;");
     }
 
-    /** Best-effort extraction of the channel server name from a {@code <channel name="X">} payload. */
     private static String extractChannelServer(String raw) {
         if (raw != null) {
             var m = CHANNEL_SERVER_PATTERN.matcher(raw);

@@ -96,11 +96,6 @@ class TuiOutputGuardTest {
         assertTrue(Strings.CS.contains(captured, Thread.currentThread().getName()));
     }
 
-    /**
-     * The ghost-text regression. While the renderer holds a private channel, fd 1 belongs to the
-     * diagnostic file, so no other writer in the process can land bytes between the {@code ESC}
-     * and the remainder of a sequence the renderer is flushing.
-     */
     @Test
     void divertsNativeStdoutWhileTheRendererKeepsItsPrivateChannel() throws Exception {
         assumeTrue(Platform.IS_DARWIN || Platform.IS_LINUX);
@@ -133,10 +128,6 @@ class TuiOutputGuardTest {
         }
     }
 
-    /**
-     * A piped or redirected run has no terminal to protect and must keep writing where the caller
-     * pointed it, so no private channel is claimed and fd 1 is left alone.
-     */
     @Test
     void claimsNoPrivateChannelWhenStdoutIsNotATerminal() throws Exception {
         assumeTrue(!stdoutIsTerminal());

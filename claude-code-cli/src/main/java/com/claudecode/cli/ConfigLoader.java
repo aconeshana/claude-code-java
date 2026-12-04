@@ -14,9 +14,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Loads configuration for the CLI from environment variables and config files.
- */
+/** Loads configuration for the CLI from environment variables and config files. */
 public class ConfigLoader {
 
     private static final Logger log = LoggerFactory.getLogger(ConfigLoader.class);
@@ -24,15 +22,11 @@ public class ConfigLoader {
     private static final String ENV_BASE_URL = "ANTHROPIC_BASE_URL";
     private static final String ENV_MODEL = "ANTHROPIC_MODEL";
 
-    /**
-     * Resolves the API key from (in priority order): 1.
-     */
+    /** Resolves the API key from (in priority order): 1. */
     public String resolveApiKey(String cliApiKey) {
-
 
         return ApiKeyResolver.resolve(cliApiKey, this::getStoredApiKey).orElse(null);
     }
-
 
     public String resolveAuthToken() {
         String authToken = getEnvironmentVariable(ENV_AUTH_TOKEN);
@@ -43,9 +37,7 @@ public class ConfigLoader {
         return null;
     }
 
-    /**
-     * Resolves both optional credentials together.
-     */
+    /** Resolves both optional credentials together. */
     public Credentials resolveCredentials(String cliApiKey) {
         return new Credentials(resolveApiKey(cliApiKey), resolveAuthToken());
     }
@@ -79,18 +71,14 @@ public class ConfigLoader {
         return null;
     }
 
-    /**
-     * Creates a StreamingClient from the resolved credentials, model, and optional base URL.
-     */
+    /** Creates a StreamingClient from the resolved credentials, model, and optional base URL. */
     public StreamingClient createStreamingClient(String apiKey, String authToken, String model, String baseUrl) {
         LlmClient llmClient = LlmClientFactory.create(
             buildProviderConfig(apiKey, authToken, model, baseUrl, List.of()));
         return new LlmClientAdapter(llmClient);
     }
 
-    /**
-     * Creates a StreamingClient from an API key and model only (no auth token, default base URL).
-     */
+    /** Creates a StreamingClient from an API key and model only (no auth token, default base URL). */
     public StreamingClient createStreamingClient(String apiKey, String model) {
         return createStreamingClient(apiKey, null, model, null);
     }
@@ -110,10 +98,6 @@ public class ConfigLoader {
         return LlmClientFactory.create(buildProviderConfig(apiKey, authToken, model, baseUrl, betas));
     }
 
-    /**
-     * Resolves the active provider ({@link ApiProviderResolver}) and builds the matching {@link
-     * ApiConfig} branch.
-     */
     private ApiConfig buildProviderConfig(String apiKey, String authToken, String model,
                                           String baseUrl, List<String> betas) {
         // Routed through getEnvironmentVariable (not the no-arg resolve) so
@@ -150,7 +134,6 @@ public class ConfigLoader {
         };
     }
 
-
     private String resolveBedrockRegion() {
         String region = getEnvironmentVariable("AWS_REGION");
         if (StringUtils.isNotBlank(region)) return region;
@@ -159,7 +142,6 @@ public class ConfigLoader {
         return "us-east-1";
     }
 
-
     private String resolveVertexProjectId() {
         for (String key : new String[]{"ANTHROPIC_VERTEX_PROJECT_ID", "GOOGLE_CLOUD_PROJECT", "GCLOUD_PROJECT"}) {
             String value = getEnvironmentVariable(key);
@@ -167,7 +149,6 @@ public class ConfigLoader {
         }
         return null;
     }
-
 
     private String resolveVertexRegion() {
         String region = getEnvironmentVariable("CLOUD_ML_REGION");

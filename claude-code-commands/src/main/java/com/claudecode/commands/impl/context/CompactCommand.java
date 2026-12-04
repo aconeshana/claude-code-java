@@ -25,9 +25,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
-/**
- * /compact — triggers conversation compaction.
- */
+/** /compact — triggers conversation compaction. */
 @SlashCommand(
     name = "compact",
     description = "Clear conversation history but keep a summary in context. Optional: /compact [instructions for summarization]"
@@ -59,7 +57,6 @@ public class CompactCommand implements AnnotatedCommand {
     public boolean isLongRunning() {
         return true;
     }
-
 
     /**
      * Esc / Ctrl+C during {@code /compact}: 236 aborts the REPL controller the compact request
@@ -105,9 +102,6 @@ public class CompactCommand implements AnnotatedCommand {
         return triggerCompact(context, messages, customInstructions);
     }
 
-    /**
-     * Triggers real compaction by calling {@link MessageCompactor#compactConversation}.
-     */
     private CommandResult triggerCompact(CommandContext context,
                                           List<Message> messages,
                                           String customInstructions) {
@@ -166,18 +160,10 @@ public class CompactCommand implements AnnotatedCommand {
                     messagesToSummarize, false, mergedInstructions),
                 compactInput.preservedTail(), fullPreCompactTokenCount, compactor);
 
-
-            // processSessionStartHooks('compact') inside compactConversation
-            // and appends the hook messages LAST in the post-compact list
-            // (CompactionResult.hookResults, buildPostCompactMessages order).
-            // Java's hooks live at the command layer, so fire here and append
-            // any additionalContext as a system-reminder isMeta user message
-            // in the same final position.
             if (notify != null) notify.accept(new CompactProgressEvent.HooksStart("session_start"));
             HookDispatcher.HookOutcome sessionStartOutcome = hooks != null
                 ? hooks.dispatchSessionStartWithOutcome("compact")
                 : HookDispatcher.HookOutcome.PROCEED;
-
 
             if (notify != null) notify.accept(new CompactProgressEvent.HooksStart("post_compact"));
             HookDispatcher.HookOutcome postOutcome = hooks != null
@@ -196,7 +182,6 @@ public class CompactCommand implements AnnotatedCommand {
                 + (userDisplayMessage != null
                     ? (verbose ? "" : "\n") + userDisplayMessage : "");
 
-
             // messagesToKeep, so they precede attachments/hook results on the
             // next wire request and merge with the user's next prompt.
             List<Message> postCompact = assembleWithSlashCommandMessages(
@@ -209,7 +194,6 @@ public class CompactCommand implements AnnotatedCommand {
             if (loader != null) {
                 loader.accept(postCompact);
             }
-
 
             if (context.session().postCompactCallback() != null) {
                 try { context.session().postCompactCallback().run(); }
@@ -224,7 +208,6 @@ public class CompactCommand implements AnnotatedCommand {
                 try { context.session().postCompactTranscriptCallback().run(); }
                 catch (Exception _) { /* best-effort */ }
             }
-
 
             // successful manual compact because token counts are stale until
             // the next API response. microcompactMessages clears it at the
@@ -368,9 +351,6 @@ public class CompactCommand implements AnnotatedCommand {
         return null;
     }
 
-    /**
-     * Joins two possibly-null/blank strings with {@code \n}.
-     */
     private static String joinNonBlank(String a, String b) {
         boolean hasA = StringUtils.isNotBlank(a);
         boolean hasB = StringUtils.isNotBlank(b);

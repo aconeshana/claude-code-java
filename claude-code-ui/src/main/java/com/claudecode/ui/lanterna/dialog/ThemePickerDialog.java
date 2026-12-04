@@ -28,7 +28,6 @@ import org.apache.commons.lang3.Strings;
  */
 public final class ThemePickerDialog extends Panel implements InlineOverlay {
 
-
     record ThemeOption(String value, String label) {}
 
     private static final List<ThemeOption> OPTIONS = List.of(
@@ -80,9 +79,7 @@ public final class ThemePickerDialog extends Panel implements InlineOverlay {
         keybindings.setStore(store);
     }
 
-    /**
-     * Activate the picker with {@code currentThemeName} pre-selected.
-     */
+    /** Activate the picker with {@code currentThemeName} pre-selected. */
     public synchronized void show(String currentThemeName, Consumer<String> onPreview, Consumer<String> onResult) {
         this.originalName = resolveOrDefault(currentThemeName);
         this.onPreview = onPreview;
@@ -96,9 +93,7 @@ public final class ThemePickerDialog extends Panel implements InlineOverlay {
 
     @Override public boolean isActive() { return active; }
 
-    /**
-     * Intercept a key while active.
-     */
+    /** Intercept a key while active. */
     @Override
     public synchronized void handleKey(KeyStroke key, AtomicBoolean deliver) {
         if (!active) return;
@@ -222,7 +217,6 @@ public final class ThemePickerDialog extends Panel implements InlineOverlay {
         preview(OPTIONS.get(selectedIdx).value());
     }
 
-    /** PageUp/PageDown — jump straight to {@code idx}, no wraparound. */
     private void jumpFocus(int idx) {
         selectedIdx = idx;
         invalidate();
@@ -258,7 +252,6 @@ public final class ThemePickerDialog extends Panel implements InlineOverlay {
         if (cb != null) cb.accept(value);
     }
 
-    /** Esc / Ctrl+C/D — revert the live preview to the original theme, then resolve null. */
     private synchronized void cancel() {
         if (!active) return;
         preview(originalName);
@@ -312,23 +305,15 @@ public final class ThemePickerDialog extends Panel implements InlineOverlay {
             g.fill(' ');
             int cols = g.getSize().getColumns();
 
-
-
             // g.fill(' ') above.
 
-
-            // and Pane forwards `color` straight to <Divider color={color} />, which
-            // renders non-dim `color` text — i.e. this line is permission-blue, not
-            // the generic dim divider color other panes (without a Pane `color` prop) use.
             g.setForegroundColor(LanternaTheme.permission());
             g.putString(0, 1, "─".repeat(Math.max(0, cols)));
-
 
             g.setForegroundColor(LanternaTheme.permission());
             g.enableModifiers(SGR.BOLD);
             g.putString(LEFT_PAD, 2, "Theme");
             g.disableModifiers(SGR.BOLD);
-
 
             g.setForegroundColor(LanternaTheme.inputText());
             g.enableModifiers(SGR.BOLD);
@@ -336,7 +321,6 @@ public final class ThemePickerDialog extends Panel implements InlineOverlay {
             g.disableModifiers(SGR.BOLD);
 
             // Row 4: blank
-
 
             // states — isFocused (arrow cursor; ❯ pointer, "suggestion" text color)
             // and isSelected (the value the picker opened with, i.e. state.value,
@@ -378,12 +362,6 @@ public final class ThemePickerDialog extends Panel implements InlineOverlay {
                     ? "Syntax highlighting disabled (ctrl+t to enable)"
                     : "Syntax highlighting enabled (ctrl+t to disable)");
 
-
-            // KeyboardShortcutHint("Enter","select") + KeyboardShortcutHint("Esc","cancel")}</Text>,
-            // i.e. "Enter to select · Esc to cancel" (no arrow-key hint). The Ctrl-C/Ctrl-D
-            // "Press X again to exit" pending-state text is NOT reproduced here — that requires
-            // the per-dialog double-press timer this dialog deliberately doesn't implement
-            // (see class Javadoc / coverage.yml).
             int footerRow = demoTop + 8;
             g.setForegroundColor(LanternaTheme.welcomeDim());
             g.enableModifiers(SGR.ITALIC);

@@ -17,21 +17,10 @@ import org.junit.jupiter.api.Test;
 
 class DetachedSessionTest {
 
-    /**
-     * The property that keeps an interactive shell from taking the terminal: a session leader is
-     * also the leader of its own process group, and a session started by {@code setsid()} has no
-     * controlling terminal to open.
-     */
     @Test
     void commandRunsAsTheLeaderOfANewSessionWithoutATerminal() throws Exception {
         assumeTrue(Platform.IS_DARWIN || Platform.IS_LINUX);
 
-        // The tty probe sits in a subshell so its failure cannot take the
-        // script down. dash (ubuntu's /bin/sh) treats an unopenable
-        // `/dev/tty` as a redirect error on the enclosing command and exits
-        // non-zero, which `2>/dev/null` bound to the `if` does not suppress;
-        // under bash (macOS's /bin/sh) the same line is silent. That difference
-        // is the whole reason this passed locally and failed on the runner.
         String output = run(DetachedSession.apply(new ProcessBuilder("/bin/sh", "-c",
             "echo $$ $(ps -o pgid= -p $$);"
                 + " if ( : </dev/tty ) 2>/dev/null; then echo tty; else echo no-tty; fi")));
@@ -102,12 +91,6 @@ class DetachedSessionTest {
         assertEquals(List.of("bash", "-c", "true"), builder.command());
     }
 
-    /**
-     * {@code setsid} forks when it is already a process group leader, and the started process
-     * would then be the launcher: its exit status and streams belong to {@code setsid}, not the
-     * command. {@code -w} closes that hole. Gradle's test worker is a group leader, so leaving it
-     * out is what made this path report a bogus exit status on Linux runners.
-     */
     @Test
     void prefixesTheCommandWithTheLauncherAndWaitsForIt() {
         ProcessBuilder builder = new ProcessBuilder("bash", "-c", "true");

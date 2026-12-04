@@ -4,17 +4,6 @@ import type { IconProps } from '@primitives'
 /**
  * The Code Orb brand mark, rendered inline.
  *
- * Geometry is the same vector source as `public/code-orb-master.svg` (see
- * `docs/brand-assets.md`); it is inlined rather than loaded as an `<img>` so
- * the 24px sidebar mark costs no extra request and needs no base-path
- * resolution. The mark is deliberately multi-colour and does NOT ride
- * `currentColor` — unlike a single-ink silhouette it carries the palette
- * itself, and it stays legible on both sidebar fills (verified at 24px
- * against the light and dark `--dsw-specific-sidebar-fill` values).
- *
- * Below 24px use the re-cut geometry in `public/code-orb-favicon.svg`
- * instead: at that size this mark's hub ring falls under half a pixel.
- *
  * @param props.size - square edge in px (default 24, the upstream brand-mark size).
  * @param props.className - extra class for layout placement.
  * @returns the mark svg (aria-hidden; pair with the wordmark for accessibility).

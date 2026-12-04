@@ -10,7 +10,6 @@ import com.claudecode.core.message.AttachmentPayload;
 import com.claudecode.core.message.Message;
 import com.claudecode.core.message.TextReminderAttachment;
 
-
 public final class DateChangeAttachmentProvider implements AttachmentProvider {
 
     private static final DateTimeFormatter FMT =

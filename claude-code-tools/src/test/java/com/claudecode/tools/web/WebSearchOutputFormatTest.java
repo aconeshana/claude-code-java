@@ -22,7 +22,6 @@ class WebSearchOutputFormatTest {
         return new WebSearchTool(null); // no search provider → stub
     }
 
-    /** Build a fake Brave search response. */
     private static ObjectNode fakeBraveResponse() {
         ObjectNode root = M.createObjectNode();
         ObjectNode web = root.putObject("web");
@@ -36,7 +35,6 @@ class WebSearchOutputFormatTest {
 
     @Test
     void anthropicFormat_containsJsonLinks() throws Exception {
-
 
         var m = WebSearchTool.class.getDeclaredMethod(
             "formatAnthropicSearchResults", String.class, Map.class, Map.class);

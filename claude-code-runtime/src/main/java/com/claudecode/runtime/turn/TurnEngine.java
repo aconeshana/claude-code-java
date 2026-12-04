@@ -43,27 +43,6 @@ import org.slf4j.LoggerFactory;
 /**
  * Headless orchestrator for one session's turns — the front-end-agnostic core that every adapter
  * (TUI, and future WebUI / API) drives.
- *
- * <p>TS coverage (paths relative to the claude-code repo root):
- * <ul>
- *   <li>{@code utils/handlePromptSubmit.ts} — the busy-turn queue-steer branch: reading
- *       {@code hasInterruptibleToolInProgress} and aborting with reason {@code 'interrupt'}
- *       before enqueuing ({@link #hasInterruptibleToolInProgress},
- *       {@link #interruptForQueuedSubmit}).</li>
- *   <li>{@code utils/messageQueueManager.ts} — the single unified command queue: every
- *       source (user input, task notifications, SDK) lands in the same session queue, so
- *       the mid-turn drain in {@code query.ts} sees user prompts as queued-command
- *       attachments and the between-turn {@code utils/queueProcessor.ts} drain orders
- *       strictly by priority ({@link #enqueue}, {@link #takeNextBatch},
- *       {@link #popAllEditable}).</li>
- *   <li>{@code utils/messageQueueManager.ts} {@code popAllEditable} (authoritative logic from the
- *       2.1.236 bundle, {@code Y1t}) — bash entries are editable only into an empty prompt;
- *       an all-bash pop returns in bash mode, a mixed pop leaves the bash entries queued
- *       ({@link #popAllEditable}).</li>
- *   <li>{@code screens/REPL.tsx} — the queue effect that aborts the in-flight turn
- *       whenever a {@code priority:'now'} entry is present in the queue (the
- *       subscription registered by this engine, see {@link #enqueue}).</li>
- * </ul>
  */
 public final class TurnEngine {
 
@@ -73,48 +52,33 @@ public final class TurnEngine {
     private final Supplier<PermissionGate> permissionGate;
     private final SessionSink sink;
     private final ConversationOps conversation;
-    /** Routes a drained batch of queued commands back through the adapter's parse/submit path
-     *  (they may be bash-wrapped or a slash command). One batch = one turn; see
-     *  {@link #takeNextBatch}. */
+
     private final Consumer<List<QueuedCommand>> onDrain;
-    /** Publish executor for the post-turn continuation (prod TUI: GUI thread; test/web: direct). */
+
     private final Consumer<Runnable> onUi;
-    /** Runs the blocking query loop off the caller thread (prod: one virtual thread per turn). */
+
     private final Executor background;
-    /** Records the submitted display text for the adapter's undo (matches {@code lastSubmittedInput}). */
+
     private final Consumer<String> recordLastSubmitted;
-    /** Platform adapter for the active-turn sleep-prevention lifecycle. */
+
     private final TurnAwakeGuard awakeGuard;
-    /** Assembly callback for clearing service-owned, turn-scoped hooks. */
+
     private final Runnable clearTurnScopedHooks;
 
     private final BooleanSupplier inputEmptyForRestore;
     private final BooleanSupplier viewingAgentTask;
 
     private final AtomicBoolean turnInFlight = new AtomicBoolean(false);
-    /**
-     * True only while a submitted turn's actual query/tool execution is running — the span in
-     * which an abort request (Ctrl+C) can meaningfully act on something. Unlike
-     * {@link #turnInFlight}, this does NOT cover the post-turn idle tail (deferred
-     * rewind/compact), so a Ctrl+C pressed during that tail falls through instead of firing a
-     * no-op abort and swallowing the keystroke.
-     */
+
     private final AtomicBoolean realTurnActive = new AtomicBoolean(false);
-    /**
-     * Re-entrancy latch for {@link #drainIfIdle}. The queue notifies its listeners
-     * from inside its own {@code dequeue}, so the wake-up subscription can fire while
-     * a drain is mid-flight; taking a second command there would submit it ahead of
-     * the one the outer drain is still about to dispatch.
-     */
+
     private final AtomicBoolean draining = new AtomicBoolean(false);
-    /** Operations such as message-action rewind that must run after the active stream has fully
-     *  unwound, but before a queued prompt starts the next turn. */
+
     private final ConcurrentLinkedQueue<Supplier<? extends CompletionStage<?>>> idleOperations =
         new ConcurrentLinkedQueue<>();
-    /** Prevents an idle operation from claiming the session while ownership is being handed to a
-     *  drained prompt. Nested release is possible when a completed stage publishes inline. */
+
     private final AtomicInteger idleReleaseDepth = new AtomicInteger();
-    /** Reactive queue snapshot consumed by prompt-area previews. */
+
     private volatile Consumer<List<QueuedCommand>> inputQueueListener = _ -> {};
 
     public TurnEngine(QuerySession queryEngine, Supplier<PermissionGate> permissionGate,
@@ -160,7 +124,6 @@ public final class TurnEngine {
         });
     }
 
-    /** The session's single unified command queue (user input, notifications, SDK). */
     private MessageQueueManager queue() {
         return queryEngine.conversation().getMessageQueue();
     }
@@ -288,7 +251,9 @@ public final class TurnEngine {
         return new QueuedInputDraft(text, cursorOffset, images, bashMode);
     }
 
-    /** Count queued commands matching {@code p} — for the adapter's task-notification overflow logic. */
+    /**
+ * Count queued commands matching {@code p} — for the adapter's task-notification overflow logic.
+ */
     public long countQueued(Predicate<QueuedCommand> p) {
         return queue().snapshot().stream().filter(p).count();
     }
@@ -343,7 +308,7 @@ public final class TurnEngine {
         }
         realTurnActive.set(true);
 
-        long startMs = System.currentTimeMillis();
+        long startNanos = System.nanoTime();
         try {
             awakeGuard.preventSleep();
             if (isHumanInput(input)) {
@@ -394,17 +359,17 @@ public final class TurnEngine {
                 }
             }
 
-            background.execute(() -> runTurn(input, finalOpts, startMs));
+            background.execute(() -> runTurn(input, finalOpts, startNanos));
         } catch (RuntimeException e) {
             log.warn("Turn setup or background dispatch failed", e);
             notifyError(e, false);
-            completeTurn(startMs);
+            completeTurn(startNanos);
         }
     }
 
     // ── Turn body ───────────────────────────────────────────────────────────────
 
-    private void runTurn(UserInput input, SubmitOptions opts, long startMs) {
+    private void runTurn(UserInput input, SubmitOptions opts, long startNanos) {
         int renderFailures = 0;
         try {
             // A start-aborted turn is cancelled inside submitMessage, before the query
@@ -429,10 +394,7 @@ public final class TurnEngine {
             if (!isUserCancel) log.warn("Query error", e);
             notifyError(e, isUserCancel);
         } catch (StackOverflowError | LinkageError | AssertionError fatal) {
-            // Not reachable through `catch (Exception)`. A native-image build surfaces
-            // a missing reflection/resource registration as a LinkageError, so on the
-            // native binary this arm is the difference between a reported failure and
-            // a turn that silently stops updating the screen.
+
             log.error("Turn aborted by a non-Exception failure", fatal);
             notifyError(fatal, false);
         } finally {
@@ -440,29 +402,13 @@ public final class TurnEngine {
                 log.warn("Turn finished with {} message(s) the sink failed to render",
                     renderFailures);
             }
-            completeTurn(startMs);
+            completeTurn(startNanos);
         }
     }
 
     /**
      * Hands one message to the sink, keeping a rendering failure out of the query
      * path's {@code catch}.
-     *
-     * <p>The pump drains an iterator fed by the query loop on another thread. If a
-     * sink failure escaped here it would leave the {@code while} loop and run
-     * {@code completeTurn}: the UI would stop the spinner and freeze the transcript
-     * while the query loop kept producing messages into a queue nobody reads — a
-     * turn that is still running but invisible. A sink that cannot render one
-     * message is never a reason to stop reading the rest, so failures are logged
-     * and the message is dropped.
-     *
-     * <p>Interruption still propagates: cancelling a turn must not be mistaken for
-     * a rendering bug. {@link LinkageError} and {@link AssertionError} are treated
-     * as rendering failures rather than fatal ones because on a native-image build
-     * a missing reflection or resource registration in the render path arrives as a
-     * {@code LinkageError}; letting it end the pump is exactly the invisible-turn
-     * failure this method exists to prevent. {@link OutOfMemoryError} and the other
-     * {@link VirtualMachineError}s are not caught — those the JVM cannot continue past.
      *
      * @return the running failure count, used to log a per-turn summary and to keep
      *         a sink that fails on every message from flooding the log with stacks
@@ -487,18 +433,12 @@ public final class TurnEngine {
         }
     }
 
-    /**
-     * Turn completion: interrupt auto-restore + rewind + permission-mode restore (domain,
-     * here), then {@link SessionSink#onTurnComplete} (UI teardown, in the adapter), then the
-     * post-turn continuation on {@link #onUi} — release in-flight, skill/hook cleanup, drain.
-     * matches the ordering of the former {@code TurnExecutor.completeTurn}.
-     */
-    private void completeTurn(long startMs) {
+    private void completeTurn(long startNanos) {
         // The turn's actual query/tool execution has already unwound by the time we reach here
         // (this runs in runTurn's finally), so an abort request from this point on has nothing
         // left to interrupt — only the idle tail (below) remains.
         realTurnActive.set(false);
-        long elapsed = System.currentTimeMillis() - startMs;
+        long elapsed = Math.max(0L, (System.nanoTime() - startNanos) / 1_000_000L);
         boolean isUserCancel = isUserCancelSafely();
         boolean permissionRejected = isPermissionRejectedSafely();
         boolean refusalFallbackEdit = isRefusalFallbackEditSafely();
@@ -510,8 +450,6 @@ public final class TurnEngine {
             && inputEmptyForRestore.getAsBoolean()
             && !viewingAgentTask.getAsBoolean();
 
-        // 2.1.197 simply leaves the conversation untouched when a live UI-state guard blocks
-        // auto-restore. It does not append a second prompt-history entry as a salvage path.
         boolean restoreEligible = false;
 
         Map<Integer, PastedContent> imageChips = Map.of();
@@ -567,17 +505,6 @@ public final class TurnEngine {
         }
     }
 
-    /**
-     * The post-turn cleanup sequence: release the awake guard, drop turn-scoped
-     * permission rules and hooks, then hand the session to the next deferred idle
-     * operation.
-     *
-     * <p>Idempotent by construction. The publisher below may hand the runnable to
-     * an asynchronous UI while the catch path runs it inline on failure, so the
-     * guard collapses those paths to a single execution. A fresh guard is created
-     * per call, which keeps consecutive turns independent — reusing one flag across
-     * turns would let the first turn suppress every later one.
-     */
     private Runnable postTurnCleanup() {
         AtomicBoolean ran = new AtomicBoolean(false);
         return () -> {
@@ -691,12 +618,6 @@ public final class TurnEngine {
         }
     }
 
-    /**
-     * Take the next batch of main-thread commands to run as one turn. The single
-     * unified queue is peeked by priority ({@code NOW > NEXT > LATER}), so a queued
-     * user prompt always runs before a waiting task notification — the
-     * {@code utils/queueProcessor.ts} rule.
-     */
     private List<QueuedCommand> takeNextBatch() {
         MessageQueueManager queue = queue();
         QueuedCommand next = queue.peek(TurnEngine::isMainThread);
@@ -711,7 +632,6 @@ public final class TurnEngine {
     }
 
     private static boolean isMainThread(QueuedCommand cmd) { return cmd.agentId() == null; }
-
 
     private static boolean isSlashText(QueuedCommand cmd) {
         return cmd.text() != null && Strings.CS.startsWith(cmd.text().strip(), "/");
@@ -804,10 +724,6 @@ public final class TurnEngine {
         }
     }
 
-    /**
-     * Whether the turn ended by the user's hand rather than by failure — the gate on the whole
-     * auto-restore path.
-     */
     private boolean isUserCancel() {
         String reason = queryEngine.execution().getAbortController().getReason();
         return Strings.CS.equals("user-cancel", reason)
@@ -838,9 +754,7 @@ public final class TurnEngine {
         return rules;
     }
 
-    /**
-     * Whether a message counts as "meaningful content" for interrupt auto-restore.
-     */
+    /** Whether a message counts as "meaningful content" for interrupt auto-restore. */
     public static boolean isMeaningful(SDKMessage msg) {
         if (msg instanceof SDKMessage.StreamEvent(var eventType, _)) {
             return Strings.CS.equals("content_block_delta", eventType) || Strings.CS.equals("tool_streaming_start", eventType);

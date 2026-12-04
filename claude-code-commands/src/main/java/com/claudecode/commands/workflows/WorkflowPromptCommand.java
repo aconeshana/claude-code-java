@@ -13,9 +13,7 @@ import com.claudecode.core.serialization.JsonUtils;
 import org.apache.commons.lang3.StringUtils;
 import java.util.List;
 
-/**
- * Prompt-command adapter for one visible dynamic workflow.
- */
+/** Prompt-command adapter for one visible dynamic workflow. */
 public final class WorkflowPromptCommand implements Command {
 
     private final WorkflowCommandDefinition definition;

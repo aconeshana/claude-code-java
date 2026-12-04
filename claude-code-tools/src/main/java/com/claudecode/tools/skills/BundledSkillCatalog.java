@@ -14,9 +14,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Registry for model-invocable skills from the currently bound bundled release.
- */
+/** Registry for model-invocable skills from the currently bound bundled release. */
 final class BundledSkillCatalog {
 
     private static final String PROCESS_NONCE = UUID.randomUUID().toString().replace("-", "");

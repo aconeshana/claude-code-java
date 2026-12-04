@@ -6,19 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import com.claudecode.tools.worktree.WorktreeInfo;
 
-/**
- * Successful/normal result of an agent execution.
- *
- * <ul>
- *   <li>structured Agent result
- *       usage/content metadata, resolved model and the required agent id.</li>
- *   <li>task-progress token
- *       accounting ({@code latestInputTokens + cumulativeOutputTokens}), kept
- *       separately from the final assistant turn's Agent-result usage.</li>
- *   <li>optional
- *       worktree path and branch metadata returned alongside execution output.</li>
- * </ul>
- */
+/** Successful/normal result of an agent execution. */
 public record AgentExecutionResult(
     String output,
     long tokensUsed,

@@ -181,10 +181,7 @@ class ContextUsageAnalyzerTest {
 
     @Test
     void configuredCountTokensFailureFallsBackButDeclaresTheFiguresEstimated() {
-        // A counter outage must not be reported as an empty context window. The
-        // analyzer keeps the categories alive with local estimates, and marks
-        // the whole snapshot so neither renderer can pass an estimate off as a
-        // measurement.
+
         ContextUsageAnalyzer.Sources sources = new ContextUsageAnalyzer.Sources(
             () -> List.of(new ToolDef("Bash", "run commands", null)),
             () -> "large system prompt that rough estimation would count",
@@ -406,10 +403,7 @@ class ContextUsageAnalyzerTest {
 
     @Test
     void failedExactCountFallsBackToLocalEstimatesInsteadOfReportingZero() {
-        // A count_tokens outage (unknown model, timeout, transport error) used
-        // to zero every category: the failure surfaced as "this costs nothing"
-        // rather than "this was not measured", which reads as an empty context
-        // window while the wire is actually carrying a full tool catalogue.
+
         List<ToolDef> tools = List.of(
             new ToolDef("Bash", "run a command", null),
             new ToolDef("mcp__rea__inspect_binary", "inspects " + "a binary ".repeat(60), null, false));

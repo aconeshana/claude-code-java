@@ -6,18 +6,6 @@
  * model remembered to name it. Reads, unsupported tools, malformed calls, and
  * failed results contribute nothing; a path written and then edited in the
  * same turn is one entry.
- *
- * This is the turn-wide sibling of `deliverables.ts`, which stays per-row for
- * `DeliverablesRow.tsx`. Both dedup by exact path keeping first-occurrence
- * order; this one feeds the turn tail, that one feeds a message's chip row.
- *
- * Deviation from upstream: upstream validates the mutation call's raw JSON
- * arguments itself (`mutationPath` over `write`/`edit`/`str_replace_editor`)
- * because the session surface hands it `tool/call` events. This project's
- * gateway already projects the same paths onto the successful result as
- * `locations`, so this layer reads that projection instead of re-parsing
- * arguments. The validation it must still perform is the one the projection
- * cannot express: a call whose result failed produced nothing.
  */
 
 import type { ToolCallState } from '../store/conversations'
@@ -78,7 +66,6 @@ export function basename(path: string): string {
  * @param openFile - the opener a resolved mention calls.
  * @param label - localizes the accessible open-label for a resolved path.
  * @returns the resolver `MarkdownText` consumes; the full path rides `title`,
- *   the same disambiguator the row's chips carry.
  */
 export function producedFileMentions(
   paths: readonly string[],

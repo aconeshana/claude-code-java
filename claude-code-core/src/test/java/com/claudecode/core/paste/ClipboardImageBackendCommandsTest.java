@@ -18,9 +18,7 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * Platform clipboard backend command contract tests.
- */
+/** Platform clipboard backend command contract tests. */
 class ClipboardImageBackendCommandsTest {
 
     @TempDir

@@ -10,9 +10,7 @@ import com.claudecode.core.platform.Platform;
 import com.claudecode.core.process.SubprocessEnvironment;
 import com.claudecode.ui.lanterna.features.settings.UiSettings;
 
-/**
- * Spinner glyph frame sets and timing constants.
- */
+/** Spinner glyph frame sets and timing constants. */
 public final class SpinnerFrames {
 
     private SpinnerFrames() {}
@@ -23,7 +21,6 @@ public final class SpinnerFrames {
     public static final List<String> CHARACTERS_GHOSTTY = List.of(
         "·", "✢", "✳", "✶", "✻", "*");
 
-    /** macOS terminals — full Unicode asterisk gradient ending in ✽. */
     public static final List<String> CHARACTERS_DARWIN = List.of(
         "·", "✢", "✳", "✶", "✻", "✽");
 
@@ -42,8 +39,7 @@ public final class SpinnerFrames {
     /**
      * True when the user has reduced-motion enabled — either via {@code
      * CLAUDE_CODE_REDUCED_MOTION=1}/{@code true} (checked first for scripting/CI)
-     * or the layered {@code prefersReducedMotion} setting (user → project → local, local wins; written
-     * to the local tier.
+     * or the layered {@code prefersReducedMotion} setting.
      */
     public static volatile boolean REDUCED_MOTION = detectReducedMotion();
 
@@ -61,9 +57,7 @@ public final class SpinnerFrames {
 
     // ── Stall animation ─────────────────────────────────────────────────────
 
-    /**
-     * No-token threshold before the spinner starts fading toward error red.
-     */
+    /** No-token threshold before the spinner starts fading toward error red. */
     public static final int STALL_START_MS = 3_000;
 
     /**
@@ -71,7 +65,6 @@ public final class SpinnerFrames {
      * intensity ramps linearly to 1 over this many ms.
      */
     public static final int STALL_FADE_MS  = 2_000;
-
 
     public static final int STALL_SMOOTH_TICK_MS = 50;
 
@@ -81,24 +74,18 @@ public final class SpinnerFrames {
      */
     public static final double STALL_SMOOTH_STEP = 0.1;
 
-
     public static final int ERROR_RED_R = 171;
     public static final int ERROR_RED_G = 43;
     public static final int ERROR_RED_B = 63;
 
-    /**
-     * Inactivity threshold after which the shimmer effect is suppressed.
-     */
+    /** Inactivity threshold after which the shimmer effect is suppressed. */
     public static final int SHIMMER_STALL_MS = 10_000;
-
 
     public static final int SHOW_TOKENS_AFTER_MS = 16_000;
 
     // ── API ─────────────────────────────────────────────────────────────────
 
-    /**
-     * Picks the 6-char gradient for the current platform / terminal.
-     */
+    /** Picks the 6-char gradient for the current platform / terminal. */
     public static List<String> charactersForCurrentTerminal() {
         String term = System.getenv("TERM");
         if (term != null && Strings.CS.equals(term, "xterm-ghostty")) return CHARACTERS_GHOSTTY;
@@ -106,9 +93,7 @@ public final class SpinnerFrames {
         return CHARACTERS_OTHER;
     }
 
-    /**
-     * Builds the animation cycle: forward 6 chars then reversed 6 chars (12 frames).
-     */
+    /** Builds the animation cycle: forward 6 chars then reversed 6 chars (12 frames). */
     public static List<String> animationFrames(List<String> chars) {
         List<String> frames = new ArrayList<>(chars.size() * 2);
         frames.addAll(chars);

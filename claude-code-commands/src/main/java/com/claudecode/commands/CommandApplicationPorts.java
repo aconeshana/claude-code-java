@@ -13,26 +13,7 @@ import com.claudecode.runtime.mcp.McpManagementPort;
 import com.claudecode.runtime.settings.SettingsManagementPort;
 import java.util.function.Supplier;
 
-/**
- * Application-runtime capabilities consumed by slash commands.
- *
- * <p>This is the inward-facing boundary between the command catalog and the
- * host application. Commands own small use-case ports; the CLI composition
- * root supplies adapters backed by services, persistence, MCP and UI runtime
- * objects. The aggregate prevents every host feature from becoming another
- * top-level {@link CommandContext} component without weakening the individual
- * feature boundaries.
- *
- * <ul>
- *   <li>
- *        plugin runtime
- *       inspection and refresh capability.</li>
- *   <li>
- *       — diagnostic collection capability.</li>
- *   <li>report generation capability.</li>
- *   <li>manual memory-consolidation capability.</li>
- * </ul>
- */
+/** Application-runtime capabilities consumed by slash commands. */
 public record CommandApplicationPorts(
     DoctorPort doctor,
     DreamPort dream,

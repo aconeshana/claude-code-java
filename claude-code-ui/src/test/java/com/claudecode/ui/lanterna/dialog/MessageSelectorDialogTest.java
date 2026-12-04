@@ -85,7 +85,6 @@ class MessageSelectorDialogTest {
             "tool-1", List.of(new TextBlock("ok")), false));
     }
 
-    /** No-op executor for tests that never reach the Summarize path. */
     private static final MessageSelectorDialog.SummarizeExecutor NOOP_EXECUTOR =
         (_, _, _, _, _) -> {};
 
@@ -98,8 +97,6 @@ class MessageSelectorDialogTest {
             key(dialog, key);
         }
     }
-
-
 
     @Test
     void isSelectable_plainUserText_true() {
@@ -790,7 +787,6 @@ class MessageSelectorDialogTest {
         AtomicReference<MessageSelectorDialog.Selection> result = new AtomicReference<>();
         AtomicBoolean resultSet = new AtomicBoolean(false);
         d.show(List.of(msg), NOOP_EXECUTOR, sel -> { result.set(sel); resultSet.set(true); });
-
 
         // placeholder, so an immediate Enter (or two) must not start a real rewind.
         key(d, ENTER);
@@ -1676,7 +1672,6 @@ class MessageSelectorDialogTest {
         MessageSelectorDialog d = new MessageSelectorDialog();
         UserMessage msg = realUser("hello");
         var fhm = changedFileHistoryManager(backupRoot, msg.uuid());
-
 
         AtomicReference<MessageSelectorDialog.Selection> result = new AtomicReference<>();
         d.show(List.of(msg), fhm, NOOP_EXECUTOR, result::set);

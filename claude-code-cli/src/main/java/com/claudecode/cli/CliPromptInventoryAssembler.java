@@ -28,9 +28,7 @@ import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Builds the cache-persisted agent, MCP-instruction, and skill prompt inventory.
- */
+/** Builds the cache-persisted agent, MCP-instruction, and skill prompt inventory. */
 final class CliPromptInventoryAssembler {
     private CliPromptInventoryAssembler() {}
 

@@ -3,13 +3,10 @@ package com.claudecode.api;
 import com.claudecode.core.config.EnvUtils;
 import com.claudecode.core.process.SubprocessEnvironment;
 
-/**
- * Resolves which LLM provider is active from environment variables.
- */
+/** Resolves which LLM provider is active from environment variables. */
 public final class ApiProviderResolver {
 
     private ApiProviderResolver() {}
-
 
     public static ApiConfig.ApiProvider resolve() {
         return resolve(SubprocessEnvironment.get("CLAUDE_CODE_USE_BEDROCK"),

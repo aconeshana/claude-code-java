@@ -14,13 +14,6 @@ import java.util.List;
  * The three startup gate dialogs behind {@link StartupGateController.View}: trust-this-folder,
  * managed-settings security notice, and CLAUDE.md external-includes confirmation. Each collapses
  * to (0,0) when idle and is activated at most once per REPL startup by the controller.
- *
- * <p>TS coverage (paths relative to the claude-code repo root):
- * <ul>
- *   <li>{@code components/TrustDialog/TrustDialog.tsx} — workspace trust prompt.</li>
- *   <li>{@code components/ManagedSettingsSecurityDialog/} — managed-settings warning.</li>
- *   <li>{@code components/ClaudeMdExternalIncludesDialog.tsx} — external @-include approval.</li>
- * </ul>
  */
 final class StartupGateDialogs implements StartupGateController.View, ReplFeature {
 

@@ -13,9 +13,7 @@ import com.googlecode.lanterna.TextColor;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * ANSI styling utility.
- */
+/** ANSI styling utility. */
 public final class Ansi {
 
     private static final String ESC = "\u001B";
@@ -24,9 +22,7 @@ public final class Ansi {
 
     private Ansi() {}
 
-    /**
-     * Apply one or more styles to text.
-     */
+    /** Apply one or more styles to text. */
     public static String styled(String text, AnsiStyle... styles) {
         if (!COLOR_SUPPORTED || styles.length == 0) {
             return text;
@@ -40,9 +36,7 @@ public final class Ansi {
         return sb.toString();
     }
 
-    /**
-     * Apply a foreground color to text.
-     */
+    /** Apply a foreground color to text. */
     public static String colored(String text, AnsiColor color) {
         if (!COLOR_SUPPORTED) {
             return text;
@@ -50,9 +44,7 @@ public final class Ansi {
         return color.code() + text + RESET;
     }
 
-    /**
-     * Apply a 24-bit RGB foreground color via SGR {@code 38;2;r;g;b}.
-     */
+    /** Apply a 24-bit RGB foreground color via SGR {@code 38;2;r;g;b}. */
     public static String coloredRgb(String text, int r, int g, int b) {
         if (!COLOR_SUPPORTED) {
             return text;
@@ -74,12 +66,6 @@ public final class Ansi {
         return ESC + "[38;2;" + r + ";" + g + ";" + b + "m";
     }
 
-    /**
-     * xterm-256 cube quantization. matches chalk color-convert/rgb.ansi256;
-     * see {@link com.claudecode.ui.lanterna.theme.LanternaTheme#rgbToAnsi256} for
-     * the full discussion. Kept private here so Ansi has no compile-time
-     * dependency on Lanterna types (RgbColor → r/g/b ints only).
-     */
     private static int rgbToAnsi256(int r, int g, int b) {
         if (r == g && g == b) {
             if (r < 8)   return 16;
@@ -92,9 +78,7 @@ public final class Ansi {
             +      (int) Math.round(b / 255.0 * 5);
     }
 
-    /**
-     * Apply a foreground color and styles to text.
-     */
+    /** Apply a foreground color and styles to text. */
     public static String styled(String text, AnsiColor color, AnsiStyle... styles) {
         if (!COLOR_SUPPORTED) {
             return text;
@@ -124,9 +108,7 @@ public final class Ansi {
         return foregroundOpener(color) + text + RESET;
     }
 
-    /**
-     * Combine a theme RGB foreground with one or more styles.
-     */
+    /** Combine a theme RGB foreground with one or more styles. */
     public static String styled(String text, RgbColor color, AnsiStyle... styles) {
         if (!COLOR_SUPPORTED) return text;
         return styledAnsi(text, color, styles);
@@ -171,23 +153,16 @@ public final class Ansi {
         };
     }
 
-    /**
-     * Returns true if the current terminal supports ANSI colors.
-     */
+    /** Returns true if the current terminal supports ANSI colors. */
     public static boolean isColorSupported() {
         return COLOR_SUPPORTED;
     }
 
-    /**
-     * Additional terminals that support OSC 8 hyperlinks.
-     */
     private static final Set<String> HYPERLINK_TERMINALS = Set.of(
         "ghostty", "Hyper", "kitty", "alacritty", "iTerm.app", "iTerm2"
     );
 
-    /**
-     * Returns true if the current terminal supports OSC 8 hyperlinks.
-     */
+    /** Returns true if the current terminal supports OSC 8 hyperlinks. */
     public static boolean supportsHyperlinks() {
         return supportsHyperlinks(System.getenv());
     }
@@ -258,9 +233,7 @@ public final class Ansi {
         catch (NumberFormatException _) { return 0; }
     }
 
-    /**
-     * Returns true if the current terminal supports OSC 9;4 progress reporting.
-     */
+    /** Returns true if the current terminal supports OSC 9;4 progress reporting. */
     public static boolean supportsProgressReporting() {
         // Exclude Windows Terminal — interprets OSC 9;4 as notifications
         if (System.getenv("WT_SESSION") != null) return false;
@@ -287,23 +260,17 @@ public final class Ansi {
         return false;
     }
 
-    /**
-     * Returns true if the terminal has the cursor-up viewport yank bug.
-     */
+    /** Returns true if the terminal has the cursor-up viewport yank bug. */
     public static boolean hasCursorUpViewportYankBug() {
         return Platform.IS_WINDOWS || System.getenv("WT_SESSION") != null;
     }
 
-    /**
-     * Returns true if the terminal is Apple Terminal (Apple_Terminal).
-     */
+    /** Returns true if the terminal is Apple Terminal (Apple_Terminal). */
     public static boolean isAppleTerminal() {
         return Strings.CS.equals("Apple_Terminal", TerminalDetector.getTerminal());
     }
 
-    /**
-     * Returns true if the terminal is Kitty.
-     */
+    /** Returns true if the terminal is Kitty. */
     public static boolean isKitty() {
         return Strings.CS.equals("kitty", TerminalDetector.getTerminal());
     }

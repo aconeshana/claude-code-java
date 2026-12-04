@@ -9,9 +9,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Result of executing a tool.
- */
+/** Result of executing a tool. */
 public record ToolResult(
     List<ContentBlock> content,
     boolean isError,
@@ -70,7 +68,9 @@ public record ToolResult(
             newMessages, contextModifier, isError, null, null);
     }
 
-    /** Backward-compatible 4-arg constructor (pre-structuredOutput/newMessages). Delegates with nulls. */
+    /**
+ * Backward-compatible 4-arg constructor (pre-structuredOutput/newMessages). Delegates with nulls.
+ */
     public ToolResult(List<ContentBlock> content, boolean isError, String acceptFeedback, Object toolUseResult) {
         this(content, isError, acceptFeedback, toolUseResult, null, null, null, isError);
     }
@@ -91,16 +91,12 @@ public record ToolResult(
         this(content, isError, null, null, null, null, null);
     }
 
-    /**
-     * Creates a successful text result.
-     */
+    /** Creates a successful text result. */
     public static ToolResult success(String text) {
         return new ToolResult(List.of(new TextBlock(text)), false, null, null, null, null, null, false);
     }
 
-    /**
-     * Creates an error result.
-     */
+    /** Creates an error result. */
     public static ToolResult error(String errorMessage) {
         return new ToolResult(List.of(new TextBlock(errorMessage)), true, null, null, null, null, null, true);
     }

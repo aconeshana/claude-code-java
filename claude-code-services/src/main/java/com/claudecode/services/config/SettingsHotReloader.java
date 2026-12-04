@@ -1,6 +1,5 @@
 package com.claudecode.services.config;
 
-
 import com.claudecode.permissions.RuleSource;
 import io.methvin.watcher.DirectoryChangeEvent;
 import io.methvin.watcher.DirectoryChangeEvent.EventType;
@@ -44,7 +43,6 @@ public final class SettingsHotReloader implements AutoCloseable {
      * giving IDE atomic-save patterns time to write the replacement.
      */
     static final long DEFAULT_DELETE_GRACE_MS = 1700;
-
 
     static final long DEFAULT_INTERNAL_WRITE_WINDOW_MS = 5000;
 
@@ -107,12 +105,7 @@ public final class SettingsHotReloader implements AutoCloseable {
         this.internalWriteWindowMs = internalWriteWindowMs;
 
         this.pathToSource = new LinkedHashMap<>();
-        // Order matters: user > project > local. If cwd == $HOME (user runs
-        // `java -jar` from ~), userSettingsPath and projectSettingsPath(cwd)
-        // resolve to the same file — putIfAbsent keeps the first mapping so
-        // the user-visible label for an edit of ~/on stays
-        // "user settings", not "project settings". Merge semantics are
-        // unaffected: the settings snapshot engine always reads all three files on reload.
+
         this.pathToSource.putIfAbsent(normalize(userPath),    RuleSource.USER_SETTINGS);
         this.pathToSource.putIfAbsent(normalize(projectPath), RuleSource.PROJECT_SETTINGS);
         this.pathToSource.putIfAbsent(normalize(localPath),   RuleSource.LOCAL_SETTINGS);
@@ -124,10 +117,6 @@ public final class SettingsHotReloader implements AutoCloseable {
 
         // Deduplicated set of parent directories to hand to directory-watcher.
 
-        // of that source's settings files already exists. Keep that distinction:
-        // a fresh ~/.claude/ directory is not watched until a settings file is
-        // present; the independent MDM poll above still runs immediately.
-        // Skips dirs that don't exist — watcher.build would otherwise throw.
         this.watchedDirs = new LinkedHashSet<>();
         Map<Path, Boolean> sourceDirHasFile = new LinkedHashMap<>();
         for (Path p : new Path[] { userPath, projectPath, localPath }) {
@@ -201,23 +190,10 @@ public final class SettingsHotReloader implements AutoCloseable {
         this.watcher = DirectoryWatcher.builder()
             .paths(watchedDirs.stream().toList())
             .listener(this::handleEvent)
-            // macOS FSEvents reports descendant activity even though our shallow
-            // visitor only registers the settings directory itself. The library's
-            // DEBUG logger otherwise writes one or more lines for every transcript,
-            // lock, file-history, and plugin-cache update below ~/.claude. Keep our
-            // own targeted settings logs, but silence that raw event firehose.
+
             .logger(NOPLogger.NOP_LOGGER)
-            // Skip hash computation: we already coalesce events in scheduleChange
-            // via debounce. Hashing every file in ~/.claude/ (potentially 1GB+
-            // when the user has plugins/projects/file-history subdirectories)
-            // was blocking startup for tens of seconds — the wall-clock cost of
-            // MurmurHash3 across gigabytes of transcript JSONL.
+
             .fileHashing(false)
-            // Shallow file tree visitor: register + inspect only the direct
-            // children of each watched directory. Without this, directory-watcher
-            // walks every subdirectory of ~/.claude/ recursively to attach an
-            // inotify/FSEvents watch to it — pointless for us because we only
-            // care about the two known filenames in the top-level directory
 
             .fileTreeVisitor(shallowVisitor())
             .build();
@@ -228,13 +204,7 @@ public final class SettingsHotReloader implements AutoCloseable {
 
     private static FileTreeVisitor shallowVisitor() {
         return (root, dirCallback, fileCallback) -> {
-            // directory-watcher calls this both at build() time (for the
-            // initial tree scan) and on every incoming event so it can register
-            // freshly-created subdirectories. On macOS FSEvents can deliver
-            // events for short-lived files (lock files, atomic renames, IDE
-            // temp files) that are already gone by the time we look — and any
-            // IOException we let escape here propagates into a JNA callback
-            // and kills the entire watch service. So we swallow aggressively.
+
             if (!Files.isDirectory(root)) {
                 // Not a directory, or gone. Nothing to walk.
                 return;
@@ -258,10 +228,7 @@ public final class SettingsHotReloader implements AutoCloseable {
                         }
                     });
             } catch (NoSuchFileException | NotDirectoryException _) {
-                // Raced with rename / delete between isDirectory() and list().
-                // Common for lock files (~/onl.lock) and
-                // IDE atomic saves — nothing pathological, just retry on the
-                // next event.
+
                 LOG.debug("shallowVisitor: {} vanished mid-scan", root);
             } catch (IOException e) {
                 LOG.warn("shallowVisitor: unexpected IO error at {}: {}",

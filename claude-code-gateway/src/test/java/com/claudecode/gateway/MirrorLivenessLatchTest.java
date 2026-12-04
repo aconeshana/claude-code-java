@@ -12,6 +12,7 @@ import com.claudecode.runtime.turn.SessionSink;
 import com.claudecode.runtime.turn.TurnOutcome;
 import com.claudecode.runtime.turn.UserInput;
 import java.io.IOException;
+import java.net.Proxy;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -19,6 +20,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import okhttp3.Dispatcher;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.sse.EventSource;
@@ -32,17 +34,6 @@ import org.junit.jupiter.api.Timeout;
  * Pins the mirror-liveness contract the permission interop tests depend on: a
  * subscriber proves its lane is usable from the server's own {@code
  * connection.ready} marker, never from waiting for a semantic frame.
- *
- * <p>Why this needs its own test: {@code session.activated} is published during
- * {@code startServer}, before the subscriber connects, and a fresh subscriber
- * starts live at the journal tip rather than replaying the ring — the comments
- * at {@code GatewayServer}'s lane setup say so explicitly. So a subscriber that
- * connects after activation receives no semantic frame until the first real
- * event. A readiness helper that waits for one passes on an unloaded machine
- * (by the time it looks, an event has arrived) and hangs when the machine is
- * busy — a load-dependent failure seen as a later missing {@code
- * permission.asked}. This test drives a connect cycle with nothing published
- * and asserts the marker arrives regardless.
  */
 class MirrorLivenessLatchTest {
 
@@ -62,8 +53,17 @@ class MirrorLivenessLatchTest {
         });
 
     private GatewayServer server;
-    private final OkHttpClient client = new OkHttpClient.Builder()
-        .readTimeout(Duration.ofSeconds(30)).build();
+    private final OkHttpClient client = buildClient();
+
+    private static OkHttpClient buildClient() {
+        Dispatcher dispatcher = new Dispatcher();
+        dispatcher.setMaxRequestsPerHost(64);
+        return new OkHttpClient.Builder()
+            .proxy(Proxy.NO_PROXY)
+            .dispatcher(dispatcher)
+            .readTimeout(Duration.ofSeconds(30))
+            .build();
+    }
 
     @AfterEach
     void tearDown() {
@@ -72,11 +72,6 @@ class MirrorLivenessLatchTest {
         client.connectionPool().evictAll();
     }
 
-    /**
-     * The readiness marker arrives on every connection with no semantic event
-     * published, which is what makes it a sound liveness signal. Repeated so a
-     * single lucky ordering cannot pass it.
-     */
     @Test
     @Timeout(40)
     void connectionReadyMarkerArrivesWithNoSemanticFramePublished() throws Exception {
@@ -96,15 +91,10 @@ class MirrorLivenessLatchTest {
             source.cancel();
             server.close();
             server = null;
+            client.connectionPool().evictAll();
         }
     }
 
-    /**
-     * The activation frame published at start never reaches a later subscriber:
-     * a fresh lane starts at the journal tip. This is the fact that made the old
-     * "wait for any frame" helper hang, so it is pinned here rather than left as
-     * folklore.
-     */
     @Test
     @Timeout(30)
     void activationFrameIsNotReplayedToALaterSubscriber() throws Exception {

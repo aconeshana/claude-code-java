@@ -22,6 +22,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -112,9 +113,7 @@ public final class WorkflowRuntime {
             ? THROTTLE_RETRY_DELAY : throttleRetryDelay;
     }
 
-    /**
-     * Compiles a parsed workflow body without executing it.
-     */
+    /** Compiles a parsed workflow body without executing it. */
     public Optional<String> validate(WorkflowDefinition definition) {
         Objects.requireNonNull(definition, "definition");
         try (Context context = newContext()) {
@@ -142,7 +141,6 @@ public final class WorkflowRuntime {
                                            List<WorkflowAgentCacheEntry> resumeCache) {
         return execute(definition, args, parentContext, resumeCache, null, Listener.NOOP);
     }
-
 
     public WorkflowExecutionResult execute(WorkflowDefinition definition, JsonNode args,
                                            ToolExecutionContext parentContext,
@@ -597,12 +595,21 @@ public final class WorkflowRuntime {
     }
 
     private void sleepThrottleDelay(ToolExecutionContext context) throws InterruptedException {
-        long remaining = throttleRetryDelay.toMillis();
-        while (remaining > 0) {
-            checkAborted(context);
-            long slice = Math.min(remaining, 100L);
-            Thread.sleep(slice);
-            remaining -= slice;
+        checkAborted(context);
+        long delayMs = throttleRetryDelay.toMillis();
+        if (delayMs <= 0) return;
+        AbortController controller = context == null ? null : context.abortController();
+        if (controller == null) {
+            Thread.sleep(delayMs);
+            return;
+        }
+        CountDownLatch aborted = new CountDownLatch(1);
+        try (AutoCloseable _ = controller.registerOnAbort(aborted::countDown)) {
+            aborted.await(delayMs, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException interrupted) {
+            throw interrupted;
+        } catch (Exception _) {
+            // AbortRegistration.close never fails
         }
         checkAborted(context);
     }
@@ -617,7 +624,7 @@ public final class WorkflowRuntime {
             return new WorkflowRuntimeException(
                 "agent abandoned: user requested retry on all " + attempts + " attempts");
         }
-        return new WorkflowRuntimeException("agent stalled on all " + attempts 
+        return new WorkflowRuntimeException("agent stalled on all " + attempts
             + " attempts (no progress for " + stallMs + "ms each)");
     }
 
@@ -1003,9 +1010,6 @@ public final class WorkflowRuntime {
         }
     }
 
-    /**
-     * Parent and one child share these.
-     */
     private static final class SharedLimits {
         private final Semaphore slots;
         private final AtomicInteger agentCalls = new AtomicInteger();
@@ -1038,7 +1042,6 @@ public final class WorkflowRuntime {
 
     private record JournalCall(String key, String cachedAgentId, String cachedOutput) {}
 
-
     private static final class StallWatchdog implements AutoCloseable {
         private final AbortController controller;
         private final long stallMs;
@@ -1067,7 +1070,6 @@ public final class WorkflowRuntime {
         }
     }
 
-    /** Guest callbacks are delivered only by the context-owning thread. */
     private record JsCompletion(Value resolve, Value reject, boolean success, Object payload) {
         private static JsCompletion timer(Value callback) {
             return new JsCompletion(callback, null, true, null);

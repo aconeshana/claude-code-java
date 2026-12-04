@@ -7,9 +7,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/**
- * Regression tests for the interactive startup handshake.
- */
+/** Regression tests for the interactive startup handshake. */
 class StartupPromptCoordinatorTest {
 
     @Test
@@ -59,7 +57,6 @@ class StartupPromptCoordinatorTest {
         assertEquals(List.of(), scheduled);
     }
 
-    /** A target-less {@code -r} with no argv prompt still has to open the picker. */
     @Test
     void aRequestedPickerOpensEvenWithoutAPrompt() {
         List<Runnable> continuations = new ArrayList<>();
@@ -75,10 +72,6 @@ class StartupPromptCoordinatorTest {
         assertEquals(List.of(), submitted, "there is no prompt to submit");
     }
 
-    /**
-     * {@code claude "review this" -r} must not queue the prompt against the conversation the
-     * picker is about to replace, so the prompt runs only through the picker's continuation.
-     */
     @Test
     void aPromptWaitingBehindThePickerSubmitsOnlyAfterItSettles() {
         List<Runnable> continuations = new ArrayList<>();

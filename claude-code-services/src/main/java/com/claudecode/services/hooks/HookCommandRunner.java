@@ -6,11 +6,6 @@ import org.slf4j.LoggerFactory;
 /**
  * Routes one matched hook command to the executor for its kind. Any executor
  * failure degrades to a Skip so a broken hook never fails the dispatch.
- *
- * <ul>
- *   <li>{@code src/utils/hooks.ts} — per-hook-type dispatch inside
- *       {@code executeHooks} (command / prompt / http / agent / SDK callback).</li>
- * </ul>
  */
 final class HookCommandRunner {
 

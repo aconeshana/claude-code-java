@@ -29,9 +29,7 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * SendMessageTool — send a message to another agent.
- */
+/** SendMessageTool — send a message to another agent. */
 @BuiltInTool(
     name = "SendMessage",
     shouldDefer = true
@@ -71,13 +69,10 @@ public class SendMessageTool extends AnnotatedTool<JsonNode, String> {
     @Override
     public JsonNode inputSchema() { return SCHEMA; }
 
-
-
     @Override
     public String searchHint() {
         return "send messages to agent teammates";
     }
-
 
     @Override
     public Object toAutoClassifierInput(JsonNode input) {
@@ -100,7 +95,6 @@ public class SendMessageTool extends AnnotatedTool<JsonNode, String> {
         };
     }
 
-
     @Override
     public boolean isReadOnly(JsonNode input) {
         return input != null && input.path("message").isTextual();
@@ -115,7 +109,6 @@ public class SendMessageTool extends AnnotatedTool<JsonNode, String> {
         }
         return PermissionDecision.allow();
     }
-
 
     @Override
     public ValidationResult validateInput(JsonNode input, ToolExecutionContext context) {
@@ -158,7 +151,6 @@ public class SendMessageTool extends AnnotatedTool<JsonNode, String> {
     @Override
     public String call(JsonNode input, ToolExecutionContext context) {
 
-
         // we do the same mapping so the existing routing logic is reused unchanged.
         String to = text(input, "to");
         TaskRegistry registry = TaskRegistry.global();
@@ -197,18 +189,15 @@ public class SendMessageTool extends AnnotatedTool<JsonNode, String> {
             return error("to must not be empty");
         }
 
-
         // containing '@' is never a valid in-session recipient — addresses are
         // bare teammate names or '*'.
         if (Strings.CS.contains(to, "@")) {
             return error("to must be a bare teammate name or \"*\" — there is only one team per session");
         }
 
-
         if (!messageIsObject && StringUtils.isBlank(summary)) {
             return error("summary is required when message is a string");
         }
-
 
         if (Strings.CS.equals(to, "*")) {
             if (messageIsObject) {
@@ -217,13 +206,11 @@ public class SendMessageTool extends AnnotatedTool<JsonNode, String> {
             return broadcastMessage(message, summary);
         }
 
-
         // "bridge:<session-id>" Remote Control transport, gated behind isAgentSwarmsEnabled(),
         // off by default. It is intentionally unsupported here.
         if (Strings.CS.startsWith(to, "session:")) {
             return error("cross-session messaging is not supported");
         }
-
 
         // implementation. Queue the plain-text message for its next child turn
         // instead of treating the opaque agent id as an unresolvable teammate.
@@ -253,7 +240,6 @@ public class SendMessageTool extends AnnotatedTool<JsonNode, String> {
             Mail mail = buildProtocolMail(TeammateMailbox.TEAM_LEAD, inbox, message);
             TeammateMailbox.instance().send(mail);
 
-            // task-claiming so two leaders can't grab the same teammate).
             try {
                 TaskRegistry.global().store().claim(inbox, TeammateMailbox.TEAM_LEAD);
             } catch (Exception _) {
@@ -295,15 +281,9 @@ public class SendMessageTool extends AnnotatedTool<JsonNode, String> {
             }
         }
 
-        // Catch-all: any `to` that reaches here is neither '*', nor a known
-        // live teammate inbox nor a resumable sub-agent id.
-        // It cannot be resolved to a recipient, so failing is correct — NOT a
-        // silent "Message sent" success (which would falsely imply delivery,
-        // the same class of bug as the old broadcast false-success).
         LOG.warn("No recipient found for '{}': message not delivered", to);
         return error("No recipient found for '" + to + "'");
     }
-
 
     private String broadcastMessage(String message, String summary) {
         Mail mail = Mail.of(MailTypes.USER_MESSAGE, TeammateMailbox.TEAM_LEAD,
@@ -327,7 +307,6 @@ public class SendMessageTool extends AnnotatedTool<JsonNode, String> {
         return data.toString();
     }
 
-
     private String routingResult(String message, String sender, String target,
                                  String summary, String content) {
         ObjectNode data = mapper().createObjectNode();
@@ -345,9 +324,6 @@ public class SendMessageTool extends AnnotatedTool<JsonNode, String> {
         return data.toString();
     }
 
-
-
-
     private String basicResult(boolean success, String message) {
         return mapper().createObjectNode()
             .put("success", success)
@@ -355,14 +331,6 @@ public class SendMessageTool extends AnnotatedTool<JsonNode, String> {
             .toString();
     }
 
-    /**
-     * Delivers a message from the currently-active in-process teammate to another
-     * agent over the in-JVM {@link TeammateMailbox}. The {@code to} recipient is
-     * routed to {@link TeammateMailbox#TEAM_LEAD} when it is {@code "team-lead"}.
-     * A structured JSON body carrying a known protocol {@code type}
-     * (e.g. {@code shutdown_request}) is delivered as that protocol message;
-     * otherwise it is a plain {@code user_message}.
-     */
     private String sendToTeammate(TeammateContext tc, String recipient, String content, String summary) {
         String from = tc.agentId();
         // Resolve the recipient to its inbox key: "team-lead" and raw task ids pass through; a
@@ -377,7 +345,6 @@ public class SendMessageTool extends AnnotatedTool<JsonNode, String> {
     private static String error(String message) {
         return "Error: " + message;
     }
-
 
     @Override
     public ToolResult mapResult(Object rawResult, JsonNode input, ToolExecutionContext context) {
@@ -397,7 +364,6 @@ public class SendMessageTool extends AnnotatedTool<JsonNode, String> {
         }
     }
 
-    /** Wraps {@code content} into a {@link Mail}, preserving a known protocol type if present. */
     private static Mail buildProtocolMail(String from, String to, String content) {
         String type = MailTypes.USER_MESSAGE;
         try {
@@ -419,7 +385,6 @@ public class SendMessageTool extends AnnotatedTool<JsonNode, String> {
             || MailTypes.PERMISSION_REQUEST.equals(t) || MailTypes.PERMISSION_RESPONSE.equals(t)
             || MailTypes.USER_MESSAGE.equals(t);
     }
-
 
     private static boolean looksLikeAgentId(String to) {
         return to.matches("a([a-zA-Z0-9]+-)?[0-9a-fA-F]{16}");

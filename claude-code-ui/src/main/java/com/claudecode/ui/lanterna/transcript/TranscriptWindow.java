@@ -21,17 +21,9 @@ import java.util.Set;
 import com.claudecode.ui.lanterna.input.ContextKeybindingDispatcher;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 
-/**
- * Full-screen transcript view — Ctrl+O toggles in / out of this window.
- */
+/** Full-screen transcript view — Ctrl+O toggles in / out of this window. */
 public final class TranscriptWindow extends BasicWindow {
 
-    /**
-     * 2.1.236 slices the non-virtualized transcript to the last N messages
-     * ({@code shouldTruncate = isTranscriptMode && !showAllInTranscript && !virtualScroll});
-     * Ctrl+E reveals the rest. Lanterna has no virtual scroll port, so the gate
-     * reduces to {@code !showAllInTranscript}.
-     */
     private static final int MAX_MESSAGES_WITHOUT_VIRTUALIZATION = 30;
 
     private final MessageHistory history;
@@ -47,15 +39,15 @@ public final class TranscriptWindow extends BasicWindow {
         new ContextKeybindingDispatcher();
 
     // ── Search state ─────────────────────────────────────────────────────
-    /** True while the user is typing a search query (after pressing '/'). */
+
     private boolean searching = false;
-    /** Buffer for the in-progress search query (during {@link #searching}). */
+
     private final StringBuilder searchBuffer = new StringBuilder();
-    /** Committed query — last submitted search string. Empty = no active search. */
+
     private String activeQuery = "";
 
     private List<Integer> matches = new ArrayList<>();
-    /** Currently focused match index (0-based into {@link #matches}); -1 = none. */
+
     private int matchIdx = -1;
 
     public TranscriptWindow(MessageHistory history, Runnable onClose) {
@@ -72,19 +64,11 @@ public final class TranscriptWindow extends BasicWindow {
         // Independent renderers — main view's dispatcher / panel are untouched.
         transcriptDispatcher = new LanternaMessageDispatcher();
         transcriptDispatcher.setTranscriptMode(true);
-        // 2.1.236 computes the transcript view's verbosity as
-        // `verbose = store.verbose || isTranscriptMode`, so ctrl+o always renders
-        // through the verbose branch — the same one click-to-expand uses
-        // (`verbose: k || isItemExpanded(msg)`). Leaving verbose false here made
-        // the verbose-only branches (ToolVisualContractRegistry.useView, file
-        // preview truncation) render differently from the clicked-open row.
+
         transcriptDispatcher.setVerbose(true);
         transcriptDispatcher.showOnlyTranscriptThinkingBlock(
             findLastThinkingBlockId(history.events()));
-        // Same verbose=true as the dispatcher: the transcript never collapses
-        // tool output into group summaries, so the collapser passes everything
-        // through. showAllInTranscript below is a different switch — it caps
-        // how many *historical* messages are rendered, not how they are folded.
+
         transcriptCollapser = new MessageCollapser(transcriptDispatcher, true);
 
         transcriptPanel = new MessagePanel();
@@ -107,7 +91,6 @@ public final class TranscriptWindow extends BasicWindow {
         keybindings.setStore(store);
     }
 
-    /** Footer text reflects current mode (idle / searching / showing results). */
     private String buildFooterText() {
         if (searching) {
             return "  /" + searchBuffer + "  (Enter to commit · Esc to cancel)";
@@ -128,9 +111,6 @@ public final class TranscriptWindow extends BasicWindow {
         footer.setText(buildFooterText());
     }
 
-    /** Replay the recorded events into the transcript panel from scratch, capping
-     *  history to the last {@link #MAX_MESSAGES_WITHOUT_VIRTUALIZATION} unless
-     *  the user asked for all of it. */
     private void replay() {
         transcriptPanel.clear();
         transcriptCollapser.resetTurn();
@@ -186,10 +166,6 @@ public final class TranscriptWindow extends BasicWindow {
 
     @Override
     public boolean handleInput(KeyStroke key) {
-        // ── Search input mode ────────────────────────────────────────────
-        // While searching, printable chars build the query (committed on
-        // Enter, cancelled on Esc). The ModalPagerAction letters (g/G/j/k/
-        // b/space, ctrl u/d/b/f/n/p) are suppressed so they don't scroll
 
         // Scroll context (PageUp/PageDown/ctrl+home/ctrl+end) stays active
         // during search (isActive, not isModal), so those still scroll.
@@ -277,7 +253,6 @@ public final class TranscriptWindow extends BasicWindow {
             if (ch == 'n') { navigateMatch(+1); return true; }
             if (ch == 'N') { navigateMatch(-1); return true; }
         }
-
 
         // Escape exits transcript even if highlights remain active.
         if (key.getKeyType() == KeyType.ESCAPE) {
@@ -370,7 +345,6 @@ public final class TranscriptWindow extends BasicWindow {
         return super.handleInput(key);
     }
 
-
     private int rows() {
         TerminalSize sz = transcriptPanel.getSize();
         return (sz == null) ? 24 : sz.getRows();
@@ -447,7 +421,9 @@ public final class TranscriptWindow extends BasicWindow {
     int currentMatchIndex() { return matchIdx; }
     /** Visible for tests. */
     String footerText() { return buildFooterText(); }
-    /** Visible for tests — direct access to the transcript panel so tests can
-     *  seed plain-text lines without round-tripping through the dispatcher. */
+    /**
+     * Visible for tests — direct access to the transcript panel so tests can
+     *  seed plain-text lines without round-tripping through the dispatcher.
+     */
     MessagePanel transcriptPanel() { return transcriptPanel; }
 }

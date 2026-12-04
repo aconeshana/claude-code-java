@@ -7,16 +7,7 @@ import com.claudecode.core.message.Message;
 
 import java.util.List;
 
-/**
- * Command-facing boundary for synthesizing a one-line session recap.
- *
- * <p>Mirrors the shared recap execution of the authoritative 2.1.236 bundle: the
- * same generation path backs both the {@code /recap} slash command and the
- * away-summary watcher. A single {@link #synthesize(List)} call returns a
- * structured {@link Outcome} so the command can map each state onto 236's
- * {@code text}-typed command result (ok / api-error / no-turn / aborted /
- * failed); api-error is folded into {@link Kind#FAILED}.
- */
+/** Command-facing boundary for synthesizing a one-line session recap. */
 @FunctionalInterface
 public interface RecapPort {
 
@@ -24,11 +15,11 @@ public interface RecapPort {
     enum Kind {
         /** A recap was produced and is available on {@link Outcome#text()}. */
         OK,
-        /** Nothing to recap: no robust conversation state (mirrors 236 {@code no-turn}). */
+        /** Nothing to recap: no robust conversation state (mirrors). */
         NO_TURN,
         /** The generation could not complete (API error or internal failure). */
         FAILED,
-        /** The caller's abort signal fired first (mirrors 236 {@code aborted}). */
+        /** The caller's abort signal fired first (mirrors). */
         ABORTED
     }
 

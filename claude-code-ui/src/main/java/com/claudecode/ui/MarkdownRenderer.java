@@ -58,9 +58,7 @@ import org.commonmark.node.ThematicBreak;
 import org.commonmark.parser.IncludeSourceSpans;
 import org.commonmark.parser.Parser;
 
-/**
- * Renders Markdown text to ANSI-styled terminal output using commonmark-java.
- */
+/** Renders Markdown text to ANSI-styled terminal output using commonmark-java. */
 public class MarkdownRenderer {
 
     private static final long DEFAULT_CACHE_WEIGHT_BYTES = 16L * 1024 * 1024;
@@ -95,7 +93,6 @@ public class MarkdownRenderer {
         "(^|[^\\w./-])([A-Za-z0-9][\\w-]*/[A-Za-z0-9][\\w.-]*)#(\\d+)\\b");
     private static final Pattern FOREGROUND_SGR_PATTERN = Pattern.compile(
         "\\u001B\\[(?:3[0-7]|9[0-7]|38;5;\\d{1,3}|38;2;\\d{1,3};\\d{1,3};\\d{1,3})m");
-
 
     private static final Pattern INTERNAL_PROMPT_TAG_PATTERN = Pattern.compile(
         "<(commit_analysis|context|function_analysis|pr_analysis)>.*?</\\1>\\n?",
@@ -143,7 +140,6 @@ public class MarkdownRenderer {
         return render(markdown, terminalWidth, false);
     }
 
-
     public String renderDimmed(String markdown, int terminalWidth) {
         return render(markdown, terminalWidth, true);
     }
@@ -163,10 +159,6 @@ public class MarkdownRenderer {
             return trimMarkdownWhitespace(cleaned);
         }
 
-
-
-
-
         int safeWidth = Math.max(1, terminalWidth);
         long hash = computeHash(cleaned + '\u0000' + safeWidth + '\u0000'
             + LanternaTheme.activeThemeName() + '\u0000'
@@ -175,7 +167,6 @@ public class MarkdownRenderer {
         if (cached != null) {
             return cached;
         }
-
 
         String result = trimMarkdownWhitespace(
             renderMarkdown(cleaned, safeWidth, dimNonTableContent));
@@ -192,9 +183,7 @@ public class MarkdownRenderer {
         return (int) Math.min(Integer.MAX_VALUE, bytes);
     }
 
-    /**
-     * Returns the start offset of the final top-level Markdown block.
-     */
+    /** Returns the start offset of the final top-level Markdown block. */
     public int stablePrefixLength(String markdown) {
         if (StringUtils.isEmpty(markdown)) return 0;
         Node document = parser.parse(markdown);
@@ -202,11 +191,7 @@ public class MarkdownRenderer {
         if (last == null || last == document.getFirstChild() || last.getSourceSpans().isEmpty()) {
             return 0;
         }
-        // A streaming delta can split a GFM data row immediately after its
-        // opening pipe. CommonMark then temporarily parses the completed
-        // header+delimiter as a TableBlock and the partial row as a paragraph.
-        // Advancing to that paragraph would freeze a header-only table, so
-        // keep the preceding table unstable until the tail line is complete.
+
         if (!Strings.CS.endsWith(markdown, "\n")
                 && last.getPrevious() instanceof TableBlock) {
             var tableStart = last.getPrevious().getSourceSpans();
@@ -252,18 +237,12 @@ public class MarkdownRenderer {
             || Character.getType(c) == Character.SPACE_SEPARATOR;
     }
 
-    /**
-     * Compute a fast hash for cache key.
-     */
     private long computeHash(String text) {
         CRC32 crc = new CRC32();
         crc.update(text.getBytes(StandardCharsets.UTF_8));
         return crc.getValue();
     }
 
-    /**
-     * Core markdown rendering logic.
-     */
     private String renderMarkdown(String markdown, int terminalWidth, boolean dimNonTableContent) {
         Node document = parser.parse(markdown);
         StringBuilder sb = new StringBuilder();
@@ -308,9 +287,6 @@ public class MarkdownRenderer {
         if (!Ansi.isColorSupported()) return content;
         String opener = AnsiStyle.DIM.on();
 
-
-
-
         String withoutForegroundSwitches = FOREGROUND_SGR_PATTERN.matcher(content).replaceAll("");
         return opener + withoutForegroundSwitches
             // Reopen DIM before the reset's following content is parsed.
@@ -324,9 +300,7 @@ public class MarkdownRenderer {
         return TerminalMarkdownVisitor.wrapText(ansi, width, hardWrap);
     }
 
-    /**
-     * Visitor that converts commonmark AST nodes to ANSI-styled text.
-     */
+    /** Visitor that converts commonmark AST nodes to ANSI-styled text. */
     static class TerminalMarkdownVisitor extends AbstractVisitor {
 
         private final StringBuilder sb;
@@ -398,7 +372,6 @@ public class MarkdownRenderer {
 
         @Override
         public void visit(Text text) {
-
 
             // (parent?.type === 'link') to avoid nested OSC 8 hyperlinks; we
             // replicate that with the text node's parent pointer.
@@ -528,9 +501,7 @@ public class MarkdownRenderer {
             sb.append("\n\n");
         }
 
-        /**
-         * Recover a language hint from the first line / filename markers of an un-tagged code block.
-         */
+        /** Recover a language hint from the first line / filename markers of an un-tagged code block. */
         static String detectLanguageFromContent(String code) {
             if (StringUtils.isEmpty(code)) return null;
             String firstLine = com.claudecode.core.text.StringUtils.firstLineOf(code).strip();
@@ -552,10 +523,6 @@ public class MarkdownRenderer {
             if (Strings.CS.startsWith(firstLine, "<?php")) return "php";
             if (Strings.CS.startsWith(firstLine, "<?xml")) return "xml";
 
-            // Filename markers (Dockerfile / Makefile / Rakefile / Gemfile /
-            // CMakeLists are commonly seen as the first line of a code block,
-            // e.g. when claude pastes a self-contained "edit this Dockerfile"
-            // snippet starting with the filename as a marker).
             String token = firstLine.split("[:\\s]", 2)[0];
             return switch (token) {
                 case "Dockerfile"            -> "dockerfile";
@@ -625,7 +592,6 @@ public class MarkdownRenderer {
             return "  ".repeat(indentPairs) + marker;
         }
 
-
         private String getListNumber(int depth, int n) {
             return switch (depth) {
                 case 2    -> numberToLetter(n);
@@ -633,7 +599,6 @@ public class MarkdownRenderer {
                 default   -> String.valueOf(n);
             };
         }
-
 
         private String numberToLetter(int n) {
             StringBuilder result = new StringBuilder();
@@ -644,7 +609,6 @@ public class MarkdownRenderer {
             }
             return result.toString();
         }
-
 
         private String numberToRoman(int n) {
             int[] values  = {1000,900,500,400,100,90,50,40,10,9,5,4,1};
@@ -675,12 +639,10 @@ public class MarkdownRenderer {
             sb.setLength(0);
             sb.append(saved);
 
-
             String plain = linkText.replaceAll("\u001B\\[[\\d;]*m", "");
             String display = (plain.isEmpty() || plain.equals(dest)) ? (dest != null ? dest : "") : linkText;
             sb.append(hyperlink(dest, display));
         }
-
 
         private String hyperlink(String url, String display) {
             if (!Ansi.supportsHyperlinks()) {
@@ -693,7 +655,6 @@ public class MarkdownRenderer {
 
         @Override
         public void visit(BlockQuote blockQuote) {
-
 
             // inner.split(EOL).map(...).join(EOL).
             String saved = sb.toString();

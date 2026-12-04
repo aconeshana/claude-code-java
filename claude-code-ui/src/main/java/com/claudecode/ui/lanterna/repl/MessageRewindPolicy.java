@@ -9,9 +9,7 @@ import com.claudecode.core.message.UserMessage;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * Pure Message Actions rewind predicates.
- */
+/** Pure Message Actions rewind predicates. */
 final class MessageRewindPolicy {
 
     private static final int NORMALIZED_UUID_PREFIX_LENGTH = 24;

@@ -48,7 +48,6 @@ class GatewayTaskBoardInteropTest {
         client.connectionPool().evictAll();
     }
 
-    /** A blank id reads the active session's board and projects the full item shape. */
     @Test
     @Timeout(20)
     void readsTheActiveSessionsBoard() throws Exception {
@@ -71,7 +70,6 @@ class GatewayTaskBoardInteropTest {
         assertThat(sessionId).isEqualTo("session-a");
     }
 
-    /** An explicit id addressing the served board reads it too. */
     @Test
     @Timeout(20)
     void readsAnExplicitlyAddressedBoard() throws Exception {
@@ -85,11 +83,6 @@ class GatewayTaskBoardInteropTest {
         }
     }
 
-    /**
-     * An id the board does not answer to renders an empty list, not another
-     * session's to-dos: serving wrong data under the requested id is worse
-     * than serving none.
-     */
     @Test
     @Timeout(20)
     void anUnknownIdRendersAnEmptyBoard() throws Exception {
@@ -103,7 +96,6 @@ class GatewayTaskBoardInteropTest {
         }
     }
 
-    /** No port configured answers an empty board rather than failing the read. */
     @Test
     @Timeout(20)
     void answersAnEmptyBoardWithoutAPort() throws Exception {
@@ -116,7 +108,6 @@ class GatewayTaskBoardInteropTest {
         }
     }
 
-    /** The endpoint requires the same bearer token as every other read. */
     @Test
     @Timeout(20)
     void rejectsAnUnauthenticatedRead() throws Exception {

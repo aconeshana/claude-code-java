@@ -11,14 +11,18 @@ public final class ThinkingClearLatch {
         return latched;
     }
 
-    /** Trips the latch. Called by {@code LlmClientAdapter} once the idle gap since the
-     *  last completed turn exceeds the prompt-cache TTL. */
+    /**
+     * Trips the latch. Called by {@code LlmClientAdapter} once the idle gap since the
+     *  last completed turn exceeds the prompt-cache TTL.
+     */
     public static void trip() {
         latched = true;
     }
 
-    /** Resets the latch to untripped. Called on {@code /clear} and after a completed
-     *  compaction so a fresh conversation re-evaluates from "keep all thinking". */
+    /**
+     * Resets the latch to untripped. Called on {@code /clear} and after a completed
+     *  compaction so a fresh conversation re-evaluates from "keep all thinking".
+     */
     public static void reset() {
         latched = false;
     }

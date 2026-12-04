@@ -37,11 +37,6 @@ class ApiErrorMessagesTest {
     @Test
     void classify_genericGatewayContextLengthOverflow_isPromptTooLong() {
 
-
-        // through the "anthropic" protocol adapter; those reject overflow with
-        // "...exceeds the model's maximum context length of N tokens..." instead.
-        // Without recognizing this wording too, the existing PTL retry / reactive
-        // -compact safety net never engages for such gateways and the turn just dies.
         assertEquals(ApiErrorMessages.TooLargeKind.PROMPT_TOO_LONG,
             ApiErrorMessages.classify("Requested token count exceeds the model's maximum "
                 + "context length of 131072 tokens. You requested a total of 133927 tokens: "

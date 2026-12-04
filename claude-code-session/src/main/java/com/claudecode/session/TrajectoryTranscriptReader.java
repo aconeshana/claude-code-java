@@ -68,7 +68,9 @@ public final class TrajectoryTranscriptReader {
         this.storage = storage != null ? storage : new SessionStorage();
     }
 
-    /** Reads a main session transcript (optionally overriding message list with live engine messages). */
+    /**
+ * Reads a main session transcript (optionally overriding message list with live engine messages).
+ */
     public TrajectoryTranscript readSession(Path sessionFile, List<Message> liveMessagesOverride) {
         List<Message> messages = liveMessagesOverride;
         if (messages == null || messages.isEmpty()) {

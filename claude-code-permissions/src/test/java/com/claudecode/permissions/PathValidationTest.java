@@ -10,9 +10,7 @@ import java.util.Locale;
 import static org.junit.jupiter.api.Assertions.*;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Unit tests for PathValidation (matches ).
- */
+/** Unit tests for PathValidation (matches ). */
 class PathValidationTest {
 
     @Test
@@ -77,12 +75,6 @@ class PathValidationTest {
         assertFalse(PathValidation.validatePath("=rg", "/cwd", true).allowed());
     }
 
-    /**
-     * Host-rendered form of a fixture path, mirroring PathValidation.resolve:
-     * rooted POSIX paths anchor to the cwd's drive root on Windows ("/x" is
-     * drive-relative there, not the cwd), relative paths resolve against the
-     * cwd, and the host separator is used. POSIX hosts keep the POSIX form.
-     */
     private static String hostForm(String posixLiteral, String cwd) {
         Path p = Path.of(posixLiteral);
         Path root = Path.of(cwd).getRoot();

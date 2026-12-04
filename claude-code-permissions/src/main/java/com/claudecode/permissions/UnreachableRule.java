@@ -1,6 +1,5 @@
 package com.claudecode.permissions;
 
-
 /**
  * A permission rule that can never fire because a broader, tool-wide rule evaluates first and
  * shadows it.

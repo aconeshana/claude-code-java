@@ -31,7 +31,9 @@ import java.util.HashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
-/** Guards the transcript lifecycle and permission-mode handoff owned by {@link LanternaSessionSink}. */
+/**
+ * Guards the transcript lifecycle and permission-mode handoff owned by {@link LanternaSessionSink}.
+ */
 class LanternaSessionSinkTranscriptLifecycleTest {
 
     @Test
@@ -176,8 +178,6 @@ class LanternaSessionSinkTranscriptLifecycleTest {
         TurnOutcome completed = new TurnOutcome(false, false, 1L, null, Map.of(), null, "default");
         TurnOutcome cancelled = new TurnOutcome(true, false, 1L, null, Map.of(), null, "default");
 
-        // Matches Claude Code 2.1.197 REPL.tsx:2978: a duration row only surfaces
-        // for turns that exceeded 30s or carried a token budget.
         assertFalse(LanternaSessionSink.shouldRecordTurnDuration(1L, false, completed),
             "fast turns without a budget do not emit a duration row");
         assertTrue(LanternaSessionSink.shouldRecordTurnDuration(30_001L, false, completed),
@@ -423,7 +423,6 @@ class LanternaSessionSinkTranscriptLifecycleTest {
         assertNull(duration.pendingWorkflowCount());
     }
 
-    /** A turn that ended with nothing outstanding: just the active elapsed time. */
     private static PendingBackgroundWork.Resolved plainDuration(long durationMs) {
         return new PendingBackgroundWork.Resolved(durationMs, null, null, null);
     }

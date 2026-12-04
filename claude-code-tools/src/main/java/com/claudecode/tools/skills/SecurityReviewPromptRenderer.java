@@ -1,6 +1,5 @@
 package com.claudecode.tools.skills;
 
-
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
@@ -25,9 +24,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Renders the invocation-time prompt for the bundled {@code security-review} skill.
- */
+/** Renders the invocation-time prompt for the bundled {@code security-review} skill. */
 final class SecurityReviewPromptRenderer {
 
     private static final long GIT_PROBE_TIMEOUT_SECONDS = 10;

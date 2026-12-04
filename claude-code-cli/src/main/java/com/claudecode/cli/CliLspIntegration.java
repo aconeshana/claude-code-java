@@ -28,9 +28,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * CLI-owned LSP bootstrap, reload, diagnostics, and recommendation lifecycle.
- */
+/** CLI-owned LSP bootstrap, reload, diagnostics, and recommendation lifecycle. */
 final class CliLspIntegration {
     private static final Logger log = LoggerFactory.getLogger(CliLspIntegration.class);
     private final LspBootstrap bootstrap;

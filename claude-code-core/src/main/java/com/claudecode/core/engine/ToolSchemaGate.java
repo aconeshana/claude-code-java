@@ -6,9 +6,7 @@ import com.claudecode.core.model.AnthropicProviderUrls;
 import com.claudecode.core.process.SubprocessEnvironment;
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * Session-stable gates for fields added to model-visible tool schemas.
- */
+/** Session-stable gates for fields added to model-visible tool schemas. */
 public final class ToolSchemaGate {
 
     private static final String FGTS_FEATURE = "tengu_fgts";

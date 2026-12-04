@@ -1,4 +1,4 @@
-package com.claudecode.cli;
+package com.claudecode.tools.statusline;
 
 import com.claudecode.core.annotation.Explanation;
 import com.claudecode.core.engine.ToolExecutionContext;
@@ -23,19 +23,19 @@ import org.apache.commons.lang3.Strings;
     shouldDefer = true,
     strict = true
 )
-final class ConfigureStatusLineTool extends AnnotatedTool<JsonNode, String> {
+public final class ConfigureStatusLineTool extends AnnotatedTool<JsonNode, String> {
 
-    static final String NAME = "ConfigureStatusLine";
+    public static final String NAME = "ConfigureStatusLine";
     private static final int MAX_COMMAND_LENGTH = 8_192;
 
     private final BiConsumer<String, Integer> writer;
     private final Platform platform;
 
-    ConfigureStatusLineTool(BiConsumer<String, Integer> writer) {
+    public ConfigureStatusLineTool(BiConsumer<String, Integer> writer) {
         this(writer, Platform.CURRENT);
     }
 
-    ConfigureStatusLineTool(BiConsumer<String, Integer> writer, Platform platform) {
+    public ConfigureStatusLineTool(BiConsumer<String, Integer> writer, Platform platform) {
         this.writer = Objects.requireNonNull(writer, "writer");
         this.platform = Objects.requireNonNull(platform, "platform");
     }

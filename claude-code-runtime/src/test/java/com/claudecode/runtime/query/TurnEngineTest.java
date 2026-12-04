@@ -54,8 +54,6 @@ class TurnEngineTest {
         @Override public String getModel() { return "test-model"; }
     };
 
-    /** A DefaultQuerySession whose {@code submitMessage} yields canned messages; abort reason is
-     *  driven via {@code getAbortController.abort(...)}. */
     private static final class FakeQueryEngine extends DefaultQuerySession {
         private final List<SDKMessage> canned;
         private Object submittedPrompt;
@@ -106,16 +104,12 @@ class TurnEngineTest {
         return engine(qe, () -> null, sink, ops, drained, submitted);
     }
 
-    /** {@code drained} collects the batches flattened — batch boundaries are asserted
-     *  through {@link #batchingEngine} instead. */
     private TurnEngine engine(DefaultQuerySession qe, Supplier<PermissionGate> gate,
                               SessionSink sink, ConversationOps ops,
                               List<QueuedCommand> drained, List<String> submitted) {
         return engine(qe, gate, sink, ops, drained::addAll, submitted);
     }
 
-    /** Captures each {@code onDrain} call as its own list, so a test can tell one batch of
-     *  three from three batches of one. */
     private TurnEngine batchingEngine(DefaultQuerySession qe, List<List<QueuedCommand>> batches) {
         return engine(qe, () -> null, new RecordingSink(), new RecordingOps(),
             batches::add, new ArrayList<>());
@@ -534,11 +528,6 @@ class TurnEngineTest {
 
     // ── Interrupt auto-restore ───────────────────────────────────────────────────
 
-    /**
-     * 236's {@code onQuery} runs a force-ended command's late prompt against the aborted
-     * controller: the abort has to be re-applied by submitMessage itself, after its
-     * per-turn reset, so it is in place before the query loop dispatches.
-     */
     @Test
     void startAbortedTurnUnwindsAsUserCancel() {
         var qe = new FakeQueryEngine(List.of());
@@ -557,10 +546,6 @@ class TurnEngineTest {
         assertTrue(sink.lastCompletion().userCancel());
     }
 
-    /**
-     * The request carries the session controller the start-aborted turn already cancelled; a
-     * client that rejects it (LlmClientAdapter, like fetch) unwinds the turn as a user cancel.
-     */
     @Test
     void startAbortedTurnHandsTheModelAnAlreadyAbortedRequest() {
         int[] streams = {0};
@@ -813,8 +798,6 @@ class TurnEngineTest {
         assertEquals(List.of(mainCmd), drained, "REPL still drains coordinator (agentId==null) commands");
     }
 
-
-
     @Test
     void idleWakeup_drainsACommandEnqueuedWhileTheReplSitsIdle() {
         // The reported gap: a background agent finishing AFTER the dispatching turn
@@ -881,8 +864,6 @@ class TurnEngineTest {
         assertEquals(0, qe.getMessageQueue().size(), "and nothing is left stranded");
     }
 
-
-
     private static QueuedCommand cmd(String text, String mode) {
         return new QueuedCommand(text, null, mode,
             QueuePriority.LATER, false, null, false, false, null, null, null);
@@ -891,8 +872,6 @@ class TurnEngineTest {
     @Test
     void batchDrain_collapsesEverySameModeCommandIntoOneTurn() {
 
-        // && !isSlashCommand(cmd) && cmd.mode === targetMode) → executeInput(commands).
-        // Three agents finishing at once must produce ONE turn, not three.
         var qe = new FakeQueryEngine(List.of());
         var batches = new ArrayList<List<QueuedCommand>>();
         var engine = batchingEngine(qe, batches);
@@ -1033,10 +1012,7 @@ class TurnEngineTest {
 
     @Test
     void adapterEnqueuedPrompt_isVisibleToTheMidTurnDrain() {
-        // The whole point of the unified queue: a prompt submitted through the
-        // adapter while a turn runs is read by the query loop's per-tool-batch
-        // drain and injected into the CURRENT turn as a queued-command
-        // attachment (query.ts getCommandsByMaxPriority('next')).
+
         var qe = new FakeQueryEngine(List.of());
         var engine = engine(qe, new RecordingSink(), new RecordingOps(),
             new ArrayList<>(), new ArrayList<>());

@@ -102,13 +102,11 @@ final class TaskActivityDescription {
         }
     }
 
-    /** JavaScript truthiness for schema-validated optional string fields. */
     private static String truthyText(JsonNode input, String field) {
         String value = nullableText(input, field);
         return StringUtils.isEmpty(value) ? null : value;
     }
 
-    /** Preserves an explicit empty string while treating an absent/null field as null. */
     private static String nullableText(JsonNode input, String field) {
         if (input == null || !input.has(field) || input.get(field).isNull()) return null;
         return input.get(field).asText();

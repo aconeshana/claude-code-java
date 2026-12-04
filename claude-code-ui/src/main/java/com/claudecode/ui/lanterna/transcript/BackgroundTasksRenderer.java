@@ -43,9 +43,7 @@ public final class BackgroundTasksRenderer {
 
     // ── shared status mappings ───────────────────────────────────────────
 
-
     // ── shell output tail ────────────────────────────────────────────────
-
 
     record TailResult(List<String> lines, long totalBytes, boolean truncated) {}
 
@@ -159,7 +157,6 @@ public final class BackgroundTasksRenderer {
         }
     }
 
-
     private int drawStatusAndRuntime(TextGUIGraphics g, TaskState task) {
         int row = 2;
         g.setForegroundColor(LanternaTheme.inputText());
@@ -237,7 +234,6 @@ public final class BackgroundTasksRenderer {
         g.putString(LEFT_PAD, row + 1, detailFooterHint(task));
         g.disableModifiers(SGR.ITALIC);
     }
-
 
     private void drawDreamDetail(TextGUIGraphics g, int cols, TaskState task) {
         g.setForegroundColor(LanternaTheme.permission());
@@ -320,7 +316,6 @@ public final class BackgroundTasksRenderer {
             InlineOverlay.clip(agentDetailTitle(task), cols - LEFT_PAD - 2));
         g.disableModifiers(SGR.BOLD);
 
-
         int row = 2;
         int x = LEFT_PAD;
         TaskStatus st = task.status();
@@ -393,11 +388,6 @@ public final class BackgroundTasksRenderer {
         return sb.toString();
     }
 
-    // The three helpers below were removed by an unrelated in-progress UI
-    // refactor but are still referenced by drawAgentDetail / BackgroundTasksDialog
-    // (and are needed to compile this module). Restored here as conservative
-    // ASCII-safe implementations so the dream changes can be verified; the
-    // in-progress refactor should reconcile/re-remove these and update callers.
     private static String statusIcon(TaskStatus st) {
         return switch (st) {
             case COMPLETED -> "*";
@@ -436,7 +426,6 @@ public final class BackgroundTasksRenderer {
 
     private static String agentSuffix(TaskState task, TaskStatus st) {
 
-        // not yet notified); other states render as "(status)".
         if (st == TaskStatus.COMPLETED) {
             return task.notified() ? "(done)" : "(done, unread)";
         }

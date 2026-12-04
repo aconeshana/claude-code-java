@@ -41,9 +41,6 @@ public final class GitUtils {
         }
     }
 
-
-
-
     public static String currentBranch(Path cwd) {
         // `rev-parse --abbrev-ref HEAD` fails before the first commit.
         List<String> symbolic = runGit(cwd, "symbolic-ref", "--short", "HEAD");
@@ -56,7 +53,6 @@ public final class GitUtils {
         return branch.isEmpty() ? "HEAD" : branch;
     }
 
-    /** Runs git in {@code cwd}; returns stdout lines on exit 0, else an empty list. */
     private static List<String> runGit(Path cwd, String... args) {
         List<String> command = new ArrayList<>();
         command.add(ExecutableFinder.find("git").map(Path::toString).orElse("git"));

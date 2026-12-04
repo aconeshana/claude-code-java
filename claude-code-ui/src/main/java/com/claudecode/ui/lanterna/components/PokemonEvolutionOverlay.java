@@ -26,9 +26,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
-/**
- * Short-lived fullscreen Pokémon evolution cut-in.
- */
+/** Short-lived fullscreen Pokémon evolution cut-in. */
 @Explanation("Non-blocking fullscreen evolution cut-in for the UI-only welcome Pokémon.")
 public final class PokemonEvolutionOverlay extends BasicWindow {
 

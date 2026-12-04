@@ -63,16 +63,7 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * Unit tests for {@link SessionController}'s rewind behavior and pure helpers:
- * <ul>
- *   <li>{@link SessionController#rewindTo(List)} — interrupt auto-restore's message-list
- *       truncation, exercising the {@code selectableUserMessagesFilter} rule (skip
- *       tool_result wrappers).</li>
- *   <li>{@link SessionController#textForResubmit(String)} — {@code /rewind}'s
- *       bash/slash-command reconstruction for the restored input box.</li>
- * </ul>
- */
+/** Unit tests for {@link SessionController}'s rewind behavior and pure helpers: */
 class SessionControllerTest {
 
     private static final StreamingClient NOOP_CLIENT = new StreamingClient() {
@@ -104,7 +95,6 @@ class SessionControllerTest {
             message.planContent(), message.summarizeMetadata());
     }
 
-    /** A UserMessage whose first block is a tool_result — must be skipped. */
     private static UserMessage toolResultUser() {
         return new UserMessage("tr", MessageContent.ofToolResult(
             "tool-1", List.of(new TextBlock("ok")), false));
@@ -1381,7 +1371,6 @@ class SessionControllerTest {
 
     // ── textForResubmit ──────────────────────────────────────────────────────
 
-
     @Test
     void textForResubmit_plainText_returnedUnchanged() {
         assertEquals("fix the bug", SessionController.textForResubmit("fix the bug"));
@@ -1509,14 +1498,6 @@ class SessionControllerTest {
         assertNull(badge.color());
     }
 
-
-    // ── GUI-thread affinity ──────────────────────────────────────────────────
-    // /clear and /resume run on a slash-command virtual thread. A Lanterna
-    // component mutated from there locks the component and then walks the
-    // parent chain for its theme, while a concurrent updateScreen holds the
-    // parents and descends into the same component — an intermittent, silent
-    // TUI freeze. Every UI touch on those paths must go through onGuiThread.
-
     private static final Path CONTROLLER = Path.of(
         "src/main/java/com/claudecode/ui/lanterna/repl/SessionController.java");
 
@@ -1569,7 +1550,6 @@ class SessionControllerTest {
         }
     }
 
-    /** {@code onGuiThread(...)} argument spans, located by brace/paren balance. */
     private static List<int[]> marshalledRegions(String body) {
         List<int[]> regions = new ArrayList<>();
         String marker = "onGuiThread(";
@@ -1615,8 +1595,6 @@ class SessionControllerTest {
             }
         };
     }
-
-
 
     @Test
     void combinedErrorMessage_bothSucceed_returnsNull() {

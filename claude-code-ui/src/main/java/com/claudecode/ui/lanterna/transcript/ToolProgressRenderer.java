@@ -14,17 +14,6 @@ import org.apache.commons.lang3.Strings;
  * Transient progress rows a running tool emits before its result: MCP progress
  * notifications (bar + percentage), WebSearch query/result updates, the shell output
  * summary ({@code ⟳ N lines · size · Ns}) and the TaskOutput {@code Waiting for task} hint.
- *
- * <ul>
- *   <li>{@code src/components/messages/MCPProgressMessage.tsx} — {@code Running…}, message +
- *       20-cell bar with percentage, {@code Processing… N} without a total.</li>
- *   <li>{@code src/tools/WebSearchTool/UI.tsx} — {@code Searching: q} and {@code Found N
- *       results for "q"} progress rows.</li>
- *   <li>{@code src/components/ShellProgressMessage.tsx} — lines / bytes / elapsed summary
- *       with a {@code ✓} once complete.</li>
- *   <li>{@code src/tools/TaskOutputTool/UI.tsx} — {@code Waiting for task (esc to give
- *       additional instructions)}.</li>
- * </ul>
  */
 final class ToolProgressRenderer {
 

@@ -262,7 +262,6 @@ class CompactAnsiTerminalTest {
         assertEquals(List.of(), calls, "nothing to restore, and nothing to fail on");
     }
 
-    /** A {@link PrivateModeTerminal} delegate that books the calls reaching it. */
     private static final class RecordingPrivateModeTerminal extends UnixLikeTerminal
             implements PrivateModeTerminal {
         private final List<String> calls;
@@ -299,7 +298,6 @@ class CompactAnsiTerminalTest {
         @Override protected TerminalSize findTerminalSize() { return new TerminalSize(120, 40); }
     }
 
-    /** A {@link UnixLikeTerminal} that books the tty settings instead of running stty. */
     private static final class RecordingUnixTerminal extends UnixLikeTerminal {
         // Not a field initialiser: the super constructor acquires the terminal, so these
         // callbacks already fire before this subclass's own fields come into existence.

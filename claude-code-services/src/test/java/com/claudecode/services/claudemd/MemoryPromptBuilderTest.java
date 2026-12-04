@@ -21,11 +21,6 @@ class MemoryPromptBuilderTest {
         return h;
     }
 
-    /**
-     * Builder with the auto-memory dir pinned inside {@code tmp} — the default
-     * resolver would create directories under the developer's real
-     * {@code ~/.claude/projects} (test-pollution lesson).
-     */
     private MemoryPromptBuilder testBuilder(MemoryFileScanner scanner, Path tmp) {
         return new MemoryPromptBuilder(scanner, _ -> {
             try {

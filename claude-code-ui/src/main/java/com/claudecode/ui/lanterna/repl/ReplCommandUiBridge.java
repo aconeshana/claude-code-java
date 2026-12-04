@@ -10,14 +10,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 
-/**
- * Late-bound command-to-UI capability bridge.
- *
- * <p>The CLI composition root binds slash-command launchers to the public methods of this class
- * before the screen exists; the screen installs the concrete feature objects once the scene is
- * built. Every public method is a null-safe no-op until {@link #install} runs, which matches the
- * "screen not ready yet" semantics command launchers previously relied on.
- */
+/** Late-bound command-to-UI capability bridge. */
 public final class ReplCommandUiBridge {
 
     public interface Preferences {
@@ -85,7 +78,9 @@ public final class ReplCommandUiBridge {
     public interface Tasks {
         void openTasks();
         void openWorkflows();
-        /** Opens the workflows browser focused on {@code taskId}, optionally returning to /tasks on close. */
+        /**
+ * Opens the workflows browser focused on {@code taskId}, optionally returning to /tasks on close.
+ */
         void openWorkflows(String taskId, boolean returnToTasks);
     }
 

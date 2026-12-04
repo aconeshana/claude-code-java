@@ -38,7 +38,6 @@ import com.claudecode.ui.lanterna.dialog.CollaborationPickerDialog;
 import com.claudecode.ui.lanterna.dialog.FeishuSetupDialog;
 import com.claudecode.ui.lanterna.dialog.HistorySearchDialog;
 import com.claudecode.ui.lanterna.dialog.LspRecommendationDialog;
-import com.claudecode.ui.lanterna.dialog.PermissionDialog;
 import com.claudecode.ui.lanterna.dialog.PluginHintMenu;
 import com.claudecode.ui.lanterna.dialog.SudoPasswordDialog;
 import com.claudecode.ui.lanterna.dialog.ThinkingToggleDialog;
@@ -53,7 +52,6 @@ import com.claudecode.ui.lanterna.input.InputPanel;
 import com.claudecode.ui.lanterna.input.PromptExternalEditor;
 import com.claudecode.ui.lanterna.input.PromptHistory;
 import com.claudecode.ui.lanterna.mouse.SelectionController;
-import com.claudecode.ui.lanterna.overlay.InlineOverlay;
 import com.claudecode.ui.lanterna.slash.SlashHost;
 import com.claudecode.ui.lanterna.statusline.StatusLineController;
 import com.claudecode.ui.lanterna.suggest.DirectorySuggestionService;
@@ -66,7 +64,6 @@ import com.claudecode.ui.lanterna.transcript.MessageActionsController;
 import com.claudecode.ui.lanterna.transcript.MessageCollapser;
 import com.claudecode.ui.lanterna.transcript.MessageHistory;
 import com.claudecode.ui.lanterna.transcript.MessagePanel;
-import com.claudecode.ui.lanterna.transcript.Selection;
 import com.claudecode.ui.lanterna.transcript.SelectionAwareTextGUI;
 import com.claudecode.ui.lanterna.transcript.ToolPresentationSnapshotStore;
 import com.claudecode.ui.lanterna.transcript.TranscriptController;
@@ -111,33 +108,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Interactive REPL screen: owns the Lanterna terminal/GUI lifecycle, hands scene construction to
  * {@link ReplComposer} in {@link #composeScene()}, and implements the {@link SlashHost} command
- * port that the slash dispatcher and {@link InputActions} call back into.
- *
- * <p>Ownership boundaries (each enforced by {@code ReplFeatureArchitectureTest}):
- * <ul>
- *   <li>Scene construction and wiring: {@link ReplComposer} builds the {@link ReplGraph} from a
- *       {@link ReplContext}; the graph reaches back only through the narrow
- *       {@link ReplComposer.Host} port implemented by {@link ComposerHost}.</li>
- *   <li>Overlay registration and z-order mounting: {@link ReplSceneLayout} over
- *       {@link ReplScene}.</li>
- *   <li>Text → turn pipeline, history, queue hand-off: {@link ReplSubmissionCoordinator}.</li>
- *   <li>Session Host publication / remote control: {@link SessionHostPublisher}.</li>
- *   <li>Status-line ingredients: {@link ReplStatusLineIngredients} + {@link StatusLineController}.</li>
- *   <li>Slash-command dialogs: feature facades installed into {@link ReplCommandUiBridge}
- *       (conversation tools, diagnostics, tasks, plugins, goal, hooks, MCP, pokemon, btw,
- *       compact progress, session lifecycle). The CLI binds launchers to the bridge only.</li>
- * </ul>
- *
- * <p>TS coverage (paths relative to the claude-code repo root):
- * <ul>
- *   <li>{@code screens/REPL.tsx} — top-level interactive screen: message stream + prompt
- *       input + inline overlays, turn-state gating, and the slash-command host surface.</li>
- *   <li>{@code components/PromptInput/} — the parts of prompt submission not yet moved into
- *       {@link ReplSubmissionCoordinator} (bash-mode routing, interrupt gestures).</li>
- *   <li>{@code utils/terminal.ts} / {@code utils/Cursor.ts} — terminal setup, cursor style,
- *       job-control suspend/resume, resize handling, and the renderer's post-handoff repair
- *       (the released client's {@code reenterAltScreen} / alternate-screen re-assert).</li>
- * </ul>
+ * port that the slash dispatcher and {@link InputActions} call back.
  */
 public class LanternaReplScreen implements SlashHost {
 
@@ -151,7 +122,7 @@ public class LanternaReplScreen implements SlashHost {
     private PrestartTextGUIThreadFactory prestartGuiThreadFactory;
     private BasicWindow         mainWindow;
     private volatile boolean terminalReleasedForExit;
-    /** Closed together with the screen so the resume hint reaches the shell, not the diagnostic file. */
+
     private TuiOutputGuard outputGuard;
 
     // ── UI Components ──────────────────────────────────────────────────────
@@ -160,65 +131,47 @@ public class LanternaReplScreen implements SlashHost {
     private InputPanel      inputPanel;
 
     private StatusLineController statusLineController;
-    /** Owns terminal escape-sequence I/O (title / OSC 9;4 progress / OSC 21337
-     *  tab status / extended-key detection / screen dump). Built in {@link #initTerminal}. */
+
     private TerminalController terminalController;
-    /** Inline LSP-plugin recommendation prompt — sibling of
-     *  the approval question dialog; collapses to (0,0) when idle and is shown
-     *  (via {@link #showLspRecommendation}) when the user opens a file whose
-     *  language has a recommendable, already-installed LSP plugin. */
+
     private LspRecommendationDialog lspRecommendationDialog;
-    /** Inline plugin-hint menu — activated by {@link #showPluginHintMenu} when a
-     *  tool emits a {@code <claude-code-hint type="plugin" />} tag (the harness
-     *  strips the tag and surfaces this install prompt instead). */
+
     private PluginHintMenu pluginHintMenu;
-    /** Inline todo list panel — sits above InputPanel; Ctrl+T cycles compact,
-     *  terminal-capacity expanded, and hidden views (app:toggleTodos). */
+
     private TaskBoardFeature taskBoardFeature;
 
-    /** Left-docked project drawer (Java-side extension, no 197 counterpart);
-     *  covers the transcript's left strip when active, toggled by
-     *  {@code toggleProjectPanel} — the footer button is its only entry point. */
     private ProjectPanel projectPanel;
     private ProjectPanelController projectPanelController;
-    /** Late-bound command-to-feature capability bridge installed when the scene is built. */
+
     private final ReplCommandUiBridge commandUi;
-    /**
-     * Inline dialog stack (one active at a time — see {@link InlineOverlay}) and the root
-     * layout. Populated and sealed by {@link ReplComposer} through {@link ReplSceneLayout}.
-     */
+
     private final ReplScene scene = new ReplScene();
 
-    /** Meta+T thinking picker and mid-conversation confirmation. */
     private ThinkingToggleDialog thinkingToggleDialog;
     private CollaborationPickerDialog collaborationPickerDialog;
     private FeishuSetupDialog feishuSetupDialog;
-    /** Virtual text selection + mouse-driven UX. Owns the {@link Selection}
-     *  state, multi-click detection, drag-to-autoscroll, and OSC 52 copy.
-     *  Keyboard handlers still drive selection state directly via
-     *  {@link SelectionController#getSelection}. */
+
     private SelectionController selectionController;
 
-    /** Directory/path completions for path-like @-tokens (~/, /, ./, ../). */
     private final DirectorySuggestionService directorySuggestionService =
         new DirectorySuggestionService();
-    /** Typeahead orchestrator — slash/@ suggestion decision + command/skill building. */
+
     private SuggestionController suggestionController;
-    /** Conversation / session lifecycle — resume, replay, rewind, summarize. */
+
     private SessionController sessionController;
-    /** Transcript mode + viewed-teammate transcript presentation. */
+
     private TranscriptController transcriptController;
     private LocalAgentInputRouter localAgentInputRouter;
-    /** Message selection/navigation/copy/edit interaction. */
+
     private MessageActionsController messageActionsController;
-    /** Headless turn orchestrator (owns turnInFlight + the in-flight queue). Built by {@link ReplComposer}. */
+
     private TurnEngine turnEngine;
-    /** Owns submitted-text routing and busy-turn queue hand-off. */
+
     private ReplSubmissionCoordinator submissionCoordinator;
 
     // ── App state ──────────────────────────────────────────────────────────
     private final QuerySession       queryEngine;
-    /** One-time startup wiring handed to {@link ReplComposer} when the scene is composed. */
+
     private final ReplWiring wiring;
     private final InteractiveSessionPort interactiveSessions;
     private final ReplFeatureRuntime featureRuntime;
@@ -226,20 +179,16 @@ public class LanternaReplScreen implements SlashHost {
     private final CommandContext    commandContext;
     private final ToolPresentationSnapshotStore presentationSnapshots;
     private final LanternaMessageDispatcher dispatcher;
-    /**
-     * Tool names passed to getHookEventMetadata for placeholder hints.
-     */
+
     private List<String> toolNames = List.of();
-    /** Collapse wrapper — applies applyGrouping / collapseReadSearch passes. */
+
     private final MessageCollapser  collapser;
-    /**
-     * Session-scoped message store for replay on Ctrl+O.
-     */
+
     private final MessageHistory    messageHistory = new MessageHistory();
     private final PermissionGate          permissionGate;
-    /** Opt-in user keybinding resolver (gate on); null when customization disabled. */
+
     private final UserKeybindingsStore keybindingsStore;
-    /** Session Host publication + remote control surface; bound to scene collaborators by {@link ReplComposer}. */
+
     private final SessionHostPublisher sessionHostPublisher;
     private final SessionCollaborationController collaborationController;
     private final CollaborationSetupPort collaborationSetup;
@@ -247,11 +196,10 @@ public class LanternaReplScreen implements SlashHost {
     private volatile String model = "";
     private boolean verbose = false;
 
-    /** Welcome banner render/model-line/web-row updates. */
     private WelcomePresenter welcome;
-    /** {@code /web} + startup warmup of the third session endpoint. */
+
     private WebGatewayFeature webGateway;
-    /** Ctrl+G external editor over the terminal handoff hooks below. */
+
     private PromptExternalEditor externalEditor;
 
     // Transcript search and its query/match state are owned by TranscriptController.
@@ -264,43 +212,38 @@ public class LanternaReplScreen implements SlashHost {
     private volatile IdlePromptNotifier idlePromptNotifier;
     private volatile AwaySummaryTrigger awaySummaryTrigger;
 
-    /**
-     * The last text submitted by the user.
-     */
     private final AtomicReference<String> lastSubmittedInput = new AtomicReference<>();
 
-    /** Persistent prompt history — shared with InputPanel for Up/Down navigation. */
     private final PromptHistory promptHistory = new PromptHistory();
 
     private final String historyProjectRoot;
 
-    /** Coordinates the argv prompt with asynchronous startup setup gates and initial rendering. */
     private StartupPromptCoordinator startupPromptCoordinator;
-    /** Bare {@code -r}: open the session picker once the startup gates resolve. */
+
     private boolean startupResumePickerRequested;
-    /** {@code -r <value>} that matched no single session: the picker opens searching for it. */
+
     private String startupResumeSearchQuery;
-    /** One-time interactive argv prompt supplied by the CLI; null for ordinary REPL startup. */
+
     private final String initialPrompt;
-    /** Explicit CLI display name for the initial logical session only. */
+
     private final String initialSessionName;
 
     private final Function<String, CompletableFuture<String>> sessionTitleGenerator;
-    /** Explicit CLI restoration state; fresh sessions must title even if JSONL was materialized early. */
+
     private final boolean restoredSession;
-    /** One-shot title lifecycle, separate from /rename's persisted session name. */
+
     private SessionTopicTitleCoordinator sessionTopicTitleCoordinator;
-    /** Interactive turn sink; also owns first-turn transcript metadata ordering. */
+
     private LanternaSessionSink turnView;
     private final ReplStartupReadiness startupReadiness;
     private CompletionStage<Void> hotUiReadiness = CompletableFuture.completedFuture(null);
-    /** Ordered trust/external-include/managed-settings startup state machine. */
+
     private StartupGateController startupGateController;
 
     private BypassPermissionsStartupGate bypassPermissionsStartupGate;
-    /** Ctrl+C/D, signal, worktree-exit, and shutdown state machine. */
+
     private ReplExitController exitController;
-    /** Shared with {@link #exitController}; ESC reuses its turn-abort rule directly. */
+
     private ReplInterruptActions interruptActions;
 
     private AutoModeEntryWarningController autoModeEntryWarning;
@@ -407,11 +350,6 @@ public class LanternaReplScreen implements SlashHost {
      * is invoked on the calling thread (off the GUI thread) once the answer is
      * in, so a {@code YES} install can do backend I/O without freezing the TUI.
      *
-     * <p>matches {@link PermissionDialog#showAndWait}'s queue pattern but
-     * returns to the caller instead of folding into a permission result, and
-     * carries the {@code timedOut} flag (true only when the 30s timer fired) so
-     * the CLI can count a timeout-dismiss as an "ignore".
-     *
      * @param handler receives the user's response and whether it was an
      *                auto-dismiss-on-timeout
      * @return the response (null only if the calling thread was interrupted)
@@ -421,10 +359,7 @@ public class LanternaReplScreen implements SlashHost {
             BiConsumer<LspRecommendationResponse, Boolean> handler) {
         BlockingQueue<LspRecResult> queue = new ArrayBlockingQueue<>(1);
         gui.getGUIThread().invokeLater(() -> {
-            // Inline overlays are mutually exclusive (see WindowInputRouter's
-            // assert). Never stack the recommendation on top of an already-active
-            // overlay (e.g. a permission prompt) — just skip this session's
-            // prompt rather than tripping the single-active invariant.
+
             boolean conflict = scene.overlays().snapshot().stream()
                 .anyMatch(o -> o != lspRecommendationDialog && o.isActive());
             if (conflict) {
@@ -458,7 +393,6 @@ public class LanternaReplScreen implements SlashHost {
         }
     }
 
-    /** Queue payload for {@link #showLspRecommendation}: answer + timeout flag. */
     private record LspRecResult(LspRecommendationResponse response, boolean timedOut) {}
 
     /**
@@ -507,10 +441,8 @@ public class LanternaReplScreen implements SlashHost {
         }
     }
 
-    /** Queue payload for {@link #showPluginHintMenu}: answer + timeout flag. */
     private record PluginHintResult(PluginHintMenu.Response response, boolean timedOut) {}
 
-    /** Handles the user's plugin-hint response. */
     private void handlePluginHintResponse(ClaudeCodeHint hint, PluginHintMenu.Response response) {
         switch (response) {
             case INSTALL -> postSystemMessage("Installing suggested plugin: " + hint.value()
@@ -535,11 +467,7 @@ public class LanternaReplScreen implements SlashHost {
             ReplStartupPreparation.start(startupSessionId, interactiveSessions);
         try (TuiOutputGuard _ = initTerminal()) {
         log.info("[LANTERNA] initTerminal() OK, terminal class={}", terminal.getClass().getName());
-        // initTerminal starts the GUI thread. Install the title coordinator
-        // before composeScene publishes a focused input panel; otherwise a PTY
-        // can submit the first prompt in the narrow interval after the footer
-        // becomes visible but before title state exists, silently skipping the
-        // helper request and left-shifting every wire request number.
+
         sessionTopicTitleCoordinator = new SessionTopicTitleCoordinator(
             restoredSession || StringUtils.isNotBlank(initialSessionName),
             sessionTitleGenerator,
@@ -553,10 +481,7 @@ public class LanternaReplScreen implements SlashHost {
             });
         composeScene();
         startupReadiness.mark("scene");
-        // This is the prestart/caller thread, never Lanterna's live GUI event
-        // thread. Scene construction overlaps semantic startup, then the first
-        // visible frame and editable prompt are published only after the
-        // immutable command/hook/watcher generation is complete.
+
         CompletableFuture.allOf(
             startupReadiness.inputSemanticReady().toCompletableFuture(),
             hotUiReadiness.toCompletableFuture(),
@@ -564,10 +489,7 @@ public class LanternaReplScreen implements SlashHost {
         applyPreparedStartup(preparedStartup.getNow(null), startupSessionId);
         startupReadiness.mark("hot-dialogs");
         startupReadiness.mark("input-ready");
-        // Rebuild the project index off the critical path. The first drawer open
-        // is the expensive one (stat every transcript directory, lite-read the
-        // stale ones); paying it here means the user never waits for it. Delayed
-        // so it does not contend with startup's own disk traffic.
+
         CompletableFuture.runAsync(projectPanelController::warmUp,
             CompletableFuture.delayedExecutor(2, TimeUnit.SECONDS,
                 task -> Thread.ofVirtual().name("project-catalog-warmup").start(task)));
@@ -790,7 +712,6 @@ public class LanternaReplScreen implements SlashHost {
         saveModelSetting(model);
     }
 
-    /** Persists {@code false}, or removes the default-on setting when enabled. */
     private void saveThinkingEnabled(boolean enabled) {
         UiSettings.writeUserSettingAsync("alwaysThinkingEnabled", enabled ? null : false)
             .whenComplete((_, failure) -> {
@@ -801,7 +722,6 @@ public class LanternaReplScreen implements SlashHost {
             });
     }
 
-    /** Persists {@code model} to  as {@code "model"}. */
     private void saveModelSetting(String model) {
         UiSettings.writeUserSettingAsync("model", model)
             .whenComplete((_, failure) -> {
@@ -811,7 +731,6 @@ public class LanternaReplScreen implements SlashHost {
                 }
             });
     }
-
 
     /**
      * Toggles the left-docked project drawer (≡ footer button).
@@ -829,9 +748,7 @@ public class LanternaReplScreen implements SlashHost {
         });
     }
 
-    /**
-     * Applies a user-selected prompt-bar color from {@code /color}.
-     */
+    /** Applies a user-selected prompt-bar color from {@code /color}. */
     public void setSessionColor(String colorName) {
         if (inputPanel == null) return;
         if (gui != null) {
@@ -844,9 +761,7 @@ public class LanternaReplScreen implements SlashHost {
         }
     }
 
-    /**
-     * Applies a user-selected theme from {@code /config set theme <name>}.
-     */
+    /** Applies a user-selected theme from {@code /config set theme <name>}. */
     public void setThemeScheme(String schemeName) {
         LanternaTheme.Scheme scheme = LanternaTheme.schemeFromName(schemeName);
         if (scheme == null) return;
@@ -888,21 +803,14 @@ public class LanternaReplScreen implements SlashHost {
             ? Charset.defaultCharset() : StandardCharsets.UTF_8;
         terminalInput = new EscapeSequenceInputStream(
             consoleInput == null ? TuiOutputGuard.terminalInput() : consoleInput);
-        // Claim the renderer's own handle on the terminal before the guard redirects fd 1, so
-        // nothing else in the process — native code, inherited-stdio children — shares the
-        // descriptor our escape sequences travel on. Null outside a terminal, where fd 1 is
-        // whatever the caller pointed it at and must stay that way.
+
         PrintStream terminalChannel = TuiOutputGuard.openTerminalChannel();
         DefaultTerminalFactory factory = new DefaultTerminalFactory(
             terminalChannel != null ? terminalChannel : TuiOutputGuard.terminalOutput(),
             terminalInput, terminalCharset)
             .setForceTextTerminal(true)
             .setInitialTerminalSize(null)
-            // Trap Ctrl+C as a keystroke instead of Lanterna's default
-            // CTRL_C_KILLS_APPLICATION (which System.exit(1)s directly and
-            // bypasses our clear-input / interrupt-turn / double-press logic).
-            // Combined with the SIGINT signal handler, this delivers Ctrl+C
-            // through the keyboard path where we can decide what to do.
+
             .setUnixTerminalCtrlCBehaviour(UnixLikeTerminal.CtrlCBehaviour.TRAP);
 
         log.info("[LANTERNA] initTerminal step 2: factory.createTerminal()");
@@ -932,15 +840,6 @@ public class LanternaReplScreen implements SlashHost {
 
         try {
 
-        // Enable mouse capture so the trackpad / scroll wheel deliver
-        // SCROLL_UP / SCROLL_DOWN events to handleKeyStroke. We use
-        // CLICK_RELEASE_DRAG (not the lighter CLICK_RELEASE) so DRAG events
-        // arrive too — required for virtual text selection: click-down
-        // anchors, drag updates focus, release commits. In this fork,
-        // CLICK_RELEASE_DRAG also enables ?1003 (any-motion tracking), so
-        // button-less MOVE events arrive as a side effect — CompactAnsiTerminal
-        // no longer filters them out, since the coordinator panel now uses
-        // MOVE for row hover highlighting.
         if (terminal instanceof ExtendedTerminal et) {
             try {
                 TerminalMouseModeLifecycle.enableForTui(et);
@@ -968,10 +867,6 @@ public class LanternaReplScreen implements SlashHost {
             catch (Exception _) {}
         });
 
-        // Enable bracketed paste (DEC 2004) so the terminal wraps paste
-        // operations with \e[200~ ... \e[201~ markers. InputPanel's
-        // PasteKeyStroke handler uses these to distinguish paste from
-        // keyboard input — replaces the old Ctrl+V clipboard probe.
         try {
             terminal.enableBracketedPaste();
             terminal.flush(); // ESC[?2004h must reach terminal before user can paste
@@ -979,14 +874,6 @@ public class LanternaReplScreen implements SlashHost {
             log.debug("[LANTERNA] enableBracketedPaste failed (non-fatal)", e);
         }
         // DEC 1004 focus reporting — DISABLED.
-
-
-        // only consumer (MessagePanel.setFocused → pause blinking dot when blurred)
-        // is a cosmetic optimisation, and iTerm2 raises a yellow warning banner
-        // ("Looks like focus reporting was left on…") whenever it sees `?1004h`
-        // outstanding for a hung-looking app — which can fire spuriously during
-        // a large bracketed paste while the EDT is busy. The trade-off (false
-        // alarm vs. blink-while-blurred) isn't worth it.
 
         // If we ever wire useTerminalFocus into something user-visible (e.g.
         if (TerminalController.supportsExtendedKeys()) {
@@ -996,8 +883,7 @@ public class LanternaReplScreen implements SlashHost {
                 log.debug("[LANTERNA] enableKittyKeyboard failed (non-fatal)", e);
             }
         }
-        // OSC 133 (shell-integration prompt mark) was previously emitted on startup for terminals
-        // that support it (iTerm2 / Kitty / WezTerm / Ghostty).
+
         if (StringUtils.isNotBlank(initialSessionName)) {
             terminalController.setTitle(initialSessionName);
         } else {
@@ -1023,13 +909,7 @@ public class LanternaReplScreen implements SlashHost {
         gui.setTheme(ClaudeTheme.build());
 
         log.info("[LANTERNA] initTerminal step 9: GUI thread created; start deferred until scene ready");
-        // Eagerly load Lanterna's javac-generated switch-table companion class
-        // (AbstractBasePane$1). It is triggered by doHandleInput's switch on
-        // KeyType, but only when focusedInteractable==null — a code path that
-        // can be hit for the first time while the JVM is already tearing down
-        // after mainWindow.close(). If loading is deferred to that moment, the
-        // classloader may refuse and throw NoClassDefFoundError inside the
-        // LanternaGUI thread on exit (harmless but noisy).
+
         try {
             Class.forName("com.googlecode.lanterna.gui2.AbstractBasePane$1");
         } catch (ClassNotFoundException _) {}
@@ -1060,13 +940,6 @@ public class LanternaReplScreen implements SlashHost {
         }
     }
 
-    /**
-     * Puts the tty back into raw mode after the shell had it. Lanterna applies those
-     * settings once, when it acquires the terminal, so a process that was stopped and
-     * resumed comes back to whatever the shell left behind — echoing keypresses and
-     * buffering them by line. Must run before the screen is started so the redraw
-     * lands on a terminal that is already ours again.
-     */
     private void reapplyRawModeAfterHandoff() {
         if (!(terminal instanceof CompactAnsiTerminal compact)) return;
         try {
@@ -1076,12 +949,6 @@ public class LanternaReplScreen implements SlashHost {
         }
     }
 
-    /**
-     * Re-asserts the alternate screen before the post-handoff redraw. {@code startScreen} is a
-     * no-op on an already-started screen, so it cannot be relied on to put the terminal back
-     * into private mode after something else dropped it; the screen owns this because it is the
-     * holder of the "started" flag the repair has to reconcile with.
-     */
     private void reenterAlternateScreenAfterHandoff() {
         try {
             screen.reassertPrivateMode();
@@ -1090,17 +957,6 @@ public class LanternaReplScreen implements SlashHost {
         }
     }
 
-    /**
-     * Rebuilds everything another program could have taken from us, for handoffs where the
-     * caller has already restarted the screen.
-     *
-     * <p>{@code startScreen} is not enough on its own. It latches {@code isStarted} before it
-     * enters private mode, so a single failed entry leaves the screen permanently "started"
-     * on a terminal that is not in the alternate buffer, and every later restart returns
-     * early without noticing. From then on the renderer paints absolute rows into a main
-     * buffer that scrolls, which is how transient frames end up frozen in the scrollback.
-     * Re-asserting unconditionally is the only way back, and it is idempotent.
-     */
     private void restoreTerminalAfterHandoff() {
         reapplyRawModeAfterHandoff();
         reenterAlternateScreenAfterHandoff();
@@ -1119,7 +975,6 @@ public class LanternaReplScreen implements SlashHost {
         }
     }
 
-    /** Applies worker-prepared startup data while the GUI loop is still sealed. */
     private void applyPreparedStartup(
             ReplStartupPreparation.Prepared prepared, String startupSessionId) {
         if (prepared == null) return;
@@ -1149,10 +1004,6 @@ public class LanternaReplScreen implements SlashHost {
         }
     }
 
-    /**
-     * Builds the scene through {@link ReplComposer} and adopts the collaborators this screen
-     * still drives from its lifecycle, input port, and public setters.
-     */
     private void composeScene() {
         ReplContext ctx = new ReplContext(
             gui, screen, terminal,
@@ -1215,11 +1066,6 @@ public class LanternaReplScreen implements SlashHost {
         hotUiReadiness = engine.hotUiReadiness();
     }
 
-    /**
-     * Surface tool-emitted plugin hints (Claude Code hints protocol) as an inline install
-     * prompt. The listener fires on whatever thread recorded the hint (a BashTool turn thread);
-     * it marshals to the GUI thread here.
-     */
     private void installPluginHintListener() {
         ClaudeCodeHintStore.getInstance().setListener(hint -> {
             if (gui == null) return;
@@ -1228,7 +1074,6 @@ public class LanternaReplScreen implements SlashHost {
         });
     }
 
-    /** The runtime behaviour the composed graph reaches back into this screen for. */
     private final class ComposerHost implements ReplComposer.Host {
         @Override public void stop() { LanternaReplScreen.this.stop(); }
         @Override public void suspendForJobControl() { LanternaReplScreen.this.suspendForJobControl(); }
@@ -1246,20 +1091,6 @@ public class LanternaReplScreen implements SlashHost {
         @Override public void userInteracted(String input) { noteUserInteraction(input); }
     }
 
-
-    /**
-     * The single outward action/notification port {@link InputPanel} fires into —
-     * extracted from an inline anonymous class in the former layout builder to a named
-     * (non-static) inner class so the wiring block stays readable. Every method is a
-     * thin delegate to a screen behavior; a new REPL key feature adds a method on
-     * {@link InputActions} + a delegate here, never a new {@code onXxx} field.
-     *
-     * <p>Non-static on purpose: it reads the enclosing screen's live collaborators
-     * ({@code sessionController}, {@code suggestionController}, {@code statusLineController}, …).
-     * The {@code messageActions*}/{@code toggle*} delegates qualify with
-     * {@code LanternaReplScreen.this} because the names collide with this class's own
-     * override — an unqualified call would recurse.
-     */
     private final class ReplInputActions implements InputActions {
         @Override public void submit(String text) {
             ViewedTeammateHolder viewed = ViewedTeammateHolder.instance();
@@ -1291,9 +1122,7 @@ public class LanternaReplScreen implements SlashHost {
             // the top of its cancel handler, ahead of the abort and the prompt salvage).
             if (turnView != null) turnView.salvageInterruptedThinking();
             featureRuntime.loopWakeups().cancelAll();
-            // Shares its abort rule with Ctrl+C (ReplExitController.handleCtrlC) via the
-            // same ReplInterruptActions instance instead of re-deriving it here. A running
-            // `!` command holds the loading state too, and 236's cancel aborts it the same way.
+
             if (!interruptActions.interruptBashIfRunning()) interruptActions.interruptTurnIfRunning();
         }
 
@@ -1541,7 +1370,6 @@ public class LanternaReplScreen implements SlashHost {
         }
     }
 
-
     public synchronized void configureIdlePromptNotification(
             long thresholdMs, Runnable notification) {
         if (terminalReleasedForExit) return;
@@ -1552,7 +1380,7 @@ public class LanternaReplScreen implements SlashHost {
     }
 
     /**
-     * Installs the focus-driven away-summary trigger (236 {@code bQg}). The
+     * Installs the focus-driven away-summary trigger (). The
      * generation boundary is supplied by the composition root; the trigger
      * itself only owns focus/turn scheduling and the disable-hint counter.
      */
@@ -1669,8 +1497,7 @@ public class LanternaReplScreen implements SlashHost {
         messagePanel.appendLine(text, color);
     }
 
-    /**
-    /** Posts an inline system message to the transcript from any thread. */
+    /** /** Posts an inline system message to the transcript from any thread. */
     public void postSystemMessage(String text) {
         if (StringUtils.isBlank(text)) return;
         Runnable append = () -> appendLine(text, LanternaTheme.welcomeDim());
@@ -1693,9 +1520,7 @@ public class LanternaReplScreen implements SlashHost {
         else gui.getGUIThread().invokeLater(apply);
     }
 
-    /**
-     * Renders the "while you were away" recap.
-     */
+    /** Renders the "while you were away" recap. */
     public void postAwaySummary(String text) {
         if (StringUtils.isBlank(text)) return;
         SystemMessage sys = MessageFactory.createAwaySummaryMessage(text);
@@ -1711,9 +1536,7 @@ public class LanternaReplScreen implements SlashHost {
         }
     }
 
-    /**
-     * Live sub-agent progress (incl.
-     */
+    /** Live sub-agent progress. */
     public void showAgentProgress(String status) {
         if (StringUtils.isBlank(status)) return;
         String text = "⠿ " + status;
@@ -1765,9 +1588,7 @@ public class LanternaReplScreen implements SlashHost {
         if (gui == null) render.run(); else gui.getGUIThread().invokeLater(render);
     }
 
-    /**
-     * Toggle Fast Mode through the query session's shared controller.
-     */
+    /** Toggle Fast Mode through the query session's shared controller. */
     @Override
     public void toggleFastMode() {
         FastModeToggleAction.Result result = FastModeToggleAction.toggle(
@@ -1800,17 +1621,13 @@ public class LanternaReplScreen implements SlashHost {
         return queryEngine.configuration().getFastModeController().enabled();
     }
 
-
-    /** Refreshes model-sensitive HUD state without the ordinary interaction debounce. */
     private void executeStatusLineCommandImmediately() {
         if (statusLineController != null) statusLineController.scheduleInitialUpdate();
     }
 
     // ── Session lifecycle delegates → SessionController ───────────────────
 
-    /**
-     * {@code SlashHost} entry for {@code /resume}|{@code /continue}|{@code /restore} with no args.
-     */
+    /** {@code SlashHost} entry for {@code /resume}|{@code /continue}|{@code /restore} with no args. */
     @Override
     public void showSessionPicker() {
         sessionController.showSessionPicker();

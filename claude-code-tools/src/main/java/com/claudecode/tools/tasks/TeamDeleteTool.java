@@ -47,12 +47,10 @@ public class TeamDeleteTool extends AnnotatedTool<JsonNode, String> {
             ? TeamRegistry.instance().findByLeadSessionId(sessionId)
             : Optional.empty();
 
-
         // leader currently leads (appState.teamContext?.teamName), resolved via
         // TeamRegistry#findByLeadSessionId. Any team_name input is ignored and
         // rejected by the schema's additionalProperties:false.
         String teamName = led.map(TeamRegistry.TeamState::name).orElse(null);
-
 
         if (teamName == null) {
             return resultJson(true, "No team name found, nothing to clean up", null);
@@ -83,15 +81,10 @@ public class TeamDeleteTool extends AnnotatedTool<JsonNode, String> {
         // B.1 — clean up the persisted, sanitized team directory.
         deleteTeamDir(teamName);
 
-        // TeamSessionCleanup/TeamTaskListRegistry clear the color allocator,
-        // leader task-list binding, and shutdown-cleanup registration. Java's
-        // in-process mailbox is cleared above. Pane/worktree teardown remains
-        // an external exclusion because those backends do not exist here.
         return resultJson(true,
             "Cleaned up directories and worktrees for team \"" + teamName + "\"", teamName);
     }
 
-    /** Builds the structured {@code {success, message, team_name?}} result. */
     private static String resultJson(boolean success, String message, String teamName) {
         ObjectNode result = mapper().createObjectNode();
         result.put("success", success);
@@ -102,7 +95,6 @@ public class TeamDeleteTool extends AnnotatedTool<JsonNode, String> {
         return result.toString();
     }
 
-    /** Recursively deletes the sanitized team directory if it exists. */
     private static void deleteTeamDir(String teamName) {
         FileUtils.deleteRecursively(TeamPaths.teamDirectory(teamName));
     }
@@ -112,14 +104,11 @@ public class TeamDeleteTool extends AnnotatedTool<JsonNode, String> {
         return PermissionDecision.allow();
     }
 
-
     @Override public String searchHint() { return "disband a swarm team and clean up"; }
-
 
     @Override public String prompt(ToolExecutionContext context) {
         return ToolTexts.prompt("TeamDelete");
     }
-
 
     @Override
     public ToolResult mapResult(Object rawResult, JsonNode input, ToolExecutionContext context) {
@@ -133,7 +122,6 @@ public class TeamDeleteTool extends AnnotatedTool<JsonNode, String> {
             return null;
         }
     }
-
 
     private static JsonNode buildSchema() {
         ObjectNode schema = mapper().createObjectNode();

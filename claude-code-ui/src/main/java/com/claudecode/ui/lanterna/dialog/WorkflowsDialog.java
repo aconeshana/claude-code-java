@@ -54,7 +54,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
-
 public final class WorkflowsDialog extends Panel implements InlineOverlay {
     private static final int MIN_WIDTH = 64;
     private static final ScheduledExecutorService REFRESHER =
@@ -84,7 +83,7 @@ public final class WorkflowsDialog extends Panel implements InlineOverlay {
     private Mode mode = Mode.LIST;
     private String notice;
     private boolean autoOpenedSingle;
-    /** True when Background Tasks opened one workflow and owns the back target. */
+
     private boolean directTaskRoute;
     private Mode saveReturnMode = Mode.LIST;
     private String saveName = "";
@@ -151,9 +150,6 @@ public final class WorkflowsDialog extends Panel implements InlineOverlay {
         this.agentFilter = "all";
         startRefresh();
     }
-
-
-
 
     public synchronized boolean showTask(String taskId, Runnable onClose) {
         this.onClose = onClose;
@@ -381,7 +377,6 @@ public final class WorkflowsDialog extends Panel implements InlineOverlay {
             : Math.max(7, items.size() + 6))
             : new TerminalSize(0, 0);
     }
-
 
     private int detailPreferredRows() {
         int terminalRows = 40;
@@ -669,7 +664,6 @@ public final class WorkflowsDialog extends Panel implements InlineOverlay {
         graphics.putString(x, row, InlineOverlay.clip(line, width));
     }
 
-
     private void drawCompactPhaseRow(TextGUIGraphics graphics, int x, int row, int width,
                                      PhaseRow phase, int phaseIndex, WorkflowRun run) {
         String status = phaseStatus(phase, run);
@@ -692,7 +686,6 @@ public final class WorkflowsDialog extends Panel implements InlineOverlay {
         graphics.putString(x, row, InlineOverlay.clip(lane + count, width));
     }
 
-
     private void drawOverviewAgentRow(TextGUIGraphics graphics, int x, int row, int width,
                                       JsonNode agent, int agentIndex, WorkflowRun run) {
         String status = agentStatus(agent, run.status() == TaskStatus.RUNNING);
@@ -712,7 +705,6 @@ public final class WorkflowsDialog extends Panel implements InlineOverlay {
         graphics.putString(x, row, InlineOverlay.clip(line, width));
     }
 
-
     private void drawDetailAgentRow(TextGUIGraphics graphics, int x, int row, int width,
                                     JsonNode agent, int agentIndex, WorkflowRun run) {
         String status = agentStatus(agent, run.status() == TaskStatus.RUNNING);
@@ -723,7 +715,6 @@ public final class WorkflowsDialog extends Panel implements InlineOverlay {
         graphics.setForegroundColor(selectedRow ? LanternaTheme.permission() : agentColor(status));
         graphics.putString(x, row, InlineOverlay.clip(prefix + label, width));
     }
-
 
     private void drawCompactAgentRow(TextGUIGraphics graphics, int x, int row, int width,
                                      JsonNode agent, int agentIndex, WorkflowRun run) {
@@ -1151,7 +1142,6 @@ public final class WorkflowsDialog extends Panel implements InlineOverlay {
         return List.copyOf(result);
     }
 
-
     private static String agentDetailStats(JsonNode agent, String status) {
         List<String> stats = new ArrayList<>();
         if (agent.has("tokens")) {
@@ -1227,7 +1217,6 @@ public final class WorkflowsDialog extends Panel implements InlineOverlay {
         if (!Strings.CS.equals("running", status) && !Strings.CS.equals("queued", status)) return null;
         return agent.path("agentId").asText(null);
     }
-
 
     private String selectedRetryableAgentId(WorkflowRun run) {
         JsonNode agent = selectedAgentNode(run);
@@ -1307,7 +1296,6 @@ public final class WorkflowsDialog extends Panel implements InlineOverlay {
         displayed.addAll(source.subList(promptEnd, source.size()));
         return List.copyOf(displayed);
     }
-
 
     private static List<String> reflowDetailText(List<String> source, int contentWidth) {
         if (source.isEmpty()) return source;

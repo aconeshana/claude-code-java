@@ -12,9 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * Aggregates one local Agent run's live progress.
- */
+/** Aggregates one local Agent run's live progress. */
 final class AgentProgressTracker {
 
     record Snapshot(long totalTokens, int toolUseCount) {}

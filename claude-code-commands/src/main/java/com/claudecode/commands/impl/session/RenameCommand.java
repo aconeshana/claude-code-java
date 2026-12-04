@@ -10,25 +10,13 @@ import org.apache.commons.lang3.StringUtils;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * /rename — rename the current conversation.
- *
- * <p>TS coverage:
- * <ul>
- *   <li>{@code src/commands/rename/rename.ts} {@code performRename} / {@code generateSessionName}
- *       — a bare {@code /rename} generates the name under the command's abort signal; an aborted
- *       generation yields no name, so the command reports {@code Could not generate a name} and
- *       does not rename (authoritative logic from the 2.1.236 bundle, {@code R2i} / {@code w7r})
- *       </li>
- * </ul>
- */
+/** /rename — rename the current conversation. */
 @SlashCommand(
     name = "rename",
     description = "Rename the current conversation"
 )
 public class RenameCommand implements AnnotatedCommand {
 
-    /** Thread generating a name for the execution in flight, or {@code null} when idle. */
     private final AtomicReference<Thread> generating = new AtomicReference<>();
 
     public RenameCommand() { }
@@ -92,7 +80,6 @@ public class RenameCommand implements AnnotatedCommand {
             return CommandResult.of("Failed to rename session: " + e.getMessage());
         }
     }
-
 
     private String tryGenerateName(CommandContext context) {
         if (context.session().titleGenerator() == null) return null;

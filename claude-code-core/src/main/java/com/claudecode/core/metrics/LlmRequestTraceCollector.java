@@ -41,7 +41,9 @@ public final class LlmRequestTraceCollector {
         this.startedAt = startedAt;
     }
 
-    /** Binds {@code collector} for the synchronous call scope on the current virtual/platform thread. */
+    /**
+ * Binds {@code collector} for the synchronous call scope on the current virtual/platform thread.
+ */
     public static <T> T observe(LlmRequestTraceCollector collector, Supplier<T> action) {
         if (collector == null) {
             return action.get();
@@ -161,7 +163,9 @@ public final class LlmRequestTraceCollector {
             errorCode);
     }
 
-    /** Formats {@code "<protocol> · <host[:port]>"} while stripping credentials, paths, and query params. */
+    /**
+ * Formats {@code "<protocol> · <host[:port]>"} while stripping credentials, paths, and query params.
+ */
     public static String formatProviderLabel(String protocol, String baseUrl) {
         String host = sanitizeHost(baseUrl);
         if (StringUtils.isBlank(host)) {

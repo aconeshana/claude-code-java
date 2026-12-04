@@ -30,7 +30,6 @@ import java.util.stream.Collectors;
  */
 public final class HtmlReportGenerator {
 
-
     public static final Map<String, String> LABEL_MAP;
 
     static {
@@ -100,10 +99,8 @@ public final class HtmlReportGenerator {
         LABEL_MAP = Collections.unmodifiableMap(m);
     }
 
-
     static final List<String> SATISFACTION_ORDER = List.of(
         "frustrated", "dissatisfied", "likely_satisfied", "satisfied", "happy", "unsure");
-
 
     static final List<String> OUTCOME_ORDER = List.of(
         "not_achieved", "partially_achieved", "mostly_achieved", "fully_achieved",
@@ -118,7 +115,6 @@ public final class HtmlReportGenerator {
     // ------------------------------------------------------------------
     // Escaping
     // ------------------------------------------------------------------
-
 
     static String escapeHtml(String s) {
         return XmlEscaper.escapeAttribute(s);
@@ -253,7 +249,6 @@ public final class HtmlReportGenerator {
     // ------------------------------------------------------------------
     // Report generation
     // ------------------------------------------------------------------
-
 
     public static String generate(AggregatedData data, Map<String, JsonNode> insights) {
         return generate(data, insights, Strings.CS.equals("ant", System.getenv("USER_TYPE")));
@@ -550,7 +545,6 @@ public final class HtmlReportGenerator {
             "pct_of_messages", Long.toString(pct));
     }
 
-
     static String markdownToHtml(String md) {
         if (StringUtils.isEmpty(md)) return "";
         return Arrays.stream(md.split("\n\n", -1))
@@ -613,7 +607,6 @@ public final class HtmlReportGenerator {
         if (!a.isEmpty()) return a;
         return b.isEmpty() ? fallback : b;
     }
-
 
     private static String titleCase(String s) {
         Matcher m = WORD_START.matcher(s);

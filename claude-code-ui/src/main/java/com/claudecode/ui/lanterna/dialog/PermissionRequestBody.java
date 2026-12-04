@@ -17,9 +17,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Typed permission-body router, keeping per-tool presentation out of the generic dialog.
- */
+/** Typed permission-body router, keeping per-tool presentation out of the generic dialog. */
 sealed interface PermissionRequestBody {
 
     String title();

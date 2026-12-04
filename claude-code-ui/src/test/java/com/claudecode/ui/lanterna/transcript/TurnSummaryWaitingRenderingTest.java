@@ -82,7 +82,6 @@ class TurnSummaryWaitingRenderingTest {
         assertTrue(Strings.CS.endsWith(line, " · 2 background tasks still running"), line);
     }
 
-
     @Test
     void anExplicitZeroDoesNotTriggerTheWaitingBranch() {
         StubPanel panel = new StubPanel();

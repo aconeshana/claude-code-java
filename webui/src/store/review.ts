@@ -1,22 +1,6 @@
 /**
  * Which turn's review occupies the right column, and the vendored review
  * store's instance behind it.
- *
- * Upstream has no equivalent module: a review is opened by pushing a
- * `dsh-resource://changes-review/session/<sessionId>/<turn>` address onto the
- * dock, and the right column's occupant is whatever tab the route table
- * resolves. This app's right column hosts exactly one review, so the "which
- * review" fact is this store and the address model is not needed to carry it.
- *
- * The *per-tab view* state (selected file, split, wrap) is still the vendored
- * `review-store.ts`, keyed by tab id — so the vendored seeding rule, its
- * throw-on-missing-bucket rule, and one bucket per review all survive. What
- * lives here is only the seat: which key is current, and the instance the
- * vendored store hands back.
- *
- * The key is the review's coordinates, so reopening the same turn reuses that
- * review's bucket — the same continuity upstream gets from a tab id it does
- * not recreate for an address already open.
  */
 import { useSyncExternalStore } from 'react'
 import { create } from 'zustand'
@@ -103,10 +87,6 @@ export function reviewTabId(sessionId: string, turn: number): string {
 /**
  * One review tab's choices, re-read when the vendored store publishes.
  *
- * This is the React binding upstream synthesizes for the store seat. It reads
- * through `useSyncExternalStore` over the engine instance's own subscribe, so
- * the snapshot identity is stable between publishes and a component does not
- * re-render on an unrelated tab's write.
  * @param tabId - the review's store key.
  * @returns the tab's choices, or undefined before its first navigation.
  */

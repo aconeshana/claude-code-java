@@ -6,9 +6,7 @@ import org.apache.commons.lang3.Strings;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Presentation-neutral application boundary for inspecting and managing MCP servers.
- */
+/** Presentation-neutral application boundary for inspecting and managing MCP servers. */
 public interface McpManagementPort {
 
     enum Status { CONNECTED, DISABLED, NEEDS_AUTH, DISCONNECTED }

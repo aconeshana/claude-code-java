@@ -13,19 +13,11 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-/**
- * Unit tests for {@link ImmediateCommandUiAdapter#shouldTreatAsImmediate}.
- *
- * <p>These tests verify the dispatch-decision logic independently of the
- * Lanterna UI components (InputPanel / MessagePanel), which require a
- * terminal environment and cannot be instantiated in a headless test.
- * The static helper method is package-private for exactly this reason.
- */
+/** Unit tests for {@link ImmediateCommandUiAdapter#shouldTreatAsImmediate}. */
 class ImmediateCommandUiAdapterTest {
 
     // ── Test doubles ──────────────────────────────────────────────────────
 
-    /** Command stub with {@code isImmediate = true}. */
     private static final Command IMMEDIATE_CMD = new Command() {
         @Override public CommandMetadata metadata() {
             return new CommandMetadata("btw", "BTW — immediate stub");
@@ -36,7 +28,6 @@ class ImmediateCommandUiAdapterTest {
         }
     };
 
-    /** Command stub with {@code isImmediate = false} (the default). */
     private static final Command NORMAL_CMD = new Command() {
         @Override public CommandMetadata metadata() {
             return new CommandMetadata("help", "help — normal stub");
@@ -96,14 +87,6 @@ class ImmediateCommandUiAdapterTest {
             "keybinding + non-immediate command when query is idle must return false");
     }
 
-    // ── GUI-thread affinity ───────────────────────────────────────────────
-    // executeAndNotify runs on the immediate-cmd virtual thread. A Lanterna
-    // component mutated from there locks itself and then walks the parent
-    // chain for its theme, while a concurrent updateScreen holds those
-    // parents and descends — a silent, intermittent TUI freeze. MessagePanel
-    // is exempt by design (private ReentrantReadWriteLock, never the component
-    // monitor), but every InputPanel touch must be marshalled.
-
     @Test
     void backgroundCommandResultTouchesInputPanelOnlyOnTheGuiThread() throws Exception {
         String body = methodBody(Files.readString(Path.of(
@@ -120,7 +103,6 @@ class ImmediateCommandUiAdapterTest {
         }
     }
 
-    /** {@code onGuiThread.accept(...)} argument spans, located by paren balance. */
     private static List<int[]> marshalledRegions(String body) {
         List<int[]> regions = new ArrayList<>();
         String marker = "onGuiThread.accept(";

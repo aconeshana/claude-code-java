@@ -12,9 +12,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Tests for {@link KeybindingValidator}.
- */
+/** Tests for {@link KeybindingValidator}. */
 class KeybindingValidatorTest {
 
     // A config that is valid on every platform — uses only keys that are never

@@ -50,10 +50,7 @@ public final class ExecutableFinder {
                 if (Files.isRegularFile(candidate)) return Optional.of(candidate);
             }
         }
-        // Windows environment blocks may store the variable under any case (the
-        // default block name is "Path"), and snapshot()-style plain-map copies lose
-        // the JDK getenv view's case-insensitive lookup — resolve by name-insensitive
-        // scan there. POSIX PATH stays case-sensitive.
+
         String pathValue = platform == Platform.WIN32
             ? envEntry(env, "PATH") : env.get("PATH");
         if (StringUtils.isBlank(pathValue)) return Optional.empty();
@@ -110,7 +107,6 @@ public final class ExecutableFinder {
         return Files.isRegularFile(path) && (platform == Platform.WIN32 || Files.isExecutable(path));
     }
 
-    /** Exact-match first, then a case-insensitive scan for Windows-style blocks. */
     private static String envEntry(Map<String, String> env, String name) {
         String value = env.get(name);
         if (value != null) return value;

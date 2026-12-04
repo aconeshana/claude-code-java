@@ -4,12 +4,6 @@
  * sidebar-foot entry (running badge) and the cross-session insight overlay
  * (KPI 2×3 block over the activity heatmap beside the searchable, sortable,
  * paged session-card grid; heatmap day pins the list).
- *
- * Departures from upstream: rows come from the gateway's `/overview` route
- * (live sessions only — the process's active TUI + open headless sessions —
- * so a cold session never appears); there is no workspace grouping (no
- * `useWorkspaces` seat, so the group chips are gone); a card click selects
- * the session through the app's sessions store.
  */
 
 import { useEffect, useMemo, useState, type ReactElement } from 'react'

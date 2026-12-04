@@ -11,16 +11,11 @@ import java.util.EnumSet;
 import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
-/**
- * Syntax highlighter for fenced code blocks.
- */
+/** Syntax highlighter for fenced code blocks. */
 public final class SyntaxHighlighter {
 
     private SyntaxHighlighter() {}
 
-    /**
-     * Check if syntax highlighting is disabled via settings.
-     */
     private static boolean isSyntaxHighlightingDisabled() {
         return UiSettings.readSyntaxHighlightingDisabled();
     }

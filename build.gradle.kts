@@ -4,8 +4,11 @@
 
 import org.gradle.api.tasks.testing.Test
 import org.gradle.api.tasks.SourceSetContainer
+import org.gradle.api.tasks.javadoc.Javadoc
 import org.gradle.api.plugins.quality.Pmd
 import org.gradle.api.plugins.quality.PmdExtension
+import org.gradle.external.javadoc.JavadocMemberLevel
+import org.gradle.external.javadoc.StandardJavadocDocletOptions
 import org.gradle.jvm.tasks.Jar
 import org.openrewrite.gradle.RewriteExtension
 
@@ -297,6 +300,17 @@ subprojects {
         options.encoding = "UTF-8"
     }
 
+    tasks.withType<Javadoc>().configureEach {
+        isFailOnError = true
+        (options as StandardJavadocDocletOptions).apply {
+            encoding = "UTF-8"
+            charSet = "UTF-8"
+            memberLevel = JavadocMemberLevel.PRIVATE
+            addBooleanOption("Xdoclint:reference", true)
+            addBooleanOption("quiet", true)
+        }
+    }
+
     tasks.withType<Test>().configureEach {
         useJUnitPlatform()
         jvmArgs("--enable-native-access=ALL-UNNAMED")
@@ -357,7 +371,10 @@ subprojects {
             // with the group above.
             IsolatedGroup("isolatedUserConfigTest",
                 "Tests that read user-scoped configuration.",
-                listOf("com.claudecode.cli.ClaudeCodeCliTest"),
+                listOf(
+                    "com.claudecode.cli.ClaudeCodeCliTest",
+                    "com.claudecode.cli.HeadlessConcurrencyAndParityTest",
+                ),
                 configHome = "isolated-claude-config-cli"),
         )
         "claude-code-tools" -> listOf(
@@ -434,9 +451,9 @@ val rewriteDryRun = tasks.register("rewriteDryRun") {
 
 tasks.register("preCommitQuality") {
     group = "verification"
-    description = "Runs the repository PMD, dependency, and OpenRewrite commit gates."
+    description = "Runs the repository PMD, Javadoc reference, dependency, and OpenRewrite commit gates."
     dependsOn(verifyDependencyConvergence, rewriteDryRun)
     dependsOn(qualitySubprojects.flatMap { module ->
-        listOf("${module.path}:pmdStrictMain", "${module.path}:pmdStrictTest")
+        listOf("${module.path}:pmdStrictMain", "${module.path}:pmdStrictTest", "${module.path}:javadoc")
     })
 }

@@ -33,9 +33,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Unit tests for {@link AgentsPanel}.
- */
+/** Unit tests for {@link AgentsPanel}. */
 class AgentsPanelTest {
 
     @TempDir Path tempDir;
@@ -69,18 +67,6 @@ class AgentsPanelTest {
         p.handleKey(k, new AtomicBoolean(true));
     }
 
-    /**
-     * Navigates from LIST's default selection (the Create row, index 0) down
-     * to the given agent and presses Enter to select it, robust against
-     * {@code ~/.claude/agents/*.md} pollution from the real developer
-     * machine: {@link com.claudecode.tools.agent.AgentDefinitionLoader} resolves
-     * {@code ClaudePaths.AGENTS_DIR} from a {@code static final} field set at
-     * class-load time, so redirecting {@code user.home} in {@code @BeforeEach}
-     * has no effect if another test in the same JVM fork already triggered
-     * that static init first — a hardcoded arrow-key count would silently
-     * break depending on test run order, while indexing into the live
-     * {@link AgentsPanel#listedAgentTypes} does not.
-     */
     private static void selectAgent(AgentsPanel p, String agentType) {
         if (p.tab() == AgentsPanel.Tab.ACTIVE) send(p, new KeyStroke(KeyType.ARROW_RIGHT));
         send(p, DOWN);

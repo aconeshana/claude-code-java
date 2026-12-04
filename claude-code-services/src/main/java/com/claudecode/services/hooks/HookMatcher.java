@@ -9,9 +9,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
-/**
- * A hook matcher associates a pattern with a list of hook commands.
- */
+/** A hook matcher associates a pattern with a list of hook commands. */
 public record HookMatcher(
     Optional<String> matcher,
     List<HookCommand> hooks

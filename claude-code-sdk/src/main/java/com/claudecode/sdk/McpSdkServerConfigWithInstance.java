@@ -5,7 +5,7 @@ import org.apache.commons.lang3.Strings;
 
 /**
  * In-process MCP configuration carried across the SDK/CLI control bridge.
-{@code McpSdkServerConfigWithInstance}.</li></ul>
+ * {@code McpSdkServerConfigWithInstance}.</li></ul>
  */
 public record McpSdkServerConfigWithInstance(String type, String name, SdkMcpServer instance)
         implements McpServerConfig {

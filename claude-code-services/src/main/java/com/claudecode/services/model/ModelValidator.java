@@ -27,7 +27,6 @@ public final class ModelValidator {
         public static Result invalid(String error) { return new Result(false, error); }
     }
 
-
     private static final Map<String, Boolean> VALID_MODEL_CACHE = new ConcurrentHashMap<>();
 
     private final LlmClient llmClient;
@@ -95,9 +94,6 @@ public final class ModelValidator {
         }
     }
 
-    /**
-     * Maps an {@link ApiException} to a user-facing message.
-     */
     private static Result handleValidationError(ApiException e, String model) {
         int status = e.statusCode();
         String type = e.errorType();

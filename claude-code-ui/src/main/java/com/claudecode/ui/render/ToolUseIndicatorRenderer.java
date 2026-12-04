@@ -2,9 +2,7 @@ package com.claudecode.ui.render;
 
 import com.claudecode.ui.lanterna.transcript.MessagePanel;
 
-/**
- * Polymorphic indicator renderer for tool-use rows.
- */
+/** Polymorphic indicator renderer for tool-use rows. */
 public sealed interface ToolUseIndicatorRenderer
         permits DotIndicatorRenderer, SpinnerIndicatorRenderer {
 

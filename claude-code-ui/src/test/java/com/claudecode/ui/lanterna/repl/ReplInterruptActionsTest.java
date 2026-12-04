@@ -15,7 +15,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class ReplInterruptActionsTest {
 
-    /** Records what the gestures did to the query engine. */
     private static final class FakeTarget implements ReplInterruptActions.TurnAbortTarget {
         int interrupts;
         int softInterrupts;
@@ -41,13 +40,7 @@ class ReplInterruptActionsTest {
 
     @Test
     void inFlightTurnIsInterruptedWithoutConsultingTheSpinner() {
-        // Regression guard. Assistant text streaming stops the spinner
-        // (SpinnerStateMachine.onStreamTextVisibility), and gating the abort on
-        // a visible spinner made Ctrl+C and ESC no-ops for that whole stretch.
-        // Official 2.1.236 aborts whenever an un-aborted request is in flight,
-        // so the gesture deliberately takes no spinner input at all — a test
-        // that could pass a stopped spinner here would be testing the bug back
-        // in.
+
         FakeTarget target = new FakeTarget();
 
         assertTrue(actions(true, target).interruptTurnIfRunning(),

@@ -16,7 +16,6 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-
 class InputPanelPushToTalkKeybindingTest {
 
     private static final KeyStroke SPACE = new KeyStroke(' ', false, false);

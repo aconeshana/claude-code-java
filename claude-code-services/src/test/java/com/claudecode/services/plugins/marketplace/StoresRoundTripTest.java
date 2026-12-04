@@ -15,13 +15,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-
 class StoresRoundTripTest {
 
     @TempDir
     Path tempDir;
-
-
 
     @Test
     void knownMarketplacesRoundTrip() {
@@ -60,8 +57,6 @@ class StoresRoundTripTest {
         assertTrue(Strings.CS.startsWith(error.getMessage(), "Failed to load marketplace configuration:"));
         assertEquals(KnownMarketplaces.empty(), store.loadSafe());
     }
-
-
 
     @Test
     void installedPluginsV2RoundTripWithMultipleScopes() {

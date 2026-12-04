@@ -34,35 +34,6 @@ import org.apache.commons.lang3.Strings;
  * TodoStore}): field edits, status transitions (including the {@code
  * deleted} pseudo-status that removes the task outright), and block/
  * blockedBy relationship additions.
- *
- * <ul>
- *   <li>input schema
- *       (only {@code taskId} required; {@code status} accepts the three
- *       resting states plus the {@code deleted} action through a schema
- *       {@code anyOf}; shared input validation rejects other values before
- *       execution, while the call path retains a defensive check), the
- *       {@code call} flow's exact branch order
- *       (missing task → early fail; per-field diff-and-collect into {@code
- *       updatedFields}; {@code metadata} merge with null-deletes-key
- *       semantics, pushed unconditionally once provided; {@code status ==
- *       'deleted'} short-circuits before any other field is persisted;
- *       {@code TaskCompleted} hook run — and, if it blocks, the entire
- *       update (including unrelated field edits already computed) is
- *       discarded — before a completed-transition is persisted; a single
- *       persist call gated on whether anything actually changed; {@code
- *       addBlocks}/{@code addBlockedBy} applied against the pre-update task's
- *       relationship lists, {@code addBlockedBy} reversing the block
- *       direction), and the
- *       {@code mapToolResultToToolResultBlockParam} result text (failure →
- *       raw error string, success → {@code "Updated task #<id> <fields>"}).
- *       Java applies the same {@code isTodoV2Enabled} catalogue gate. The
- *       auto-owner-assignment-on-in_progress
- *       branch, teammate mailbox notification on ownership change, and the
- *       "completed → call TaskList" / structural-verification-nudge result
- *       suffixes — all gated behind {@code isAgentSwarmsEnabled} /
- *       GrowthBook flags that are permanently off in a non-swarm, x-api-key
- *       Java build.</li>
- * </ul>
  */
 @BuiltInTool(
     name = "TaskUpdate",
@@ -70,7 +41,6 @@ import org.apache.commons.lang3.Strings;
     concurrencySafe = true
 )
 public class TaskUpdateTool extends AnnotatedTool<JsonNode, String> {
-
 
     @Override
     public String searchHint() {
@@ -108,7 +78,6 @@ public class TaskUpdateTool extends AnnotatedTool<JsonNode, String> {
 
     @Override
     public JsonNode outputSchema() { return OUTPUT_SCHEMA; }
-
 
     @Override
     public Object toAutoClassifierInput(JsonNode input) {
@@ -195,7 +164,6 @@ public class TaskUpdateTool extends AnnotatedTool<JsonNode, String> {
             }
         }
 
-
         // in_progress.  Preserve the same gate and do not overwrite an
         // explicit owner supplied by the caller.
         if (AgentTeamsEnabled.isEnabled()
@@ -271,7 +239,6 @@ public class TaskUpdateTool extends AnnotatedTool<JsonNode, String> {
         // Ownership changes are delivered through the same in-process mailbox
         // used by SendMessage/teammate coordination.  The payload intentionally
 
-
         if (AgentTeamsEnabled.isEnabled()
                 && next.owner().isPresent()
                 && StringUtils.isNotEmpty(next.owner().orElse(null))
@@ -332,7 +299,6 @@ public class TaskUpdateTool extends AnnotatedTool<JsonNode, String> {
         }
         return merged;
     }
-
 
     private ToolResult mapOutcome(
             String text, UpdateOutcome outcome, ToolExecutionContext context) {
@@ -424,15 +390,12 @@ public class TaskUpdateTool extends AnnotatedTool<JsonNode, String> {
             MailTypes.TASK_ASSIGNMENT, sender, inbox, payload.toString()));
     }
 
-
-
     @Override public boolean isEnabled() { return TaskToolsGate.isEnabled(); }
 
     @Override
     public PermissionDecision checkPermissions(JsonNode input, ToolPermissionContext permCtx) {
         return PermissionDecision.allow();
     }
-
 
     private static JsonNode buildSchema() {
         ObjectNode schema = mapper().createObjectNode();

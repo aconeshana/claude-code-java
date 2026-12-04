@@ -26,7 +26,6 @@ import java.util.Map;
 )
 public class TaskCreateTool extends AnnotatedTool<JsonNode, String> {
 
-
     @Override
     public String searchHint() {
         return "create a task in the task list";
@@ -64,7 +63,6 @@ public class TaskCreateTool extends AnnotatedTool<JsonNode, String> {
     @Override
     public JsonNode outputSchema() { return OUTPUT_SCHEMA; }
 
-
     @Override
     public Object toAutoClassifierInput(JsonNode input) {
         return input == null ? "" : input.path("subject").asText("");
@@ -98,7 +96,6 @@ public class TaskCreateTool extends AnnotatedTool<JsonNode, String> {
         taskBoard.publishExpand(sessionId);
         return "Task #" + task.id() + " created successfully: " + subject;
     }
-
 
     @Override
     public ToolResult mapResult(Object rawResult, JsonNode input, ToolExecutionContext context) {
@@ -138,9 +135,7 @@ public class TaskCreateTool extends AnnotatedTool<JsonNode, String> {
         return PermissionDecision.allow();
     }
 
-
     @Override public boolean isEnabled() { return TaskToolsGate.isEnabled(); }
-
 
     private static JsonNode buildSchema() {
         ObjectNode schema = mapper().createObjectNode();

@@ -7,9 +7,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * Owns the pasted-content identity map and the lazy-space invariant for prompt chips.
- */
+/** Owns the pasted-content identity map and the lazy-space invariant for prompt chips. */
 final class PromptPastedContentController {
 
     private final Map<Integer, PastedContent> contents = new ConcurrentHashMap<>();

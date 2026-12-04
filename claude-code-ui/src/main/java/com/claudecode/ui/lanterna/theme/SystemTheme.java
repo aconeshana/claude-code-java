@@ -11,9 +11,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Terminal dark/light mode detection for the {@code 'auto'} theme setting.
- */
+/** Terminal dark/light mode detection for the {@code 'auto'} theme setting. */
 public final class SystemTheme {
 
     public enum Mode { DARK, LIGHT }
@@ -114,7 +112,6 @@ public final class SystemTheme {
         }
         return null;
     }
-
 
     public static Mode themeFromOscColor(String data) {
         if (StringUtils.isBlank(data)) return null;

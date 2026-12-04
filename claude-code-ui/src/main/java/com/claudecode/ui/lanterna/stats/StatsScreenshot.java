@@ -27,9 +27,7 @@ import com.claudecode.ui.lanterna.dialog.StatsDialog;
 import javax.imageio.ImageIO;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 
-
 public final class StatsScreenshot {
-
 
     private static final Color BG = new Color(30, 30, 30);
     private static final Color DEFAULT_FG = new Color(229, 229, 229);
@@ -47,7 +45,6 @@ public final class StatsScreenshot {
 
     public record Result(boolean success, String message) {}
 
-
     public static Result copy(InteractiveSessionPort.StatsSnapshot stats, boolean overviewTab, ZoneId zone) {
         try {
             List<List<Span>> lines = renderStats(stats, overviewTab, zone);
@@ -59,13 +56,10 @@ public final class StatsScreenshot {
         }
     }
 
-
-
     static List<List<Span>> renderStats(InteractiveSessionPort.StatsSnapshot stats, boolean overviewTab, ZoneId zone) {
         List<List<Span>> lines = overviewTab
             ? renderOverviewLines(stats, zone)
             : renderModelsLines(stats);
-
 
         while (!lines.isEmpty() && lineWidth(lines.getLast()) == 0) {
             lines.removeLast();
@@ -87,7 +81,6 @@ public final class StatsScreenshot {
         for (Span s : line) w += s.text().length();
         return w;
     }
-
 
     private static List<List<Span>> renderOverviewLines(InteractiveSessionPort.StatsSnapshot stats, ZoneId zone) {
         List<List<Span>> lines = new ArrayList<>();
@@ -142,7 +135,6 @@ public final class StatsScreenshot {
         return days + " " + StringUtils.plural(days, "day");
     }
 
-
     private static List<Span> row(String l1, String v1, String l2, String v2, Color claude) {
         String label1 = StringUtils.padEnd(l1 + ":", 18);
         int spaceBetween = Math.max(2, 40 - (label1.length() + v1.length()));
@@ -152,7 +144,6 @@ public final class StatsScreenshot {
             Span.plain(" ".repeat(spaceBetween)),
             Span.plain(label2), new Span(v2, claude, false));
     }
-
 
     private static List<List<Span>> renderModelsLines(InteractiveSessionPort.StatsSnapshot stats) {
         List<List<Span>> lines = new ArrayList<>();
@@ -225,8 +216,6 @@ public final class StatsScreenshot {
             .toList();
     }
 
-
-
     static BufferedImage toImage(List<List<Span>> lines) {
         // Measure with a scratch image (AWT needs a graphics context for metrics).
         BufferedImage scratch = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
@@ -262,8 +251,6 @@ public final class StatsScreenshot {
         g.dispose();
         return image;
     }
-
-
 
     static Result copyPngToClipboard(BufferedImage image) throws IOException {
         Path tempDir = Path.of(System.getProperty("java.io.tmpdir"), "claude-code-screenshots");

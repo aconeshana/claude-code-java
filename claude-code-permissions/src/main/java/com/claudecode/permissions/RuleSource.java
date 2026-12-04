@@ -1,8 +1,6 @@
 package com.claudecode.permissions;
 
-/**
- * Source of a permission rule, indicating where the rule was defined.
- */
+/** Source of a permission rule, indicating where the rule was defined. */
 public enum RuleSource {
     /** Rule from user-level settings (~/on). */
     USER_SETTINGS,
@@ -23,9 +21,7 @@ public enum RuleSource {
     /** Rule from a skill's frontmatter (per-invocation, cleaned up after turn). */
     SKILL;
 
-    /**
-     * Human-readable, lowercase source name for warning/fix messages.
-     */
+    /** Human-readable, lowercase source name for warning/fix messages. */
     public String displayName() {
         return switch (this) {
             case USER_SETTINGS    -> "user settings";

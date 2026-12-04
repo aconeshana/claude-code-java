@@ -24,14 +24,6 @@ import java.util.function.Supplier;
 /**
  * Background task management overlays: the {@code /tasks} (alias {@code /bashes}) panel, the
  * {@code /workflows} run browser, and the "view this agent" transcript switch they share.
- *
- * <p>TS coverage (paths relative to the claude-code repo root):
- * <ul>
- *   <li>{@code commands/tasks/} — {@code /tasks} background task list, kill, and view.</li>
- *   <li>{@code components/tasks/} — the agent-view switch (viewed teammate holder + "Viewing
- *       @name — Esc to return" status line).</li>
- *   <li>Dynamic workflows browser — Java-side extension without a 197 counterpart.</li>
- * </ul>
  */
 public final class BackgroundTasksFeature implements ReplCommandUiBridge.Tasks, ReplFeature {
 
@@ -83,12 +75,7 @@ public final class BackgroundTasksFeature implements ReplCommandUiBridge.Tasks, 
     @Override
     public void openTasks() {
         gui.getGUIThread().invokeLater(() -> {
-            // The prompt bar must vanish while the dialog is open (same
-            // command-to-feature wiring pattern as other inline dialogs). The
-            // dialog's close is the single exit for every dismiss path
-            // (Esc/←/Space/Enter, kill-last-task auto-close, goBackToList's
-            // close branch) and always fires this callback, so the suppression
-            // flag cannot leak.
+
             if (inputPanel != null) inputPanel.setSuppressed(true);
             tasksDialog.show(() -> {
                 if (inputPanel != null) inputPanel.setSuppressed(false);
@@ -102,7 +89,9 @@ public final class BackgroundTasksFeature implements ReplCommandUiBridge.Tasks, 
         openWorkflows(null, false);
     }
 
-    /** Opens the workflow browser on one run; {@code returnToTasks} re-opens {@code /tasks} on close. */
+    /**
+ * Opens the workflow browser on one run; {@code returnToTasks} re-opens {@code /tasks} on close.
+ */
     @Override public void openWorkflows(String taskId, boolean returnToTasks) {
         gui.getGUIThread().invokeLater(() -> {
             if (inputPanel != null) inputPanel.setSuppressed(true);

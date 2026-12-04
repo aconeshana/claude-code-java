@@ -7,7 +7,6 @@ import com.claudecode.core.message.ServerToolResultBlock;
 import com.claudecode.core.message.WebSearchToolResultBlock;
 import org.junit.jupiter.api.Test;
 
-
 import static org.junit.jupiter.api.Assertions.*;
 
 /**

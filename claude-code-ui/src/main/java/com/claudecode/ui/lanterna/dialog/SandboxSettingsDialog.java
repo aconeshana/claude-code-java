@@ -24,9 +24,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
-/**
- * Interactive {@code /sandbox} settings panel.
- */
+/** Interactive {@code /sandbox} settings panel. */
 public final class SandboxSettingsDialog extends Panel implements InlineOverlay {
 
     enum Tab {
@@ -78,7 +76,6 @@ public final class SandboxSettingsDialog extends Panel implements InlineOverlay 
         area.setLayoutData(LinearLayout.createLayoutData(LinearLayout.Alignment.FILL));
         addComponent(area);
     }
-
 
     public synchronized void prompt(Consumer<String> onResult) {
         SandboxConfig loadedConfig = UiSettings.readSandboxConfig();
@@ -259,12 +256,12 @@ public final class SandboxSettingsDialog extends Panel implements InlineOverlay 
 
     private void handleDoublePress(char ch) {
         if (pendingExitKey != null && pendingExitKey == ch
-                && System.currentTimeMillis() - pendingExitTime <= DOUBLE_PRESS_TIMEOUT_MS) {
+                && System.nanoTime() - pendingExitTime <= DOUBLE_PRESS_TIMEOUT_MS * 1_000_000L) {
             resolve(null);
             return;
         }
         pendingExitKey = ch;
-        pendingExitTime = System.currentTimeMillis();
+        pendingExitTime = System.nanoTime();
         invalidate();
         long armedAt = pendingExitTime;
         Thread.startVirtualThread(() -> {

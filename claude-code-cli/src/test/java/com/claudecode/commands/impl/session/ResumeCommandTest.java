@@ -1,6 +1,5 @@
 package com.claudecode.commands.impl.session;
 
-
 import org.apache.commons.lang3.Strings;
 import com.claudecode.commands.CommandContext;
 import com.claudecode.commands.CommandResult;
@@ -217,7 +216,6 @@ class ResumeCommandTest {
             "expected guidance pointing at --resume flag; got: " + r.output());
     }
 
-
     private static void setCustomTitle(SessionManager mgr, SessionStorage storage,
                                        String id, String title) {
         var entry = JsonUtils.getMapper().createObjectNode();
@@ -243,7 +241,6 @@ class ResumeCommandTest {
             .loadMessages(loaded::addAll)
             .build();
 
-
         CommandResult r = new ResumeCommand().execute(
             ProviderTestCommandPorts.withSessions(ctx, mgr, storage), "  my payment fix ");
 
@@ -265,8 +262,7 @@ class ResumeCommandTest {
         CommandResult r = new ResumeCommand().execute(
             ProviderTestCommandPorts.withSessions(CommandContext.minimal(), mgr, storage), "dup");
 
-
-        assertTrue(Strings.CS.contains(r.output(), 
+        assertTrue(Strings.CS.contains(r.output(),
             "Found 2 sessions matching dup. Please use /resume to pick a specific session."),
             "got: " + r.output());
     }

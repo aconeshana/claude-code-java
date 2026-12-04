@@ -1,8 +1,6 @@
 package com.claudecode.ui.vim;
 
-/**
- * Result of processing a key in the Vim state machine.
- */
+/** Result of processing a key in the Vim state machine. */
 public record VimAction(Type type, VimMode newMode, VimOperator operator, int cursorPos, int pendingCount) {
 
     public enum Type {

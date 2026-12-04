@@ -43,10 +43,6 @@ import static org.junit.jupiter.api.Assertions.*;
  * Tests for {@link InProcessTeammateTask} — the live handle that drives a real
  * sub-agent run on a virtual thread, isolated by a {@link TeammateContext} and
  * communicating with the leader over the in-JVM {@link TeammateMailbox}.
- *
- * <p>Covers the lifecycle (start → run → complete), cooperative shutdown
- * (abort + thread termination), the mailbox-backed permission bridge
- * (leader→teammate request/response), and {@code kill}.
  */
 @Timeout(20)
 class InProcessTeammateTaskTest {
@@ -75,7 +71,6 @@ class InProcessTeammateTaskTest {
         return SubAgentRequest.builder().prompt("explore").parentContext(testContext()).build();
     }
 
-    /** A factory that blocks forever (until interrupted) so shutdown can be observed. */
     private static final class BlockingFactory implements SubAgentFactory {
         @Override
         public SubAgentResult runSubAgent(SubAgentRequest request) {
@@ -91,7 +86,6 @@ class InProcessTeammateTaskTest {
         }
     }
 
-    /** A factory that asks the leader for permission and reports the decision. */
     private static final class PermissionAskingFactory implements SubAgentFactory {
         @Override
         public SubAgentResult runSubAgent(SubAgentRequest request) {
@@ -286,7 +280,6 @@ class InProcessTeammateTaskTest {
         }
     }
 
-    /** A factory that records every prompt it is asked to run (multi-turn check). */
     private static final class PromptCapturingFactory implements SubAgentFactory {
         final List<String> prompts = new ArrayList<>();
         final AtomicInteger turns = new AtomicInteger(0);
@@ -438,12 +431,6 @@ class InProcessTeammateTaskTest {
         TaskStore store = TaskStore.inMemory();
         TaskState task = store.create(TaskType.IN_PROCESS_TEAMMATE, "Teammate");
 
-        // The teammate's sub-agent ask must route through the mailbox bridge,
-        // so its request carries a TeammatePermissionAskCallback resolving to
-        // this handle. (The handle is referenced lazily by the supplier, which
-        // is only invoked during the run — after the handle is assigned.)
-        // Use an array holder so the supplier resolves the handle at call time
-        // while keeping the captured reference effectively final.
         final InProcessTeammateTask[] teammateRef = new InProcessTeammateTask[1];
         ToolExecutionContext leaderCtx = testContext()
             .withPermissionAskCallback(new TeammatePermissionAskCallback(() -> teammateRef[0]));

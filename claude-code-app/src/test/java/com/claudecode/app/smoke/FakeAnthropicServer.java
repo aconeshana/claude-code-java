@@ -12,9 +12,7 @@ import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Executors;
 
-/**
- * A loopback stand-in for the Anthropic Messages API, serving one fixed streaming turn.
- */
+/** A loopback stand-in for the Anthropic Messages API, serving one fixed streaming turn. */
 final class FakeAnthropicServer implements AutoCloseable {
 
     /** The only text the served turn emits, and therefore the stdout proof a turn completed. */
@@ -22,10 +20,6 @@ final class FakeAnthropicServer implements AutoCloseable {
 
     private static final String MESSAGES_PATH = "/v1/messages";
 
-    /**
-     * One complete streaming turn. Assembled once because it never varies: a case that needs a
-     * different response is testing the client, which is not what a startup smoke covers.
-     */
     private static final String TURN = String.join("\n\n",
         event("message_start", """
             {"type":"message_start","message":{"id":"msg_smoke","type":"message",\
@@ -95,10 +89,6 @@ final class FakeAnthropicServer implements AutoCloseable {
         }
     }
 
-    /**
-     * An unread request body leaves the connection unusable for keep-alive, which surfaces as a
-     * hang in the process under test rather than as an error here.
-     */
     private static void drain(HttpExchange exchange) throws IOException {
         try (var body = exchange.getRequestBody()) {
             body.readAllBytes();

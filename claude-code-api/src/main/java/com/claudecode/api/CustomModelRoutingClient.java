@@ -18,8 +18,8 @@ import org.apache.commons.lang3.Strings;
 
 /**
  * Routes each request to the protocol client configured for its model name.
- * <p>
- * Supports user-defined Anthropic, Chat Completions, Responses, and Google Gemini
+ *
+ * <p>Supports user-defined Anthropic, Chat Completions, Responses, and Google Gemini
  * endpoints. Learns and caches adaptive fallbacks per endpoint when an upstream
  * rejects {@code effort}, {@code thinking: disabled}, structured output {@code format},
  * or the configured entry protocol ({@code WrongEndpoint}).

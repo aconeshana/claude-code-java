@@ -17,9 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.stream.Stream;
 
-/**
- * /skills — list available skills.
- */
+/** /skills — list available skills. */
 @SlashCommand(
     name = "skills",
     description = "List available skills"
@@ -108,11 +106,6 @@ public class SkillsCommand implements AnnotatedCommand {
         return sb.toString().stripTrailing();
     }
 
-    /**
-     * Enumerate skill names in {@code skillsDir}. Supports both layouts the
-     * loader accepts: a bare {@code <name>.md} file, or a {@code <name>/SKILL.md}
-     * directory.
-     */
     private List<String> listSkillNames(Path skillsDir) {
         List<String> names = new ArrayList<>();
         if (!Files.isDirectory(skillsDir)) return names;

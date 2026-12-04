@@ -194,8 +194,6 @@ class ThemePickerDialogTest {
         assertFalse(d.isActive());
     }
 
-
-
     @Test
     void jKey_stepsDownLikeArrowDown() {
         ThemePickerDialog d = new ThemePickerDialog();
@@ -231,8 +229,6 @@ class ThemePickerDialogTest {
         assertEquals(List.of("light", "dark", "auto"), previews);
     }
 
-
-
     @Test
     void digitKey_jumpsAndImmediatelyConfirms() {
         ThemePickerDialog d = new ThemePickerDialog();
@@ -259,8 +255,6 @@ class ThemePickerDialogTest {
         assertEquals("unset", result.get());
         assertTrue(d.isActive());
     }
-
-
 
     @Test
     void pageDown_jumpsToLastOptionNoWrap() {

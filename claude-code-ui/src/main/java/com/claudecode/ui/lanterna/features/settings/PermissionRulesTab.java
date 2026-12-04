@@ -304,11 +304,7 @@ public final class PermissionRulesTab extends Panel {
             return;
         }
         if (t == KeyType.PASTE && key instanceof PasteKeyStroke pks) {
-            // This tab is a hand-drawn Panel with no Interactable of its own to
-            // hold Lanterna's real GUI focus, so an unhandled PASTE silently
-            // falls through to whatever IS focused underneath (the main chat
-            // input) instead of landing in the search box. Must consume it here
-            // — same fix as AddDirDialog's input field.
+
             String pasted = pks.getPastedText();
             if (StringUtils.isNotEmpty(pasted)) {
                 String flat = pasted.replace("\r\n", " ").replace('\n', ' ').replace('\r', ' ');
@@ -434,7 +430,6 @@ public final class PermissionRulesTab extends Panel {
             if (trimmed.isEmpty()) return;
             // Parse just to validate — PermissionEngine.permissionRuleFromString is lenient
 
-
             PermissionEngine.permissionRuleFromString(trimmed, behavior, RuleSource.SESSION);
             this.pendingRuleString = trimmed;
             this.destinationIdx = 0;
@@ -462,10 +457,7 @@ public final class PermissionRulesTab extends Panel {
             return;
         }
         if (t == KeyType.PASTE && key instanceof PasteKeyStroke pks) {
-            // Same fix as AddDirDialog's input field: this tab has no
-            // Interactable of its own to hold real GUI focus, so an unhandled
-            // PASTE here would silently leak through to the main chat input
-            // behind the panel instead of landing in this rule-string field.
+
             String pasted = pks.getPastedText();
             if (StringUtils.isNotEmpty(pasted)) {
                 String flat = pasted.replace("\r\n", " ").replace('\n', ' ').replace('\r', ' ');
@@ -558,10 +550,6 @@ public final class PermissionRulesTab extends Panel {
             + (cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage());
     }
 
-    /**
-     * Appends "Added … rule …" to the change log and, if the newly-added rule is unreachable
-     * (shadowed/blocked by a tool-wide ask/deny rule), also appends the warning.
-     */
     private void recordAddedRule(PermissionRule newRule, PermissionGate gate) {
         if (changeRecorder == null) return;
         changeRecorder.accept(

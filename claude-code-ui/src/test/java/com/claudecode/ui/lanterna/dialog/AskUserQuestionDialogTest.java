@@ -39,16 +39,6 @@ import org.apache.commons.lang3.Strings;
  * insert/backspace/paste, Ctrl+A/E, Home/End/Delete, inverse-video cursor,
  * cursor-anchored scroll window), preview propagation, multi-question flow, and
  * Esc cancel.
- *
- * <p>Also covers the list card's focus walk: the option window shrinks with the terminal and puts
- * dim {@code ↑}/{@code ↓} on its edges, {@code ↑} from the first item wraps to the Other row while
- * downward never wraps (Other → Submit → {@code Chat about this}), and the chat row clarifies on
- * Enter or on its own digit.
- *
- * <p>Only a lone single-select question auto-submits ({@code I$c}); everything else
- * lands on {@code ReviewScreen} first, so those flows carry one closing Enter.
- * Questions routed to the design card have their own coverage in
- * {@code DesignQuestionViewTest}.
  */
 class AskUserQuestionDialogTest {
 
@@ -61,7 +51,6 @@ class AskUserQuestionDialogTest {
         return new QuestionPresenter.Option(label, "desc of " + label, preview);
     }
 
-    /** Drives showAndWait on a worker thread; keys are fed through handleKey. */
     private static final class Harness {
         final AskUserQuestionDialog dialog = new AskUserQuestionDialog();
         final MultiWindowTextGUI gui;
@@ -405,7 +394,6 @@ class AskUserQuestionDialogTest {
         assertFalse(answers.containsKey("Second?"));
     }
 
-    /** Mounts the dialog in a real FULL_SCREEN window on a virtual terminal. */
     private static final class Rendered {
         final DefaultVirtualTerminal term;
         final MultiWindowTextGUI gui;

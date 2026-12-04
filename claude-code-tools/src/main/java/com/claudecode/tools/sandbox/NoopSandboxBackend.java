@@ -10,8 +10,8 @@ import com.claudecode.tools.bash.BashTool;
 /**
  * Sandbox backend for platforms with no native sandbox support (Windows/other).
  * Always reports unavailable; the caller degrades per {@code failIfUnavailable}.
- * <p>
- * Kept so {@link PlatformSandboxManager} can return a non-null manager
+ *
+ * <p>Kept so {@link PlatformSandboxManager} can return a non-null manager
  * everywhere and {@link BashTool} logic stays uniform.
  */
 public class NoopSandboxBackend extends SandboxManager {

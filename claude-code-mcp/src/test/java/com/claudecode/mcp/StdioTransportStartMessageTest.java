@@ -63,10 +63,6 @@ class StdioTransportStartMessageTest {
         assertFalse(Strings.CS.contains(message, "cmd /c"), message);
     }
 
-    /**
-     * End to end over the real launch path: bare "npx" fails even though the
-     * shim sits on PATH, and the error carries the remedy. Requires node/npx.
-     */
     @Test
     void realBareNpxFailureSurfacesTheRemedy() {
         var shim = ExecutableFinder.find("npx");
@@ -81,15 +77,6 @@ class StdioTransportStartMessageTest {
         assertTrue(Strings.CS.contains(error.getMessage(), "'shimmed'"), error.getMessage());
     }
 
-    /**
-     * The complementary contract: naming the shim explicitly (absolute .cmd
-     * path) launches — CreateProcess auto-spawns cmd.exe for it — so no hint
-     * is needed there and the server starts normally.
-     *
-     * <p>That auto-spawn is CreateProcess's own behavior. A POSIX host executes
-     * the file directly, and a batch file named {@code .cmd} is not executable
-     * at all, so the contract being pinned here is Windows-only.
-     */
     @Test
     void explicitCmdPathLaunchesWithoutHint(@TempDir Path temp) throws Exception {
         assumeTrue(Strings.CS.contains(

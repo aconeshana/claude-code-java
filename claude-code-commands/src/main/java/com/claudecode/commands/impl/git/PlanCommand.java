@@ -13,9 +13,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/**
- * {@code /plan} — enable plan mode or view the current session plan.
- */
+/** {@code /plan} — enable plan mode or view the current session plan. */
 @SlashCommand(
     name = "plan",
     description = "Enable plan mode or view the current session plan"
@@ -78,7 +76,6 @@ public class PlanCommand implements AnnotatedCommand {
             return CommandResult.localJsx("Failed to read plan file: " + e.getMessage());
         }
     }
-
 
     static String externalEditorName() {
         String editor = SubprocessEnvironment.get("VISUAL");

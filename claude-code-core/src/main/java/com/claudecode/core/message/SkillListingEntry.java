@@ -1,9 +1,6 @@
 package com.claudecode.core.message;
 
-
-/**
- * One skill surfaced by the {@code skill_listing} attachment.
- */
+/** One skill surfaced by the {@code skill_listing} attachment. */
 public record SkillListingEntry(
         String name,
         String description,

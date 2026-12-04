@@ -4,9 +4,7 @@ import org.apache.commons.lang3.StringUtils;
 import com.claudecode.core.feature.FeatureGate;
 import com.claudecode.core.process.SubprocessEnvironment;
 
-/**
- * Shared gate for tools whose approval flow requires a terminal.
- */
+/** Shared gate for tools whose approval flow requires a terminal. */
 public final class InteractiveChannelGate {
 
     private InteractiveChannelGate() {}

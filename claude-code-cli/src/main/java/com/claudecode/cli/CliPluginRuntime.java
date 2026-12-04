@@ -50,7 +50,6 @@ final class CliPluginRuntime implements CliPluginRuntimeView, AutoCloseable {
         this.postRefreshCallback = callback;
     }
 
-
     private final PluginRuntimeLoader loader;
     private final String cwd;
     private final SkillLoader skillLoader;
@@ -64,20 +63,12 @@ final class CliPluginRuntime implements CliPluginRuntimeView, AutoCloseable {
 
     private CommandRegistry commandRegistry;
     private volatile PluginRuntimeSnapshot current = PluginRuntimeSnapshot.empty();
-    /** Optional hook fired at the end of {@link #refresh} — the CLI installs
-     *  one that reloads LSP servers from the freshly reloaded plugin snapshot.
-     *  Kept as a {@code Runnable} (not an LSP-typed callback) so this commands
-     *  module never depends on {@code claude-code-lsp}. */
+
     private volatile Consumer<PluginRuntimeSnapshot> postRefreshCallback;
     private volatile boolean closed;
-    /**
-     * Plugin MCP configurations claimed by this runtime. A name alone is not a
-     * sufficient identity: changing command/args/env/URL/headers must evict the
-     * old connection and its tool schema before a fresh handshake.
-     */
+
     private final Map<String, McpServerConfig> activePluginServers = new ConcurrentHashMap<>();
-    /** Per-server locks prevent a stale async handshake from overwriting a
-     * newer generation after {@code /reload-plugins}. */
+
     private final Map<String, Object> pluginMcpLocks = new ConcurrentHashMap<>();
 
     CliPluginRuntime(PluginRuntimeLoader loader, String cwd,
@@ -167,7 +158,6 @@ final class CliPluginRuntime implements CliPluginRuntimeView, AutoCloseable {
         // LSP servers are reloaded out-of-band (see setPostRefreshCallback) so the
         // CLI can rebuild them from this freshly reloaded snapshot. The callback
 
-        
         if (postRefreshCallback != null) {
             try {
                 postRefreshCallback.accept(current);
@@ -251,13 +241,6 @@ final class CliPluginRuntime implements CliPluginRuntimeView, AutoCloseable {
         providerManager.sync(snapshot.modelProviders());
     }
 
-    /**
-     * Adapts parsed plugin {@code commands/} entries for the model-facing
-     * Skill tool. The command loader already resolved plugin/user-config
-     * variables; invocation-time argument and session substitutions stay live
-     * in the shared {@link com.claudecode.tools.skills.SkillToolProvider}
-     * {@link SkillLoader} channel.
-     */
     private static Skill asModelSkill(PluginCommandDefinition def) {
         Map<String, Object> frontmatter = new LinkedHashMap<>();
         frontmatter.put("pluginCommand", true);
@@ -271,13 +254,6 @@ final class CliPluginRuntime implements CliPluginRuntimeView, AutoCloseable {
             null, Skill.SkillSource.PLUGIN, def.model(), def.effort(), null, frontmatter);
     }
 
-    /**
-     * Diffs the desired {@code plugin:}-scoped MCP server set against what
-     * this runtime previously connected: removed or configuration-changed
-     * servers are disconnected and their {@code mcp__<server>__*} tools
-     * evicted; new configurations are connected and their tools registered.
-     * Equal configurations are left alone (no reconnect churn).
-     */
     private void reconcileMcpServers(List<McpServerConfig> desired) {
         if (mcpClientManager == null) {
             return;
@@ -335,7 +311,6 @@ final class CliPluginRuntime implements CliPluginRuntimeView, AutoCloseable {
         }
     }
 
-    /** Disconnects one exact MCP configuration generation and evicts its tools. */
     private void disconnectPluginServer(String name, McpServerConfig expectedConfig) {
         Object lock = pluginMcpLocks.computeIfAbsent(name, _ -> new Object());
         synchronized (lock) {
@@ -353,7 +328,6 @@ final class CliPluginRuntime implements CliPluginRuntimeView, AutoCloseable {
             }
         }
     }
-
 
     private int countAgents() {
         try {

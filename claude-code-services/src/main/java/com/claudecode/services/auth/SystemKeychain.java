@@ -10,29 +10,19 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public interface SystemKeychain {
 
-    /**
-     * Stores a secret in the system keychain.
-     */
+    /** Stores a secret in the system keychain. */
     void store(String service, String account, String secret);
 
-    /**
-     * Retrieves a secret from the system keychain.
-     */
+    /** Retrieves a secret from the system keychain. */
     Optional<String> retrieve(String service, String account);
 
-    /**
-     * Deletes a secret from the system keychain.
-     */
+    /** Deletes a secret from the system keychain. */
     boolean delete(String service, String account);
 
-    /**
-     * Returns whether the system keychain is available.
-     */
+    /** Returns whether the system keychain is available. */
     boolean isAvailable();
 
-    /**
-     * In-memory fallback implementation (no actual keychain integration).
-     */
+    /** In-memory fallback implementation (no actual keychain integration). */
     static SystemKeychain inMemory() {
         return new InMemoryKeychain();
     }

@@ -9,9 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * A user message in the conversation.
- */
+/** A user message in the conversation. */
 public record UserMessage(
     @JsonProperty("uuid") String uuid,
     @JsonProperty("message") MessageContent message,
@@ -22,9 +20,7 @@ public record UserMessage(
     @JsonProperty("parentUuid") String parentUuidValue,
     @JsonProperty("timestamp") Instant timestampValue,
     @JsonProperty("imagePasteIds") @JsonInclude(JsonInclude.Include.NON_NULL) List<Integer> imagePasteIds,
-    /**
-     * Permission mode active when the message was submitted — stored for rewind restore.
-     */
+    /** Permission mode active when the message was submitted — stored for rewind restore. */
     @JsonProperty("permissionMode") @JsonInclude(JsonInclude.Include.NON_NULL) String permissionMode,
     /**
      * Logical session id — forked sessions inherit the parent's sessionId so {@code /resume} can group
@@ -36,9 +32,7 @@ public record UserMessage(
      * by a sub-agent/tool.
      */
     @JsonProperty("sourceToolAssistantUUID") @JsonInclude(JsonInclude.Include.NON_NULL) String sourceToolAssistantUUID,
-    /**
-     * Tool-use id that injected this transient user message.
-     */
+    /** Tool-use id that injected this transient user message. */
     @JsonProperty("sourceToolUseID") @JsonInclude(JsonInclude.Include.NON_NULL) String sourceToolUseID,
     @JsonProperty("isVirtual") @JsonInclude(JsonInclude.Include.NON_NULL) Boolean isVirtual,
     @JsonProperty("mcpMeta") @JsonInclude(JsonInclude.Include.NON_NULL) Map<String, Object> mcpMeta,
@@ -65,7 +59,9 @@ public record UserMessage(
             null, null, null, null);
     }
 
-    /** Backward-compatible 10-arg constructor (pre-sessionId/sourceToolAssistantUUID). Delegates with nulls. */
+    /**
+ * Backward-compatible 10-arg constructor (pre-sessionId/sourceToolAssistantUUID). Delegates with nulls.
+ */
     public UserMessage(String uuid, MessageContent message, boolean isMeta, boolean isCompactSummary,
                        Object toolUseResult, MessageOrigin origin, String parentUuidValue,
                        Instant timestampValue, List<Integer> imagePasteIds, String permissionMode) {

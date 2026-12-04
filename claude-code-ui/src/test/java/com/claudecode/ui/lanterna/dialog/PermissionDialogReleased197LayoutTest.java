@@ -9,7 +9,6 @@ import com.claudecode.core.serialization.JsonUtils;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-
 class PermissionDialogReleased197LayoutTest {
 
     @Test

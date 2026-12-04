@@ -1,21 +1,7 @@
 import { create } from 'zustand'
 import type { MirrorFrame, SudoAsk } from '../api/types'
 
-/**
- * Pending sudo password asks.
- *
- * sudo.asked registers one ask keyed by its interaction request_id;
- * sudo.resolved (fired by whichever endpoint answered — this UI, the TUI, or a
- * second browser tab) removes it. The respond endpoint answers by the same
- * request_id and a 409 means another observer won the race, so the card is
- * already gone by then.
- *
- * This is deliberately a separate store from approvals: a sudo prompt is not
- * an allow/deny decision over a tool input, and neither store's cards may be
- * answered by the other's endpoint. As with approvals, the store is
- * process-wide (one mirror stream carries every session), so reads are scoped
- * by session id.
- */
+/** Pending sudo password asks. */
 
 export interface SudoAsksStore {
   readonly asks: readonly SudoAsk[]

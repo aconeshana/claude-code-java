@@ -8,9 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
-/**
- * Unit tests for PathSafety (matches  safety guards).
- */
+/** Unit tests for PathSafety (matches  safety guards). */
 class PathSafetyTest {
 
     @Test

@@ -17,7 +17,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class MemoryFileScannerTest {
 
-    /** Home directory in these tests is a subdir of the tmp root so User+Project scans don't clash. */
     private Path fakeHome(Path root) throws IOException {
         Path h = root.resolve("home");
         Files.createDirectories(h);
@@ -405,6 +404,4 @@ class MemoryFileScannerTest {
             "empty enabledScopes must produce empty output (TS SDK settingSources:[] contract)");
     }
 }
-
-
 

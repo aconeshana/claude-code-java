@@ -6,19 +6,7 @@ import type { SudoAsk } from '../api/types'
 /** Mirrors the gateway's and the TUI dialog's cap on a sudo password. */
 const MAX_PASSWORD_CHARS = 1024
 
-/**
- * The sudo password prompt.
- *
- * A sudo invocation that needs a password blocks in its session's interaction
- * coordinator; the terminal dialog and this card observe the same ask, and
- * whichever submits first wins. A 409 from the respond endpoint means the
- * terminal (or another tab) got there first — the resolved frame has already
- * removed this card, so it is a success, not an error.
- *
- * The password lives only in this component's state and in the one POST body
- * that carries it. It is cleared on submit, on cancel, and whenever the ask
- * this card belongs to changes, and it is never read back from anywhere.
- */
+/** The sudo password prompt. */
 export function SudoCard({ ask, onRespond }: {
   ask: SudoAsk
   onRespond: (ask: SudoAsk, password: string | null) => Promise<void>

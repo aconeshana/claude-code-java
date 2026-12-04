@@ -17,9 +17,7 @@ import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
 
-/**
- * OAuth 2.0 (RFC 6749) token endpoint client with PKCE (RFC 7636) support.
- */
+/** OAuth 2.0 (RFC 6749) token endpoint client with PKCE (RFC 7636) support. */
 public final class OAuthTokenClient {
 
     private static final MediaType FORM =
@@ -34,11 +32,6 @@ public final class OAuthTokenClient {
         this.http = Objects.requireNonNull(http, "http");
     }
 
-    /**
-     * authorization_code grant with PKCE. Returns the parsed token response
-     * with {@code expiresAt} set from now + expires_in (or 0 if the AS
-     * omitted expires_in — treat as "unknown, don't try to refresh").
-     */
     public TokenResponse exchangeCode(
         String tokenEndpoint,
         String clientId,
@@ -51,7 +44,6 @@ public final class OAuthTokenClient {
             redirectUri, null);
     }
 
-    /** authorization_code grant with the RFC 8707 resource indicator. */
     public TokenResponse exchangeCode(
         String tokenEndpoint,
         String clientId,
@@ -72,11 +64,6 @@ public final class OAuthTokenClient {
         return post(tokenEndpoint, clientId, clientSecret, params);
     }
 
-    /**
-     * refresh_token grant. Returns a fresh access_token — some ASes rotate
-     * the refresh_token on each use ({@code TokenResponse#refreshToken}
-     * will be non-null), others return the same one.
-     */
     public TokenResponse refresh(
         String tokenEndpoint,
         String clientId,
@@ -174,7 +161,6 @@ public final class OAuthTokenClient {
         JsonNode v = n.get(key);
         return (v != null && v.isTextual() && !org.apache.commons.lang3.StringUtils.isBlank(v.asText())) ? v.asText() : null;
     }
-
 
     /**
      * Parsed access-token response.

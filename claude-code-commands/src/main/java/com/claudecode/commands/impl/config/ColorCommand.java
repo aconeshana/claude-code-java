@@ -9,16 +9,16 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/**
- * /color — set the session's prompt-bar color.
- */
+/** /color — set the session's prompt-bar color. */
 @SlashCommand(
     name = "color",
     description = "Set the prompt bar color for this session"
 )
 public class ColorCommand implements AnnotatedCommand {
 
-    /** The 8 named agent colors. Also reused by {@code AgentColorPicker} for the {@code /agents} color step. */
+    /**
+ * The 8 named agent colors. Also reused by {@code AgentColorPicker} for the {@code /agents} color step.
+ */
     public static final List<String> AGENT_COLORS = List.of(
         "red", "blue", "green", "yellow", "purple", "orange", "pink", "cyan");
     private static final Set<String> RESET_ALIASES = Set.of(

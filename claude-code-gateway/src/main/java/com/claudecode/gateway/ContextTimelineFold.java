@@ -52,52 +52,17 @@ import org.apache.commons.lang3.Strings;
  * One session's incremental context-timeline fold: the per-message surface
  * ledger behind the webui's Context tab, {@code /context} modal, and Context
  * Dashboard (vendored from dsh-context; see {@code webui/UPSTREAM.md}).
- *
- * <p>Covers the host half of dsh-context's projection units, re-expressed
- * over this product's conversation model:
- * <ul>
- *   <li>{@code src/host/fold.ts} — surface nodes per model-visible message
- *       (category, heuristic price, preview text, tool/skill identity),
- *       request records settled per answered model call (composition
- *       snapshot as dispatched + billed usage), context events (compaction,
- *       prune, inject, model switch, plan-mode toggles), the removed-node
- *       archive with {@code gone} stamps, cost buckets, and the retention
- *       bounds ({@code trimState}).</li>
- *   <li>{@code src/host/activity.ts} — the per-local-day billed-token /
- *       request ledger behind the dashboard heatmap.</li>
- *   <li>{@code src/shared/fileOps.ts} — the file-operation derivation from a
- *       settled file-tool call (kind, path, line deltas, search detail),
- *       mapped onto this product's {@code Read/Write/Edit/MultiEdit/
- *       NotebookEdit/Glob/Grep} tools.</li>
- *   <li>{@code src/host/config.ts} — {@code DEFAULT_BOUNDS}.</li>
- * </ul>
- *
- * <p>dsh folds a durable event log ({@code user/message}, {@code tool/result},
- * {@code compaction/summary}…). This product has no such log at the gateway
- * boundary: the live engine's {@code List<Message>} is the truth and
- * compaction rewrites it in place. The fold therefore <b>diffs successive
- * snapshots</b> of that list by message uuid — new rows fold in order, rows
- * that vanished are archived under the compaction boundary that replaced
- * them (or a {@code prune} event when none was logged). Sequence numbers are
- * fold-assigned and monotonic, so they survive the rewrite exactly like
- * dsh's event seqs.
- *
- * <p>Additive extension over the dsh wire: {@code agents[]} records the
- * session's {@code Task}/{@code Agent} tool calls (this product's subagents
- * are tool calls inside the parent session, not sibling sessions), feeding
- * the Agent Network card.
  */
 @Explanation("Snapshot-diff fold over the live message list; dsh folds a durable event log")
 final class ContextTimelineFold {
 
-    /** dsh-context {@code host/config.ts} DEFAULT_BOUNDS. */
     static final int MAX_REQUEST_STEPS = 1_500;
     static final int MAX_KEPT_TURNS = 300;
     static final int MAX_EVENTS = 400;
     static final int MAX_NODES = 2_000;
     static final int MAX_ARCHIVE_NODES = 400;
     static final int MAX_FILE_OPS = 400;
-    /** dsh-context {@code host/activity.ts} MAX_KEPT_DAYS. */
+
     static final int MAX_KEPT_DAYS = 400;
     /** Per-node stored content bound, matching the mirror's result excerpt. */
     static final int MAX_CONTENT_CHARS = 20_000;
@@ -108,9 +73,9 @@ final class ContextTimelineFold {
      * and an unbounded fold of 20k-char excerpts would grow with the session.
      */
     static final int MAX_CONTENT_NODES = 600;
-    /** Tool calls whose result never arrived (an interrupted turn) are forgotten past this many. */
+
     private static final int MAX_PENDING_CALLS = 500;
-    /** Settled model response ids remembered for usage de-duplication. */
+
     private static final int MAX_SETTLED_RESPONSES = 2_000;
     private static final String TRUNCATION_MARKER = "\n…[truncated]";
     private static final int MAX_AGENTS = 200;
@@ -232,7 +197,6 @@ final class ContextTimelineFold {
         long ms;
     }
 
-    /** An armed tool call awaiting its result. */
     private record PendingCall(String name, JsonNode input, Long time, long seq) {}
 
     private final ZoneId zone;
@@ -638,7 +602,6 @@ final class ContextTimelineFold {
         return List.of();
     }
 
-    /** Re-prices the newest assistant row when a still-streaming envelope grew. */
     private void reprice(String key, Message message) {
         if (!(message instanceof AssistantMessage assistant)) return;
         List<Node> nodes = nodesByKey.get(key);
@@ -742,13 +705,6 @@ final class ContextTimelineFold {
         }
     }
 
-    /**
-     * Settles the background sub-agents a {@code <task-notification>} reports
-     * (TaskNotificationBuilder's agent shape): the call is found by
-     * {@code <tool-use-id>}, its end by {@code <status>}, and the totals by
-     * {@code <usage>}. An agent resumed through SendMessage notifies again, so
-     * the newest notification wins.
-     */
     private void settleNotifiedAgents(String text, long seq, Long time) {
         if (!Strings.CS.contains(text, "<task-notification>")) return;
         var notifications = TASK_NOTIFICATION.matcher(text);
@@ -784,11 +740,6 @@ final class ContextTimelineFold {
 
     // ------------------------------------------------------------ file ops
 
-    /**
-     * dsh {@code shared/fileOps.ts opsOfCall} over this product's tool names:
-     * Read/NotebookEdit-view read, Write/Edit/MultiEdit/NotebookEdit write,
-     * Glob/Grep search. Line deltas come off the call arguments only.
-     */
     static List<FileOp> fileOpsOf(long seq, Long time, String tool, JsonNode args, boolean error) {
         String kind = switch (tool) {
             case "Read" -> "read";
@@ -837,7 +788,6 @@ final class ContextTimelineFold {
         return List.of(new FileOp(seq, path, kind, tool, time, error, added, removed, detail, pattern));
     }
 
-    /** dsh {@code linesOf}: '' is 0, a trailing newline closes its own line. */
     static long lines(String text) {
         if (StringUtils.isEmpty(text)) return 0;
         long count = 0;
@@ -847,7 +797,6 @@ final class ContextTimelineFold {
 
     // ----------------------------------------------------------------- trim
 
-    /** dsh {@code trimState}: whole turn-runs, then hard caps, with coverage floors. */
     private void trim() {
         if (countTurnRuns() > MAX_KEPT_TURNS) {
             int start = requests.size();
@@ -1252,7 +1201,6 @@ final class ContextTimelineFold {
         return body.toString();
     }
 
-    /** dsh {@code firstText}: the first non-blank text block, whitespace collapsed, 80 chars. */
     private static String firstText(List<ContentBlock> blocks) {
         if (blocks == null) return "";
         for (ContentBlock block : blocks) {

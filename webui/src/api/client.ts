@@ -19,11 +19,6 @@ function authHeaders(): Record<string, string> {
 /**
  * GET one API path with the launch token attached, returning the raw response.
  *
- * Exported for the changed-files read stores, which sit in a vendored tree and
- * therefore cannot use `requestJson`'s decoded shape but must still authenticate
- * the same way — a bare `fetch` carries no bearer token and the gateway answers
- * 401 on every route.
- *
  * @param path - the same-origin API path to read.
  * @param signal - aborts the in-flight request.
  * @returns the response, whatever its status; the caller decides what it means.
@@ -62,10 +57,6 @@ async function requestJson<T>(method: string, path: string, body?: unknown): Pro
  * registry (GatewayServer.sessionsBody). The web client only ever works with
  * the tree shape, so the flat fallback is normalized into a single synthetic
  * project grouped by working directory.
- *
- * `perPage` pages each project to its most recent `perPage` sessions
- * (?per_project=; session_count keeps the total) — the sidebar grows the
- * page on demand instead of one unbounded listing.
  */
 export async function fetchCatalog(perPage?: number | 'all'): Promise<SessionCatalog> {
   const query = perPage != null ? `?per_project=${perPage}` : ''
@@ -121,14 +112,6 @@ export function fetchSnapshot(sessionId: string): Promise<MessagesSnapshot> {
 /**
  * GET /api/sessions/{id}/agents/{agentId}/transcript: one sub-agent's own
  * conversation, restored from its sidechain transcript.
- *
- * The answer is the same message-row shape as the parent snapshot — the
- * gateway resolves and parses the sidechain with the same implementation the
- * TUI's local-agent viewer uses, then projects it through
- * `GatewayMessagesSnapshotHandler`'s row builder — so a client reduces it with
- * its ordinary snapshot reducer. What it never carries is turn numbering
- * (`turn`/`turn_usage`), because a sub-agent's conversation is its own, not a
- * numbered turn of the parent.
  */
 export function fetchAgentTranscript(sessionId: string, agentId: string): Promise<AgentTranscriptSnapshot> {
   return requestJson(
@@ -500,11 +483,7 @@ export function fetchHostApplications(
  * POST /api/workspace-open: opens or reveals a workspace-contained file using
  * the local host desktop launcher (`open` / `open -R` on macOS, `xdg-open` on Linux).
  *
- * A 422 means the path is not the host's to open — a tool wrote outside the
- * workspace — which is a fact about the file, not a transport failure.
- *
  * @param application one id from {@link fetchHostApplications}; omitted opens
- *                    with the host's own association
  */
 export function openWorkspaceFileInHost(
   sessionId: string | null | undefined,
@@ -626,16 +605,20 @@ export function fetchContextOverview(): Promise<unknown> {
   return requestJson('GET', '/api/session/context/overview')
 }
 
+export type SessionContextSelectionInput = {
+  readonly session_id?: string | null
+} & (
+  | { readonly model: string; readonly effort?: never }
+  | { readonly effort: string; readonly model?: never }
+)
+
 /**
  * POST /api/session/context: applies one model or effort selection to the
- * addressed session and answers with the refreshed selection. Exactly one
- * of `model` / `effort` must be present.
+ * addressed session and answers with the refreshed selection.
  */
-export function selectSessionContext(input: {
-  readonly session_id?: string | null
-  readonly model?: string
-  readonly effort?: string
-}): Promise<SessionContextSelectResponse> {
+export function selectSessionContext(
+  input: SessionContextSelectionInput,
+): Promise<SessionContextSelectResponse> {
   const body = input.session_id == null || input.session_id === ''
     ? { model: input.model, effort: input.effort }
     : input
@@ -857,15 +840,6 @@ export async function submitTurn(
   // Drain without parsing: the mirror stream owns rendering.
   await response.body.cancel()
 }
-
-// The two changed-files reads (`/api/changes.summary`, `/api/changes.diff`) are
-// deliberately not wrapped here. The vendored stores own them —
-// `changes-summary.ts` and `changes-diff.ts` build their URLs from `changes.ts`
-// and read through the vendored `HostReadStore`, which is what caches a state
-// per record and decides what each response means. A wrapper beside them would
-// only be a second URL builder to keep in step with the first. They do share
-// this module's transport: `HostReadStore` reads through `readAuthorized`, so
-// a route that needs the launch token is authorized exactly like the rest.
 
 /** One workspace file as the gateway serves it for the preview tab. */
 export interface WorkspaceFileContent {
@@ -1193,7 +1167,4 @@ export function saveInstalledPluginOptions(input: {
     values: input.values,
   })
 }
-
-
-
 

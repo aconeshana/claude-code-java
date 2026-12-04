@@ -30,5 +30,4 @@ class AuthSystemTest {
 
     // JwtTokenManager tests removed with the class itself (2026-07-16) —
 
-    // refresh); Java is x-api-key only. See services/coverage.yml.
 }

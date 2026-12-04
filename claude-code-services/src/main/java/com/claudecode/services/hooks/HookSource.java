@@ -9,9 +9,7 @@ public enum HookSource {
     SESSION_HOOK,
     BUILTIN_HOOK;
 
-    /**
-     * Full description string shown in detail view.
-     */
+    /** Full description string shown in detail view. */
     public String descriptionDisplay() {
         return switch (this) {
             case USER_SETTINGS    -> "User settings (~/.claude/settings.json)";
@@ -24,9 +22,7 @@ public enum HookSource {
         };
     }
 
-    /**
-     * Title Case header label shown as right-column description in SELECT_HOOK.
-     */
+    /** Title Case header label shown as right-column description in SELECT_HOOK. */
     public String headerDisplay(String pluginName) {
         return switch (this) {
             case USER_SETTINGS    -> "User Settings";
@@ -39,9 +35,7 @@ public enum HookSource {
         };
     }
 
-    /**
-     * Short inline label shown next to matchers.
-     */
+    /** Short inline label shown next to matchers. */
     public String inlineDisplay() {
         return switch (this) {
             case USER_SETTINGS    -> "User";

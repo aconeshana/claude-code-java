@@ -10,9 +10,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 
-/**
- * Response message from the Anthropic Messages API.
- */
+/** Response message from the Anthropic Messages API. */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ApiMessage(
         @JsonProperty("id") String id,
@@ -36,9 +34,7 @@ public record ApiMessage(
         this(id, type, role, content, model, stopReason, stopSequence, usage, null);
     }
 
-    /**
-     * Creates a stub ApiMessage for testing/placeholder responses.
-     */
+    /** Creates a stub ApiMessage for testing/placeholder responses. */
     public static ApiMessage stub(String model, String text) {
         return new ApiMessage(
             "msg_stub_" + System.nanoTime(),
@@ -52,9 +48,7 @@ public record ApiMessage(
         );
     }
 
-    /**
-     * Builder for ApiMessage.
-     */
+    /** Builder for ApiMessage. */
     public static Builder builder() {
         return new Builder();
     }

@@ -198,8 +198,6 @@ class ToolRegistryTest {
             firstText(result));
     }
 
-
-
     @Test
     void executeMissingRequiredParamReturnsInputValidationError() {
         registry.register(new FileReadTool());
@@ -478,7 +476,7 @@ class ToolRegistryTest {
         ToolResult result = registry.execute("Write", input, ctx);
         assertTrue(result.isError(), "headless PLAN mode should deny mutating Write");
         String text = firstText(result);
-        assertTrue(text.toLowerCase(java.util.Locale.ROOT).contains("denied"),
+        assertTrue(Strings.CI.contains(text, "denied"),
             "expected Plan mode denial, got: " + text);
     }
 
@@ -494,7 +492,7 @@ class ToolRegistryTest {
         registry.setPermissionGate(gate);
 
         boolean[] asked = {false};
-        PermissionAskCallback askCallback = askContext -> {
+        PermissionAskCallback askCallback = _ -> {
             asked[0] = true;
             return PermissionAskCallback.Result.allow();
         };
@@ -766,7 +764,6 @@ class ToolRegistryTest {
         }
     }
 
-    /** Extracts the text of the first content block. */
     private static String firstText(ToolResult result) {
         return ((TextBlock) result.content().getFirst()).text();
     }
@@ -881,10 +878,6 @@ class ToolRegistryTest {
 
     // ── Interactive tools (requiresUserInteraction) — permission-flow unified ──
 
-    /**
-     * An interactive tool must reach the human even under BYPASS: an automatic Allow would skip answer
-     * collection.
-     */
     @Test
     void requiresUserInteraction_forcesAskEvenUnderBypass() {
         Tool<JsonNode, String> interactive = new ToolBuilder<JsonNode, String>()
@@ -914,11 +907,6 @@ class ToolRegistryTest {
         assertEquals("TOOL-RAN", firstText(result));
     }
 
-    /**
-     * An interactive tool that rewrites the input during the prompt (AskUserQuestion
-     * folds collected answers into updatedInput) must be re-invoked with the
-     * rewritten input, never the original API-bound node.
-     */
     @Test
     void updatedInput_takesEffectForInteractiveTool() {
         Tool<JsonNode, String> interactive = new ToolBuilder<JsonNode, String>()
@@ -984,7 +972,6 @@ class ToolRegistryTest {
             "the session allow rule returned by PermissionRequest must suppress the next prompt");
     }
 
-
     @Test
     void interactiveTool_withoutAskCallback_autoRejects() {
         Tool<JsonNode, String> interactive = new ToolBuilder<JsonNode, String>()
@@ -1010,7 +997,6 @@ class ToolRegistryTest {
         assertEquals("Error: " + firstText(result), result.toolUseResult());
     }
 
-    /** In the default mode with no allow rule, an interactive tool also reaches the prompt. */
     @Test
     void interactiveTool_defaultMode_triggersAskCallback() {
         Tool<JsonNode, String> interactive = new ToolBuilder<JsonNode, String>()
@@ -1323,13 +1309,6 @@ class ToolRegistryTest {
         assertFalse(deferredDefinition.deferLoading());
     }
 
-    /**
-     * The /context analyzer bills whatever this view tags as deferred at zero, so
-     * the tag has to track what the request would really carry. A model whose
-     * protocol has no tool-search support sends every MCP schema in full, and
-     * reporting those as deferred is what made a 233-tool MCP server show up as
-     * {@code 0 tokens} while the wire carried ~69k of schema.
-     */
     @Test
     void getContextAnalysisToolDefinitions_mcpDeferTagFollowsTheGate() {
         registry.register(new Tool<JsonNode, String>() {
@@ -1467,7 +1446,6 @@ class ToolRegistryTest {
 
     // ── schema-not-sent hint (buildSchemaNotSentHint) ──────────────────────────
 
-    /** A deferred tool requiring a "count" integer field — trivially fails structural validation on a string. */
     private Tool<JsonNode, String> deferredToolWithRequiredIntField(String name) {
         ObjectNode schema = mapper.createObjectNode();
         schema.put("type", "object");
@@ -1554,7 +1532,6 @@ class ToolRegistryTest {
         PermissionDecisionResult result = new PermissionDecisionResult(
             new PermissionDecision.Ask(), new DecisionReason.Mode(PermissionMode.DEFAULT));
 
-
         PermissionAskContext off = registry.buildAskContext("Bash", input, result, false);
         assertNull(off.destructiveWarning(), "warning must be suppressed when the setting is off");
 
@@ -1586,8 +1563,6 @@ class ToolRegistryTest {
         PermissionAskContext benignOn = registry.buildAskContext("PowerShell", benign, result, true);
         assertNull(benignOn.destructiveWarning(), "benign PowerShell command must not warn");
     }
-
-
 
     @Test
     void contextModifier_allowedTools_addedToGateAsSkillRules() {
@@ -1649,10 +1624,6 @@ class ToolRegistryTest {
     @Test
     void builtInRegistry_wiresGlobGrepAndTodoWrite() {
         ToolRegistry reg = ToolBootstrap.buildBuiltInRegistry();
-
-
-
-
 
         assertTrue(reg.get("Glob").isPresent(), "Glob must be registered");
         assertTrue(reg.get("Glob").get().isEnabled(), "Glob must be enabled");

@@ -107,7 +107,9 @@ final class LanModelProxyHandler {
         return instanceId;
     }
 
-    /** Current outbound hop ID when executing inside a proxy call on this thread, else {@code null}. */
+    /**
+ * Current outbound hop ID when executing inside a proxy call on this thread, else {@code null}.
+ */
     public static String currentOutboundHopId() {
         return OUTBOUND_HOP_ID.isBound() ? OUTBOUND_HOP_ID.get() : null;
     }
@@ -125,7 +127,9 @@ final class LanModelProxyHandler {
         return true;
     }
 
-    /** True when a loopback browser request exhibits DNS-rebinding indicators (foreign Host header). */
+    /**
+ * True when a loopback browser request exhibits DNS-rebinding indicators (foreign Host header).
+ */
     static boolean isDnsRebindingAttempt(HttpExchange exchange, String localHostName) {
         Headers headers = exchange.getRequestHeaders();
         boolean fromBrowser = StringUtils.isNotBlank(headers.getFirst("Origin"))

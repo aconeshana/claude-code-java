@@ -19,23 +19,16 @@ import org.slf4j.LoggerFactory;
  * Runs {@code type:"http"} hooks: POSTs the hook input JSON to the configured
  * URL under the global URL/env-var policy and parses the JSON body as hook
  * output. Shared between a parent dispatcher and its child agent dispatchers.
- *
- * <ul>
- *   <li>{@code src/utils/hooks/execHttpHook.ts} — request construction, header
- *       env-var interpolation, status handling, response parsing.</li>
- *   <li>{@code src/utils/hooks/ssrfGuard.ts} — {@code allowedHttpHookUrls}
- *       enforcement (policy object lives in {@link HttpHookPolicy}).</li>
- * </ul>
  */
 public final class HttpHookExecutor {
 
     private static final Logger LOG = LoggerFactory.getLogger(HttpHookExecutor.class);
 
     private final OkHttpClient httpClient;
-    /** When true, a per-URL client honoring sandbox proxy settings is built for every request. */
+
     private final boolean managedHttpClient;
     private final HookOutputParser parser;
-    /** Effective global HTTP-hook URL/env policy; atomically replaced on settings reload. */
+
     private volatile HttpHookPolicy policy = HttpHookPolicy.unrestricted();
     private volatile Supplier<Map<String, String>> sandboxProxyEnvironmentSupplier = Map::of;
 

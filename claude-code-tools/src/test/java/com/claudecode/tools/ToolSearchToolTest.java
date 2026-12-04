@@ -26,7 +26,6 @@ class ToolSearchToolTest {
 
     private final ObjectMapper mapper = new ObjectMapper();
 
-    /** A fake deferred tool — shouldDefer true, real description for scoring. */
     private static Tool<Object, String> fakeDeferredTool(String name, String description) {
         return new Tool<>() {
             @Override public ToolIdentity identity() { return new ToolIdentity(name); }
@@ -155,8 +154,6 @@ class ToolSearchToolTest {
 
         ToolSearchTool.Output result = tool.call(query("notebook"), ctx());
 
-
-        // in the description (score 2) — NotebookEdit must rank first.
         assertEquals("NotebookEdit", referencedNames(result).getFirst());
     }
 
@@ -325,7 +322,6 @@ class ToolSearchToolTest {
         input.put("max_results", -1);
 
         ToolSearchTool.Output result = tool.call(input, ctx());
-
 
         assertEquals(2, result.matches().size());
         assertEquals(result.matches(), referencedNames(result));

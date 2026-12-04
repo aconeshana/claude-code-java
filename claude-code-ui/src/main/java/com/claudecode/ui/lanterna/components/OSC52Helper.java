@@ -9,7 +9,6 @@ import java.util.concurrent.TimeUnit;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-
 public final class OSC52Helper {
 
     private static final String ESC = "";
@@ -60,7 +59,6 @@ public final class OSC52Helper {
         // application code never bypasses the TUI output guard.
         TuiOutputGuard.writeToTerminal(wrapped);
     }
-
 
     static void copyNative(String text) {
         if (StringUtils.isEmpty(text)) return;
@@ -134,7 +132,6 @@ public final class OSC52Helper {
     static void resetNativeClipboardCache() {
         linuxClipboardTool = null;
     }
-
 
     public static String wrapForMultiplexer(String sequence) {
         String tmux = System.getenv("TMUX");

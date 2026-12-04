@@ -11,9 +11,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Resolves versioned resources bundled with the application from a manifest.
- */
+/** Resolves versioned resources bundled with the application from a manifest. */
 public final class BundledResourceCatalog {
 
     private static final String CURRENT_VERSION = "2.1.197";

@@ -2,9 +2,7 @@ package com.claudecode.mcp.oauth;
 
 import com.claudecode.core.platform.Platform;
 
-/**
- * Platform-appropriate {@link SecureStorage} factory.
- */
+/** Platform-appropriate {@link SecureStorage} factory. */
 public final class SecureStorageFactory {
 
     private SecureStorageFactory() {}

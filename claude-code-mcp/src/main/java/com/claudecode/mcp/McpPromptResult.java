@@ -1,6 +1,5 @@
 package com.claudecode.mcp;
 
-
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.claudecode.core.message.ContentBlock;
@@ -20,13 +19,6 @@ import java.util.Set;
  * Response from a {@code prompts/get} JSON-RPC call: a rendered prompt as a
  * list of {@link PromptMessage} entries. Consumed by {@code McpPromptCommand}
  * to inject the messages into the current conversation as a user query.
- *
- * the SDK's
- * {@code GetPromptResult} shape plus
- * {@code transformResultContent}/{@code persistBlobToTextBlock}: the ordered
- * MCP message contents become one prompt command content-block list, images
- * are resized for API limits, and audio/non-image blobs are persisted to the
- * session tool-results directory.
  *
  * @param messages ordered list of prompt messages returned by the server
  */

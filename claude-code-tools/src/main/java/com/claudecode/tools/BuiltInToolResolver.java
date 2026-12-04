@@ -2,9 +2,7 @@ package com.claudecode.tools;
 
 import java.util.List;
 
-/**
- * Resolves and caches class-level definitions for statically declared tools.
- */
+/** Resolves and caches class-level definitions for statically declared tools. */
 final class BuiltInToolResolver {
 
     private static final ClassValue<ResolvedDefinition> CACHE = new ClassValue<>() {

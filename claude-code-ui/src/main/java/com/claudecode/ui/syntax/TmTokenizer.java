@@ -39,11 +39,11 @@ public final class TmTokenizer {
     private static volatile Registry registry;
 
     private static final Map<String, GrammarEntry> ENTRIES = new HashMap<>();
-    /** scope name → canonical entry, used to resolve cross-grammar includes lazily. */
+
     private static final Map<String, GrammarEntry> ENTRIES_BY_SCOPE = new HashMap<>();
-    /** Loaded grammars keyed by their scope name. Lazy-populated on first use. */
+
     private static final Map<String, IGrammar> GRAMMARS = new HashMap<>();
-    /** Resource file → external scope references discovered from its JSON tree. */
+
     private static final Map<String, Set<String>> GRAMMAR_DEPENDENCIES = new HashMap<>();
 
     private TmTokenizer() {}
@@ -56,7 +56,6 @@ public final class TmTokenizer {
         public boolean isEmpty() { return lines.isEmpty(); }
     }
 
-    /** Index entry — kept private; {@link #knownLanguages} exposes alias set only. */
     private record GrammarEntry(String file, String scope) {}
 
     /** Returns the set of supported language aliases (e.g. {@code "py"}, {@code "rust"}). */
@@ -150,7 +149,6 @@ public final class TmTokenizer {
             return null;
         }
     }
-
 
     private static void ensureInitialized() {
         if (initialized) return;

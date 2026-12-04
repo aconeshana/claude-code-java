@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 
 /**
  * Extracts the identifier/operator at a 0-based (line, character) position in a file, used to
- * enrich LSP tool-use messages with the symbol under the cursor (e.g.
+ * enrich LSP tool-use messages with the symbol under the cursor.
  */
 public final class SymbolAtPosition {
 

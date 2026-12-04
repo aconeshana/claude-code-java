@@ -22,7 +22,6 @@ import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class RipGrepUtilTest {
 
     @Test
@@ -70,7 +69,6 @@ class RipGrepUtilTest {
         assertEquals(RipGrepUtil.isAvailable(), status.working());
     }
 
-
     @Test
     void exitCode2BadRegexReturnsEmptyNotThrows(@TempDir Path dir) throws Exception {
         Assumptions.assumeTrue(RipGrepUtil.isAvailable());
@@ -86,7 +84,6 @@ class RipGrepUtilTest {
         assertTrue(lines.isEmpty());
     }
 
-    /** Verifies recursive {@code *.md} discovery through ripgrep. */
     @Test
     void listMarkdownFiles_returnsMarkdownRecursively(@TempDir Path dir) throws Exception {
         Assumptions.assumeTrue(RipGrepUtil.isAvailable());
@@ -106,10 +103,6 @@ class RipGrepUtilTest {
         assertTrue(names.contains("ignored.md"), ".git .md is included (TS rg --no-ignore returns it)");
     }
 
-    /**
-     * When ripgrep is unavailable, {@link RipGrepUtil#listMarkdownFiles} falls back to a
-     * native Java walk and returns the same markdown set.
-     */
     @Test
     void listMarkdownFiles_fallsBackToJavaWhenRgUnavailable(@TempDir Path dir) throws Exception {
         Files.createDirectories(dir.resolve("docs/sub"));
@@ -147,7 +140,6 @@ class RipGrepUtilTest {
         assertEquals("/usr/bin:/bin" + File.pathSeparator + expectedDir, env.get("PATH"));
     }
 
-    /** Forces {@link RipGrepUtil#isAvailable} to return false (matches GrepToolTest helper). */
     private static void forceRipgrepUnavailable() throws Exception {
         var field = RipGrepUtil.class.getDeclaredField("availableCache");
         field.setAccessible(true);

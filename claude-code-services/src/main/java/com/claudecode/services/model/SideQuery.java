@@ -64,14 +64,11 @@ public final class SideQuery {
         this.llmClient = llmClient;
     }
 
-
     public static String resolveSmallFastModel() {
         return resolveSmallFastModel(null);
     }
 
-    /**
-     * Resolves the helper model with the active main model available.
-     */
+    /** Resolves the helper model with the active main model available. */
     public static String resolveSmallFastModel(String mainModel) {
         return resolveSmallFastModel(mainModel, null);
     }
@@ -145,7 +142,6 @@ public final class SideQuery {
         return firstText(queryHaikuMessage(systemPrompt, userPrompt, scenarioKey));
     }
 
-
     public ApiMessage queryHaikuMessage(String systemPrompt, String userPrompt) {
         return queryHaikuMessage(systemPrompt, userPrompt, null);
     }
@@ -176,9 +172,7 @@ public final class SideQuery {
         return queryText(model, systemPrompt, userPrompt, maxTokens, 0L);
     }
 
-    /**
-     * Arbitrary-model text query with a wall-clock bound.
-     */
+    /** Arbitrary-model text query with a wall-clock bound. */
     public String queryText(String model, String systemPrompt, String userPrompt,
                             int maxTokens, long timeoutMillis) {
         return queryText(model, systemPrompt, userPrompt, maxTokens, timeoutMillis, "side_query");
@@ -197,9 +191,7 @@ public final class SideQuery {
         return firstText(response);
     }
 
-    /**
-     * Executes a fully-shaped side query without swallowing API exceptions.
-     */
+    /** Executes a fully-shaped side query without swallowing API exceptions. */
     public String queryTextOrThrow(Request request) {
         if (request != null && request.streaming) {
             return firstText(queryStreamingMessageOrThrow(request));
@@ -298,9 +290,7 @@ public final class SideQuery {
         return response;
     }
 
-    /**
-     * Fully consumes a streaming helper request and reconstructs the final assistant message.
-     */
+    /** Fully consumes a streaming helper request and reconstructs the final assistant message. */
     public ApiMessage queryStreamingMessageOrThrow(Request req) {
         if (llmClient == null || req == null) return null;
         boolean hasMessages = req.messages != null && !req.messages.isEmpty();
@@ -544,7 +534,7 @@ public final class SideQuery {
         }
         /**
          * Skips the cache marker on the trailing non-system message while
-         * keeping the prefix cacheable (236 {@code skipCacheWrite}) - use when
+         * keeping the prefix cacheable () - use when
          * the conversation prefix can still be hit by later requests but the
          * appended one-shot prompt cannot.
          */

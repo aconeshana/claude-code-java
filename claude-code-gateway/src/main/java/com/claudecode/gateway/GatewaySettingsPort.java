@@ -8,15 +8,6 @@ import java.util.List;
 /**
  * Consumer-owned boundary for reading and mutating the three user-editable
  * settings tiers from the web client.
- *
- * <p>The gateway must not depend on {@code claude-code-services} (settings
- * persistence) or {@code claude-code-permissions} (rule/tier enums), so this
- * port speaks only strings and JSON: {@code tier} is one of
- * {@code "user"|"project"|"local"} and {@code behavior} is one of
- * {@code "allow"|"deny"|"ask"}. The CLI composition root implements the
- * adapter, translating those strings to {@code RuleSource}/
- * {@code PermissionBehavior} and delegating to {@code SettingsEditor} and
- * {@code SettingsSnapshots}.
  */
 public interface GatewaySettingsPort {
 
@@ -25,7 +16,9 @@ public interface GatewaySettingsPort {
         return JsonUtils.getMapper().createObjectNode();
     }
 
-    /** Project-scoped effective settings; falls back to {@link #effectiveSettings()} when {@code cwd} is blank. */
+    /**
+ * Project-scoped effective settings; falls back to {@link #effectiveSettings()} when {@code cwd} is blank.
+ */
     default ObjectNode effectiveSettings(String cwd) {
         return effectiveSettings();
     }

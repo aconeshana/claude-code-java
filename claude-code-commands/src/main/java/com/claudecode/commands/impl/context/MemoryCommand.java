@@ -39,12 +39,8 @@ public class MemoryCommand implements AnnotatedCommand {
             return CommandResult.skip();
         }
 
-
         // x which returns a
         // <MemoryFileSelector> JSX component immediately.
-
-
-
 
         String cwd = StringUtils.defaultIfBlank(context.session().workingDirectory(),
             System.getProperty("user.dir", "."));
@@ -65,10 +61,6 @@ public class MemoryCommand implements AnnotatedCommand {
             default        -> target = Path.of(arg);
         }
 
-        // Interactive TUI: route through the Lanterna pause/resume launcher
-        // so vi doesn't paint on top of the alt-screen and corrupt state on
-        // :q. Headless mode has no launcher and no Lanterna, so the direct
-        // ProcessBuilder in openInEditor is safe.
         if (context.presentation().openEditor() != null) {
             context.presentation().openEditor().accept(target);
             // The launcher channel is caption-less (shared with /plan open and

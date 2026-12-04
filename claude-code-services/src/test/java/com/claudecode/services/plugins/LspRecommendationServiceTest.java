@@ -18,7 +18,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-
 class LspRecommendationServiceTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -31,7 +30,6 @@ class LspRecommendationServiceTest {
         }
     }
 
-    /** Inline Record form: {@code {serverName: {command, extensionToLanguage}}}. */
     private static JsonNode tsLspServers(String command) {
         return lspServers("{"
             + "\"tsserver\":{\"command\":\"" + command + "\","

@@ -11,8 +11,8 @@ import com.claudecode.ui.lanterna.components.HighlightedTextBox;
 
 /**
  * Dark terminal theme — overrides Lanterna's default blue/colored backgrounds.
- * <p>
- * Lanterna's default theme applies blue backgrounds to TextBox, focused borders
+ *
+ * <p>Lanterna's default theme applies blue backgrounds to TextBox, focused borders
  * to windows, etc. This theme makes everything use terminal default colors so
  * the UI feels like a native terminal app, not a dialog box.
  */
@@ -33,22 +33,6 @@ public final class ClaudeTheme {
 
         SimpleTheme theme = new SimpleTheme(fg, bg);
 
-        // TextBox: remove blue background completely AND let the typed text use
-        // the terminal's default foreground color instead of a fixed white.
-        // Official Claude Code's TextInput renders the entered text with
-        // chalk.inverse (which swaps fg/bg but never sets a foreground), so it
-        // inherits the terminal's default foreground — e.g. a green prompt in an
-        // iTerm2 green theme. Forcing rgb(255,255,255) here made the input text
-        // always white regardless of the user's terminal theme. DEFAULT emits the
-        // terminal default foreground (Lanterna resets with \E[39m), matching it.
-        //
-        // NB: SimpleTheme.getDefinition() performs an exact-key lookup with no
-        // superclass fallback. InputPanel's prompt is a private inner class
-        // PromptTextBox extends HighlightedTextBox; its getClass() is that inner
-        // class, which no override key matches. The fork's SimpleTheme extends
-        // this with an inheritance fallback (see the lanterna fork), so registering
-        // the override against the base TextBox/HighlightedTextBox class lets the
-        // terminal-default foreground propagate to such concrete subclasses.
         theme.addOverride(TextBox.class, TextColor.ANSI.DEFAULT, bg);
         theme.addOverride(HighlightedTextBox.class, TextColor.ANSI.DEFAULT, bg);
 

@@ -69,10 +69,7 @@ class ShellVariableInjectorTest {
 
     @Test
     void defaultConstructor_producesNonBlankSessionId() {
-        // SessionIdentity guarantees a non-blank id, so unlike the old
-        // String-based setSessionId(null), there is no "blank session id"
-        // state to test — the default no-arg injector always resolves to a
-        // real (random) id.
+
         ShellVariableInjector injector = new ShellVariableInjector();
 
         String result = injector.inject("Session: ${CLAUDE_SESSION_ID}");

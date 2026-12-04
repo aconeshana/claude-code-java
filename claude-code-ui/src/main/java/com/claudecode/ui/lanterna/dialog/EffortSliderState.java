@@ -10,22 +10,7 @@ import java.util.function.Consumer;
 import com.claudecode.ui.lanterna.dialog.EffortSliderLayout.Accent;
 import com.claudecode.ui.lanterna.dialog.EffortSliderLayout.Slot;
 
-/**
- * One immutable, self-consistent snapshot of the {@code /effort} slider's state.
- *
- * <p>{@code active}, {@code layout} and {@code selectedIdx} participate in a single invariant:
- * {@code selectedIdx} only means anything relative to the {@code layout} it was chosen against.
- * Holding them as separate mutable fields let a render on the Lanterna GUI thread observe a new
- * {@code layout} alongside the previous selection — reopening {@code /effort} on a model with
- * fewer levels (7 slots for gpt-5.6 with workflows, 3 for opus-4-5) then threw
- * {@code IndexOutOfBoundsException} out of {@code markerColumns().get(selectedIdx)} and killed
- * the GUI thread. Bundling them into one record published through a single {@code volatile}
- * reference makes a torn pair unrepresentable: a reader takes one reference and every field it
- * then reads came from the same write. The render path needs no lock and no bounds check.
- *
- * <p>Every accessor is a pure function of the snapshot, so the renderer never re-reads shared
- * state mid-frame.
- */
+/** One immutable, self-consistent snapshot of the {@code /effort} slider's state. */
 record EffortSliderState(
         boolean active,
         EffortSliderLayout layout,
@@ -33,7 +18,6 @@ record EffortSliderState(
         long openedAtMs,
         Consumer<String> onResult) {
 
-    /** Rows reserved for the cost-note blurb shown beneath the labels. */
     private static final int NOTE_ROWS = 3;
 
     /** The idle snapshot: collapsed to zero rows, with a layout present so geometry never nulls. */

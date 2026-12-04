@@ -27,7 +27,6 @@ public final class RetractedMessages {
      */
     public static final int WIRE_UUID_PREFIX_LENGTH = 24;
 
-
     private static final String REFUSAL_FALLBACK = "model_refusal_fallback";
 
     private RetractedMessages() {}

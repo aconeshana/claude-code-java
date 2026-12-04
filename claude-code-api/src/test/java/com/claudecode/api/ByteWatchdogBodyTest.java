@@ -122,7 +122,6 @@ class ByteWatchdogBodyTest {
             .build()).execute();
     }
 
-    /** Sends one SSE frame, flushes it, then holds the connection open and silent. */
     private void startChunkThenIdle(String chunk) throws Exception {
         releaseStream = new CountDownLatch(1);
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -142,7 +141,6 @@ class ByteWatchdogBodyTest {
         server.start();
     }
 
-    /** Emits a frame every 60ms for long enough to outlive several watchdog windows. */
     private void startDripFeed() throws Exception {
         releaseStream = new CountDownLatch(1);
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);

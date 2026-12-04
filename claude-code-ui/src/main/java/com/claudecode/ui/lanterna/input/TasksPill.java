@@ -11,25 +11,14 @@ import com.googlecode.lanterna.gui2.Panel;
  * Background-tasks pill group in the prompt footer: the single summary pill
  * ({@code "1 shell"}), its optional attention hint, or — while teammates are
  * running — the scrolling {@code @name} multi-agent strip.
- *
- * <p>Pure projection of {@link PromptTaskNavigationController}: selection and
- * key handling live in the controller, mouse latching in {@link PromptFooter}.
- *
- * <ul>
- *   <li>{@code src/components/PromptInput/PromptInputFooterLeftSide.tsx} — the
- *       {@code tasksPart} pill and its trailing hint.</li>
- *   <li>{@code src/components/PromptInput/PromptInputFooter.tsx} — the teammate
- *       strip ({@code ← @a @b → · shift + ↓ expand}) shown when a swarm is active.</li>
- * </ul>
  */
 final class TasksPill {
 
-    /** Summary pill text; cyan accent, REVERSE while selected. Empty = hidden. */
     private final Label pillLabel = new Label("");
-    /** Dynamic multi-agent pill row; the summary pill is inserted here when needed. */
+
     private final Panel pillsPanel =
         new Panel(new LinearLayout(Direction.HORIZONTAL).setSpacing(0));
-    /** Optional attention CTA next to the ordinary task pill. */
+
     private final Label hintLabel = new Label("");
     private final FooterMouseLatch latch = new FooterMouseLatch();
 
@@ -67,7 +56,6 @@ final class TasksPill {
         setTextIfChanged(hintLabel, pill.hint());
     }
 
-    /** Renders the original multi-agent footer projection using the shared width window. */
     private void renderTeammateStrip(PromptTaskNavigationController navigation, int footerWidth) {
         PromptTaskNavigationController.TeammateFooterView footer =
             navigation.teammateFooterView(Math.max(20, footerWidth - 24));

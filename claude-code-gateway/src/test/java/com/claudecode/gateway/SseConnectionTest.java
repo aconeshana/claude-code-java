@@ -105,7 +105,6 @@ class SseConnectionTest {
             .as("a finished lane accepts nothing further").isFalse();
     }
 
-    /** Polls with jitter-free short sleeps until the condition holds or 5s pass. */
     private static void awaitCondition(BooleanSupplier condition)
             throws InterruptedException {
         long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();

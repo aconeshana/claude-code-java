@@ -38,7 +38,7 @@ public final class PluginSettingsStore {
     private final Path projectSettingsPath;
     private final Path localSettingsPath;
     private final Path policySettingsPath;
-    /** Non-null only for production wiring, where the canonical source filter applies. */
+
     private final String canonicalCwd;
 
     public PluginSettingsStore(Path userSettingsPath, Path projectSettingsPath,
@@ -66,7 +66,6 @@ public final class PluginSettingsStore {
     }
 
     // ── enabledPlugins ────────────────────────────────────────────────────────
-
 
     public Map<String, Boolean> enabledPlugins() {
         Map<String, Boolean> merged = new LinkedHashMap<>();
@@ -224,9 +223,6 @@ public final class PluginSettingsStore {
         return List.copyOf(sources);
     }
 
-    /**
-     * Reads policy keys through the selected policy source in production.
-     */
     private JsonNode policyKey(String key) {
         if (canonicalCwd != null) {
             ObjectNode policy = SettingsSources.settingsForSource(
@@ -284,7 +280,6 @@ public final class PluginSettingsStore {
         }
     }
 
-    /** Read-modify-write that skips missing files and only writes when the editor reports a change. */
     private void mutateIfExists(Path settingsPath, Predicate<ObjectNode> edit) {
         if (!Files.isReadable(settingsPath)) {
             return;
@@ -299,7 +294,6 @@ public final class PluginSettingsStore {
         }
     }
 
-
     private void scheduleLocalSettingsGitignore(Path settingsPath) {
         Path localPath = localPath();
         if (canonicalCwd != null && settingsPath.toAbsolutePath().normalize()
@@ -309,7 +303,6 @@ public final class PluginSettingsStore {
                 ClaudePaths.currentUserHome());
         }
     }
-
 
     private Path userPath() {
         return canonicalCwd == null ? userSettingsPath : SettingsPaths.userSettingsPath();

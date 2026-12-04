@@ -188,7 +188,6 @@ class HookEngineTest {
             MAPPER.createObjectNode().put("command", "ls"), "tu-1");
         String json = input.toJson();
 
-
         assertTrue(Strings.CS.contains(json, "\"hook_event_name\":\"PreToolUse\""));
         assertTrue(Strings.CS.contains(json, "Bash"));
         assertTrue(Strings.CS.contains(json, "tu-1"));
@@ -261,12 +260,6 @@ class HookEngineTest {
     }
 
     // ---- Matcher routing regression tests -----------------------------
-    // getMatchingHooks used to test every event's matcher against
-    // input.toolName, which is always empty for non-tool events — a
-    // SessionEnd/SessionStart/InstructionsLoaded/PreCompact/PostCompact
-    // matcher scoped to a specific reason/trigger/load_reason value could
-    // never fire. Each test below proves both directions: the matcher DOES
-    // fire for its own value and does NOT fire for a different one.
 
     @Test
     void sessionEndMatcher_matchesOnReasonField() {
@@ -525,11 +518,7 @@ class HookEngineTest {
 
     @Test
     void hookInput_reflectsASharedSessionIdentitySwitchedAfterConstruction() throws IOException {
-        // Cross-component regression guard: HookEngine must read the LIVE
-        // value of a SessionIdentity it shares with a DefaultQuerySession (real CLI
-        // wiring), not a value captured once at construction time — this is
-        // exactly what a bare setSessionId(String) sync call used to require
-        // callers to remember (and one CLI startup path forgot to).
+
         Path captureFile = Files.createTempFile("hook-input-capture", ".txt");
         try {
             SessionIdentity shared = SessionIdentity.of("initial-session");
@@ -566,8 +555,6 @@ class HookEngineTest {
             HookEvent.SESSION_START, HookInput.forSessionStart("startup"));
         assertTrue(results.isEmpty(), "dispatchSessionStart should have already consumed the once-guard");
     }
-
-
 
     @Test
     void parseHookOutputContinueFalseYieldsPreventContinuation() {
@@ -794,7 +781,6 @@ class HookEngineTest {
     @Test
     void dispatchStopFailureFiresStopFailureMatchersOnErrorField() {
 
-
         BashCommandHook onceHook = new BashCommandHook(
             "echo hit", Optional.empty(), Optional.empty(),
             Optional.empty(), Optional.empty(), true, false, false);
@@ -952,12 +938,6 @@ class HookEngineTest {
             "title:Second", "reload", "watch:[/tmp/one, /tmp/two]"), effects);
     }
 
-
-    // A hook that is NOT flagged async in settings can still self-declare async
-    // by writing {"async":true,...} as the first stdout line. The foreground
-    // dispatch must return Skip immediately (non-blocking) and let the still
-    // running process finish on a background virtual thread.
-
     @Test
     void parallelOutputDrivenAsyncHooksKeepTheirCapturesIsolated() {
         BashCommandHook first = new BashCommandHook(
@@ -1004,10 +984,7 @@ class HookEngineTest {
 
     @Test
     void outputDrivenAsyncHookWithAsyncRewakeExit2EnqueuesNotification() {
-        // Drive executeBashHook directly (bypassing the config-async guard in
-        // executeHooks) so the output-driven handshake path is exercised with a
-        // hook that also carries asyncRewake=true. Exit 2 must enqueue a
-        // <system-reminder> task-notification from the background thread.
+
         MessageQueueManager queue = new MessageQueueManager();
         HookEngine engine = new HookEngine(HooksSettings.EMPTY, "/tmp");
         engine.effects().setMessageQueue(queue);
@@ -1038,10 +1015,7 @@ class HookEngineTest {
 
     @Test
     void outputDrivenAsyncHookHonorsAsyncTimeoutAndKillsHungProcess() throws IOException {
-        // Handshake carries asyncTimeout:200ms; the hook sleeps 1s after that.
-        // The foreground must return Skip almost immediately (not wait for the
-        // whole sleep) and the background thread must force-kill the process at
-        // the 200ms floor, so the post-sleep marker is never written.
+
         Path marker = Files.createTempFile("async-hook-timeout", ".txt");
         Files.deleteIfExists(marker);
         try {

@@ -1,8 +1,6 @@
 package com.claudecode.core.prompt;
 
-/**
- * Output style configuration.
- */
+/** Output style configuration. */
 public record OutputStyleConfig(
     String name,
     String description,
@@ -12,9 +10,7 @@ public record OutputStyleConfig(
     boolean forceForPlugin
 ) {
 
-    /**
-     * Origin of an {@link OutputStyleConfig}.
-     */
+    /** Origin of an {@link OutputStyleConfig}. */
     public enum Source {
         BUILT_IN,
         PROJECT_SETTINGS,
@@ -23,9 +19,7 @@ public record OutputStyleConfig(
         PLUGIN
     }
 
-    /**
-     * Convenience factory for built-in styles (BUILT_IN source, non-forced).
-     */
+    /** Convenience factory for built-in styles (BUILT_IN source, non-forced). */
     public static OutputStyleConfig builtIn(
             String name, String description, String prompt, boolean keepCodingInstructions) {
         return new OutputStyleConfig(

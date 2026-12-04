@@ -95,11 +95,7 @@ class MCPSettingsDialogTest {
 
     @Test
     void handleKey_consumesEveryKey_whileActive() {
-        // Regression: the host onInput contract is deliver.set(false)="I ate
-        // the key, don't forward". A prior version flipped this to
-        // handled.set(true), which let ↑/Enter fall through to InputPanel —
-        // the reproducer was pressing ↑ inside SERVER_MENU pulling history
-        // and Enter submitting a stray message.
+
         MCPSettingsDialog d = new MCPSettingsDialog();
         d.show(configWithScopes(new Server[]{ stdioServer("s1", false) }),
             Set.of("s1"), () -> {});
@@ -119,10 +115,7 @@ class MCPSettingsDialogTest {
 
     @Test
     void handleKey_letsCtrlC_passThrough_forDoubleExit() {
-        // Regression: Ctrl+C inside the dialog previously got swallowed with
-        // every other key, so users couldn't double-press to exit while the
-        // dialog was open. Now Ctrl+C must leave deliver unchanged (true)
-        // so the outer REPL onInput switch can dispatch to handleCtrlC.
+
         MCPSettingsDialog d = new MCPSettingsDialog();
         d.show(configWithScopes(new Server[]{ stdioServer("s1", false) }),
             Set.of("s1"), () -> {});
@@ -450,7 +443,6 @@ class MCPSettingsDialogTest {
         d.handleKey(ks(KeyType.ENTER), new AtomicBoolean());
         d.beginReconnect("s1");
         d.endReconnectSuccess("Successfully reconnected to s1");
-
 
         // onComplete (which the host maps to a postSystemMessage).
         assertEquals(MCPSettingsDialog.ReconnectSubstate.NONE,

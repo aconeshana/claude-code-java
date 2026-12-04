@@ -9,9 +9,7 @@ import com.claudecode.commands.metadata.SlashCommand;
 import com.claudecode.commands.CommandContext;
 import com.claudecode.commands.CommandResult;
 
-/**
- * /advisor — configure the advisor model.
- */
+/** /advisor — configure the advisor model. */
 @SlashCommand(
     name = "advisor",
     description = "Configure the advisor model"

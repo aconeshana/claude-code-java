@@ -64,8 +64,7 @@ class UltracodeKeywordTest {
 
     @Test
     void comparisonsInProseDoNotSwallowTheKeyword() {
-        // A "<" in prose used to pair with the next ">" anywhere later in the prompt, so an
-        // ordinary comparison silently disabled the trigger with no diagnostic.
+
         assertTrue(UltracodeKeyword.mentionedIn(
             "if tokens<limit and ultracode is on, keep budget>0"));
         assertTrue(UltracodeKeyword.mentionedIn(

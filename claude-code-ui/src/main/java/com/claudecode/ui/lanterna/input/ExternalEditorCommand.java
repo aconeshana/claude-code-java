@@ -8,9 +8,7 @@ import java.util.Locale;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Parsed, shell-free external-editor command.
- */
+/** Parsed, shell-free external-editor command. */
 public record ExternalEditorCommand(List<String> executableAndArguments) {
 
     public ExternalEditorCommand {

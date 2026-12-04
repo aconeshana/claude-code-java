@@ -1,22 +1,50 @@
 package com.claudecode.core.engine;
 
-
 import org.apache.commons.lang3.StringUtils;
 import com.claudecode.core.message.Usage;
 
 import java.util.LinkedHashMap;
 import java.util.Collections;
 import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
-
 
 public final class SessionCostState {
 
     private static final SessionCostState INSTANCE = new SessionCostState();
+    private static final ScopedValue<SessionCostState> SCOPED = ScopedValue.newInstance();
 
+    public static SessionCostState get() {
+        return SCOPED.isBound() ? SCOPED.get() : INSTANCE;
+    }
 
-    public static SessionCostState get() { return INSTANCE; }
+    /** Returns the session-scoped state bound on the current thread, or {@code null} when unbound. */
+    public static SessionCostState currentOrNull() {
+        return SCOPED.isBound() ? SCOPED.get() : null;
+    }
+
+    /** Creates an isolated cost-accounting state for one independent headless/multi-tenant session. */
+    public static SessionCostState create() {
+        return new SessionCostState();
+    }
+
+    /** Executes {@code action} with {@code state} bound as {@link #get()} on the current thread. */
+    public static void runWith(SessionCostState state, Runnable action) {
+        if (state == null) {
+            action.run();
+            return;
+        }
+        ScopedValue.where(SCOPED, state).run(action::run);
+    }
+
+    /** Executes {@code action} with {@code state} bound as {@link #get()} on the current thread. */
+    public static <T> T callWith(SessionCostState state, Callable<T> action) throws Exception {
+        if (state == null) {
+            return action.call();
+        }
+        return ScopedValue.where(SCOPED, state).call(action::call);
+    }
 
     private SessionCostState() {}
 
@@ -26,23 +54,19 @@ public final class SessionCostState {
     private final AtomicLong totalToolDurationMs = new AtomicLong();
     private final AtomicLong totalLinesAdded = new AtomicLong();
     private final AtomicLong totalLinesRemoved = new AtomicLong();
-    /** model → cumulative usage. Insertion-ordered snapshot on read. */
+
     private final Map<String, Usage> usageByModel = new ConcurrentHashMap<>();
-    /** model → cost accumulated in API request completion order. */
+
     private final Map<String, Double> costByModel = new ConcurrentHashMap<>();
     private final Object costLock = new Object();
     private double totalCostUsd;
 
-    /**
-     * Records one completed API request.
-     */
+    /** Records one completed API request. */
     public void recordApiRequest(String model, Usage usage, long durationMs) {
         recordApiRequest(model, usage, durationMs, durationMs);
     }
 
-    /**
-     * Records one successful API request with both.
-     */
+    /** Records one successful API request. */
     public void recordApiRequest(String model, Usage usage, long durationIncludingRetriesMs,
                                  long durationWithoutRetriesMs) {
         if (durationIncludingRetriesMs > 0) {
@@ -66,17 +90,13 @@ public final class SessionCostState {
         if (durationMs > 0) totalToolDurationMs.addAndGet(durationMs);
     }
 
-    /**
-     * Records a file edit's line delta.
-     */
+    /** Records a file edit's line delta. */
     public void recordLinesChanged(long added, long removed) {
         if (added > 0) totalLinesAdded.addAndGet(added);
         if (removed > 0) totalLinesRemoved.addAndGet(removed);
     }
 
-
     public long wallDurationMs() { return System.currentTimeMillis() - startTimeMs; }
-
 
     public long apiDurationMs() { return totalApiDurationMs.get(); }
 
@@ -92,11 +112,9 @@ public final class SessionCostState {
 
     public long totalLinesRemoved() { return totalLinesRemoved.get(); }
 
-
     public Map<String, Usage> usageByModel() {
         return new LinkedHashMap<>(usageByModel);
     }
-
 
     public Map<String, Usage> liveUsageByModel() {
         return Collections.unmodifiableMap(usageByModel);
@@ -117,9 +135,7 @@ public final class SessionCostState {
         return Collections.unmodifiableMap(costByModel);
     }
 
-    /**
-     * Exact process-cumulative cost using.
-     */
+    /** Exact process-cumulative cost. */
     public double totalCostUsd() {
         synchronized (costLock) {
             return totalCostUsd;
@@ -129,9 +145,7 @@ public final class SessionCostState {
     /** True when nothing has been recorded — {@code /cost} shows the zero-usage line. */
     public boolean isEmpty() { return usageByModel.isEmpty(); }
 
-    /**
-     * Resets all counters and the wall-clock start.
-     */
+    /** Resets all counters and the wall-clock start. */
     public void reset() {
         startTimeMs = System.currentTimeMillis();
         totalApiDurationMs.set(0);
@@ -145,7 +159,6 @@ public final class SessionCostState {
             totalCostUsd = 0.0;
         }
     }
-
 
     public record Snapshot(
         long apiDurationMs,
@@ -181,7 +194,6 @@ public final class SessionCostState {
         }
     }
 
-
     public Snapshot snapshot() {
         synchronized (costLock) {
             return new Snapshot(apiDurationMs(), apiDurationWithoutRetriesMs(), toolDurationMs(),
@@ -190,7 +202,6 @@ public final class SessionCostState {
                 new LinkedHashMap<>(costByModel), totalCostUsd);
         }
     }
-
 
     public void restore(Snapshot s) {
         if (s == null) return;

@@ -4,9 +4,7 @@ import com.claudecode.core.engine.AbortController;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Objects;
 
-/**
- * Non-owning view of a connected MCP server.
- */
+/** Non-owning view of a connected MCP server. */
 public interface McpConnectionView {
 
     /** Returns the configured MCP server identifier. */

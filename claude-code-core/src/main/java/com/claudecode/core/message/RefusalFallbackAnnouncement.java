@@ -6,18 +6,14 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * The notice that a refused turn was replayed on another model.
- */
+/** The notice that a refused turn was replayed on another model. */
 public final class RefusalFallbackAnnouncement {
-
 
     public static final String SUBTYPE = "model_refusal_fallback";
     public static final String NO_FALLBACK_SUBTYPE = "model_refusal_no_fallback";
 
     private static final String LEVEL = "warning";
 
-    /** The wording for a category whose safeguards are deliberately over-wide. */
     private static final String BROAD_SAFEGUARD_BODY =
         "'s safeguards flagged this message. The safeguards are intentionally broad right "
             + "now and may flag safe and routine coding, cybersecurity, or biology work. "
@@ -27,7 +23,6 @@ public final class RefusalFallbackAnnouncement {
         "'s safeguards flagged this message. This sometimes happens with safe, normal "
             + "conversations.";
 
-    /** Used when the category is one this build does not recognize. */
     private static final String UNNAMED_MODEL_BODY = "This model" + ROUTINE_BODY;
 
     /** Closes both this notice and the dialog that offers the same switch. */
@@ -65,7 +60,6 @@ public final class RefusalFallbackAnnouncement {
         return reasonClause(refusedModel, category)
             + " Switched to " + ModelNames.displayName(fallbackModel) + ". " + FEEDBACK_LINE;
     }
-
 
     public static SystemMessage row(String uuid, String refusedModel, String fallbackModel,
                                     StopDetails stopDetails, String requestId,

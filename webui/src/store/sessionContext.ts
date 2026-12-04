@@ -5,12 +5,6 @@
  * and the meter). The addressed session is the conversation the composer
  * is bound to; the store tracks which session its answer belongs to so a
  * fast switch can discard a slower, stale answer.
- *
- * The usage half is refetched after every settled turn (the finalized
- * usage anchor moves then) and after every selection change; it is not
- * interval-polled — the gateway computes it from the same claude-hud
- * token accounting the status line serves, and mid-turn deltas would
- * only jitter the ring.
  */
 import { create } from 'zustand'
 import { fetchSessionContext, selectSessionContext } from '../api/client'

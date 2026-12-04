@@ -1,13 +1,10 @@
 package com.claudecode.core.message;
 
-/**
- * Where a refusal body's trailing {@code learn more: <url>} run ends and the link begins.
- */
+/** Where a refusal body's trailing {@code learn more: <url>} run ends and the link begins. */
 public final class RefusalLearnMoreLink {
 
     /** All the user sees of the url once the run has been collapsed. */
     public static final String LINK_TEXT = "learn more";
-
 
     private static final String MARKER = LINK_TEXT + ": " + RefusalErrorMessage.LEARN_MORE_URL;
 

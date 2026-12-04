@@ -4,20 +4,7 @@ import com.googlecode.lanterna.TerminalPosition;
 import com.googlecode.lanterna.TerminalSize;
 import com.googlecode.lanterna.input.MouseAction;
 
-/**
- * Press/release/hover latch shared by every clickable footer target.
- *
- * <p>A left-button press inside a target arms the latch; a release on the same
- * target activates it, a release anywhere else cancels it, and drags are
- * consumed while armed so the transcript never scrolls under a half-finished
- * click. Targets are small integers so a single latch serves both fixed
- * rectangles ({@code 0} = inside) and row lists (the hit row).
- *
- * <ul>
- *   <li>Java-side extension: the released product has no mouse footer
- *       controls, so this protocol has no TypeScript counterpart.</li>
- * </ul>
- */
+/** Press/release/hover latch shared by every clickable footer target. */
 final class FooterMouseLatch {
 
     /** Sentinel for "the pointer is not over any target". */

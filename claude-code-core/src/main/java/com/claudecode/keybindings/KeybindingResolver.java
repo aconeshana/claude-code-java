@@ -10,17 +10,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Resolves a keystroke to an action against the merged default + user keybindings.
- */
+/** Resolves a keystroke to an action against the merged default + user keybindings. */
 public record KeybindingResolver(List<ParsedBinding> bindings) {
 
     /** A single parsed keybinding: a chord, an action (may be null = unbind), and a context. */
     public record ParsedBinding(KeystrokeParser.Chord chord, String action, String context) {}
 
-    /**
-     * Result of a single-keystroke resolution.
-     */
+    /** Result of a single-keystroke resolution. */
     public sealed interface ResolveResult permits ResolveResult.Match,
         ResolveResult.None, ResolveResult.Unbound {
         record Match(String action) implements ResolveResult {}
@@ -28,9 +24,7 @@ public record KeybindingResolver(List<ParsedBinding> bindings) {
         record Unbound() implements ResolveResult {}
     }
 
-    /**
-     * Result of a chord-aware resolution.
-     */
+    /** Result of a chord-aware resolution. */
     public sealed interface ChordResolveResult permits ChordResolveResult.ChordMatch,
         ChordResolveResult.ChordNone, ChordResolveResult.ChordUnbound,
         ChordResolveResult.ChordStarted, ChordResolveResult.ChordCancelled {
@@ -62,8 +56,6 @@ public record KeybindingResolver(List<ParsedBinding> bindings) {
         this.bindings = List.copyOf(bindings);
     }
 
-
-
     /**
      * Resolve a single keystroke. Only single-keystroke bindings are
      * considered; the last matching binding wins (user overrides default).
@@ -83,11 +75,7 @@ public record KeybindingResolver(List<ParsedBinding> bindings) {
         return new ResolveResult.Match(match.action());
     }
 
-
-
-    /**
-     * Resolve a keystroke while tracking chord (multi-keystroke) state.
-     */
+    /** Resolve a keystroke while tracking chord (multi-keystroke) state. */
     public ChordResolveResult resolveChord(
         List<String> activeContexts,
         KeystrokeParser.Keystroke key,
@@ -119,10 +107,6 @@ public record KeybindingResolver(List<ParsedBinding> bindings) {
             if (ctxSet.contains(b.context())) contextBindings.add(b);
         }
 
-        // Could this keystroke be the prefix of a longer chord? Group by chord
-        // string so a later null-override shadows the default it unbinds
-        // (otherwise a null-unbind of "ctrl+x ctrl+k" would still leave
-        // "ctrl+x" waiting and the single-key binding never firing).
         Map<String, String> chordWinners = new LinkedHashMap<>();
         for (ParsedBinding b : contextBindings) {
             if (b.chord().keystrokes.size() > testChord.keystrokes.size()
@@ -158,8 +142,6 @@ public record KeybindingResolver(List<ParsedBinding> bindings) {
         return CHORD_NONE;
     }
 
-
-
     /** Reverse lookup: display string for the last binding of {@code action} in {@code context}. */
     public String getBindingDisplayText(String action, String context) {
         for (int i = bindings.size() - 1; i >= 0; i--) {
@@ -171,11 +153,7 @@ public record KeybindingResolver(List<ParsedBinding> bindings) {
         return null;
     }
 
-
-
-    /**
-     * Compare two keystrokes.
-     */
+    /** Compare two keystrokes. */
     static boolean keystrokesEqual(KeystrokeParser.Keystroke a, KeystrokeParser.Keystroke b) {
         return a.key().equals(b.key())
             && a.ctrl() == b.ctrl()
@@ -202,8 +180,6 @@ public record KeybindingResolver(List<ParsedBinding> bindings) {
         return true;
     }
 
-
-
     /** Convert default {@link DefaultBindings} blocks into resolver bindings (no user overrides). */
     public static List<ParsedBinding> defaultsAsBindings() {
         return DefaultHolder.BINDINGS;
@@ -214,9 +190,6 @@ public record KeybindingResolver(List<ParsedBinding> bindings) {
         return DefaultHolder.RESOLVER;
     }
 
-    /**
-     * Convert {@link DefaultBindings#BLOCKS} into resolver bindings.
-     */
     private static List<ParsedBinding> fromDefaultBlocks() {
         List<ParsedBinding> out = new ArrayList<>();
         for (DefaultBindings.Block block : DefaultBindings.BLOCKS) {
@@ -252,9 +225,7 @@ public record KeybindingResolver(List<ParsedBinding> bindings) {
         return out;
     }
 
-    /**
-     * Positionally merge defaults then user bindings (last wins).
-     */
+    /** Positionally merge defaults then user bindings (last wins). */
     public static List<ParsedBinding> merge(List<ParsedBinding> defaults, List<ParsedBinding> user) {
         List<ParsedBinding> merged = new ArrayList<>(defaults.size() + user.size());
         merged.addAll(defaults);

@@ -18,22 +18,6 @@ import java.util.Set;
 /**
  * {@code /code-review} (aliases {@code review}) — multi-angle review of the
  * current diff or an explicit PR/branch/path target, at a chosen effort level.
- *
- * <p>Pure prompt-type command: parses the effort level, flags, and target,
- * then builds the staged review prompt and injects it into the main loop.
- * No orchestration happens in the command itself — the main agent runs the
- * phases (spawning finder/verifier subagents through its own Agent tool when
- * available, or the single-pass fallback the prompt carries).
- *
- * <p>The prompt segments are frozen wire extracts loaded from
- * {@code command-text/official/2.1.236/code-review/} via
- * {@link CodeReviewTemplates} (byte-checked against the
- * {@code S236-P1-CODE-REVIEW} baseline, 8 variants identical). Stage
- * structure per level (ported from the 236 bundle): low is a two-turn
- * single-pass read; medium/high run 8 angles (3 correctness + 5 cleanup)
- * with a 1-vote verify (high's is recall-biased); xhigh/max run 10 angles
- * (5 correctness + 5 cleanup), a plain 1-vote verify plus a recall-mode
- * clause, and a Phase 3 gap sweep.
  */
 @SlashCommand(
     name = "code-review",
@@ -61,16 +45,12 @@ public class CodeReviewCommand implements AnnotatedCommand {
     public CommandResult execute(CommandContext context, String args) {
         ParsedArgs parsed = parseArgs(args);
         String model = context.session().model();
-        // No explicit level → the model's catalog default (236's PS(t) session
-        // default; e.g. sonnet-4-6 → high). Levels the model cannot run clamp
-        // down to high (236's XDe/n4e gates; xhigh is sonnet-4-6's only clamp).
+
         String level = resolveLevel(parsed.explicitLevel(), model);
         String prompt = buildPrompt(level, parsed.target(), parsed.fix(), parsed.comment());
         return CommandResult.forPrompt(PromptInvocation.builder(List.of(new TextBlock(prompt)))
             .progressMessage(progressFor(parsed.target()))
-            // 236's getEffort threads the resolved level (p3c) onto the query's
-            // output_config.effort — for the default model family it is the
-            // level verbatim, after the capability clamp.
+
             .effort(level)
             .source("builtin")
             .userFacingName(name())
@@ -144,7 +124,9 @@ public class CodeReviewCommand implements AnnotatedCommand {
         return new ParsedArgs(explicitLevel, target, fix, comment);
     }
 
-    /** Resolves one token to an effort level, or null (upstream's {@code RZt} + {@code DWE} prefix regex). */
+    /**
+ * Resolves one token to an effort level, or null (upstream's {@code RZt} + {@code DWE} prefix regex).
+ */
     static String effortOf(String token) {
         String value = token.trim().toLowerCase(Locale.ROOT);
         if (Strings.CS.equals("med", value)) return "medium";
@@ -164,9 +146,7 @@ public class CodeReviewCommand implements AnnotatedCommand {
     }
 
     // -------------------------------------------------------------------------
-    // Prompt assembly — the frozen 236 wire segments (loaded verbatim from
-    // command-text resources; blank-line placement is part of the contract
-    // and lives in the files themselves, not in this code).
+
     // -------------------------------------------------------------------------
 
     static String buildPrompt(String level, String target, boolean fix, boolean comment) {
@@ -221,11 +201,6 @@ public class CodeReviewCommand implements AnnotatedCommand {
             ? "lead-in-medium" : "lead-in-high");
     }
 
-    /**
-     * Phase 2 — 236's two verify templates: {@code D3g} (plain 1-vote 3-state,
-     * medium and xhigh/max) and {@code _WE} (recall-biased variant, high).
-     * xhigh/max append the bundle's recall-mode clause after the plain template.
-     */
     private static String verify(String level) {
         if (Strings.CS.equals("high", level)) {
             return CodeReviewTemplates.template("verify-recall-biased");
@@ -235,12 +210,6 @@ public class CodeReviewCommand implements AnnotatedCommand {
             + (extended ? CodeReviewTemplates.template("verify-recall-clause") : "");
     }
 
-    /**
-     * Output contract — 236's no-ReportFindings-tool variants: the medium→max
-     * levels share {@code L3g}'s JSON-array contract (cap 8/10/15 by level);
-     * low's single-line-list contract is the tail of the low template
-     * ({@code N3g}).
-     */
     private static String output(String level) {
         int cap = switch (level) {
             case "medium" -> 8;

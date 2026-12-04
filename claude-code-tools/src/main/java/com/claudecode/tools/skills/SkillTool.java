@@ -34,12 +34,9 @@ import java.util.UUID;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Tool that returns the content of a specific skill by name.
- */
+/** Tool that returns the content of a specific skill by name. */
 @BuiltInTool(name = "Skill")
 public class SkillTool extends AnnotatedTool<JsonNode, ToolResult> {
-
 
     @Override
     public String searchHint() {
@@ -48,12 +45,7 @@ public class SkillTool extends AnnotatedTool<JsonNode, ToolResult> {
 
     private final SkillLoader skillLoader;
     private final ShellVariableInjector variableInjector;
-    /**
-     * Sub-agent factory used to run {@code context: "fork"} skills in an isolated
-     * sub-agent. Defaults to {@link NoOpSubAgentFactory} (the 2-arg constructor);
-     * a real factory must be wired by the composition root for forked execution to
-     * actually run — otherwise {@link #runForkedSkill} flags the limitation clearly.
-     */
+
     private final SubAgentFactory subAgentFactory;
 
     public SkillTool(SkillLoader skillLoader, ShellVariableInjector variableInjector) {
@@ -72,7 +64,6 @@ public class SkillTool extends AnnotatedTool<JsonNode, ToolResult> {
 
         return ToolTexts.description("Skill");
     }
-
 
     @Override
     public String description(JsonNode input, ToolExecutionContext context) {
@@ -160,7 +151,6 @@ public class SkillTool extends AnnotatedTool<JsonNode, ToolResult> {
         }
         // $ARGUMENTS / $ARGUMENTS[n] / $n expansion.
 
-
         // plugin commands. appendIfNoPlaceholder=true matches the prior behavior.
         boolean appendUnconsumedArgs = !Strings.CS.equals("code-review", match.name());
         String resolved = invocationHandlesArgs ? content : ArgumentSubstitutor.substitute(
@@ -170,13 +160,11 @@ public class SkillTool extends AnnotatedTool<JsonNode, ToolResult> {
         // addInvokedSkill after getPromptForCommand resolves the body.
         InvokedSkillRegistry.global().record(null, match, resolved);
 
-
         // forked sub-agent (executeForkedSkill) and returns the sub-agent's result
         // text, rather than injecting inline. See runForkedSkill.
         if (Strings.CS.equals("fork", match.context())) {
             return runForkedSkill(match, resolved, context);
         }
-
 
         UserMessage injected = new UserMessage(
             UUID.randomUUID().toString(),
@@ -187,7 +175,6 @@ public class SkillTool extends AnnotatedTool<JsonNode, ToolResult> {
         AttachmentMessage permissions = new AttachmentMessage(
             UUID.randomUUID().toString(),
             new CommandPermissionsAttachment(match.allowedTools(), match.model()));
-
 
         ToolContextModifier modifier = new ToolContextModifier(
             match.allowedTools(), match.model(), match.effort(),
@@ -210,7 +197,6 @@ public class SkillTool extends AnnotatedTool<JsonNode, ToolResult> {
         return result;
     }
 
-
     private static String attributionPlugin(Skill skill) {
         if (skill.source() == Skill.SkillSource.MCP && skill.frontmatter() != null) {
             Object server = skill.frontmatter().get("mcpServer");
@@ -223,7 +209,6 @@ public class SkillTool extends AnnotatedTool<JsonNode, ToolResult> {
         return null;
     }
 
-
     private static Path skillRoot(Skill skill) {
         if (skill.source() == Skill.SkillSource.MCP) return null;
         Path source = skill.sourceFile();
@@ -234,7 +219,6 @@ public class SkillTool extends AnnotatedTool<JsonNode, ToolResult> {
         Path parent = source.getParent();
         return parent == null ? null : parent.toAbsolutePath().normalize();
     }
-
 
     private static String mcpResourcePrefix(Skill skill) {
         Map<String, Object> metadata = skill.frontmatter();
@@ -251,9 +235,6 @@ public class SkillTool extends AnnotatedTool<JsonNode, ToolResult> {
             + server + "\" and uri \"" + root + "/templates/invoice.md\".\n\n";
     }
 
-    /**
- * Exact-name match first; a {@code plugin:skill} qualified name.
-     */
     private Skill findSkill(String requested) {
         String bare = Strings.CS.contains(requested, ":")
             ? requested.substring(requested.lastIndexOf(':') + 1) : null;
@@ -266,7 +247,6 @@ public class SkillTool extends AnnotatedTool<JsonNode, ToolResult> {
         }
         return null;
     }
-
 
     private ToolResult runForkedSkill(Skill match, String prompt, ToolExecutionContext context) {
         if (subAgentFactory instanceof NoOpSubAgentFactory) {
@@ -300,7 +280,6 @@ public class SkillTool extends AnnotatedTool<JsonNode, ToolResult> {
         }
     }
 
-
     @Override
     public PermissionDecision checkPermissions(JsonNode input, ToolPermissionContext permCtx) {
         String skillName = input.has("skill") ? input.get("skill").asText(null)
@@ -318,7 +297,6 @@ public class SkillTool extends AnnotatedTool<JsonNode, ToolResult> {
         return PermissionDecision.ask();
     }
 
-
     private static final Set<String> SAFE_SKILL_PROPERTIES = Set.of(
         "type", "progressMessage", "contentLength", "argNames", "model", "effort",
         "source", "pluginInfo", "disableNonInteractive", "skillRoot", "context",
@@ -328,7 +306,6 @@ public class SkillTool extends AnnotatedTool<JsonNode, ToolResult> {
         "userInvocable", "loadedFrom", "immediate", "userFacingName", "allowedTools",
         "mcpServer", "mcpResourceRoot", "mcpDirectoryRead"
     );
-
 
     private static boolean skillHasOnlySafeProperties(Skill skill) {
         Map<String, Object> fm = skill.frontmatter();
@@ -360,7 +337,6 @@ public class SkillTool extends AnnotatedTool<JsonNode, ToolResult> {
         }
         return true;
     }
-
 
     @Override
     public Object toAutoClassifierInput(JsonNode input) {

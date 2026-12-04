@@ -20,9 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import org.apache.commons.lang3.Strings;
 
-/**
- * TodoWriteTool — replaces the full session todo list.
- */
+/** TodoWriteTool — replaces the full session todo list. */
 @BuiltInTool(
     name = "TodoWrite",
     shouldDefer = true,
@@ -39,39 +37,27 @@ public class TodoWriteTool extends AnnotatedTool<JsonNode, String> {
         return "manage the session task checklist";
     }
 
-
     private static final JsonNode SCHEMA = buildSchema();
 
-    /**
-     * In-memory todo store keyed by session/agent ID.
-     */
     private static final Map<String, List<TodoItem>> TODO_STORE = new ConcurrentHashMap<>();
 
     private volatile BooleanSupplier simplePromptSupplier = () -> false;
 
     private static final JsonNode OUTPUT_SCHEMA = TaskToolOutputSchemas.todoWrite();
 
-
     public void setSimplePromptSupplier(BooleanSupplier supplier) {
         simplePromptSupplier = supplier != null ? supplier : () -> false;
     }
 
-    /**
-     * enabled only when the v2 task-list tools are OFF, so the v1 (TodoWrite) and v2 (Task*) todo
-     * surfaces stay mutually exclusive.
-     */
     @Override
     public boolean isEnabled() {
         return !TaskToolsGate.isEnabled();
     }
 
-
-
     @Override
     public PermissionDecision checkPermissions(JsonNode input, ToolPermissionContext permCtx) {
         return PermissionDecision.allow();
     }
-
 
     @Override
     public ValidationResult validateInput(JsonNode input, ToolExecutionContext context) {
@@ -91,7 +77,6 @@ public class TodoWriteTool extends AnnotatedTool<JsonNode, String> {
         return ToolTexts.description("TodoWrite");
     }
 
-
     @Override
     public String prompt(ToolExecutionContext context) {
         return ToolTexts.prompt("TodoWrite",
@@ -103,7 +88,6 @@ public class TodoWriteTool extends AnnotatedTool<JsonNode, String> {
 
     @Override
     public JsonNode outputSchema() { return OUTPUT_SCHEMA; }
-
 
     @Override
     public Object toAutoClassifierInput(JsonNode input) {
@@ -119,11 +103,9 @@ public class TodoWriteTool extends AnnotatedTool<JsonNode, String> {
     @Override
     public ToolCallResult<String> callWithResult(JsonNode input, ToolExecutionContext context) {
 
-        // scopes its own todo list), falling back to the session id.
         String todoKey = context.agentId() != null ? context.agentId() : context.sessionId();
         List<TodoItem> oldTodos = List.copyOf(
             TODO_STORE.getOrDefault(todoKey, List.of()));
-
 
         List<TodoItem> newTodos = new ArrayList<>();
         if (input.has("todos") && input.get("todos").isArray()) {
@@ -140,7 +122,6 @@ public class TodoWriteTool extends AnnotatedTool<JsonNode, String> {
             }
         }
 
-
         boolean allDone = newTodos.stream().allMatch(t -> Strings.CS.equals("completed", t.status()));
         TODO_STORE.put(todoKey, allDone ? List.of() : newTodos);
 
@@ -156,7 +137,6 @@ public class TodoWriteTool extends AnnotatedTool<JsonNode, String> {
             JsonNode updatedOutput, JsonNode input, ToolExecutionContext context) {
         return ToolResult.success(SUCCESS_MESSAGE).withToolUseResult(updatedOutput);
     }
-
 
     private static ArrayNode todoItems(List<TodoItem> todos) {
         ArrayNode array = mapper().createArrayNode();
@@ -175,7 +155,6 @@ public class TodoWriteTool extends AnnotatedTool<JsonNode, String> {
             TODO_STORE.getOrDefault(sessionId != null ? sessionId : "", List.of()));
     }
 
-
     public record TodoItem(String content, String status, String activeForm) {}
 
     private static JsonNode buildSchema() {
@@ -183,7 +162,6 @@ public class TodoWriteTool extends AnnotatedTool<JsonNode, String> {
         schema.put("type", "object");
 
         ObjectNode properties = schema.putObject("properties");
-
 
         ObjectNode todosArr = properties.putObject("todos");
         todosArr.put("type", "array");
@@ -213,7 +191,6 @@ public class TodoWriteTool extends AnnotatedTool<JsonNode, String> {
         itemObj.putArray("required").add("content").add("status").add("activeForm");
 
         schema.putArray("required").add("todos");
-
 
         schema.put("additionalProperties", false);
 

@@ -1,6 +1,5 @@
 package com.claudecode.keybindings;
 
-
 import com.claudecode.core.serialization.JsonUtils;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -17,9 +16,7 @@ public final class KeybindingsTemplate {
     static final String SCHEMA_URL  = "https://www.schemastore.org/claude-code-keybindings.json";
     static final String DOCS_URL    = "https://code.claude.com/docs/en/keybindings";
 
-    /**
-     * Returns the full template content (pretty-printed JSON, trailing newline).
-     */
+    /** Returns the full template content (pretty-printed JSON, trailing newline). */
     public static String generate() {
         ObjectNode root = JsonUtils.getMapper().createObjectNode();
         root.put("$schema", SCHEMA_URL);
@@ -44,7 +41,6 @@ public final class KeybindingsTemplate {
             throw new IllegalStateException("Failed to render keybindings template", e);
         }
     }
-
 
     static Map<String, String> filterReservedShortcuts(Map<String, String> bindings) {
         Set<String> reserved = new HashSet<>();

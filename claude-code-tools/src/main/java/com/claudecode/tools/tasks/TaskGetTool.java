@@ -18,16 +18,6 @@ import java.util.Optional;
 /**
  * TaskGet — retrieves a single task's full detail from the model-facing
  * to-do list ({@link TodoStore}).
- *
- * <ul>
- *   <li>input schema
- *       ({@code taskId} required, {@code additionalProperties:false}), the
- *       {@code call} flow (missing task → {@code null} payload, found task →
- *       trimmed field projection), and the
- *       {@code mapToolResultToToolResultBlockParam} multi-line result text
- *       (subject/status/description + conditional blocked-by/blocks lines).
- *       Java applies the same {@code isTodoV2Enabled} catalogue gate.</li>
- * </ul>
  */
 @BuiltInTool(
     name = "TaskGet",
@@ -36,7 +26,6 @@ import java.util.Optional;
     concurrencySafe = true
 )
 public class TaskGetTool extends AnnotatedTool<JsonNode, String> {
-
 
     @Override
     public String searchHint() {
@@ -72,7 +61,6 @@ public class TaskGetTool extends AnnotatedTool<JsonNode, String> {
 
     @Override
     public JsonNode outputSchema() { return OUTPUT_SCHEMA; }
-
 
     @Override
     public Object toAutoClassifierInput(JsonNode input) {
@@ -116,7 +104,6 @@ public class TaskGetTool extends AnnotatedTool<JsonNode, String> {
         return new ToolCallResult<>(text,
             ToolResult.success(text).withToolUseResult(taskPayload(found.orElse(null))));
     }
-
 
     @Override
     public ToolResult mapResult(Object rawResult, JsonNode input, ToolExecutionContext context) {
@@ -165,7 +152,6 @@ public class TaskGetTool extends AnnotatedTool<JsonNode, String> {
         return String.join("\n", lines);
     }
 
-    /** {@code task} is null when the lookup found nothing; the payload then says so. */
     private static ObjectNode taskPayload(Task task) {
         ObjectNode payload = mapper().createObjectNode();
         if (task == null) {
@@ -197,16 +183,12 @@ public class TaskGetTool extends AnnotatedTool<JsonNode, String> {
         return String.join(", ", formatted);
     }
 
-
-
-
     @Override public boolean isEnabled() { return TaskToolsGate.isEnabled(); }
 
     @Override
     public PermissionDecision checkPermissions(JsonNode input, ToolPermissionContext permCtx) {
         return PermissionDecision.allow();
     }
-
 
     private static JsonNode buildSchema() {
         ObjectNode schema = mapper().createObjectNode();

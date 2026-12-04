@@ -146,13 +146,7 @@ class MessagesDeserializerTest {
 
     @Test
     void whitespaceOnlyAssistantDropPreservesToolResultsAcrossThreeAdjacentUsers() {
-        // Reproduces the real /resume corruption: an assistant turn with 3 tool_use
-        // blocks interleaved with whitespace-only streaming text deltas, each
-        // followed by its own single-tool_result UserMessage persisted as a
-        // separate JSONL row. Folding the whitespace-only assistants together must
-        // NOT discard the three real tool_result blocks (previously it did, via a
-        // text-only merge, yielding one UserMessage with empty text — the exact
-        // "message content cannot be empty" wire shape).
+
         AssistantMessage toolUseA = assistant("a1", toolUse("tu-1", "Read"));
         AssistantMessage blank1 = assistant("a2", new TextBlock("\n"));
         AssistantMessage toolUseB = assistant("a3", toolUse("tu-2", "Bash"));
@@ -354,7 +348,6 @@ class MessagesDeserializerTest {
             "prunePreBoundary must be idempotent across deserialize passes");
         assertEquals("bnd", pass2.getFirst().uuid());
     }
-
 
     // ── Idempotence ───────────────────────────────────────────────────────
 

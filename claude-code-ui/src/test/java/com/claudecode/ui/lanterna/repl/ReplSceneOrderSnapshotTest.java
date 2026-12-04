@@ -11,15 +11,7 @@ import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Test;
 
-/**
- * Golden snapshot of the REPL scene mount order.
- *
- * <p>Mount order is z-order and layout position: every component below {@code messagePanel}
- * collapses to zero rows when idle, so a reordering silently changes where a dialog appears
- * relative to the spinner, the startup gates, and the prompt. This test pins the order as a
- * readable list so that a refactor of the composition root cannot move a view without the
- * change showing up in review.
- */
+/** Golden snapshot of the REPL scene mount order. */
 class ReplSceneOrderSnapshotTest {
 
     /** The single file that declares {@code scene.mount(...)}. */

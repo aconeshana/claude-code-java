@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-
 class LSPToolTest {
 
     // ── isEnabled (connectivity gate) ─────────────────────────────────────
@@ -47,7 +46,6 @@ class LSPToolTest {
         assertFalse(tool.isEnabled());
     }
 
-    /** Minimal {@link LspServerInstance} stub whose health is injected. */
     private static final class StubServer implements LspServerInstance {
         private final String languageId;
         private final boolean healthy;

@@ -25,7 +25,6 @@ class RefusalFallbackTargetTest {
         return values::get;
     }
 
-    /** First-party-like provider, no environment pins, everything callable. */
     private static Inputs firstPartyLike(String... envPairs) {
         return new Inputs(true, env(envPairs), _ -> true);
     }
@@ -80,11 +79,6 @@ class RefusalFallbackTargetTest {
         assertNull(RefusalFallbackTarget.resolve("house-blend-2", inputs));
     }
 
-    /**
-     * A 1m-tagged source takes the opus default verbatim instead of the
-     * tag-stripped form, so a session that paid for the long window does not get
-     * quietly downgraded to the 200k variant by the retry.
-     */
     @Test
     void aLongContextSourceKeepsTheOpusDefaultVerbatim() {
         Inputs inputs = firstPartyLike("ANTHROPIC_DEFAULT_OPUS_MODEL", "claude-opus-5[1m]");
@@ -101,11 +95,6 @@ class RefusalFallbackTargetTest {
             RefusalFallbackTarget.resolve("claude-fable-5", inputs));
     }
 
-    /**
-     * Dropping the tag is only safe while it does not shrink the window. A
-     * source that already answers with a million-token context must not be
-     * retried on a target that would truncate the conversation instead.
-     */
     @Test
     void aTargetThatWouldShrinkTheContextWindowIsRefused() {
         Inputs inputs = firstPartyLike("ANTHROPIC_DEFAULT_OPUS_MODEL", "claude-opus-4-6[1m]");
@@ -123,10 +112,6 @@ class RefusalFallbackTargetTest {
             "with no pin the catalogue opus family is still the target");
     }
 
-    /**
-     * A pin that names another Claude family is a misconfiguration rather than a
-     * target: retrying a refusal on sonnet would just be refused again.
-     */
     @Test
     void anOpusPinNamingAnotherClaudeFamilyIsRejected() {
         assertNull(RefusalFallbackTarget.resolve("claude-fable-5",
@@ -151,7 +136,6 @@ class RefusalFallbackTargetTest {
 
         assertNull(RefusalFallbackTarget.resolve("claude-fable-5", inputs));
     }
-
 
     @Test
     void existenceIsDecidedBeforeTheAllowlistFilterRuns() {

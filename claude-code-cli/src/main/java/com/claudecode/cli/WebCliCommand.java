@@ -34,24 +34,13 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Callable;
 import com.claudecode.tools.skills.InvokedSkillRegistry;
 import com.claudecode.tools.tasks.TaskRegistry;
+import org.apache.commons.lang3.StringUtils;
 import com.claudecode.tools.mcp.ManagedMcpRuntime;
 import com.claudecode.tools.mcp.McpToolProvider;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 
-/**
- * {@code claude web}: runs the single global web gateway as its own process.
- *
- * <p>The gateway lists every running TUI session through their Session Link
- * sockets. Only one instance exists per user: a live discovery record is reused,
- * and an exclusive file lock serializes concurrent starts so two invocations
- * cannot both bind a gateway.
- *
- * <p>Reuse is the reason {@code stop} and {@code status} exist. Attaching is a
- * silent success — same URL, same exit code as starting — so before these the
- * only way to tell whether an upgrade had taken effect was to guess. Both are
- * defined in {@link WebCliLifecycle}.
- */
+/** {@code claude web}: runs the single global web gateway as its own process. */
 @Command(
     name = "web",
     description = "Run the global web gateway that lists every running Claude Code session",
@@ -62,12 +51,6 @@ public class WebCliCommand implements Callable<Integer> {
 
     private static final Duration READY_TIMEOUT = Duration.ofSeconds(10);
 
-    /**
-     * The terminal this command was started from. This class is the composition
-     * root for {@code claude web}, so binding to the process-global streams
-     * happens here and nowhere else on this path; the URL it prints is the whole
-     * point of the command.
-     */
     private final CliOutput out = CliOutput.systemOut();
     private final CliOutput err = CliOutput.systemErr();
 
@@ -185,7 +168,7 @@ public class WebCliCommand implements Callable<Integer> {
                 // Headless sessions opened inside claude web support interrupt/cancel;
                 // remote TUI sessions are intercepted by GatewayServer's remote decorator first.
                 CliInteractiveSessionRunner.gatewaySessionCancel(emptyRegistry(), headless),
-                sessionId -> headless.taskBoard() == null
+                _ -> headless.taskBoard() == null
                     ? Optional.empty()
                     : Optional.of(headless.taskBoard().snapshot()),
                 remoteFileDiff(sessionMessages),
@@ -206,7 +189,7 @@ public class WebCliCommand implements Callable<Integer> {
                     var mirror = runtime.mirrorOrNull();
                     if (mirror == null) return;
                     String activeId = CliHeadlessSessionFactory.currentSessionIdOrEmpty();
-                    if (org.apache.commons.lang3.StringUtils.isNotBlank(activeId)) {
+                    if (StringUtils.isNotBlank(activeId)) {
                         mirror.publishTaskBoard(activeId, snapshot);
                         return;
                     }
@@ -228,18 +211,6 @@ public class WebCliCommand implements Callable<Integer> {
         }
     }
 
-    /**
-     * The changed-files source for every session a client can address.
-     *
-     * <p>{@link CliFileDiffAdapter} reads a transcript and nothing else, so the
-     * only question is which directory holds it. A session this gateway opened
-     * itself lives under its project; a session a TUI hosts lives under
-     * <em>that</em> process's work directory, which this one did not know — so
-     * every remote turn answered {@code no changes} however many files it had
-     * written. Each worker publishes its work directory in its registration,
-     * so the fallback resolves there, and only for a directory that actually
-     * holds the transcript.
-     */
     private static GatewayFileDiffPort remoteFileDiff(GatewaySessionMessagesPort transcript) {
         return new GatewayFileDiffPort() {
             @Override
@@ -258,16 +229,6 @@ public class WebCliCommand implements Callable<Integer> {
         };
     }
 
-    /**
-     * This session's transcript, read from whichever root actually holds it.
-     *
-     * <p>The messages port resolves an id against this process's own project
-     * only, and the sessions a webui client addresses almost always belong to
-     * a TUI running in some other project. Each such TUI publishes its work
-     * directory in its discovery record, which is what the gateway's own
-     * remote decorators read transcripts under, so the same rule is applied
-     * here rather than a second one invented.
-     */
     private static Optional<List<Message>> messagesOf(String sessionId,
             GatewaySessionMessagesPort transcript) {
         Optional<List<Message>> own = transcript.messages(sessionId, null);
@@ -278,7 +239,6 @@ public class WebCliCommand implements Callable<Integer> {
             .findFirst();
     }
 
-    /** Every running worker whose discovery record this process can read. */
     private static List<WebWorkerRegistration> workers() {
         return new WebWorkerDirectory(ClaudePaths.WEB_WORKERS_DIR).scan();
     }
@@ -298,33 +258,19 @@ public class WebCliCommand implements Callable<Integer> {
             emptyRegistry(), null, headless, cwd, null);
     }
 
-    /** The permission-mode seat of this process's own sessions, addressed as {@link #sessionContext}. */
+    /**
+ * The permission-mode seat of this process's own sessions, addressed as {@link #sessionContext}.
+ */
     static GatewayPermissionModePort permissionMode(CliHeadlessGatewaySessions headless) {
         return CliInteractiveSessionRunner.gatewayPermissionMode(emptyRegistry(), headless);
     }
 
-    /**
-     * The webui's composer menu and {@code @} completion describe what this
-     * host has installed, not what any one session is doing, so the gateway
-     * answers them from this process rather than forwarding to a TUI. The
-     * catalogue is the same default registry the TUI builds, which keeps the
-     * two menus listing the same commands.
-     *
-     * <p>User-invocable skills are registered by the interactive startup path
-     * (plugin/skill discovery needs a live plugin runtime), so a skill row is
-     * absent here; the slash commands are not.
-     */
     private static CommandRegistry webCommands() {
         return CommandFactory.createDefault(
             new CliSettingsManagementAdapter(),
             CliToolingCommandAdapter.create(TaskRegistry.global(), InvokedSkillRegistry.global()));
     }
 
-    /**
-     * The TUI sessions are listed through the worker directory and activated
-     * through the TUI itself, so the standalone registry only refuses activation.
-     * New sessions are created by the headless factory instead.
-     */
     private static SessionHostRegistry emptyRegistry() {
         return new SessionHostRegistry(new SessionHostRegistry.Activator() {
             @Override

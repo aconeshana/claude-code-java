@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class AgentTeamsEnabledTest {
 
     @AfterEach
@@ -38,10 +37,7 @@ class AgentTeamsEnabledTest {
 
     @Test
     void envVarTruthyValues() {
-        // The real env parsing is exercised indirectly: the test seam does not
-        // touch the env, so this documents the canonical truthy set the
-        // production path accepts (1/true/yes/on), and that anything else is
-        // treated as disabled.
+
         for (String v : new String[]{"1", "true", "TRUE", "Yes", "on"}) {
             assertEquals(true, switch (v.trim().toLowerCase(Locale.ROOT)) {
                 case "1", "true", "yes", "on" -> true;

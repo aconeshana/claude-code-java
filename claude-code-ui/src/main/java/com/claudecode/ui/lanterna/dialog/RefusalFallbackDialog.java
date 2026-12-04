@@ -30,16 +30,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-/**
- * The dialog a refused turn opens so the user can pick which model answers it.
- */
+/** The dialog a refused turn opens so the user can pick which model answers it. */
 public final class RefusalFallbackDialog extends Panel implements InlineOverlay {
 
-    /** {@code Dm}'s title row padding. */
     private static final int TITLE_PAD = 1;
-
-
-
 
     private static final int LEFT_PAD = 2;
 
@@ -49,10 +43,6 @@ public final class RefusalFallbackDialog extends Panel implements InlineOverlay 
 
     private final int terminalRows;
 
-    /**
-     * Terminal hyperlink capability. Production reads the process environment;
-     * tests inject a constant, matching {@code LanternaMessageDispatcher}.
-     */
     private BooleanSupplier hyperlinkSupport = Ansi::supportsHyperlinks;
 
     private UserKeybindingsStore keybindingsStore;
@@ -281,11 +271,6 @@ public final class RefusalFallbackDialog extends Panel implements InlineOverlay 
             }
         }
 
-        /**
-         * Draws one wrapped row cell by cell. {@code putString} cannot carry a
-         * hyperlink, so the run's url has to be attached per character — the same
-         * shape {@code MessagePanel} uses for transcript rows.
-         */
         private void drawRuns(TextGUIGraphics graphics, int left, int row,
                               int columns, List<Run> runs) {
             int column = left;

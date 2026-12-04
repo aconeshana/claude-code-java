@@ -27,9 +27,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Shared on-disk protocol for the two Java task-store facades.
- */
+/** Shared on-disk protocol for the two Java task-store facades. */
 final class TaskPersistence {
 
     private static final String HIGH_WATER_MARK_FILE = ".highwatermark";
@@ -220,7 +218,7 @@ final class TaskPersistence {
         try {
             Files.createFile(target);
         } catch (FileAlreadyExistsException _) {
-            // Released 2.1.197 keeps this empty target file between lock acquisitions.
+
         }
         if (!Files.isRegularFile(target)) {
             throw new IOException("Task list lock target is not a regular file: " + target);

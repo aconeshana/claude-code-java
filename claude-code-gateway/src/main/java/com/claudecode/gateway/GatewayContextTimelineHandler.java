@@ -20,28 +20,6 @@ import org.apache.commons.lang3.Strings;
 /**
  * {@code GET /api/session/context/{timeline,detail,content,overview}}: the
  * context-timeline routes the webui's vendored dsh-context surfaces read.
- *
- * <p>Covers dsh-context's host-side delivery:
- * <ul>
- *   <li>{@code src/host/detail.ts} — the {@code detail} endpoint contract
- *       ({@code rev + head + collections}, latest-wins by {@code rev}).</li>
- *   <li>{@code src/client/timelineSource.ts} (host share) — the head read
- *       the client's projection subscription used to receive as pushes.</li>
- *   <li>{@code src/client/historyPage.ts} (host share) — the seq-anchored
- *       content read ({@code content?seq=}) and the header epoch content
- *       ({@code content?kind=system|tool&name=}).</li>
- *   <li>{@code src/client/overview.ts} (host share) — the dashboard's
- *       cross-session read ({@code overview}).</li>
- * </ul>
- *
- * <p>Wire shape: these routes emit the camelCase structures of dsh-context's
- * {@code shared/types.ts} ({@code ContextTimeline}, {@code ContextTimelineDetail},
- * {@code ContextHeaders}, {@code ContextActivity}) so the vendored client
- * helpers ({@code assemble}, {@code categories}, {@code headline},
- * {@code DetailStore}) consume them unchanged — a deliberate exception to
- * the gateway's snake_case convention, recorded in {@code webui/UPSTREAM.md}.
- * A cold session (no live engine) answers {@code {"timeline": null}} /
- * {@code {"detail": null}} with 200, matching dsh's "key absent" semantics.
  */
 @Explanation("camelCase dsh-context wire shapes on a snake_case gateway, so the vendored client reuses its helpers verbatim")
 final class GatewayContextTimelineHandler {

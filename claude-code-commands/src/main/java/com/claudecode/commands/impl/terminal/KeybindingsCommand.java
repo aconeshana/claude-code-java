@@ -20,9 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
 
-/**
- * /keybindings — open the user keybindings template in the editor.
- */
+/** /keybindings — open the user keybindings template in the editor. */
 @SlashCommand(
     name = "keybindings",
     description = "Open or create your keybindings configuration file"
@@ -56,11 +54,6 @@ public class KeybindingsCommand implements AnnotatedCommand {
             return CommandResult.of("Failed to create keybindings file: " + e.getMessage());
         }
 
-        // Interactive REPL: suspend Lanterna and open the file in the user's
-        // editor (wired via CommandContext.openEditor → ExternalEditorLauncher,
-        // the same path /memory uses). The file is written above first so the
-        // launcher doesn't overwrite it with an empty one. openEditor is null
-        // in headless mode, where we fall back to a manual-open instruction.
         if (context.presentation().openEditor() != null) {
             context.presentation().openEditor().accept(bindingsPath);
         }
@@ -98,6 +91,5 @@ public class KeybindingsCommand implements AnnotatedCommand {
     static boolean isEnabled() {
         return true;
     }
-
 
 }

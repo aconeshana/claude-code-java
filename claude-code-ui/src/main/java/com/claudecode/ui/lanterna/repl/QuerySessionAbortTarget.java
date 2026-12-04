@@ -9,7 +9,6 @@ import java.util.Objects;
  * abort the in-flight turn through the session's submission port and salvage against its
  * transcript sink.
  *
- * <p>TS coverage (paths relative to the claude-code repo root):
  * <ul>
  *   <li>{@code utils/abortController.ts} — turn-level abort signalling that the interrupt
  *       gestures trigger.</li>

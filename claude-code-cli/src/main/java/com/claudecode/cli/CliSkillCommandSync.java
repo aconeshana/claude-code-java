@@ -9,9 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/**
- * Projects user-invocable bundled skills into the slash/headless command registry.
- */
+/** Projects user-invocable bundled skills into the slash/headless command registry. */
 final class CliSkillCommandSync {
     private final Set<String> registered = new HashSet<>();
 

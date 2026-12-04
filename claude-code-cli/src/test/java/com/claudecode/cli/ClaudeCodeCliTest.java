@@ -50,9 +50,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import picocli.CommandLine;
 
-/**
- * End-to-end smoke tests for the CLI entry point.
- */
+/** End-to-end smoke tests for the CLI entry point. */
 class ClaudeCodeCliTest {
 
     @Test
@@ -1267,9 +1265,7 @@ class ClaudeCodeCliTest {
         }
     }
 
-    /**
-     * A mock StreamingClient that returns a fixed text response.
-     */
+    /** A mock StreamingClient that returns a fixed text response. */
     static class MockStreamingClient implements StreamingClient {
 
         private final String responseText;

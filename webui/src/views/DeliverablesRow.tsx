@@ -44,15 +44,7 @@ function extensionLabel(path: string): string {
 /**
  * Delivered / Presented Files 2-column card grid.
  *
- * The card, its grid, its hover swap and its collapse row are the vendored
- * upstream `Deliverables.module.css`; the split action control is the vendored
- * upstream `OpenTargetButton`, which owns the hairline pill, its chevron half and
- * the application menu. What this file contributes is the seam between them: the
- * gateway's file port answers the application list, and a gesture is reported
- * through the app's toast rather than a slot.
- *
  * @param props.toolCalls the assistant message's settled tool calls; the card
- *   shows the files they touched, deduped in first-seen order
  * @returns the file rows, or null when the message produced nothing
  */
 export function DeliverablesRow({ toolCalls }: { toolCalls: readonly ToolCallState[] }): ReactNode {

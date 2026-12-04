@@ -20,13 +20,11 @@ import java.util.Set;
  */
 public final class InsightsAggregator {
 
-
     private static final long OVERLAP_WINDOW_MS = 30L * 60_000;
 
     private static final int SESSION_SUMMARY_CAP = 50;
 
     private InsightsAggregator() {}
-
 
     public static AggregatedData aggregate(List<SessionMeta> sessions, Map<String, SessionFacets> facets) {
         long totalMessages = 0;
@@ -200,7 +198,6 @@ public final class InsightsAggregator {
             .build();
     }
 
-
     public static AggregatedData.MultiClauding detectMultiClauding(List<SessionMeta> sessions) {
         List<Stamp> allSessionMessages = new ArrayList<>();
         for (SessionMeta session : sessions) {
@@ -270,11 +267,9 @@ public final class InsightsAggregator {
 
     private record Stamp(long ts, String sessionId) {}
 
-
     private static String pairKey(String a, String b) {
         return a.compareTo(b) <= 0 ? a + ":" + b : b + ":" + a;
     }
-
 
     private static void mergeCounts(Map<String, Long> target, Map<String, Long> source) {
         if (source == null) return;
@@ -285,7 +280,6 @@ public final class InsightsAggregator {
         }
     }
 
-
     private static void mergePositiveCounts(Map<String, Long> target, Map<String, Long> source) {
         if (source == null) return;
         for (Map.Entry<String, Long> e : source.entrySet()) {
@@ -294,7 +288,6 @@ public final class InsightsAggregator {
             }
         }
     }
-
 
     private static String dayOf(String isoTimestamp) {
         if (isoTimestamp == null) return "";

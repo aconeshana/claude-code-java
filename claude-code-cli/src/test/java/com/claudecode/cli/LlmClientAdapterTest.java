@@ -28,9 +28,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Tests for the LlmClientAdapter that bridges api LlmClient to core StreamingClient.
- */
+/** Tests for the LlmClientAdapter that bridges api LlmClient to core StreamingClient. */
 class LlmClientAdapterTest {
 
     @Test
@@ -86,10 +84,7 @@ class LlmClientAdapterTest {
 
     @AfterEach
     void clearRuntimeEnvOverrides() {
-        // requestMetadata reads CLAUDE_CODE_EXTRA_METADATA via SubprocessEnvironment;
-        // neutralize any test-injected value so it can't leak into sibling tests.
-        // An empty string is treated as unset by the parser (blank), fully
-        // disabling the escape hatch without needing core-internal clear APIs.
+
         SubprocessEnvironment.updateRuntime(Map.of("CLAUDE_CODE_EXTRA_METADATA", ""));
     }
 
@@ -236,7 +231,6 @@ class LlmClientAdapterTest {
         assertInstanceOf(StreamingEvent.MessageStopEvent.class, events.getLast());
     }
 
-    /** fetch rejects an already-aborted signal: nothing is handed to the transport. */
     @Test
     void anAlreadyAbortedRequestIsNeverSent() {
         AtomicInteger sent = new AtomicInteger();

@@ -9,9 +9,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
-/**
- * Event recording service with privacy level checks.
- */
+/** Event recording service with privacy level checks. */
 public class AnalyticsService {
 
     private static final Logger log = LoggerFactory.getLogger(AnalyticsService.class);
@@ -25,9 +23,7 @@ public class AnalyticsService {
         this.privacyLevel = privacyLevel;
     }
 
-    /**
-     * Records an analytics event if it passes the privacy check.
-     */
+    /** Records an analytics event if it passes the privacy check. */
     public boolean recordEvent(String eventName, Map<String, Object> properties) {
         if (!isAllowed(eventName)) {
             log.debug("Event {} blocked by privacy level {}", eventName, privacyLevel);
@@ -43,9 +39,7 @@ public class AnalyticsService {
         return true;
     }
 
-    /**
-     * Flushes all pending events to the sink.
-     */
+    /** Flushes all pending events to the sink. */
     public int flush() {
         int count = 0;
         AnalyticsEvent event;
@@ -58,16 +52,12 @@ public class AnalyticsService {
         return count;
     }
 
-    /**
-     * Returns the current privacy level.
-     */
+    /** Returns the current privacy level. */
     public PrivacyLevel getPrivacyLevel() {
         return privacyLevel;
     }
 
-    /**
-     * Returns the number of pending events.
-     */
+    /** Returns the number of pending events. */
     public int pendingCount() {
         return pendingEvents.size();
     }
@@ -81,9 +71,7 @@ public class AnalyticsService {
         };
     }
 
-    /**
-     * Privacy level for analytics collection.
-     */
+    /** Privacy level for analytics collection. */
     public enum PrivacyLevel {
         DISABLED,
         MINIMAL,
@@ -91,8 +79,6 @@ public class AnalyticsService {
         VERBOSE
     }
 
-    /**
-     * Analytics event record.
-     */
+    /** Analytics event record. */
     public record AnalyticsEvent(String name, Map<String, Object> properties, Instant timestamp) {}
 }

@@ -17,7 +17,9 @@ import java.util.Map;
  */
 public interface GatewayModelsPort {
 
-    /** One custom model row, projected from {@code CustomModelConfig}. Never carries the API key itself. */
+    /**
+ * One custom model row, projected from {@code CustomModelConfig}. Never carries the API key itself.
+ */
     record ModelEntry(
         String modelName,
         String protocol,

@@ -13,11 +13,6 @@ import java.nio.file.Files;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * the
- * mechanism that keeps {@code /cost} intact after a resume. Uses a temp config
- * path so the real  is never touched.
- */
 class CostStatePersistenceTest {
 
     @TempDir Path tmp;
@@ -80,7 +75,6 @@ class CostStatePersistenceTest {
         s.recordApiRequest("m", new Usage(1, 1, 0, 0), 100);
         CostStatePersistence.saveForSession("sess-A", tmp.resolve("project-a"), config);
         s.reset();
-
 
         assertFalse(CostStatePersistence.restoreForSession(
             "sess-B", tmp.resolve("project-a"), config));

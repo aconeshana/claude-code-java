@@ -4,27 +4,9 @@ import com.claudecode.tools.workflows.WorkflowRun;
 
 import java.util.Locale;
 
-
 /**
  * Builds the model-facing {@code <task-notification>} XML delivered when a background task
  * reaches a terminal state. TS coverage:
- * <ul>
- *   <li>tasks/LocalShellTask/LocalShellTask.tsx — {@code enqueueShellNotification}: bash/monitor
- *       completion shapes and summary wording, plus the stall ("waiting for interactive input")
- *       notification</li>
- *   <li>tasks/LocalAgentTask/LocalAgentTask.tsx — agent completion notification: optional
- *       {@code <result>}/{@code <usage>}/{@code <note>} sections; AGENT_NOTE is verbatim</li>
- *   <li>workflow/remote-task completion shapes (Workflow notifications, RemoteAgentTask)</li>
- * </ul>
- * Tag spellings follow the shipped 2.1.197/2.1.236 binaries (hyphenated
- * {@code task-notification}/{@code task-id}/{@code tool-use-id}/{@code task-type}/
- * {@code output-file}); an earlier port's underscore variants matched neither the official
- * renderer nor its queue drain parser. Two details from the decompiled TS tree do NOT match the
- * 197 binary and are intentionally not ported: the
- * {@code feature('MONITOR_TOOL') ? 'next' : 'later'} priority expression, and the
- * {@code <total_tokens>} usage tag (197 parses {@code <subagent_tokens>}).
- * The {@code <worktree>} section appears in neither binary; it is kept for model usefulness
- * with the decompiled tree's ({@code worktreePath}) spelling.
  */
 public final class TaskNotificationBuilder {
 
@@ -87,7 +69,6 @@ public final class TaskNotificationBuilder {
         return sb.toString();
     }
 
-
     private static String buildMonitor(TaskState task) {
         StringBuilder sb = new StringBuilder();
         sb.append('<').append(TASK_NOTIFICATION_TAG).append('>').append('\n')
@@ -121,7 +102,6 @@ public final class TaskNotificationBuilder {
     }
 
     // ── Per-type shapes ────────────────────────────────────────────────────
-
 
     private static String buildAgent(TaskState task) {
         StringBuilder sb = new StringBuilder();
@@ -157,7 +137,6 @@ public final class TaskNotificationBuilder {
         return sb.toString();
     }
 
-
     private static void buildBash(TaskState task, StringBuilder sb) {
         appendOutputFile(sb, task);
         sb.append('\n').append('<').append(STATUS_TAG).append('>')
@@ -165,7 +144,6 @@ public final class TaskNotificationBuilder {
         sb.append('\n').append('<').append(SUMMARY_TAG).append('>')
           .append(escape(bashSummary(task))).append("</").append(SUMMARY_TAG).append('>');
     }
-
 
     private static void buildRemote(TaskState task, StringBuilder sb) {
         sb.append('\n').append('<').append(TASK_TYPE_TAG).append('>')
@@ -177,7 +155,6 @@ public final class TaskNotificationBuilder {
           .append(escape("Remote task \"" + task.description() + "\" " + statusText(task.status())))
           .append("</").append(SUMMARY_TAG).append('>');
     }
-
 
     private static String buildWorkflow(TaskState task, WorkflowRun workflowRun) {
         StringBuilder sb = new StringBuilder();
@@ -214,7 +191,6 @@ public final class TaskNotificationBuilder {
             .toString();
     }
 
-
     private static void buildFramework(TaskState task, StringBuilder sb) {
         sb.append('\n').append('<').append(TASK_TYPE_TAG).append('>')
           .append(taskType(task.type())).append("</").append(TASK_TYPE_TAG).append('>');
@@ -225,7 +201,6 @@ public final class TaskNotificationBuilder {
           .append(escape("Task \"" + task.description() + "\" " + statusText(task.status())))
           .append("</").append(SUMMARY_TAG).append('>');
     }
-
 
     public static String buildStallNotification(TaskState task, String tail) {
         StringBuilder sb = new StringBuilder();
@@ -269,7 +244,6 @@ public final class TaskNotificationBuilder {
 
     // ── Summary / status text ───────────────────────────────────────────────
 
-
     private static String agentSummary(TaskState task) {
         return switch (task.status()) {
             case COMPLETED -> "Agent \"" + task.description() + "\" finished";
@@ -279,7 +253,6 @@ public final class TaskNotificationBuilder {
             default -> "Agent \"" + task.description() + "\" " + statusText(task.status());
         };
     }
-
 
     private static String bashSummary(TaskState task) {
         String base = BACKGROUND_BASH_SUMMARY_PREFIX + "\"" + task.description() + "\"";
@@ -308,7 +281,6 @@ public final class TaskNotificationBuilder {
             .orElse(" " + verb);
     }
 
-
     private static String statusText(TaskStatus status) {
         return switch (status) {
             case COMPLETED -> "completed successfully";
@@ -319,7 +291,6 @@ public final class TaskNotificationBuilder {
             case PAUSED -> "is paused";
         };
     }
-
 
     private static String taskType(TaskType type) {
         return switch (type) {
@@ -335,7 +306,6 @@ public final class TaskNotificationBuilder {
         };
     }
 
-    /** Minimal XML text escaping for description / id / path / result values. */
     private static String escape(String s) {
         if (s == null) return "";
         return s.replace("&", "&amp;")

@@ -33,7 +33,6 @@ public class LocalAgentTask {
 
     private static final Logger log = LoggerFactory.getLogger(LocalAgentTask.class);
 
-    /** Upper bound on the mirrored transcript; the oldest rows drop off first. */
     private static final int DISPLAY_TRANSCRIPT_CAP = 200;
 
     public static final Duration PANEL_GRACE = Duration.ofSeconds(30);
@@ -45,14 +44,14 @@ public class LocalAgentTask {
     private final AtomicLong progressTokens = new AtomicLong();
     private final AtomicInteger progressToolUses = new AtomicInteger();
     private final CompletableFuture<Void> backgroundSignal = new CompletableFuture<>();
-    /** Messages mirrored off the run's event stream, deduped by uuid. */
+
     private final List<Message> displayTranscript = new ArrayList<>();
-    /** Fired when {@link #displayTranscript} changes, so a live view can re-render. */
+
     private volatile Runnable transcriptListener;
     private volatile double progress;
     private volatile String currentStep;
     private volatile Thread runnerThread;
-    /** Sub-engine cancellation handle — aborts the agent's query loop on kill. */
+
     private volatile AbortController abortController;
     private volatile Runnable stoppedByUserPersister;
 
@@ -114,7 +113,6 @@ public class LocalAgentTask {
         return backgroundSignal;
     }
 
-
     public void updateProgress(double progress, String step) {
         if (progress < 0 || progress > 1.0) {
             throw new IllegalArgumentException("Progress must be between 0 and 1.0");
@@ -127,9 +125,7 @@ public class LocalAgentTask {
         log.debug("Agent task {} progress: {}% - {}", taskState.id(), (int) (progress * 100), step);
     }
 
-    /**
-     * Persists live Agent progress so the coordinator selector can render.
-     */
+    /** Persists live Agent progress so the coordinator selector can render. */
     public void updateUsage(long totalTokens, int toolUses, long durationMs) {
         long normalizedTokens = Math.max(0L, totalTokens);
         int normalizedTools = Math.max(0, toolUses);
@@ -253,15 +249,10 @@ public class LocalAgentTask {
         log.info("Agent task {} failed: {}", taskState.id(), error);
     }
 
-    /**
-     * Kills the agent task.
-     */
+    /** Kills the agent task. */
     public boolean kill() {
         return kill(false);
     }
-
-
-
 
     public boolean kill(boolean userInitiated) {
         if (taskStore == null) {
@@ -290,10 +281,6 @@ public class LocalAgentTask {
         }
         scheduleEviction();
 
-        // abortController.abort); the thread interrupt below then breaks any
-        // blocking I/O the loop is parked on. Interrupt alone was best-effort —
-        // the loop only observes it at blocking points, so an in-flight API
-        // stream could run to completion before dying.
         AbortController controller = abortController;
         if (controller != null) {
             controller.abort("killed via /tasks");
@@ -320,7 +307,6 @@ public class LocalAgentTask {
             }
         }
     }
-
 
     private void scheduleEviction() {
         if (taskStore != null) {

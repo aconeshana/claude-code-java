@@ -1,8 +1,6 @@
 package com.claudecode.mcp;
 
-/**
- * Exception thrown when MCP operations fail.
- */
+/** Exception thrown when MCP operations fail. */
 public class McpException extends RuntimeException {
 
     public McpException(String message) {

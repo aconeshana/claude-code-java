@@ -32,7 +32,6 @@ import com.claudecode.tools.ValidationResult;
 )
 public class EnterWorktreeTool extends AnnotatedTool<JsonNode, String> {
 
-
     @Override
     public String searchHint() {
         return "create an isolated git worktree and switch into it";
@@ -48,12 +47,10 @@ public class EnterWorktreeTool extends AnnotatedTool<JsonNode, String> {
 
     @Override public JsonNode inputSchema() { return SCHEMA; }
 
-
     @Override
     public Object toAutoClassifierInput(JsonNode input) {
         return input == null ? "" : input.path("name").asText(input.path("path").asText(""));
     }
-
 
     @Override
     public ValidationResult validateInput(JsonNode input, ToolExecutionContext context) {
@@ -91,16 +88,10 @@ public class EnterWorktreeTool extends AnnotatedTool<JsonNode, String> {
             return new Invocation("Error: Already in a worktree session", null);
         }
 
-        // Capture the session's real cwd BEFORE any switch below — this is also
-        // what the resulting WorktreeSession.originalCwd anchors on, so the
-        // session's JSONL file (keyed by this cwd via SessionManager) stays the
-        // one the conversation has always lived in, not a path derived from the
-        // worktree we're about to enter.
         String originalCwd = active != null ? active.originalCwd() : context.workingDirectory();
 
         // Main repo root for the git path (null when not a git repo — createSessionWorktree
 
-        // branch that runs before git-root resolution).
         String repoRoot = WorktreeService.findCanonicalGitRoot(originalCwd);
 
         if (hasPath) {

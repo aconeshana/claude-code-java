@@ -19,15 +19,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-
 /**
  * End-to-end coverage for the rewind persistence round trip: a rewind must leave
  * a durable anchor on disk and a later resume must not read the abandoned rows back.
- *
- * <p>Authority: 2.1.197 / 2.1.236 bundles both write
- * {@code {"type":"last-prompt", leafUuid, explicit:true, rewound:true}} on rewind
- * (197 {@code PWo}+{@code lZt}, 236 {@code peo}+{@code Ifr}) and both resolve the
- * conversation by walking the leaf chain on load (236 {@code G6e}).
  */
 class RewindPersistenceRoundTripTest {
 
@@ -36,12 +30,6 @@ class RewindPersistenceRoundTripTest {
     @TempDir
     Path temp;
 
-    /**
-     * The regression this test exists for: after rewind the abandoned tail stayed on
-     * disk as an orphan branch, and a resume re-read every row because the loader
-     * filtered only metadata lines. The user-visible symptom is that rewound content
-     * reappears in the context on {@code -c}.
-     */
     @Test
     void rewoundRowsStayOnDiskButNeverComeBackOnResume() throws Exception {
         Path file = temp.resolve(SESSION + ".jsonl");
@@ -67,10 +55,6 @@ class RewindPersistenceRoundTripTest {
         assertTrue(Strings.CS.contains(raw, "\"uuid\":\"a2\""), "abandoned rows are retained on disk");
     }
 
-    /**
-     * Once the retained tail receives a new turn, the fresh rows chain off the anchor
-     * and the pre-rewind branch stays unreachable.
-     */
     @Test
     void newTurnAfterRewindChainsOffTheAnchorAndExcludesTheOldBranch() throws Exception {
         Path file = temp.resolve(SESSION + ".jsonl");
@@ -93,10 +77,6 @@ class RewindPersistenceRoundTripTest {
             "the pre-rewind assistant row must not return to the context");
     }
 
-    /**
-     * Without an anchor the loader keeps the legacy behaviour and reads to the leaf,
-     * so the fix cannot silently truncate ordinary transcripts.
-     */
     @Test
     void transcriptWithoutARewindAnchorStillLoadsToTheLeaf() throws Exception {
         Path file = temp.resolve(SESSION + ".jsonl");
@@ -111,10 +91,6 @@ class RewindPersistenceRoundTripTest {
         assertEquals(List.of("u1", "a1", "u2"), uuids(resumed));
     }
 
-    /**
-     * The write half: {@link TranscriptSink#rewindConversation} must append the
-     * anchor row rather than only rebasing in-memory parent pointers.
-     */
     @Test
     void recorderAppendsARewoundAnchorRowOnRewind() throws Exception {
         SessionManager manager = new SessionManager(temp, "/test/project");
@@ -131,8 +107,6 @@ class RewindPersistenceRoundTripTest {
         recorder.record(sessionId, firstAnswer);
         recorder.record(sessionId, abandoned);
 
-        // Retain [u1, a1] and anchor at the assistant preceding the abandoned turn,
-        // matching 236's omy(bi-1) scan.
         recorder.rewindConversation(sessionId, List.of(first, firstAnswer));
         assertTrue(recorder.awaitPendingWrites(sessionId, 5_000));
 
@@ -145,12 +119,6 @@ class RewindPersistenceRoundTripTest {
             "the anchor points at the assistant preceding the rewound turn");
     }
 
-    /**
-     * The full reported symptom, end to end and across a process boundary: a real
-     * recorder persists a turn, the user rewinds, the window closes, and {@code -c}
-     * starts a new process that loads the session again. The rewound turn must not
-     * reappear in the restored conversation.
-     */
     @Test
     void rewoundTurnDoesNotReappearAfterClosingAndContinuing() throws Exception {
         SessionManager manager = new SessionManager(temp, "/test/project");
@@ -188,7 +156,6 @@ class RewindPersistenceRoundTripTest {
             "the rewound assistant turn must not return to the context after -c");
     }
 
-    /** Loads through the same loader the {@code -c} resume path uses. */
     private static List<Message> loadForResume(Path file) {
         return new SessionStorage().loadTranscriptFromFile(file).messages();
     }

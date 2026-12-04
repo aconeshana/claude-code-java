@@ -6,8 +6,10 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Direct unit coverage for {@link AnthropicSdkClient#apiExceptionFor}, the non-streaming
- *  counterpart to {@link EventSourceStreamBridgeTest}'s streaming-path assertions. */
+/**
+ * Direct unit coverage for {@link AnthropicSdkClient#apiExceptionFor}, the non-streaming
+ *  counterpart to {@link EventSourceStreamBridgeTest}'s streaming-path assertions.
+ */
 class AnthropicSdkClientTest {
 
     @Test

@@ -10,9 +10,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Unit tests for {@link AgentValidator}.
- */
+/** Unit tests for {@link AgentValidator}. */
 class AgentValidatorTest {
 
     private static final Set<String> TOOLS = Set.of("Read", "Bash", "Edit");

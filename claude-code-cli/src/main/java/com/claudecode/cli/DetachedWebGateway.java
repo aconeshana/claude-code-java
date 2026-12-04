@@ -80,10 +80,7 @@ final class DetachedWebGateway implements GatewaySupervisorPort {
 
     private static Process spawn(List<String> command, Path logFile) throws IOException {
         Files.createDirectories(logFile.getParent());
-        // A session of its own, so the gateway has no controlling terminal: the
-        // shell that ran `claude web -d` (or the TUI that ran /web) can close
-        // without its hangup or job-control signals reaching the child. nohup
-        // stays as the fallback where no session launcher exists.
+
         Process process = DetachedSession.apply(new ProcessBuilder(command)
                 .redirectOutput(ProcessBuilder.Redirect.appendTo(logFile.toFile()))
                 .redirectError(ProcessBuilder.Redirect.appendTo(logFile.toFile())))

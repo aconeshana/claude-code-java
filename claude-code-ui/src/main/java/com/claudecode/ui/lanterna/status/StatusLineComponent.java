@@ -76,10 +76,7 @@ public final class StatusLineComponent extends AbstractComponent<StatusLineCompo
                     for (int i = 0; i < text.length(); i++) {
                         if (col >= limit) break;
                         char ch = text.charAt(i);
-                        // Lanterna's TextCharacter rejects control bytes (0x1B etc.)
-                        // and throws mid-draw. The status line runs arbitrary user
-                        // commands, so defensively skip any control char that slips
-                        // through the ANSI parser (zero-width — don't advance col).
+
                         if (ch < 0x20 && ch != '\t') continue;
                         g.setCharacter(col, row, TextCharacter.fromCharacter(ch, fg, bg));
                         col++;

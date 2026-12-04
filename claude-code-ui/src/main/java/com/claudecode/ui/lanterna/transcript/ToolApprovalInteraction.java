@@ -54,9 +54,7 @@ import com.claudecode.runtime.interaction.InteractionResolution;
 import com.claudecode.runtime.interaction.InteractionSupport;
 import com.claudecode.ui.MarkdownRenderer;
 
-/**
- * Owns interactive tool approval and the leader-side teammate interaction boundary.
- */
+/** Owns interactive tool approval and the leader-side teammate interaction boundary. */
 public final class ToolApprovalInteraction {
     private static final MarkdownRenderer MARKDOWN_RENDERER = MarkdownRenderer.shared();
     private final MultiWindowTextGUI gui;
@@ -317,15 +315,6 @@ public final class ToolApprovalInteraction {
         }
     }
 
-
-
-
-
-
-
-
-
-
     static final class PermissionPromptQueue {
         private record Entry(
                 String requestId, Supplier<?> request, CompletableFuture<Object> result,
@@ -485,12 +474,6 @@ public final class ToolApprovalInteraction {
         }
     }
 
-    /**
-     * Released PermissionContext updates the reactive permission context as part
-     * of accepting the prompt. Lanterna keeps the gate and input footer as two
-     * projections, so update the footer at the same boundary instead of waiting
-     * for the enclosing turn to complete.
-     */
     private void syncInputPermissionModeFromGate() {
         if (input == null || permissionGate == null) return;
         Runnable update = () -> {
@@ -517,7 +500,6 @@ public final class ToolApprovalInteraction {
         return value != null && value.isTextual() ? value.asText() : "";
     }
 
-
     private InProcessTeammateTask.PlanApproval resolvePlanApproval() {
         if (permissionGate == null) return new InProcessTeammateTask.PlanApproval(true, "", "default");
         PermissionModeKind kind = permissionGate.currentMode().kind();
@@ -529,17 +511,6 @@ public final class ToolApprovalInteraction {
         gui.getGUIThread().invokeLater(() -> teammateTurnSubmitter.accept(message));
     }
 
-    /**
-     * Guards against a rendering gap where a tool-use spinner "show" (queued moments
-     * earlier by {@link SpinnerStateMachine#onStreamEvent}, e.g. for {@code AskUserQuestion})
-     * is still sitting unexecuted on the GUI thread when this permission ask begins. Reading
-     * {@code spinner.isVisible()} on the calling turn thread would race that queued task and
-     * see its pre-update value; queuing this method's own hide right behind it then lets
-     * Lanterna's GUI thread drain both in the same batch and paint only the final (hidden)
-     * state — {@code AbstractTextGUIThread#processEventsAndUpdate} runs every queued
-     * {@code invokeLater} task before issuing a single {@code updateScreen()}. The user
-     * never sees the tool-in-progress spinner at all; the permission dialog just appears.
-     */
     private <T> T withSpinnerPaused(Supplier<T> action) {
         boolean visible = awaitCurrentSpinnerVisibility();
         boolean activeTurn = Boolean.TRUE.equals(turnInFlight.get());
@@ -556,13 +527,8 @@ public final class ToolApprovalInteraction {
         }
     }
 
-    /** How long {@link #settleBeforeHidingSpinner()} yields — comfortably above Lanterna's
-     * observed ~16ms post-redraw frame-coalescing window and its ~1ms idle poll, so a real
-     * {@code updateScreen()} has certainly happened before the hide is queued. */
     private static final long SPINNER_SETTLE_MS = 30;
 
-    /** Reads spinner visibility on the GUI thread rather than the calling turn thread, so a
-     * just-queued "show" is observed after it has actually applied instead of before. */
     private boolean awaitCurrentSpinnerVisibility() {
         AtomicBoolean visible = new AtomicBoolean(spinner.isVisible());
         try {
@@ -573,8 +539,6 @@ public final class ToolApprovalInteraction {
         return visible.get();
     }
 
-    /** Lets the GUI thread's own loop actually paint the current (visible) spinner state
-     * before this method queues the hide, instead of letting both collapse into one redraw. */
     private void settleBeforeHidingSpinner() {
         try {
             gui.getGUIThread().invokeAndWait(() -> { /* drains any pending show ahead of us */ });
@@ -595,9 +559,7 @@ public final class ToolApprovalInteraction {
         }
     }
 
-    /**
-     * GUI-thread lifecycle shared by every permission prompt.
-     */
+    /** GUI-thread lifecycle shared by every permission prompt. */
     static final class PermissionPromptUiLifecycle {
         private final InputPanel input;
         private final Consumer<SDKMessage.StreamEvent> eventSink;

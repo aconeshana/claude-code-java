@@ -11,7 +11,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-
 class EffortHelpersTest {
 
     @Test
@@ -161,9 +160,6 @@ class EffortHelpersTest {
     @Test
     void toPersistableEffort_maxOnlyForAnt() {
 
-
-
-
         if (!Strings.CS.equals("ant", System.getenv("USER_TYPE"))) {
             assertNull(EffortHelpers.toPersistableEffort("max"),
                 "non-ant builds must NOT persist max (session-only)");
@@ -193,7 +189,6 @@ class EffortHelpersTest {
 
     @Test
     void defaultEffortLevelForModel_isHighForPublic() {
-
 
         assertEquals("high", EffortHelpers.getDefaultEffortForModel("claude-opus-4-6"));
         assertEquals("high", EffortHelpers.getDefaultEffortForModel("claude-sonnet-4-6"));
@@ -244,8 +239,7 @@ class EffortHelpersTest {
         assertEquals(Figures.EFFORT_LOW, EffortHelpers.effortLevelToSymbol("low"));
         assertEquals(Figures.EFFORT_MEDIUM, EffortHelpers.effortLevelToSymbol("medium"));
         assertEquals(Figures.EFFORT_HIGH, EffortHelpers.effortLevelToSymbol("high"));
-        // 236's kQi enumerates only the five real levels: the GPT-family values none/minimal
-        // have no case and fall through to the default (high's glyph), not low's.
+
         assertEquals(Figures.EFFORT_HIGH, EffortHelpers.effortLevelToSymbol("none"));
         assertEquals(Figures.EFFORT_HIGH, EffortHelpers.effortLevelToSymbol("minimal"));
         // Edo coalesces a null level to "low" before calling kQi.

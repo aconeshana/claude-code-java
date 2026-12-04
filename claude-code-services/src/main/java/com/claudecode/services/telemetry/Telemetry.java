@@ -19,9 +19,7 @@ public final class Telemetry {
 
     private Telemetry() {}
 
-    /**
-     * Initializes telemetry from the process environment.
-     */
+    /** Initializes telemetry from the process environment. */
     public static void initialize(boolean allowConsole) {
         initialize(SubprocessEnvironment.snapshot(), allowConsole);
     }

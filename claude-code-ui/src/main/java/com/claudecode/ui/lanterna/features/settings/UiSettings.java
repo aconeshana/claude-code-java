@@ -24,10 +24,7 @@ import java.util.concurrent.TimeUnit;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Accessors and application-owned write ports for the handful of (and policy-managed fields the
- * REPL consumes.
- */
+/** Accessors and application-owned write ports for the handful of. */
 public final class UiSettings {
 
     /** Sandbox dependency diagnostics displayed by the four-tab /sandbox panel. */
@@ -149,7 +146,7 @@ public final class UiSettings {
     };
 
     private static volatile Backend backend = FALLBACK;
-    /** Process-ordered settings writes; one worker prevents RMW lost updates. */
+
     private static final ExecutorService USER_SETTINGS_WRITER =
         Executors.newSingleThreadExecutor(
             Thread.ofVirtual().name("ui-settings-writer-", 0).factory());
@@ -176,21 +173,15 @@ public final class UiSettings {
         backend = Objects.requireNonNullElse(configured, FALLBACK);
     }
 
-    
-
-
     public static boolean readCopyOnSelect() {
         return backend.globalBoolean("copyOnSelect", true);
     }
-
 
     public static boolean isVimModeEnabled() {
         return Strings.CS.equals("vim", backend.globalString("editorMode", "normal"));
     }
 
-    /**
-     * Compute the effort suffix shown in the spinner.
-     */
+    /** Compute the effort suffix shown in the spinner. */
     public static String readEffortSuffix(String model) {
         String envOverride = SubprocessEnvironment.get(
             "CLAUDE_CODE_EFFORT_LEVEL");
@@ -214,7 +205,6 @@ public final class UiSettings {
         }
         return " with " + effectiveLevel + " effort";
     }
-
 
     public static String readStringFromSettings(String key) {
         JsonNode node = backend.effectiveSetting(key);
@@ -256,26 +246,16 @@ public final class UiSettings {
         return node != null && node.isBoolean() && node.booleanValue();
     }
 
-    /**
-     * Reads {@code disableAllHooks} from the policy-managed settings file.
-     */
+    /** Reads {@code disableAllHooks} from the policy-managed settings file. */
     static boolean readDisableAllHooksByPolicy() {
         return readPolicyBooleanFlag("disableAllHooks");
     }
 
-    /**
-     * Reads {@code allowManagedHooksOnly} from the policy-managed settings file.
-     */
+    /** Reads {@code allowManagedHooksOnly} from the policy-managed settings file. */
     static boolean readAllowManagedHooksOnlyByPolicy() {
         return readPolicyBooleanFlag("allowManagedHooksOnly");
     }
 
-    /**
-     * Shared reader for top-level boolean flags in the policy-managed settings
-     * file. Absent file / missing
-     * key / malformed JSON all degrade to {@code false} — a broken policy file
-     * must not accidentally lock users out.
-     */
     private static boolean readPolicyBooleanFlag(String key) {
         Boolean v = backend.policyBoolean(key);
         return v != null && v;

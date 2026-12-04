@@ -17,9 +17,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-/**
- * Assembles the screen-bound command capabilities for one interactive REPL session.
- */
+/** Assembles the screen-bound command capabilities for one interactive REPL session. */
 final class CliInteractiveReplAssembler {
     private CliInteractiveReplAssembler() {}
 

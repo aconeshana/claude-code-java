@@ -30,19 +30,12 @@ import org.junit.jupiter.api.Timeout;
 /**
  * {@code GET /api/changes.summary} and {@code GET /api/changes.diff} end to end
  * through the gateway: the changed-files card's read and the diff viewer's read.
- *
- * <p>The reads cover the routing the other session-scoped endpoints share
- * (blank id resolving to the active session, an explicit id, a path no turn
- * touched) plus the wire projection the viewer's discriminated union is typed
- * against — a text diff carries its hunks, while binary and oversized carry
- * only the notice.
  */
 class GatewayChangesInteropTest {
 
     private static final String TOKEN = "t".repeat(48);
     private static final String TEXT_PATH = "src/App.java";
 
-    /** The hunks a text diff carries: one replacement and one pure addition. */
     private static final List<StructuredPatchHunk> HUNKS = List.of(
         new StructuredPatchHunk(1, 3, 1, 3, List.of(
             " package app;", "-class Old {}", "+class New {}", " // tail")),
@@ -60,11 +53,6 @@ class GatewayChangesInteropTest {
         client.connectionPool().evictAll();
     }
 
-    /**
-     * A text diff carries its hunks with every offset the viewer draws from:
-     * the two line-number bases, the two counts, and the verbatim lines whose
-     * leading {@code +/-/ } is itself the contract.
-     */
     @Test
     @Timeout(20)
     void readsATextDiffAsHunks() throws Exception {
@@ -86,7 +74,6 @@ class GatewayChangesInteropTest {
         }
     }
 
-    /** The parsed hunks are the port's own, not a reconstruction. */
     @Test
     @Timeout(20)
     void carriesTheHunksVerbatim() throws Exception {
@@ -101,11 +88,6 @@ class GatewayChangesInteropTest {
         }
     }
 
-    /**
-     * A created file says so through the boolean flags rather than an absent
-     * side: the viewer names "created" from {@code before=false}, and a null
-     * side would instead read as a file whose content could not be loaded.
-     */
     @Test
     @Timeout(20)
     void reportsACreatedFileThroughItsFlags() throws Exception {
@@ -125,7 +107,6 @@ class GatewayChangesInteropTest {
         }
     }
 
-    /** Binary and oversized files carry only their notice; there are no hunks. */
     @Test
     @Timeout(20)
     void readsBinariesAndOversizedFilesAsNotices() throws Exception {
@@ -144,7 +125,6 @@ class GatewayChangesInteropTest {
         }
     }
 
-    /** An explicit id reaches the port as given, so the CLI can filter on it. */
     @Test
     @Timeout(20)
     void passesAnExplicitSessionIdToThePort() throws Exception {
@@ -165,11 +145,6 @@ class GatewayChangesInteropTest {
 
     // ── changes.summary ──────────────────────────────────────────────────────
 
-    /**
-     * The summary carries the folded card's whole payload: the turn it belongs
-     * to, the totals the header states, and one row per file with its own
-     * counts.
-     */
     @Test
     @Timeout(20)
     void readsATurnSummary() throws Exception {
@@ -187,10 +162,6 @@ class GatewayChangesInteropTest {
         }
     }
 
-    /**
-     * A binary or oversized row says so; a plain text row omits the flag rather
-     * than writing {@code false}, so the payload carries only what the file is.
-     */
     @Test
     @Timeout(20)
     void marksRefusedFilesInTheSummaryOnlyWhenTrue() throws Exception {
@@ -202,7 +173,6 @@ class GatewayChangesInteropTest {
         }
     }
 
-    /** A non-numeric turn is a client error, not a lookup miss. */
     @Test
     @Timeout(20)
     void rejectsANonNumericTurn() throws Exception {
@@ -213,7 +183,6 @@ class GatewayChangesInteropTest {
         }
     }
 
-    /** Turn numbers are 1-based; zero addresses no turn at all. */
     @Test
     @Timeout(20)
     void rejectsATurnBelowOne() throws Exception {
@@ -224,11 +193,6 @@ class GatewayChangesInteropTest {
         }
     }
 
-    /**
-     * A turn whose files cannot be resolved is a 404: the card is only mounted
-     * for a turn that has a summary, so an unresolved turn is a genuine miss
-     * rather than an empty card.
-     */
     @Test
     @Timeout(20)
     void answersNotFoundForAnUnresolvedTurn() throws Exception {
@@ -239,10 +203,6 @@ class GatewayChangesInteropTest {
         }
     }
 
-    /**
-     * A path no turn touched is a 404, not an empty diff: the viewer shows a
-     * failure, which is the truthful reading of "this session never wrote it".
-     */
     @Test
     @Timeout(20)
     void answersNotFoundForAnUntouchedPath() throws Exception {
@@ -253,7 +213,6 @@ class GatewayChangesInteropTest {
         }
     }
 
-    /** A missing path is a client error, not a lookup miss. */
     @Test
     @Timeout(20)
     void rejectsABlankPath() throws Exception {
@@ -264,7 +223,6 @@ class GatewayChangesInteropTest {
         }
     }
 
-    /** The read requires the same bearer token as every other endpoint. */
     @Test
     @Timeout(20)
     void rejectsAnUnauthenticatedRead() throws Exception {
@@ -279,11 +237,6 @@ class GatewayChangesInteropTest {
 
     // ── harness ──────────────────────────────────────────────────────────────
 
-    /**
-     * A port serving {@link #HUNKS} for any path. The summary is left
-     * unresolved: these cases address the diff read, and answering a summary
-     * they never request would hide a mis-route that sent one to the other.
-     */
     private static GatewayFileDiffPort textPort() {
         return new GatewayFileDiffPort() {
             @Override public Optional<FileDiff> diff(String sessionId, String path) {
@@ -295,7 +248,6 @@ class GatewayChangesInteropTest {
         };
     }
 
-    /** A port answering the given refusal kind for any path. */
     private static GatewayFileDiffPort kindPort(FileDiff.Kind kind) {
         return new GatewayFileDiffPort() {
             @Override public Optional<FileDiff> diff(String sessionId, String path) {
@@ -307,7 +259,6 @@ class GatewayChangesInteropTest {
         };
     }
 
-    /** A port serving turn 2's summary: one text row and one binary row. */
     private static GatewayFileDiffPort summaryPort() {
         return new GatewayFileDiffPort() {
             @Override public Optional<FileDiff> diff(String sessionId, String path) {
@@ -347,12 +298,10 @@ class GatewayChangesInteropTest {
             hub, _ -> CompletableFuture.completedFuture(null)));
     }
 
-    /** A read of {@link #TEXT_PATH}; {@code extra} adds query parameters. */
     private Response getDiff(String extra) throws Exception {
         return get("/api/changes.diff?path=" + TEXT_PATH + extra);
     }
 
-    /** A summary read; {@code extra} adds query parameters. */
     private Response getSummary(String extra) throws Exception {
         return get("/api/changes.summary?session_id=session-a" + extra);
     }

@@ -12,9 +12,7 @@ import java.util.List;
 import java.util.UUID;
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * Maps the command-layer completion contract to transcript messages.
- */
+/** Maps the command-layer completion contract to transcript messages. */
 final class LocalCommandCompletionAdapter {
 
     private LocalCommandCompletionAdapter() { }

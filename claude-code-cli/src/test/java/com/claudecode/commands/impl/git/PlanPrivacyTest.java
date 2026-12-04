@@ -1,6 +1,5 @@
 package com.claudecode.commands.impl.git;
 
-
 import org.apache.commons.lang3.Strings;
 
 import com.claudecode.commands.CommandContext;
@@ -22,9 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-/**
- * /plan + /privacy-settings command tests.
- */
+/** /plan + /privacy-settings command tests. */
 class PlanPrivacyTest {
 
     // ── /plan ───────────────────────────────────────────────────────────────
@@ -118,10 +115,7 @@ class PlanPrivacyTest {
 
     @Test
     void plan_commandTurnSuppressesAttachmentsAndCommandPermissions(@TempDir Path dir) {
-        // The reentry command turn is a bare [CMD]+[STDOUT] envelope matching the
-        // official 2.1.197 baseline: no plan-mode reentry/active reminder, no
-        // command-permission system-reminder, no agent/skill listing on this turn.
-        // Reentry + plan-active are deferred to the next real user turn.
+
         PermissionGate gate = new PermissionGate();
         gate.setMode(PermissionMode.BYPASS_PERMISSIONS);
         CommandResult r = new PlanCommand().execute(ctxWith(gate, "s1", dir), "build a game");

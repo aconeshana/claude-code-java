@@ -12,9 +12,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-/**
- * Immutable launch-time state for one interactive REPL session.
- */
+/** Immutable launch-time state for one interactive REPL session. */
 public record ReplLaunchState(
     UserKeybindingsStore keybindings,
     boolean allowDangerouslySkipPermissions,

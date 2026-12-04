@@ -6,18 +6,6 @@ import com.claudecode.core.annotation.Explanation;
  * Reduces arbitrary text to characters a terminal cell grid can hold: ANSI
  * escape sequences and control codes are removed, tabs become column-aligned
  * spaces, and line breaks are normalized to {@code \n}.
- *
- * <p>Transcript text is not guaranteed to be plain: recorded tool output, shell
- * captures and pasted terminal buffers routinely carry raw {@code ESC}. Lanterna
- * refuses such a character at paint time
- * ({@code TextCharacter} rejects {@code c < 32 || c == 127}), and the failure
- * surfaces on the GUI thread — one line of hostile text can therefore kill a
- * whole frame rather than the component that produced it. Callers that render
- * unstyled text into {@code Label}s pass it through here first.
- *
- * <p>Use {@code AnsiToSegments} instead when the escape sequences carry meaning
- * and should become real colors; this class is for plain-text surfaces where
- * they are noise.
  */
 @Explanation("""
     Lanterna rejects raw control bytes during painting. Sanitizing plain-text
@@ -87,7 +75,6 @@ public final class TerminalSafeText {
         return false;
     }
 
-    /** C0, DEL and C1 code points — none of them address a terminal cell. */
     private static boolean isControl(char c) {
         return c < 0x20 || c == DEL || c >= C1_FIRST && c <= C1_LAST;
     }

@@ -16,9 +16,7 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
-/**
- * /sandbox — configure command sandboxing.
- */
+/** /sandbox — configure command sandboxing. */
 public class SandboxToggleCommand implements Command {
 
     private final ToolingCommandPorts.Sandbox sandbox;

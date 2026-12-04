@@ -2,16 +2,6 @@
  * Per-session to-do board state, over the gateway's `/api/session/tasks`
  * endpoint and the `task_board` mirror frames — the webui dock's data source,
  * the remote counterpart of the TUI's task panel.
- *
- * The board the model writes through the `Task*` tools reaches us on two
- * transports: a pushed frame carries each new revision, and the endpoint
- * answers with the standing state a client connecting mid-session has not
- * seen. Both carry the same shape, so the store folds them the same way and
- * never branches on which one arrived.
- *
- * Addressing mirrors ../store/permissionMode.ts: a null session follows the
- * active TUI session, a bound store takes only its own frames, and a slow
- * answer for a session we have since left is discarded.
  */
 import { create } from 'zustand'
 import { fetchSessionTasks } from '../api/client'

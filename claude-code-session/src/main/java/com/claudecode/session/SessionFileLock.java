@@ -10,9 +10,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 
-/**
- * File-based locking utility for concurrent session write safety.
- */
+/** File-based locking utility for concurrent session write safety. */
 public final class SessionFileLock {
 
     private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(5);
@@ -34,9 +32,7 @@ public final class SessionFileLock {
         withLock(file, action, DEFAULT_TIMEOUT);
     }
 
-    /**
-     * Executes the given action while holding an exclusive file lock with a custom timeout.
-     */
+    /** Executes the given action while holding an exclusive file lock with a custom timeout. */
     public static void withLock(Path file, Runnable action, Duration timeout) {
         Path lockFile = file.resolveSibling(file.getFileName() + ".lock");
         try {
@@ -64,6 +60,7 @@ public final class SessionFileLock {
         }
     }
 
+    @SuppressWarnings("PMD.NoBusyWaitThreadSleepInLoop")
     private static FileLock tryAcquireLock(FileChannel channel, long deadline) throws IOException {
         while (true) {
             try {
@@ -80,12 +77,7 @@ public final class SessionFileLock {
             }
 
             try {
-                // Investigation (2026-07-29): FileChannel.lock has no timeout
-                // parameter, while tryLock provides no notification when another JVM
-                // releases the OS lock. WatchService cannot observe lock ownership either.
-                // A deadline-bounded tryLock retry with a 50 ms backoff is therefore the
-                // portable way to preserve this API's timeout and interruption semantics;
-                // the sleep is deliberate contention backoff, not an unbounded busy-spin.
+
                 //noinspection BusyWait
                 Thread.sleep(RETRY_INTERVAL.toMillis());
             } catch (InterruptedException _) {

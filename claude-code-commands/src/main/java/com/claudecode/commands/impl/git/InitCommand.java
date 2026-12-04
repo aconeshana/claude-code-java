@@ -16,10 +16,7 @@ import com.claudecode.core.process.SubprocessEnvironment;
 
 import java.util.List;
 
-
-/**
- * /init — Initialize CLAUDE.md project configuration.
- */
+/** /init — Initialize CLAUDE.md project configuration. */
 public class InitCommand implements Command {
 
     @Override
@@ -52,11 +49,6 @@ public class InitCommand implements Command {
         ```\
         """;
 
-    /**
-     * the
-     * 8-phase interview workflow, active when {@link #CLAUDE_CODE_NEW_INIT_ENV}
-     * is truthy.
-     */
     static final String NEW_INIT_PROMPT = """
         Set up a minimal CLAUDE.md (and optionally skills and hooks) for this repo. CLAUDE.md is loaded into every Claude Code session, so it must be concise — only include what Claude would get wrong without it.
 

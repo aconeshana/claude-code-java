@@ -17,7 +17,6 @@ import org.junit.jupiter.api.Test;
 /** Regression coverage for the compact background-task notification projection. */
 class UserAgentNotificationRenderingTest {
 
-    /** Platform-dispatched row gutter: ⏺ on macOS, ● elsewhere. See {@link Figures#BLACK_CIRCLE}. */
     private static final String DOT = Figures.BLACK_CIRCLE + " ";
 
     @Test

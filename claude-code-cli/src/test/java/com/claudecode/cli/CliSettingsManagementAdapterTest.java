@@ -19,15 +19,6 @@ import org.junit.jupiter.api.io.TempDir;
 
 class CliSettingsManagementAdapterTest {
 
-    /**
-     * The adapter resolves project-local settings through
-     * {@link SettingsPaths#sessionProjectRoot}, which prefers the process-wide
-     * session cwd ({@link CwdState#getOriginalCwd()}) over the cwd it is handed.
-     * That makes every case here depend on whichever test ran before it in the
-     * same JVM: a neighbor that set a session cwd but did not restore it turned
-     * the gitignore case into a no-op. Pin the state to empty for the duration
-     * so each case drives the fallback path it actually asserts on.
-     */
     private Path savedOriginalCwd;
 
     @BeforeEach

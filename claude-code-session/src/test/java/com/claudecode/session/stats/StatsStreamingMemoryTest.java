@@ -17,7 +17,6 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-
 class StatsStreamingMemoryTest {
 
     private static final int FILE_COUNT = 3;

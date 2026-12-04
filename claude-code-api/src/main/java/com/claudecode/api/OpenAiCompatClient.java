@@ -33,9 +33,7 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * OpenAI-compatible Chat Completions API client.
- */
+/** OpenAI-compatible Chat Completions API client. */
 @Explanation("OpenAI-compatible Chat Completions wire adapter")
 public class OpenAiCompatClient implements LlmClient {
 

@@ -13,36 +13,11 @@ import org.apache.commons.lang3.StringUtils;
 /**
  * Extends one process's own context port with the sessions other interactive
  * processes host.
- *
- * <p>A standalone {@code claude web} gateway runs no engine, so every session
- * a webui client can address was opened by some TUI process. Answering from
- * the wrapped port alone makes those sessions read as <em>unknown</em> — a
- * blank model seat, a meter with no reading, no timeline entry, no overview
- * row — even though the session is running and its transcript is on disk.
- *
- * <p>Two sources back a remote session, chosen per capability:
- * <ul>
- *   <li>the owner over its Session Link, for state only the live engine
- *       knows ({@link #selection}, {@link #selectModel},
- *       {@link #selectEffort}), because a webui change and the TUI's own
- *       {@code /model} picker must edit one selection;</li>
- *   <li>the transcript the owner wrote in the working directory it reported,
- *       for usage and metrics. Those are durable per-session totals, not live
- *       engine state, so reading the same file yields the same numbers
- *       without a round trip.</li>
- * </ul>
- *
- * <p>What stays empty is what no other process can project: the
- * {@link #breakdown} needs the {@code /context} analyzer's toolchain, and
- * {@link #headerContent} needs the assembled request header — both live only
- * in the hosting process. Their consumers already degrade: the meter renders
- * its single-reading form and the System/Tools sections render empty.
  */
 @Explanation("The refactor moved the gateway out of each TUI process; this restores the "
     + "remote-session answers the in-process gateway got for free")
 final class RemoteSessionContextPort implements GatewaySessionContextPort {
 
-    /** A remote selection the caller could not complete because the owner vanished. */
     private static final String GONE = "the session is no longer hosted by a running process";
 
     private final GatewaySessionContextPort local;
@@ -70,12 +45,6 @@ final class RemoteSessionContextPort implements GatewaySessionContextPort {
      * open: the gateway has no session-module dependency, so the CLI
      * composition root replays the transcript the way the TUI's
      * {@code /resume} does.
-     *
-     * <p>The fold is addressed by the work directory the owning process
-     * reported, not by this process's own project. A remote session's
-     * transcript lives under its owner's project directory; resolving it
-     * against the gateway's working directory finds nothing and reports every
-     * remote session's metrics as absent.
      */
     @FunctionalInterface
     public interface MetricsFold {
@@ -193,11 +162,6 @@ final class RemoteSessionContextPort implements GatewaySessionContextPort {
             .flatMap(workDir -> transcripts.messagesInWorkDir(sessionId, workDir));
     }
 
-    /**
-     * The effort half that rides with a model change. A host that advertises
-     * no effort levels answers without them, which is the same empty half a
-     * local model change returns for a model without reasoning levels.
-     */
     private GatewaySessionContextPort.EffortSelection effortOf(String sessionId) {
         return remotes.effort(sessionId).map(RemoteSelections::remoteEffort).orElse(null);
     }

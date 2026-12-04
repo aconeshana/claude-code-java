@@ -41,28 +41,6 @@ import java.util.function.Consumer;
  * {@code QueryLoop} already uses (Virtual Thread + BlockingQueue),
  * just fed by OkHttp's own dispatcher thread instead of a thread we spawn
  * ourselves.
- *
- * <p>Each client supplies its own event → {@code StreamEvent} translation via
- * {@code translator} — Anthropic's named-event SSE shape
- * ({@code message_start}/{@code content_block_delta}/...) maps one SSE event
- * to one {@code StreamEvent} 1:1, while OpenAI-compat's anonymous
- * {@code data:}-only chunks need stateful accumulation (a tool-call's
- * arguments stream across many chunks before becoming one
- * {@code ContentBlockStart}) that can emit zero, one, or several
- * {@code StreamEvent}s per chunk — hence a sink-style callback rather than a
- * 1:1 {@code Function}. This class only owns the connect-handshake +
- * event-delivery plumbing, never the parsing.
- *
- * <ul>
- *   <li>initial-fetch timeout,
- *       AbortSignal propagation, response-header metadata capture, and the
- *       event-level streaming idle watchdog (enabled unless explicitly
- *       disabled).</li>
- *   <li>arms the byte-level idle watchdog by
- *       tagging the request, which {@link ByteWatchdogInterceptor} turns into a
- *       watchdog-wrapped response body. The wrapping cannot happen here: the SSE
- *       implementation reads {@code body.source()} before {@code onOpen} runs.</li>
- * </ul>
  */
 final class EventSourceStreamBridge {
 
@@ -71,12 +49,13 @@ final class EventSourceStreamBridge {
         Executors.newSingleThreadScheduledExecutor(r ->
             Thread.ofPlatform().daemon().name("api-stream-watchdog").unstarted(r));
 
-    /** Queue sentinel signaling the stream ended (real event or connection close) — never surfaced as a StreamEvent. */
     private static final Object DONE = new Object();
 
     private EventSourceStreamBridge() {}
 
-    /** Converts one SSE {@code (type, data)} pair to zero, one, or many {@link StreamEvent}s, pushed via {@code sink}. */
+    /**
+ * Converts one SSE {@code (type, data)} pair to zero, one, or many {@link StreamEvent}s, pushed via {@code sink}.
+ */
     @FunctionalInterface
     interface EventTranslator {
         void translate(String type, String data, Consumer<StreamEvent> sink);
@@ -236,10 +215,7 @@ final class EventSourceStreamBridge {
                     try {
                         translator.translate(type, data, sink);
                     } catch (ApiException apiFailure) {
-                        // A translator may use ApiException to surface a valid
-                        // provider error event (for example OpenAI Responses
-                        // response.failed/error). Preserve its classification
-                        // and message; this is not an SSE parsing failure.
+
                         accept(new StreamEvent.Error(apiFailure));
                     } catch (Exception e) {
                         log.warn("Failed to parse SSE event [type={}, failureType={}]",
@@ -314,9 +290,6 @@ final class EventSourceStreamBridge {
             queue.add(DONE);
         }
 
-        /**
-         * A 200 response whose SSE connection closes before message_stop is not a successful empty turn.
-         */
         private void completeFromConnectionClose() {
             if (messageStopSeen.get()) {
                 completeNormally();
@@ -379,12 +352,6 @@ final class EventSourceStreamBridge {
         }
     }
 
-    /**
-     * matches the old {@code catch (IOException)}/non-200 handling: a present
-     * {@code response} means the server actually replied (read its body for
-     * the error message, same as the synchronous request path); a null
-     * response with a {@code Throwable} means a connection-level failure.
-     */
     private static ApiException toApiException(Throwable t, Response response) {
         // A watchdog (or any other in-band abort) reaches onFailure with the
         // response still in hand. Its classification is the whole point of the

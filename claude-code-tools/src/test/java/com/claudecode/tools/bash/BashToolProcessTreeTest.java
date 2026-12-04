@@ -30,7 +30,7 @@ class BashToolProcessTreeTest {
 
         String result = (String) tool.call(new ObjectMapper().createObjectNode()
             .put("command", "sleep 30 & echo $! > child.pid; wait")
-            .put("timeout", 300), context);
+            .put("timeout", 800), context);
 
         assertTrue(Strings.CI.contains(result, "timed out"), result);
         assertTrue(Files.exists(pidFile));

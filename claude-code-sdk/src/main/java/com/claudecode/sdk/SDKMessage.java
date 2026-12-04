@@ -5,7 +5,7 @@ import org.apache.commons.lang3.Strings;
 
 /**
  * Lossless public message yielded by an SDK query.
-{@code SDKMessage} union.</li></ul>
+ * {@code SDKMessage} union.</li></ul>
  */
 public record SDKMessage(JsonNode value) {
     public SDKMessage {

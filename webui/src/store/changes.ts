@@ -1,21 +1,4 @@
-/**
- * React binding over the vendored changed-files stores.
- *
- * The three stores (`ChangesSummaryStore`, `ChangesDiffStore`, `HostReadStore`)
- * are vendored verbatim from upstream `ui-deliverables`; what this module adds
- * is the seam they were written against upstream and this app does not have:
- * upstream reads them through slots and `ctx`, so the host instance and the
- * `useSyncExternalStore` subscription both live in the framework. Here they are
- * module singletons with the same read, exactly as `vendor/ui-layout/index.ts`
- * does for the layout store.
- *
- * The stores are `HostReadStore` subclasses whose `state` is the very
- * `SnapshotStore` the engine exposes, so a hook is a direct
- * `useSyncExternalStore` over it — no adapter, and no re-subscription between
- * renders, because `state` is a stable instance field. The snapshot it returns
- * is the whole record map, not the one record; see {@link useHostRead} for why
- * selecting inside `getSnapshot` spins React.
- */
+/** React binding over the vendored changed-files stores. */
 import { useSyncExternalStore } from 'react'
 import { ChangesDiffStore, type ChangesDiffState } from '@vendor/ui-deliverables/changes-diff'
 import { ChangesSummaryStore, type ChangesSummaryState } from '@vendor/ui-deliverables/changes-summary'
@@ -31,14 +14,6 @@ export const changesSummaryStore = new ChangesSummaryStore()
 /**
  * The read face the vendored `ChangedFiles` consumes: subscribe to a
  * comparison's live state, and load one unless a kept state already stands.
- *
- * Upstream hands the card this face through its slot injection, whose
- * `useChangesDiff(selector)` is a hook over the store. A hook cannot be a plain
- * method, so `useState` carries the hook and the card calls it from inside its
- * preview component — hooks are positional, and the preview is the component
- * that reads. The object identity is stable, because `ChangedFiles`'s
- * preview effect depends on `diff` and a fresh object per render would restart
- * the read.
  */
 export const changesDiffAccess = {
   useState: (url: string): ChangesDiffState | undefined => useHostRead(changesDiffStore, url),
@@ -47,14 +22,6 @@ export const changesDiffAccess = {
 
 /**
  * One state record's value, re-read when the store publishes.
- *
- * The store engine's `subscribe` forwards every write, so reading `[url]`
- * directly would give React a fresh `undefined` for an unread key on each
- * publish — and `useSyncExternalStore` compares snapshots by identity, which
- * makes it re-render forever ("The result of getSnapshot should be cached").
- * The hook therefore returns the whole record and selects outside the
- * snapshot read; identity is stable between publishes because the record is
- * replaced only when a write lands.
  *
  * @param store - the host-read store to subscribe to.
  * @param url - the record URL to read.

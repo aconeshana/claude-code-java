@@ -25,7 +25,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-
 class TranscriptLoaderTest {
 
     private static final String SESSION = "11111111-2222-3333-4444-555555555555";
@@ -187,16 +186,6 @@ class TranscriptLoaderTest {
             transcript.contentReplacements());
     }
 
-    /**
-     * A fork's prefix is structurally immune to a later parent rewind: the prefix is
-     * rebuilt by walking the parent chain <em>upward</em> from {@code parentLastUuid},
-     * and every row the parent wrote after the fork descends from that point, so none
-     * of them is reachable — whether or not the parent later rewound them away.
-     *
-     * <p>This matches 2.1.236 {@code vxT} ({@code B_t(parent, parentLastUuid)}), which
-     * likewise never consults the rewind anchor because the fork pointer already bounds
-     * the prefix.
-     */
     @Test
     void forkedAgentPrefixExcludesRowsTheParentWroteAfterTheFork() throws Exception {
         String agentId = "a1234567890abcdef";
@@ -204,10 +193,7 @@ class TranscriptLoaderTest {
         Path parent = project.resolve(SESSION + ".jsonl");
         Path agent = project.resolve(SESSION).resolve("subagents")
             .resolve("agent-" + agentId + ".jsonl");
-        // Parent forked at parent-a, then continued and later rewound that continuation
-        // away, leaving parent-abandoned stranded on disk below the anchor. Neither the
-        // continuation nor the anchor can reach the fork prefix, which walks upward from
-        // parent-a.
+
         write(parent,
             user("parent-u", null, "2026-01-01T00:00:00Z", "parent", false, null),
             assistantText("parent-a", "parent-u", "2026-01-01T00:00:01Z", "parent", "answer"),

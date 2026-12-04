@@ -9,17 +9,13 @@ import com.claudecode.core.serialization.JsonUtils;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Content of a user message — either a simple string or a list of content blocks.
- */
+/** Content of a user message — either a simple string or a list of content blocks. */
 public record MessageContent(
     @JsonProperty("text") String text,
     @JsonProperty("blocks") List<ContentBlock> blocks
 ) {
 
-    /**
-     * Polymorphic factory — chosen by Jackson via {@code @JsonCreator(mode = DELEGATING)}.
-     */
+    /** Polymorphic factory — chosen by Jackson via {@code @JsonCreator(mode = DELEGATING)}. */
     @JsonCreator
     public static MessageContent fromJson(JsonNode node) {
         if (node == null || node.isNull()) return new MessageContent(null, null);
@@ -33,7 +29,6 @@ public record MessageContent(
             }
             return new MessageContent(text, blocks);
         }
-
 
         if (node.has("content")) {
             JsonNode content = node.get("content");
@@ -65,31 +60,23 @@ public record MessageContent(
         return out.isEmpty() ? null : List.copyOf(out);
     }
 
-    /**
-     * Creates a text-only message content.
-     */
+    /** Creates a text-only message content. */
     public static MessageContent ofText(String text) {
         return new MessageContent(text, null);
     }
 
-    /**
-     * Creates a block-based message content.
-     */
+    /** Creates a block-based message content. */
     public static MessageContent ofBlocks(List<ContentBlock> blocks) {
         return new MessageContent(null, blocks);
     }
 
-    /**
-     * Creates a tool result message content.
-     */
+    /** Creates a tool result message content. */
     public static MessageContent ofToolResult(String toolUseId, List<ContentBlock> content, boolean isError) {
         ToolResultBlock resultBlock = new ToolResultBlock(toolUseId, content, isError);
         return new MessageContent(null, List.of(resultBlock));
     }
 
-    /**
-     * Returns true if this content is text-only.
-     */
+    /** Returns true if this content is text-only. */
     @JsonIgnore
     public boolean isText() {
         return text != null;

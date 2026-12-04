@@ -38,7 +38,6 @@ class InterruptibleToolTrackerTest {
         public String getModel() { return "test-model"; }
     };
 
-    /** Executor whose tools block until the test releases them. */
     private static final class GatedExecutor implements ToolExecutor {
         final Set<String> cancellable;
         final Map<String, CountDownLatch> starts = new HashMap<>();

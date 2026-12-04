@@ -18,7 +18,6 @@ import org.junit.jupiter.api.Test;
  */
 class SpinnerStateMachineTest {
 
-    /** Runs UI work inline on the calling thread — no Lanterna GUI needed. */
     private static final Consumer<Runnable> SYNC = Runnable::run;
 
     private final SpinnerComponent spinner = new SpinnerComponent();
@@ -270,11 +269,7 @@ class SpinnerStateMachineTest {
 
     @Test
     void sequentialToolRounds_withTextBetween_neverFlicker() {
-        // The regression this fix is built against: across sequential tool rounds the
-        // message area streams text in the gap, and the old per-delta pendingToolCount==0
-        // guard stopped→restarted the spinner on every gap. With B2 the window's close
-        // restores the spinner only while tools still run; the restart is a single
-        // transition, not a stop→start bounce.
+
         SpinnerStateMachine m = newMachine();
         m.startTurn("tip", "");
         m.onStreamEvent("tool_streaming_start", "Bash|tool-1|msg-1");
@@ -304,13 +299,6 @@ class SpinnerStateMachineTest {
         assertTrue(spinner.isSpinning());
     }
 
-    // ── Stalled visible-text phase ───────────────────────────────────────────
-    // A slow endpoint can hold the text window open while streaming a couple of
-    // tokens per second. 197's rule hides the spinner for that whole phase, which
-    // on such an endpoint leaves the screen with no motion for minutes. These
-    // cover re-showing it on a stall and handing it back when text resumes.
-
-    /** Stall window short enough to assert without a multi-second sleep. */
     private static final long STALL_MS = 120L;
     private static final long POLL_MS = 20L;
 

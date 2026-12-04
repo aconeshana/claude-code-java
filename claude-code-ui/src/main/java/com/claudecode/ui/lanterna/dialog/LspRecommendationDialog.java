@@ -20,7 +20,6 @@ import java.util.function.BiConsumer;
  */
 public final class LspRecommendationDialog extends TimedChoiceOverlay<LspRecommendationResponse> {
 
-    /** The four responses, in focus order. */
     private enum Option {
         INSTALL(LspRecommendationResponse.YES, "Install",
                 "Install and enable the LSP plugin, then re-read LSP config"),

@@ -26,11 +26,8 @@ import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Default {@link ManualCompactStrategy}: full, partial, and.
- */
+/** Default {@link ManualCompactStrategy}: full, partial, and. */
 final class DefaultManualCompactStrategy implements ManualCompactStrategy {
-
 
     private static final int POST_COMPACT_MAX_FILES_TO_RESTORE = 5;
 
@@ -70,10 +67,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
                 null);
     }
 
-    /**
-     * Core compaction body shared by {@link #compact} (full prompt) and {@link #partialCompact}
-     * (partial prompt).
-     */
     private MessageCompactor.CompactionResult compactWithPrompt(List<Message> messages, CompactSummarizer compactSummarizer,
                                                                   boolean isAutoCompact, String compactPrompt,
                                                                   CompactAttachmentContext attachmentContext,
@@ -92,7 +85,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
             messages, model, DefaultAutoCompactStrategy.charsPerTokenForModel(model));
         long compactStartedNanos = System.nanoTime();
 
-
         ReactiveSummary reactive = isAutoCompact
             ? streamReactiveCompactSummary(messages, compactPrompt, compactSummarizer)
             : null;
@@ -107,10 +99,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
                 "Compaction interrupted · This may be due to network issues — please try again.");
         }
 
-        // 197 khp passes a <summary>-less response through unchanged; rejecting
-        // it here is a deliberate Java-side hardening that keeps a refusal or
-        // cut-off answer from being persisted as isCompactSummary and
-        // replacing the conversation.
         if (!CompactService.containsSummarySection(summary)) {
             throw new CompactException(
                 "Compaction failed · the model answered without a summary section — "
@@ -125,8 +113,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
         // Create summary message — the raw LLM output goes through the
         // session-continuation wrapper (analysis stripped, "This session is
         // being continued..." preamble; auto-compact adds the resume-directly
-
-
 
         UserMessage summaryMessage = CompactService.createCompactSummaryMessage(
                 CompactService.buildCompactUserSummaryText(summary, true,
@@ -169,10 +155,8 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
         );
     }
 
-    /** Result of a successful reactive prefix summary. */
     private record ReactiveSummary(CompactSummarizer.SummaryResult summary,
                                    List<Message> messagesToKeep) {}
-
 
     private ReactiveSummary streamReactiveCompactSummary(
             List<Message> messages, String compactPrompt, CompactSummarizer compactSummarizer) {
@@ -224,7 +208,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
                         }
                     }
 
-
                     List<Message> stripped = stripImagesFromMessages(toSummarize);
                     if (stripped != toSummarize) {
                         mediaRetryMessages = stripped;
@@ -274,7 +257,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
                 assistant.error());
         }).toList();
     }
-
 
     private static List<Message> stripImagesFromMessages(List<Message> messages) {
         List<Message> result = new ArrayList<>(messages.size());
@@ -343,9 +325,7 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
         return changed ? result : blocks;
     }
 
-    /**
-     * Call the LLM summarizer with prompt-too-long retry logic.
-     */
+    /** Call the LLM summarizer with prompt-too-long retry logic. */
     CompactSummarizer.SummaryResult streamCompactSummary(List<Message> messages, String compactPrompt,
                                 CompactSummarizer compactSummarizer) {
 
@@ -493,10 +473,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
                 : "Nothing to summarize after the selected message.");
         }
 
-        // 2.1.197 keeps the prior compact chain for prefix-preserving "from" compacts;
-        // removing that boundary/summary would discard all history it represents. "up_to"
-        // places the new summary before the kept suffix, so stale boundaries and summaries in
-        // that suffix must be removed or the backward boundary scan would select the wrong one.
         List<Message> filteredKeep = Strings.CS.equals("from", direction)
             ? filterProgressMessages(toKeep)
             : filterKeptMessages(toKeep);
@@ -552,7 +528,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
         // Annotate the boundary with the preserved segment (head/anchor/tail
         // uuids of the kept portion) so the kept messages survive session replay
 
-
         if (compactionResult != null) {
             String anchorUuid = Strings.CS.equals("up_to", direction)
                 ? compactionResult.summaryMessages().stream().reduce((_, b) -> b)
@@ -605,11 +580,9 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
         return null;
     }
 
-
     List<Message> buildPostCompactAttachments(CompactAttachmentContext ctx) {
         return buildPostCompactAttachments(ctx, List.of());
     }
-
 
     List<Message> buildPostCompactAttachments(
             CompactAttachmentContext ctx, List<Message> preservedMessages) {
@@ -635,7 +608,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
         return attachments;
     }
 
-
     List<AttachmentPayload> buildMcpInstructionsAttachment(
             Map<String, String> instructions, List<Message> preservedMessages) {
         if (instructions == null || instructions.isEmpty()) return List.of();
@@ -650,7 +622,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
         if (names.isEmpty() && removed.isEmpty()) return List.of();
         return List.of(new McpInstructionsDeltaAttachment(names, blocks, removed));
     }
-
 
     List<AttachmentPayload> buildAgentListingAttachment(
             String fullListing, List<Message> preservedMessages) {
@@ -688,7 +659,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
             types, addedLines, removed, announced.isEmpty(), true));
     }
 
-
     List<AttachmentPayload> buildDeferredToolsAttachment(
             List<String> toolNames, List<Message> preservedMessages) {
         Set<String> current = toolNames == null
@@ -701,7 +671,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
         if (added.isEmpty() && removed.isEmpty()) return List.of();
         return List.of(new DeferredToolsDeltaAttachment(added, added, removed));
     }
-
 
     private static Set<String> announcedDeferredTools(List<Message> messages) {
         Set<String> announced = new HashSet<>();
@@ -716,7 +685,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
         return announced;
     }
 
-
     private static Set<String> announcedAgentTypes(List<Message> messages) {
         Set<String> announced = new HashSet<>();
         for (Message message : safeMessages(messages)) {
@@ -729,7 +697,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
         }
         return announced;
     }
-
 
     private static Set<String> announcedMcpServers(List<Message> messages) {
         Set<String> announced = new HashSet<>();
@@ -744,7 +711,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
         return announced;
     }
 
-
     private static List<Message> safeMessages(List<Message> messages) {
         return messages == null ? List.of() : messages;
     }
@@ -754,16 +720,13 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
         return colon > 2 ? line.substring(2, colon).trim() : line.substring(2).trim();
     }
 
-
     List<AttachmentPayload> buildFileAttachments(FileStateCache fileStateCache) {
         return buildFileAttachments(fileStateCache, null, List.of());
     }
 
-
     List<AttachmentPayload> buildFileAttachments(FileStateCache fileStateCache, PlanFile planFile) {
         return buildFileAttachments(fileStateCache, planFile, List.of());
     }
-
 
     List<AttachmentPayload> buildFileAttachments(
             FileStateCache fileStateCache, PlanFile planFile,
@@ -817,7 +780,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
         return result;
     }
 
-
     private static Set<String> collectReadToolFilePaths(List<Message> messages) {
         Set<String> unchangedStubIds = new HashSet<>();
         for (Message message : safeMessages(messages)) {
@@ -853,7 +815,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
         return paths;
     }
 
-
     private static boolean startsWithFileUnchangedStub(List<ContentBlock> content) {
         if (content == null) return false;
         for (ContentBlock block : content) {
@@ -863,7 +824,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
         }
         return false;
     }
-
 
     private static String normalizeReadPath(String filename) {
         if (StringUtils.isBlank(filename)) return "";
@@ -877,7 +837,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
             return expanded;
         }
     }
-
 
     private static boolean shouldExcludeFromPostCompactRestore(String filename, PlanFile planFile) {
         if (StringUtils.isBlank(filename)) {
@@ -906,7 +865,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
         }
     }
 
-
     private static String addCompactLineNumbers(String content) {
         if (StringUtils.isEmpty(content)) return "";
         String[] lines = content.split("\\r?\\n", -1);
@@ -917,7 +875,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
         }
         return numbered.toString();
     }
-
 
     List<AttachmentPayload> buildTaskStatusAttachments(List<AsyncTask> tasks, String agentId) {
         if (tasks == null || tasks.isEmpty()) {
@@ -938,7 +895,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
         return result;
     }
 
-
     List<AttachmentPayload> buildPlanFileAttachment(PlanFile planFile) {
         if (planFile == null || !planFile.exists()) {
             return List.of();
@@ -946,7 +902,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
         return List.of(new PlanFileReferenceAttachment(
             planFile.path().toString(), planFile.content()));
     }
-
 
     List<AttachmentPayload> buildPlanModeAttachment(Snapshot state) {
         if (state == null || !state.planModeActive() || state.planFile() == null) {
@@ -963,7 +918,6 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
         return List.of(new PlanModeReminderAttachment(
             state.subAgent(), plan.path().toString(), plan.exists()));
     }
-
 
     List<AttachmentPayload> buildInvokedSkillsAttachment(List<InvokedSkill> invokedSkills) {
         if (invokedSkills == null || invokedSkills.isEmpty()) {
@@ -990,9 +944,7 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
         return List.of(new InvokedSkillsAttachment(skills));
     }
 
-    /**
-     * Head-truncates to roughly {@code maxTokens}, appending {@link #SKILL_TRUNCATION_MARKER}.
-     */
+    /** Head-truncates to roughly {@code maxTokens}, appending {@link #SKILL_TRUNCATION_MARKER}. */
     String truncateToTokens(String content, long maxTokens) {
         if (content == null) {
             return "";

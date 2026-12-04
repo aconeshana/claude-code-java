@@ -8,18 +8,7 @@ import java.util.Optional;
 
 /**
  * Consumer-owned boundary for reading one session's last-write snapshot of a
- * changed file — the transport the webui changed-files viewer loads through.
- *
- * <p>The gateway cannot extract this itself: the only turn-aware diff source is
- * {@code TurnDiffExtractor}, which lives in {@code claude-code-commands}, a
- * module the gateway deliberately does not depend on. The CLI composition root
- * therefore resolves the addressed session's transcript (through
- * {@link GatewaySessionMessagesPort}) and answers here, in the same shape the
- * viewer renders.
- *
- * <p>Addressing mirrors {@link GatewayPermissionModePort} and
- * {@link GatewaySessionCancelPort}: a blank session id means the active TUI
- * session.
+ * changed file — the transport the webui changed-files viewer loads.
  */
 public interface GatewayFileDiffPort {
 
@@ -35,16 +24,6 @@ public interface GatewayFileDiffPort {
 
     /**
      * One changed file's comparison, carried as the turn's own hunks.
-     *
-     * <p>The hunks are the tool record's own, passed through rather than
-     * flattened into whole-file sides: the viewer draws line numbers, hunk
-     * headers and a side-by-side pairing, all of which need the per-hunk
-     * offsets ({@code oldStart}/{@code newStart}) that a pair of flattened
-     * strings has already discarded.
-     *
-     * <p>{@link StructuredPatchHunk} is the same shape the wire format uses for
-     * a hunk, and it lives in {@code claude-code-core}, so the gateway carries
-     * it without taking a dependency on the extractor's own module.
      *
      * @param path    the path as reported
      * @param display the path to head the diff with
@@ -102,10 +81,6 @@ public interface GatewayFileDiffPort {
 
     /**
      * One turn's changed files, without their contents.
-     *
-     * <p>The viewer heads its changed-files card with this and then loads one
-     * file's comparison at a time, so the card can state the totals and the
-     * fold length before any diff has been read.
      *
      * @param turn    the 1-based turn number, as the transcript numbers it
      * @param files   the changed files, in the extractor's file order
@@ -200,7 +175,6 @@ public interface GatewayFileDiffPort {
         };
     }
 
-    /** The summary row for one diff, counting its added and removed hunk lines. */
     private static ChangedFile fileOf(FileDiff diff) {
         int added = 0;
         int deleted = 0;

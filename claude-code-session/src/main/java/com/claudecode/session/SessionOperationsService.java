@@ -169,12 +169,6 @@ public final class SessionOperationsService {
      * the session's project directory via {@link #resolve} (dir-optional, like
      * rename/tag/fork) rather than requiring a pre-resolved {@link SessionManager},
      * so gateway callers can address a session by bare id.
-     *
-     * <p>Answers {@code false} — rather than throwing — when no transcript
-     * matches the id, which makes deletion idempotent from a caller's point of
-     * view: two clients listing the same catalog will race, and the loser
-     * deleting an already-deleted row has got the outcome it asked for. A
-     * deletion that resolves and then fails still throws.
      */
     public boolean deleteSession(String sessionId, String dir) {
         requireUuid(sessionId);
@@ -369,11 +363,6 @@ public final class SessionOperationsService {
         }
     }
 
-    /**
-     * The resolve every mutating operation starts with, failing as
-     * {@link SessionNotFoundException} so boundaries can tell an unknown id
-     * from a write that failed on a session that exists.
-     */
     private ResolvedSession requireResolved(String sessionId, String dir) {
         return resolve(sessionId, dir).orElseThrow(() ->
             new SessionNotFoundException(dir == null

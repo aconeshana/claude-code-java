@@ -442,10 +442,6 @@ class AgentSkillsListingMessageWiringTest {
         assertEquals(1, captured.size(), "expected exactly one API request");
         List<StreamingClient.StreamRequest.RequestMessage> messages = captured.getFirst().messages();
 
-        // messages[0] is the context-reminder user message (currentDate, and
-        // CLAUDE.md when configured) merged with the real submitted turn into
-        // one role:user entry with a multi-block content array; the listing
-        // must land right after that merged message.
         assertEquals("user", messages.getFirst().role(), "context-reminder message must be first");
         assertInstanceOf(List.class, messages.getFirst().content(),
             "merged user message content must be a block array, not a plain string");

@@ -18,9 +18,7 @@ import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Renders unified diff output.
- */
+/** Renders unified diff output. */
 public final class DiffRenderer {
 
     private DiffRenderer() {}
@@ -41,9 +39,7 @@ public final class DiffRenderer {
         return sb.toString();
     }
 
-    /**
-     * Render a single diff line with appropriate color.
-     */
+    /** Render a single diff line with appropriate color. */
     public static String renderDiffLine(String line) {
         if (StringUtils.isEmpty(line)) {
             return "";
@@ -107,9 +103,7 @@ public final class DiffRenderer {
         return sb.toString();
     }
 
-    /**
-     * Generate a diff and render it with ANSI colors.
-     */
+    /** Generate a diff and render it with ANSI colors. */
     public static String generateAndRenderDiff(String oldText, String newText, String fileName) {
         String diff = generateDiff(oldText, newText, fileName, 3);
         return renderUnifiedDiff(diff);
@@ -127,18 +121,11 @@ public final class DiffRenderer {
         }
     }
 
-
     public record DiffLineView(Integer lineNo, char marker, List<Segment> segments) {}
 
-    /**
-     * Above this ratio of changed characters to total length, {@link #renderHunk} stops word-level
-     * diffing and renders the whole line as added/removed.
-     */
     private static final double WORD_DIFF_CHANGE_THRESHOLD = 0.4;
 
-    /**
-     * Render a structured hunk into word-level, gutter-aware line views.
-     */
+    /** Render a structured hunk into word-level, gutter-aware line views. */
     public static List<DiffLineView> renderHunk(StructuredPatchHunk hunk) {
         return renderHunk(hunk, null);
     }
@@ -155,7 +142,6 @@ public final class DiffRenderer {
 
         // Step 3: assign a single gutter line number (matches numberDiffLines).
         numberLines(grouped, hunk.oldStart());
-
 
         List<DiffLineView> out = new ArrayList<>();
         out.add(new DiffLineView(null, '@',
@@ -266,9 +252,6 @@ public final class DiffRenderer {
         out.add(new Segment(text, kind, foreground));
     }
 
-
-
-    /** Mutable line object during rendering. */
     private static final class LineObj {
         final String content;   // prefix stripped
         final char marker;      // '+', '-', ' ', '@'
@@ -294,7 +277,6 @@ public final class DiffRenderer {
         }
         return objs;
     }
-
 
     private static List<LineObj> processAdjacent(List<LineObj> objs) {
         List<LineObj> result = new ArrayList<>();
@@ -336,7 +318,6 @@ public final class DiffRenderer {
         }
         return result;
     }
-
 
     private static void numberLines(List<LineObj> objs, int start) {
         int i = start;
@@ -382,9 +363,6 @@ public final class DiffRenderer {
         return List.of(new Segment(o.content, kind));
     }
 
-    /**
-     * Compute the word-level diff for a paired remove/add, honoring the change threshold.
-     */
     private static void resolveWordDiff(LineObj a, LineObj b) {
         String removedText = Strings.CS.equals(a.type, "remove") ? a.content : b.content;
         String addedText = Strings.CS.equals(a.type, "remove") ? b.content : a.content;
@@ -429,9 +407,6 @@ public final class DiffRenderer {
         return segs;
     }
 
-    /**
-     * Word-level diff of two strings; returns aligned tokens.
-     */
     private static List<DiffPart> wordLevelDiff(String a, String b) {
         List<String> ta = tokenize(a);
         List<String> tb = tokenize(b);
@@ -471,7 +446,6 @@ public final class DiffRenderer {
 
     private static final Pattern WORD_TOKEN = Pattern.compile("(\\s+|[^\\s]+)");
 
-    /** One aligned token from a word-level diff: added XOR removed, else common. */
     private record DiffPart(boolean added, boolean removed, String value) {}
 
     // --- Internal diff computation ---

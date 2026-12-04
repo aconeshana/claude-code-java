@@ -14,26 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.locks.ReentrantLock;
 
-/**
- * Appends single JSONL records to transcript files without splicing concurrent writers.
- *
- * <p>Covers the record-append half of {@code src/utils/sessionStorage.ts} — specifically the
- * {@code tryAppend} helper that opens the transcript {@code O_WRONLY|O_APPEND}, writes one whole
- * record from a single buffer, and drains short writes until nothing remains.
- *
- * <p>Two independent hazards make a plain {@code Files.writeString(..., APPEND)} unsafe here:
- *
- * <ul>
- *   <li>The JDK stages writes through an 8 KiB {@code IOUtil} buffer, so a record larger than that
- *       reaches the file as several {@code write(2)} calls. {@code O_APPEND} positions each call at
- *       end-of-file but does not fuse them, so another appender's record can land in the gap and
- *       splice two records into one unparseable line.</li>
- *   <li>A partial write leaves a truncated record behind unless the remainder is drained.</li>
- * </ul>
- *
- * <p>The per-file lock orders same-process writers, {@code APPEND} keeps separate processes from
- * overwriting each other, and the drain loop keeps each record whole.
- */
+/** Appends single JSONL records to transcript files without splicing concurrent writers. */
 final class TranscriptAppender {
 
     @Explanation("""
@@ -100,11 +81,6 @@ final class TranscriptAppender {
         }
     }
 
-    /**
-     * Normalizes without touching the filesystem so that two spellings of the same transcript share
-     * a lock. {@code toRealPath} is deliberately avoided: it fails on a file that does not exist
-     * yet, which is exactly the create-on-first-append case.
-     */
     private static Path lockKey(Path file) {
         return file.toAbsolutePath().normalize();
     }

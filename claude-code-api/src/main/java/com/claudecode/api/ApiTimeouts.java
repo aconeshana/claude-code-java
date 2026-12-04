@@ -8,34 +8,17 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.time.Duration;
 
-/**
- * Environment-backed API timeout policy, covering both streaming watchdogs.
- *
- * <ul>
- *   <li>{@code API_TIMEOUT_MS}, default 600 seconds, and the
- *       streaming-to-non-streaming recovery timeout.</li>
- *   <li>the event-level idle watchdog
- *       ({@code CLAUDE_ENABLE_STREAM_WATCHDOG}, enabled unless explicitly
- *       falsy; {@code CLAUDE_STREAM_IDLE_TIMEOUT_MS} floored at 300s).</li>
- *   <li>the byte-level idle watchdog
- *       ({@code CLAUDE_ENABLE_BYTE_WATCHDOG}, enabled by default but
- *       additionally gated on a first-party provider;
- *       {@code CLAUDE_BYTE_STREAM_IDLE_TIMEOUT_MS} &gt;
- *       {@code CLAUDE_STREAM_IDLE_TIMEOUT_MS} &gt; the 180s first-party
- *       default, clamped to [10s, 30min]).</li>
- * </ul>
- */
+/** Environment-backed API timeout policy, covering both streaming watchdogs. */
 public final class ApiTimeouts {
 
     private static final Duration DEFAULT_API_TIMEOUT = Duration.ofMinutes(10);
     private static final Duration DEFAULT_FALLBACK_TIMEOUT = Duration.ofSeconds(300);
     private static final Duration REMOTE_FALLBACK_TIMEOUT = Duration.ofSeconds(120);
 
-    /** {@code Oja()}'s floor: the event-level idle window never drops below this. */
     private static final Duration MIN_STREAM_IDLE_TIMEOUT = Duration.ofMinutes(5);
-    /** {@code k8S}: the first-party default byte-level idle window. */
+
     private static final Duration FIRST_PARTY_BYTE_IDLE_TIMEOUT = Duration.ofSeconds(180);
-    /** {@code E8S}/{@code C8S}: clamp bounds for the resolved byte-level window. */
+
     private static final Duration MIN_BYTE_IDLE_TIMEOUT = Duration.ofSeconds(10);
     private static final Duration MAX_BYTE_IDLE_TIMEOUT = Duration.ofMinutes(30);
 
@@ -53,9 +36,7 @@ public final class ApiTimeouts {
         return requested != null ? requested : apiTimeout();
     }
 
-    /**
-     * Per-attempt timeout for the non-streaming fallback.
-     */
+    /** Per-attempt timeout for the non-streaming fallback. */
     public static Duration nonStreamingFallbackTimeout() {
         return resolveNonStreamingFallbackTimeout(
             SubprocessEnvironment.get("API_TIMEOUT_MS"),
@@ -89,7 +70,9 @@ public final class ApiTimeouts {
         return resolveWatchdog(enabledRaw, timeoutRaw, remoteWatchdogDefaultOn());
     }
 
-    /** Resolution with the remote-config default supplied, so tests stay off the shared config cache. */
+    /**
+ * Resolution with the remote-config default supplied, so tests stay off the shared config cache.
+ */
     static StreamWatchdog resolveWatchdog(String enabledRaw, String timeoutRaw,
                                           boolean remoteDefault) {
         return new StreamWatchdog(

@@ -98,20 +98,7 @@ final class CliSessionHostRuntime implements AutoCloseable, CollaborationSetupPo
                 return screen.activateHostSession(request);
             }
 
-            /**
-             * Only the sessions this process currently holds: the one the TUI is showing.
-             *
-             * <p>This listing is what a remote supervisor (the web gateway) presents as the
-             * terminal side of the session list, so it must not be the work directory's history.
-             * The registry already folds its current activation into every listing, so answering
-             * empty leaves exactly that one row; on-disk history is the catalog's job, not this
-             * worker's.
-             *
-             * <p>History also cannot be served here: the gateway subscribes every session a worker
-             * lists, and the link only lets a connection attach the active one, so each sibling
-             * row arrived untraceable ("remote" yet never fed) on top of being a duplicate of its
-             * catalog row.
-             */
+            /** Only the sessions this process currently holds: the one the TUI is showing. */
             @Override public List<SessionHostInfo> list() {
                 return List.of();
             }
@@ -166,14 +153,6 @@ final class CliSessionHostRuntime implements AutoCloseable, CollaborationSetupPo
         }
     }
 
-    /**
-     * Publishes this process's link endpoint for the {@code claude web} supervisor.
-     *
-     * <p>A failed registration is logged, not fatal: the TUI is fully usable
-     * without a supervisor, and refusing to start the interactive session
-     * because a discovery file could not be written would trade a missing web
-     * view for a dead terminal.
-     */
     private void registerWorker(SessionLinkEndpoint endpoint, String token) {
         try {
             WebWorkerDirectory directory =

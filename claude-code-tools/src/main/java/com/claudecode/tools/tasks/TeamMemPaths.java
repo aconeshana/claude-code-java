@@ -9,14 +9,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import com.claudecode.core.memdir.AutoMemoryPrompt;
 
-/**
- * Local resolution of the team-memory directory and containment check.
- */
+/** Local resolution of the team-memory directory and containment check. */
 public final class TeamMemPaths {
 
-    /**
-     * Cache of team-memory dir per working directory.
-     */
     private static final ConcurrentHashMap<String, String> TEAM_MEM_PATH_CACHE =
         new ConcurrentHashMap<>();
 

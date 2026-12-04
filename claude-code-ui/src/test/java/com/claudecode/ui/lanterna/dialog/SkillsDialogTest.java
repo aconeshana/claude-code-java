@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Drives {@link SkillsDialog} through its state machine without a real GUI thread — asserts by
- * rendered line content, not by position (per the codebase convention that dialog.
+ * rendered line content, not by position.
  */
 class SkillsDialogTest {
 

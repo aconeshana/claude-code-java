@@ -16,9 +16,7 @@ import java.util.function.ToIntFunction;
  */
 public interface CoordinatorPanelView {
 
-    /**
-     * Replace the displayed snapshot.
-     */
+    /** Replace the displayed snapshot. */
     void refresh(List<TaskState> agents,
                  List<WorkflowRun> workflows,
                  int selectedIndex,

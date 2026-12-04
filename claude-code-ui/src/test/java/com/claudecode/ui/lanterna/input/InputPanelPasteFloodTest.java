@@ -70,11 +70,6 @@ class InputPanelPasteFloodTest {
         type(panel, "gamma");
         panel.endGuiInputBatch();
 
-        // "alpha\nbeta\ngamma" (2 synthetic newlines, 17 chars) sits under the
-        // >6-lines-and->200-chars / >800-chars paste threshold, yet these
-        // ENTERs still split rather than submit: the batch carried more than
-        // the short one-line write of a plain submit, so it reads as a small
-        // multiline paste that stays an editable draft.
         assertEquals(List.of(), actions.submissions);
         assertEquals("alpha\nbeta\ngamma", panel.getText(),
             "flood ENTERs split lines; a small paste stays an editable draft");
@@ -83,10 +78,7 @@ class InputPanelPasteFloodTest {
 
     @Test
     void enterSharingOneDrainWithTypedTextStillSubmits() {
-        // Official 197 discriminates pastes by content volume, not by drain
-        // batching: a one-line write plus its ENTER coalesced into one PTY
-        // drain (fast typists, scripted drivers) is a submit. Only a
-        // flood-sized batch downgrades its ENTERs to newlines.
+
         RecordingActions actions = new RecordingActions();
         InputPanel panel = new InputPanel();
         panel.setActions(actions);
@@ -119,11 +111,7 @@ class InputPanelPasteFloodTest {
 
     @Test
     void batchedTextRunsMaterializeSwallowedEntersAsNewlines() {
-        // The production PTY path feeds decoded text runs through
-        // handleGuiTextBatch (not per-keystroke typing), so a flood delivered
-        // as [run, ENTER, run, ENTER, ...] must still materialize each
-        // swallowed ENTER as a newline — otherwise the batch would end as a
-        // single-line concatenation and the paste fold would misjudge it.
+
         RecordingActions actions = new RecordingActions();
         InputPanel panel = new InputPanel();
         panel.setActions(actions);
@@ -144,10 +132,7 @@ class InputPanelPasteFloodTest {
 
     @Test
     void typedTextPastTheChipThresholdIsNeverFolded() {
-        // Official folds per stdin chunk, and a real keystroke is its own PTY
-        // drain — so no single batch ever carries paste-sized text no matter
-        // how much the user types. This is the regression the whole batch-scoped
-        // fold exists for: judging getText() folded a long prompt mid-typing.
+
         RecordingActions actions = new RecordingActions();
         InputPanel panel = new InputPanel();
         panel.setActions(actions);
@@ -166,8 +151,7 @@ class InputPanelPasteFloodTest {
 
     @Test
     void floodSpanningSeveralDrainsFoldsOneChipPerDrain() {
-        // Official 2.1.236 folds per stdin chunk: a 10KB tmux paste arrived as
-        // ten chunks and produced ten chips, with the tail left editable.
+
         RecordingActions actions = new RecordingActions();
         InputPanel panel = new InputPanel();
         panel.setActions(actions);

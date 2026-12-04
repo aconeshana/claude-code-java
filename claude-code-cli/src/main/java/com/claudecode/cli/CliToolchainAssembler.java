@@ -58,6 +58,7 @@ import com.claudecode.services.config.SettingsSources;
 import com.claudecode.services.config.SimpleSystemPromptFeatureGate;
 import com.claudecode.services.config.WorkspaceSettings;
 import com.claudecode.services.hooks.HookEngine;
+import com.claudecode.tools.statusline.ConfigureStatusLineTool;
 import com.claudecode.services.model.GoalContextWindowPolicy;
 import com.claudecode.services.model.ModelAllowlist;
 import com.claudecode.tools.Tool;
@@ -124,30 +125,7 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Builds the permission gate and complete model-visible tool inventory.
- *
- * <ul>
- *   <li>constructs the API clients,
- *       permission context, built-ins, MCP, skills, tasks, workflows, and LSP
- *       before the query configuration snapshots the catalogue.</li>
- *   <li>loads persisted
- *       rules/directories and applies CLI allow, deny, and base-tool filtering.</li>
- *   <li>wires sub-agent compact,
- *       memory, hook, dynamic-skill collaborators, and the same optional
- *       Anthropic credentials into built-in tools, including when the main
- *       loop is routed through a custom model provider.</li>
- *   <li>
- *       — supplies the resolved first-party/provider classification, configured
- *       project MCP approvals in effective settings, and live Skill inventory.</li>
- *   <li>installs MCP SDK message exchange
- *       only for stream-json controller sessions.</li>
- *   <li>
- *        separates
- *       first-party routing from usable direct-API authentication when
- *       projecting built-in models and model-pinned sub-agents.</li>
- * </ul>
- */
+/** Builds the permission gate and complete model-visible tool inventory. */
 final class CliToolchainAssembler {
 
     private static final Logger log = LoggerFactory.getLogger(CliToolchainAssembler.class);
@@ -363,11 +341,7 @@ final class CliToolchainAssembler {
                         workspace.launch().request().model().unrestricted());
                 }
             });
-        // QuerySessionSpec snapshots the model-visible tool definitions during
-        // construction, before CliEngineAssembler can bind its live model
-        // supplier. Seed model-dependent descriptions from the resolved launch
-        // model now; CliEngineAssembler replaces these with the live supplier
-        // afterward so /model changes still take effect on later turns.
+
         toolRegistry.get("Bash")
             .filter(BashTool.class::isInstance)
             .map(BashTool.class::cast)
@@ -477,16 +451,6 @@ final class CliToolchainAssembler {
             inlinePluginPathsWithoutMcp, workflowsEnabled, capabilityService);
     }
 
-    /**
-     * The sub-agent lifecycle listener. Start and dispatcher creation forward
-     * straight to the hook engine; completion additionally releases the agent's
-     * prompt-cache break record and kills any shell/monitor tasks it left behind,
-     * since a finished agent can no longer consume their output.
-     *
-     * <p>The completion sink is constructed here rather than hoisted beside the
-     * listener, because this listener's {@code onSubAgentComplete} is its only
-     * consumer.
-     */
     private static SubAgentLifecycleListener subAgentLifecycleListener(HookEngine hookEngine) {
         PromptCacheBreakCleanup promptCacheBreakCleanup = new PromptCacheBreakCleanup();
         return new SubAgentLifecycleListener() {
@@ -519,7 +483,6 @@ final class CliToolchainAssembler {
             ? configLoader.resolveCredentials(cliApiKey)
             : new ConfigLoader.Credentials(null, null);
     }
-
 
     static String settingsRootForSubAgent(Path subAgentCwd) {
         Path original = CwdState.getOriginalCwd();
@@ -701,9 +664,6 @@ final class CliToolchainAssembler {
         mcpRuntime.configureMcpSkills(
             McpSkillsFeatureGate.enabled(), sessionSkillLoader, ClaudePaths.CLAUDE_HOME);
     }
-
-
-
 
     static void startMcpConnections(
             CliWorkspaceBootstrap.Workspace workspace,

@@ -4,9 +4,7 @@ import com.claudecode.runtime.query.FastModeController;
 import java.util.Objects;
 import java.util.function.Consumer;
 
-/**
- * Applies one interactive Fast Mode toggle to the shared query-session state.
- */
+/** Applies one interactive Fast Mode toggle to the shared query-session state. */
 final class FastModeToggleAction {
 
     private FastModeToggleAction() {}

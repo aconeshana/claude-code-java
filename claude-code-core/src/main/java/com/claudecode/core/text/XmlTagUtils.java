@@ -4,9 +4,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Consolidated XML tag utilities: extract, test, wrap, and strip XML-style tags in plain text.
- */
+/** Consolidated XML tag utilities: extract, test, wrap, and strip XML-style tags in plain text. */
 public final class XmlTagUtils {
 
     private static final Pattern XML_TAG_PATTERN = Pattern.compile(
@@ -33,12 +31,6 @@ public final class XmlTagUtils {
         }
 
         String escapedTag = StringUtils.escapeRegExp(tagName);
-
-
-        //   <tagName(?:\s+[^>]*)?>   — opening tag with optional attributes
-        //   ([\s\S]*?)               — non-greedy content capture group
-        //   </tagName>               — closing tag
-        // Flags: CASE_INSENSITIVE | DOTALL (DOTALL makes . match newlines, but we use [\s\S]
 
         Pattern mainPattern = Pattern.compile(
                 "<" + escapedTag + "(?:\\s+[^>]*)?>([\\s\\S]*?)</" + escapedTag + ">",
@@ -73,7 +65,6 @@ public final class XmlTagUtils {
                 depth--;
             }
 
-
             if (depth == 0 && content != null && !content.isEmpty()) {
                 return Optional.of(content);
             }
@@ -94,9 +85,7 @@ public final class XmlTagUtils {
 
     // ── wrap ─────────────────────────────────────────────────────────────────
 
-    /**
-     * Wraps {@code content} in a paired XML tag: {@code <tagName>content</tagName>}.
-     */
+    /** Wraps {@code content} in a paired XML tag: {@code <tagName>content</tagName>}. */
     public static String wrap(String tagName, String content) {
         if (org.apache.commons.lang3.StringUtils.isBlank(tagName)) {
             throw new IllegalArgumentException("tagName must not be null or blank");
@@ -109,12 +98,6 @@ public final class XmlTagUtils {
 
     /**
      * Strips all XML/HTML tags (paired and self-closing) from {@code content}.
-     *
-     * <p>Covers the {@code stripAll} behaviour from PromptXmlStripper (Task 68.6):
-     * removes {@code <tag>...</tag>} pairs (including multiline content) and
-     * {@code <tag/>} self-closing tags. Content between stripped tags is also removed.
-     *
-     * <p>Returns the input unchanged if it is null or empty.
      *
      * @param content the content to strip (may be null)
      * @return content with all XML tags (and their inner text) removed, or the original

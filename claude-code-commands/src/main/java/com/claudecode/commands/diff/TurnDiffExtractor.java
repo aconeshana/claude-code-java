@@ -26,7 +26,6 @@ public final class TurnDiffExtractor {
 
     private TurnDiffExtractor() {}
 
-
     public record TurnFileDiff(
         String filePath,
         List<StructuredPatchHunk> hunks,
@@ -38,7 +37,6 @@ public final class TurnDiffExtractor {
             hunks = hunks != null ? List.copyOf(hunks) : List.of();
         }
     }
-
 
     public record TurnDiff(
         int turnIndex,
@@ -107,7 +105,6 @@ public final class TurnDiffExtractor {
         return null;
     }
 
-
     static boolean isFileEditResult(FileChangeResult result) {
         return result.filePath() != null
             && (!result.structuredPatch().isEmpty()
@@ -123,14 +120,12 @@ public final class TurnDiffExtractor {
             && content.blocks().getFirst() instanceof ToolResultBlock;
     }
 
-
     private static String promptPreview(MessageContent content) {
         String text = content != null && content.isText() ? content.text() : "";
         if (text.length() <= PREVIEW_MAX_LENGTH) return text;
         return FormatUtils.truncate(text, PREVIEW_MAX_LENGTH);
     }
 
-    /** Mutable per-turn accumulator; sealed into an immutable {@link TurnDiff} by {@link #build()}. */
     private static final class TurnAccumulator {
         final int turnIndex;
         final String userPromptPreview;

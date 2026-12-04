@@ -99,7 +99,9 @@ public final class MockGeminiServer implements AutoCloseable {
         }
     }
 
-    /** Scripted response for a single {@code :generateContent} or {@code :streamGenerateContent} call. */
+    /**
+ * Scripted response for a single {@code :generateContent} or {@code :streamGenerateContent} call.
+ */
     public sealed interface Reply {
 
         /** Structured candidate chunks automatically rendered as unary JSON, SSE, or JSON array. */
@@ -150,7 +152,9 @@ public final class MockGeminiServer implements AutoCloseable {
             return new CandidateStream(List.copyOf(chunks));
         }
 
-        /** OpenCode Zen / Gemini 3 shape: text chunk followed by empty-text STOP chunk carrying thoughtSignature. */
+        /**
+ * OpenCode Zen / Gemini 3 shape: text chunk followed by empty-text STOP chunk carrying thoughtSignature.
+ */
         static Reply openCodeTrailingSignature(
                 String text,
                 String trailingSignature,
@@ -207,7 +211,9 @@ public final class MockGeminiServer implements AutoCloseable {
             return new CandidateStream(List.of(c));
         }
 
-        /** Gemini 3 image generation reply containing a draft thought image + caption + final signed image (#620). */
+        /**
+ * Gemini 3 image generation reply containing a draft thought image + caption + final signed image (#620).
+ */
         static Reply imageWithDraftThought(
                 String draftPngBase64, String caption, String finalPngBase64, String signature) {
             ObjectNode c = candidateChunk("STOP");
@@ -233,7 +239,9 @@ public final class MockGeminiServer implements AutoCloseable {
             return new CandidateStream(List.of(c));
         }
 
-        /** Wraps candidate chunks inside {@code {"response": ...}} like Gemini Code Assist / Antigravity. */
+        /**
+ * Wraps candidate chunks inside {@code {"response": ...}} like Gemini Code Assist / Antigravity.
+ */
         static Reply codeAssistWrapped(ObjectNode... innerChunks) {
             StringBuilder sse = new StringBuilder();
             for (ObjectNode inner : innerChunks) {

@@ -29,7 +29,6 @@ import com.claudecode.tools.ValidationResult;
 )
 public class ExitWorktreeTool extends AnnotatedTool<JsonNode, String> {
 
-
     @Override
     public String searchHint() {
         return "exit a worktree session and return to the original directory";
@@ -46,19 +45,15 @@ public class ExitWorktreeTool extends AnnotatedTool<JsonNode, String> {
     @Override
     public JsonNode inputSchema() { return SCHEMA; }
 
-
     @Override
     public Object toAutoClassifierInput(JsonNode input) {
         return input == null ? "" : input.path("action").asText("");
     }
 
-
     @Override
     public boolean isDestructive(JsonNode input) {
         return input != null &&Strings.CS.equals( "remove", input.path("action").asText());
     }
-
-
 
     @Override
     public ValidationResult validateInput(JsonNode input, ToolExecutionContext context) {
@@ -225,7 +220,6 @@ public class ExitWorktreeTool extends AnnotatedTool<JsonNode, String> {
 
         ArrayNode required = schema.putArray("required");
         required.add("action");
-
 
         // reject unknown keys. createObjectSchema is permissive; set strict.
         schema.put("additionalProperties", false);

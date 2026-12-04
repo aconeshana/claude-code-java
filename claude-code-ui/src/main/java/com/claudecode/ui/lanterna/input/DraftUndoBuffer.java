@@ -5,9 +5,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Map;
 
-/**
- * Bounded history of prompt states used by {@code chat:undo}.
- */
+/** Bounded history of prompt states used by {@code chat:undo}. */
 final class DraftUndoBuffer {
 
     private static final long DEBOUNCE_NANOS = 1_000_000_000L;
@@ -25,7 +23,7 @@ final class DraftUndoBuffer {
     private final int maximumSize;
     private final Deque<Snapshot> entries = new ArrayDeque<>();
     private long lastRecordNanos;
-    /** Latest rapid-edit state; materialized when typing pauses or undo runs. */
+
     private Snapshot pending;
 
     DraftUndoBuffer(int maximumSize) {
@@ -38,7 +36,6 @@ final class DraftUndoBuffer {
         add(snapshot);
         lastRecordNanos = System.nanoTime();
     }
-
 
     synchronized void recordDebounced(Snapshot snapshot) {
         if (snapshot == null) return;

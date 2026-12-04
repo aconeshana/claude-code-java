@@ -30,12 +30,9 @@ import java.util.stream.Collectors;
 import java.util.function.BooleanSupplier;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 
-/**
- * Thread-safe Spinner as a Lanterna Component.
- */
+/** Thread-safe Spinner as a Lanterna Component. */
 public class SpinnerComponent extends AbstractInteractableComponent<SpinnerComponent> {
 
-    /** Ping-pong frame set delegated to SpinnerFrames — avoids duplicating platform detection. */
     private static final List<String> SPINNER_FRAMES = SpinnerFrames.defaultAnimationFrames();
 
     static final TerminalSize EMPTY_SIZE = new TerminalSize(0, 0);
@@ -51,69 +48,53 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
 
     // ── State ──────────────────────────────────────────────────────────────
     private final AtomicInteger     frame       = new AtomicInteger(0);
-    /**
-     * Response length for token count estimation.
-     */
+
     private final AtomicInteger     responseLength = new AtomicInteger(0);
 
-
     private volatile Object thinkingStatus = null;
-
 
     private volatile String effortSuffix = "";
     private final AtomicReference<String> verb  = new AtomicReference<>("Thinking");
     private final AtomicReference<String> suffix = new AtomicReference<>("");
     private final AtomicBoolean     stalled     = new AtomicBoolean(false);
-    /** true while a tool is executing — triggers sinusoidal color animation. */
+
     private volatile boolean        toolUseMode = false;
-    /** true while in requesting mode — switches metric glyph to ↑ (vs ↓). */
+
     private volatile boolean        requestingMode = false;
-    /**
-     * Optional tip text shown beneath the spinner line.
-     */
+
     private volatile String         spinnerTip  = null;
-    /**
-     * How many times the user has used /btw.
-     */
+
     private volatile int            btwUseCount = 0;
 
     private volatile boolean        tipsEnabled = true;
 
     private volatile boolean        verbose = false;
-    /**
-     * Smooth-animated response length — increments toward {@link #responseLength} each tick.
-     */
+
     private volatile int            displayedResponseLength = 0;
-    /** When active thinking started (ms), for shimmer delay. -1 means not thinking. */
+
     private volatile long           thinkingStartMs = -1;
-    /** Start index of thinking text in the built string for shimmer coloring. -1 if absent. */
+
     private volatile int            thinkingTextStart = -1;
-    /** Exclusive end index of thinking text in the built string. -1 if absent. */
+
     private volatile int            thinkingTextEnd   = -1;
-    /** Terminal column count hint for progressive width gating — updated each draw. */
+
     private volatile int            lastDrawColumns = 80;
-    /**
-     * Caller-supplied color override for the spinner verb and icon.
-     */
+
     private volatile TextColor      overrideColor       = null;
-    /**
-     * Caller-supplied shimmer color override for the verb glimmer effect.
-     */
+
     private volatile TextColor      overrideShimmerColor = null;
-    /**
-     * Caller-supplied verb override — replaces the random verb chosen at start.
-     */
+
     private volatile String         overrideMessage      = null;
-    /** Immutable Task* V2 snapshot shared with the persistent board. */
+
     private volatile TaskBoardPort.Snapshot taskSnapshot = TaskBoardPort.Snapshot.EMPTY;
-    /** Live teammate timing/token metrics supplied by the task registry. */
+
     private volatile Supplier<List<TeammateMetric>> runningTeammateMetricsSupplier = List::of;
-    /** Viewed in-process teammate id; local-agent views deliberately return null. */
+
     private volatile Supplier<String> viewedTeammateIdSupplier = () -> null;
     private volatile BooleanSupplier teammateSelectionModeSupplier = () -> false;
     private volatile Supplier<Integer> teammateSelectedIndexSupplier = () -> -1;
     private volatile boolean teammateTreeExpanded = false;
-    /** Fired once when a leader-idle swarm transitions from running to empty. */
+
     private volatile Runnable teammateSwarmFinishedListener = () -> { };
     private final AtomicBoolean teammateSwarmObserved = new AtomicBoolean(false);
     private volatile boolean leaderIdle = false;
@@ -121,10 +102,7 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
     private volatile String renderedVerb = "";
     private final Map<String, Long> teammateIdleSeenAt = new HashMap<>();
     private final Map<String, String> teammateFrozenDurations = new HashMap<>();
-    /**
-     * Earliest derived leader-turn start observed while a teammate swarm remains active.
-     * Read and updated only by the Lanterna GUI render thread.
-     */
+
     private long teammateTurnStartMs = -1L;
 
     public record TeammateMetric(String taskId, String name, String colorName,
@@ -143,15 +121,10 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
                 startMs, pausedMs, tokens, 0);
         }
     }
-    /**
-     * Epoch-ms when compaction started, or -1 when not compacting.
-     */
+
     private volatile long           compactingStartMs = -1;
 
-
-
     private volatile int            compactPercentFloor = 0;
-
 
     private static final char COMPACT_BAR_FILL  = '▰';   // ▰
     private static final char COMPACT_BAR_EMPTY = '▱';   // ▱
@@ -159,36 +132,28 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
     private static final int  COMPACT_BAR_MIN_WIDTH = 8;
     private static final int  COMPACT_BAR_INDENT    = 2;
 
-    /**
-     * Epoch-ms when the timer was paused (permission dialog opened), or -1 if not paused.
-     */
     private volatile long           pauseStartMs    = -1;
-    /**
-     * Total milliseconds the timer has been frozen across all pause/resume cycles this turn.
-     */
-    private final AtomicLong        totalPausedMs   = new AtomicLong(0L);
 
+    private final AtomicLong        totalPausedMs   = new AtomicLong(0L);
 
     private static final long BTW_TIP_THRESHOLD_MS   =     30_000L;   // 30s
     private static final long CLEAR_TIP_THRESHOLD_MS =  1_800_000L;   // 30min
     private static final String BTW_TIP   = "Use /btw to ask a quick side question without interrupting Claude's current work";
     private static final String CLEAR_TIP = "Use /clear to start fresh when switching topics and free up context";
 
-
     private static final long   THINKING_DELAY_MS     = 3_000L;
     private static final double THINKING_GLOW_PERIOD_S = 2.0;
     // RGB(153,153,153) → RGB(185,185,185) interpolated via sine wave
 
-    /** Start of the currently visible animation segment (standalone fallback clock). */
     private volatile long           startMs     = 0;
-    /** Stable start of the submitted turn; unlike {@link #startMs}, never resets mid-turn. */
+
     private volatile long           turnStartMs = 0;
-    /** True from {@link #startTurn()} until {@link #finishTurnClock()}. */
+
     private volatile boolean        turnClockActive = false;
     private volatile long           lastActivityMs = 0;
-    /** Start index of the metric "(…)" section in the built text for dim coloring. -1 if absent. */
+
     private volatile int            metricStart = -1;
-    /** Exclusive end index of the metric "(…)" section. -1 if absent. */
+
     private volatile int            metricEnd   = -1;
     private ScheduledFuture<?>      animFuture;
 
@@ -198,9 +163,7 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
         setVisible(false);
     }
 
-    /**
-     * Show spinner with a randomly-chosen verb.
-     */
+    /** Show spinner with a randomly-chosen verb. */
     public synchronized void start() {
         start(SpinnerVerbs.randomActive());
     }
@@ -279,9 +242,6 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
         leaderIdle = false;
     }
 
-
-
-
     public synchronized void finishLeaderTurn() {
         if (runningTeammateMetrics().isEmpty()) {
             stop();
@@ -302,9 +262,7 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
     public void setSuffix(String s) { suffix.set(s != null ? s : ""); invalidate(); }
     public boolean isSpinning()     { return isVisible(); }
 
-    /**
-     * Switch between normal mode and tool-use mode.
-     */
+    /** Switch between normal mode and tool-use mode. */
     public void setToolUseMode(boolean active) {
         this.toolUseMode = active;
         lastActivityMs = System.currentTimeMillis();
@@ -325,9 +283,7 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
         return requestingMode;
     }
 
-    /**
- * Enters/leaves compacting mode — shows the time-based progress bar under the spinner line.
-     */
+    /** Enters/leaves compacting mode — shows the time-based progress bar under the spinner line. */
     public void setCompacting(boolean active) {
         if (active) {
             if (compactingStartMs < 0) {
@@ -344,18 +300,14 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
     /** True while the compaction progress bar is active. */
     public boolean isCompacting() { return compactingStartMs >= 0; }
 
-    /**
- * Elapsed-time → percent curve for the compaction progress bar.
-     */
+    /** Elapsed-time → percent curve for the compaction progress bar. */
     static int compactPercent(long elapsedMs) {
         double seconds = Math.max(0, elapsedMs) / 1000.0;
         double saturation = 1 - Math.exp(-seconds / 90.0);
         return Math.min(95, (int) Math.round(saturation * 100));
     }
 
-    /**
-     * Renders the pill bar text for the given percent and cell width, e.g.
-     */
+    /** Renders the pill bar text for the given percent and cell width. */
     static String compactBarText(int percent, int width) {
         int fill = (int) Math.round(percent / 100.0 * width);
         return String.valueOf(COMPACT_BAR_FILL).repeat(fill)
@@ -392,7 +344,6 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
 
         if (toolUseMode) lastActivityMs = now;
         stalled.set(now - lastActivityMs > SpinnerFrames.SHIMMER_STALL_MS);
-
 
         int target = responseLength.get();
         int current = displayedResponseLength;
@@ -646,7 +597,6 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
         String thinkingText = buildThinkingText();
         boolean wantsThinking = !thinkingText.isEmpty();
 
-
         String prefixStr = icon + " " + verbStr + "… ";
         int availableSpace = availableMetricSpace(lastDrawColumns, verbStr);
 
@@ -665,9 +615,6 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
             String arrow = hasRunningTeammates ? "" : (requestingMode ? "↑ " : "↓ ");
             tokensStr = arrow + FormatUtils.formatNumber(totalTokens) + " tokens";
         }
-
-
-
 
         int used = 0;
         boolean showThinking = wantsThinking
@@ -730,7 +677,6 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
         }
         return sb.toString();
     }
-
 
     static boolean shouldShowTimer(boolean verbose, long elapsedMs) {
         return shouldShowTimer(verbose, elapsedMs, false);
@@ -810,13 +756,10 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
         return "";
     }
 
-    /**
-     * Update response length for token count display.
-     */
+    /** Update response length for token count display. */
     public void setResponseLength(int length) {
         this.responseLength.set(Math.max(0, length));
     }
-
 
     public void setThinking(boolean thinking) {
         if (thinking && thinkingStartMs < 0) {
@@ -835,20 +778,15 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
         return thinkingStartMs >= 0;
     }
 
-
     public void setThinkingDuration(long durationMs) {
         this.thinkingStartMs = -1;
         this.thinkingStatus = durationMs;
     }
 
-
     public void setEffortSuffix(String suffix) {
         this.effortSuffix = suffix != null ? suffix : "";
     }
 
-    /**
-     * Resolves the verb displayed in the spinner line.
-     */
     private String resolveVerb() {
         String om = overrideMessage;
         if (StringUtils.isNotBlank(om)) return om;
@@ -861,7 +799,6 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
         return verb.get();
     }
 
-    /** Finds the first pending task not blocked by an unresolved task. */
     private TaskBoardPort.TaskItem findNextPendingTask() {
         List<TaskBoardPort.TaskItem> tasks = taskSnapshot.tasks();
         Set<String> unresolved = tasks.stream()
@@ -877,9 +814,6 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
         return fallback;
     }
 
-    /**
-     * Returns elapsed ms with permission-dialog-paused time subtracted.
-     */
     private long adjustedElapsedMs() {
         long now = System.currentTimeMillis();
         long paused = totalPausedMs.get();
@@ -893,7 +827,6 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
     public long adjustedElapsedMsForTranscript() {
         return adjustedElapsedMs();
     }
-
 
     public long turnStartMillis() {
         return turnClockActive ? turnStartMs : startMs;
@@ -915,9 +848,7 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
         return turnClockActive;
     }
 
-    /**
-     * Freeze the elapsed timer while a permission dialog is open.
-     */
+    /** Freeze the elapsed timer while a permission dialog is open. */
     public void pauseTimer() {
         if (pauseStartMs < 0) {
             pauseStartMs = System.currentTimeMillis();
@@ -959,8 +890,6 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
             c.lastDrawColumns = g.getSize().getColumns();
             String text = buildText();
 
-
-
             //   Stall starts at 3s, fades to error red over 2s (full red at 5s)
             //   tool-use mode → sinusoidal between claude() and dim (2s period)
             //   normal → claude() brand orange
@@ -995,14 +924,12 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
             String verbStr = renderedVerb;
             int verbStart = 2; // icon + space prefix
             int verbLen = verbStr.length();
-            long elapsed = System.currentTimeMillis() - startMs;
+            long elapsed = now - startMs;
             boolean shimmerOff = staticIdleDisplay || stalled.get() || verbLen == 0
                 || SpinnerFrames.REDUCED_MOTION;
             int verbGlimmer = ShimmerAnimation.compute(
                 ShimmerAnimation.Mode.TOOL_USE, verbLen, elapsed, shimmerOff);
-            // compute() returns a position within the verb string [0, verbLen);
-            // translate to display coordinates by adding verbStart. Preserve the
-            // OFF_SCREEN sentinel so the "far from any char" branch below fires.
+
             int glimmerIdx = (verbGlimmer == ShimmerAnimation.OFF_SCREEN)
                 ? ShimmerAnimation.OFF_SCREEN
                 : verbStart + verbGlimmer;
@@ -1024,7 +951,6 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
                 if (ms >= 0 && me >= 0 && i >= ms && i < me) return dimColor;
                 return baseColor;
             });
-
 
             int nextRow = 2;
             long compactStart = compactingStartMs;
@@ -1106,7 +1032,6 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
             }
         }
 
-        /** Sine-glow color for the thinking sub-range, or null when that range must not glow. */
         private TextColor thinkingGlowColor(long now, int start, int end, TextColor dimColor) {
             if (start < 0 || end < 0 || !(thinkingStatus instanceof String) || thinkingStartMs < 0) {
                 return null;
@@ -1123,30 +1048,20 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
     /** Sets the optional tip text shown beneath the spinner. Pass null to hide. */
     public void setSpinnerTip(String tip) { this.spinnerTip = tip; invalidate(); }
 
-    /**
-     * Sets the /btw use count from global config.
-     */
+    /** Sets the /btw use count from global config. */
     public void setBtwUseCount(int count) { this.btwUseCount = count; }
-
 
     public void setTipsEnabled(boolean enabled) { this.tipsEnabled = enabled; }
 
-
     public void setVerbose(boolean v) { this.verbose = v; }
 
-    /**
-     * Override the spinner color (icon + verb).
-     */
+    /** Override the spinner color (icon + verb). */
     public void setOverrideColor(TextColor color) { this.overrideColor = color; }
 
-    /**
-     * Override the shimmer highlight color for the verb glimmer sweep.
-     */
+    /** Override the shimmer highlight color for the verb glimmer sweep. */
     public void setOverrideShimmerColor(TextColor color) { this.overrideShimmerColor = color; }
 
-    /**
-     * Override the displayed verb text.
-     */
+    /** Override the displayed verb text. */
     public void setOverrideMessage(String msg) { this.overrideMessage = msg; }
 
     /** Replaces the Task* V2 snapshot used for the verb and Next hint. */
@@ -1154,9 +1069,6 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
         taskSnapshot = snapshot == null ? TaskBoardPort.Snapshot.EMPTY : snapshot;
         invalidate();
     }
-
-
-
 
     public void setRunningTeammateMetricsSupplier(Supplier<List<TeammateMetric>> supplier) {
         this.runningTeammateMetricsSupplier = supplier != null ? supplier : List::of;
@@ -1187,9 +1099,6 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
         this.teammateSwarmFinishedListener = listener != null ? listener : () -> { };
     }
 
-    /**
-     * Computes the effective tip shown below the spinner line.
-     */
     private String effectiveTip() {
         long elapsed = adjustedElapsedMs();
         TaskBoardPort.TaskItem nextTask = findNextPendingTask();

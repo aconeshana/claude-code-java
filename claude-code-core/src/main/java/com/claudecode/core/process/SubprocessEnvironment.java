@@ -8,18 +8,7 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
-/**
- * Builds the environment inherited by child processes.
- *
- * <ul>
- *   <li>{@code subprocessEnv} and
- *       {@code registerUpstreamProxyEnvFn}: merge lazily supplied proxy variables
- *       and optionally remove credentials that subprocesses do not need.</li>
- *   <li>SDK
- *       {@code update_environment_variables}: live process-environment overlay
- *       inherited by later child processes.</li>
- * </ul>
- */
+/** Builds the environment inherited by child processes. */
 public final class SubprocessEnvironment {
     public static final String SCRUB_FLAG = "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB";
 
@@ -37,7 +26,7 @@ public final class SubprocessEnvironment {
 
     private static volatile Supplier<Map<String, String>> upstreamProxyEnvironment = Map::of;
     private static final Map<String, String> runtimeOverrides = new ConcurrentHashMap<>();
-    /** Settings.env overlay; explicit SDK runtime updates remain higher priority. */
+
     private static final Map<String, String> settingsOverrides = new ConcurrentHashMap<>();
 
     private SubprocessEnvironment() {}
@@ -91,7 +80,6 @@ public final class SubprocessEnvironment {
         settingsOverrides.clear();
         if (variables != null) settingsOverrides.putAll(variables);
     }
-
 
     public static void updateSettings(Map<String, String> variables) {
         if (variables != null) settingsOverrides.putAll(variables);

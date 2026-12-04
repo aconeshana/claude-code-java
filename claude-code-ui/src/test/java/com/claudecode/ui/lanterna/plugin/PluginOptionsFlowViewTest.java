@@ -19,7 +19,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.claudecode.ui.lanterna.components.StyledText;
 
-
 class PluginOptionsFlowViewTest {
 
     private static ConfigOption option(String type, String title, Boolean required,
@@ -106,7 +105,7 @@ class PluginOptionsFlowViewTest {
         type(view, "ab");
         List<String> lines = StyledText.plain(view.buildLines());
         assertTrue(lines.contains("› **█"), "sensitive input masked");
-        assertTrue(lines.stream().anyMatch(l -> Strings.CS.contains(l, 
+        assertTrue(lines.stream().anyMatch(l -> Strings.CS.contains(l,
             "Sensitive value — stored in secure credentials storage")));
         // Clear the buffer → blank sensitive with an existing value is omitted.
         view.handleKey(new KeyStroke(KeyType.BACKSPACE));

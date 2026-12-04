@@ -103,7 +103,6 @@ class PluginInstallerTest {
         assertTrue(Files.isRegularFile(expected.resolve(".claude-plugin/plugin.json")));
         assertTrue(Files.isRegularFile(expected.resolve("commands/hi.md")));
 
-
         InstalledPlugins installed =
             new InstalledPluginsStore(pluginsRoot.resolve("installed_plugins.json")).load();
         assertEquals(2, installed.version());

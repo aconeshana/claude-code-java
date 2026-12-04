@@ -9,9 +9,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * Path roots and trusted network locations used by filesystem permission checks.
- */
+/** Path roots and trusted network locations used by filesystem permission checks. */
 public record PermissionPathContext(
     Path originalWorkingDirectory,
     Map<RuleSource, Path> ruleRoots,
@@ -55,7 +53,6 @@ public record PermissionPathContext(
                                                     Set<Path> trustedNetworkDirectories) {
         return new PermissionPathContext(liveCwd, ruleRoots, trustedNetworkDirectories, true);
     }
-
 
     public Path rootFor(RuleSource source) {
         if (followSessionSettingsRoot

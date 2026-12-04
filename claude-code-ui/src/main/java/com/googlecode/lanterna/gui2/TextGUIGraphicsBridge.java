@@ -5,9 +5,7 @@ import com.googlecode.lanterna.TerminalSize;
 import com.googlecode.lanterna.graphics.TextGraphics;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * Package bridge for constructing Lanterna's package-private graphics adapter.
- */
+/** Package bridge for constructing Lanterna's package-private graphics adapter. */
 public final class TextGUIGraphicsBridge {
 
     private TextGUIGraphicsBridge() {}

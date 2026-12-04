@@ -4,21 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 import java.util.List;
 
-/**
- * Port-neutral decision seam for Claude Code's auto-mode transcript classifier.
- *
- * <ul>
- *   <li> —
- *       classifies the compact user/tool transcript and the pending action.</li>
- *   <li>folds the
- *       classifier's allow/block/unavailable result into the final permission
- *       decision for non-fast-path tools in {@code auto} mode.</li>
- * </ul>
- *
- * <p>The permissions/tools modules own only this data contract. The API-backed
- * implementation lives in services and is injected by the CLI composition root,
- * preserving the module dependency direction.</p>
- */
+/** Port-neutral decision seam for Claude Code's auto-mode transcript classifier. */
 @FunctionalInterface
 public interface AutoModeClassifier {
 

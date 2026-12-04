@@ -8,17 +8,13 @@ import com.claudecode.ui.lanterna.theme.RgbColor;
 
 import java.util.*;
 
-/**
- * TextMate scope → terminal RGB mapping.
- */
+/** TextMate scope → terminal RGB mapping. */
 public final class ScopeColorMap {
 
     private ScopeColorMap() {}
 
     // ── Palette tables ────────────────────────────────────────────────────
 
-
-    /** Monokai Extended foreground colors — used for all *-dark themes (incl. dark-daltonized). */
     private static final Map<String, RgbColor> MONOKAI_SCOPES = Map.ofEntries(
         Map.entry("keyword",                new RgbColor(249, 38, 114)),
         Map.entry("_storage",               new RgbColor(102, 217, 239)),
@@ -46,7 +42,6 @@ public final class ScopeColorMap {
         Map.entry("subst",                  new RgbColor(248, 248, 242))
     );
 
-    /** GitHub-light foreground colors — used for all *-light themes (incl. light-daltonized). */
     private static final Map<String, RgbColor> GITHUB_SCOPES = Map.ofEntries(
         Map.entry("keyword",                new RgbColor(167, 29, 93)),
         Map.entry("_storage",               new RgbColor(167, 29, 93)),
@@ -74,9 +69,6 @@ public final class ScopeColorMap {
         Map.entry("subst",                  new RgbColor(51, 51, 51))
     );
 
-    /**
-     * Standard 16-color ANSI subset for *-ansi themes.
-     */
     private static final Map<String, RgbColor> ANSI_SCOPES = Map.ofEntries(
         Map.entry("keyword",         new RgbColor(255, 85, 255)),  // ANSI 13 magenta_bright
         Map.entry("_storage",        new RgbColor(85, 255, 255)),  // ANSI 14 cyan_bright
@@ -92,7 +84,6 @@ public final class ScopeColorMap {
         Map.entry("meta",            new RgbColor(85, 85, 85))
     );
 
-    /** Default foreground when no scope matches — per palette. */
     private static final RgbColor MONOKAI_FG = new RgbColor(248, 248, 242);
     private static final RgbColor GITHUB_FG  = new RgbColor(51, 51, 51);
     private static final RgbColor ANSI_FG    = new RgbColor(170, 170, 170);   // ANSI 7 white
@@ -143,9 +134,7 @@ public final class ScopeColorMap {
         return foreground;
     }
 
-    /**
-     * Pick the SGR styles (italic / bold / underline) for a scope chain.
-     */
+    /** Pick the SGR styles (italic / bold / underline) for a scope chain. */
     public static EnumSet<AnsiStyle> scopeStyle(List<String> scopes) {
         if (scopes == null || scopes.isEmpty()) return EmptyStyle.EMPTY;
         EnumSet<AnsiStyle> styles = EnumSet.noneOf(AnsiStyle.class);
@@ -167,11 +156,9 @@ public final class ScopeColorMap {
         return styles;
     }
 
-    /** Cached empty set so {@link #scopeStyle} can avoid an allocation per token. */
     private static final class EmptyStyle {
         static final EnumSet<AnsiStyle> EMPTY = EnumSet.noneOf(AnsiStyle.class);
     }
-
 
     private static Map<String, RgbColor> pickPalette(String themeName) {
         if (themeName == null) return MONOKAI_SCOPES;
@@ -189,23 +176,13 @@ public final class ScopeColorMap {
         return GITHUB_FG;
     }
 
-    /**
-     * Translate a TextMate scope to a hljs-style colour key.
-     */
+    /** Translate a TextMate scope to a hljs-style colour key. */
     public static String mapTmScopeToHljs(String tmScope, String text) {
         if (tmScope == null) return null;
 
-        // Comments ────────────────────────────────────────────────────────
-        // Comment border punctuation (//, /*, */, #) lives under
-        // punctuation.definition.comment in many grammars — bridge it here
-        // so opening/closing markers don't drop to the punctuation grey.
         if (Strings.CS.startsWith(tmScope, "punctuation.definition.comment")) return "comment";
         if (Strings.CS.startsWith(tmScope, "comment"))                 return "comment";
 
-        // Strings & their inner pieces ───────────────────────────────────
-        // String border punctuation (quotes, here-doc markers) belongs to the
-        // string token visually — without this rule, opening/closing quotes
-        // appear in the default punctuation colour and break the run.
         if (Strings.CS.startsWith(tmScope, "punctuation.definition.string"))    return "string";
         if (Strings.CS.startsWith(tmScope, "punctuation.definition.template-expression")) return "subst";
         if (Strings.CS.startsWith(tmScope, "string.regexp"))           return "regexp";

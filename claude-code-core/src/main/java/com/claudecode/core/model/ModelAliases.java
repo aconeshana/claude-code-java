@@ -12,7 +12,7 @@ import java.util.Locale;
  *   <li>{@code MODEL_ALIASES}
  *       and {@code isModelAlias}, i.e. the {@code isKnownAlias} /
  *       {@code validateModel} alias short-circuit used by
- *.</li>
+ * .</li>
  * </ul>
  */
 public final class ModelAliases {
@@ -26,11 +26,6 @@ public final class ModelAliases {
         "fable[1m]", "opusplan", "sol", "luna"
     );
 
-    /**
-     * matches {@code isKnownAlias} / {@code validateModel}'s alias check in
-     * lowercase + trim before matching. Model names are
-     * otherwise case-sensitive, but the predefined aliases are not.
-     */
     public static boolean isModelAlias(String modelInput) {
         if (modelInput == null) return false;
         return MODEL_ALIASES.contains(modelInput.toLowerCase(Locale.ROOT).trim());

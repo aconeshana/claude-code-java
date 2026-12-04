@@ -20,9 +20,7 @@ import java.util.function.Predicate;
 import com.claudecode.core.serialization.JsonUtils;
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * CLI leaf adapter from the UI-owned session boundary to JSONL infrastructure.
- */
+/** CLI leaf adapter from the UI-owned session boundary to JSONL infrastructure. */
 public final class CliInteractiveSessionAdapter implements InteractiveSessionPort {
     private static final int METADATA_CACHE_MAX_ENTRIES = 16;
     private static final Map<Path, CachedMetadata> METADATA_CACHE = new ConcurrentHashMap<>();
@@ -56,7 +54,7 @@ public final class CliInteractiveSessionAdapter implements InteractiveSessionPor
 
     private final StatsAggregator stats;
     private final Predicate<String> builtInCommand;
-    /** The gateway's live headless sessions, when the interactive run owns one. */
+
     private volatile CliHeadlessGatewaySessions headlessSessions;
 
     public CliInteractiveSessionAdapter() {
@@ -111,10 +109,7 @@ public final class CliInteractiveSessionAdapter implements InteractiveSessionPor
     }
 
     @Override public List<Message> readMessages(Path transcript) {
-        // Session preview is a tolerant file-order projection, not a resume
-        // operation. It must still display older/partial transcripts that do
-        // not carry a complete parentUuid conversation graph; the dialog runs
-        // this read on its preview worker and applies retract filtering itself.
+
         return new SessionStorage().readMessages(transcript);
     }
 

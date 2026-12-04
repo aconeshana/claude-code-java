@@ -15,10 +15,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Regression coverage for {@link QueuedCommandMapper#isBlankQueuedCommand}, the guard
  * that stops {@code executeQueuedCommands} from submitting an empty user turn.
- *
- * <p>Real incident: a queued command reached the UI-edge drain with blank text and no
- * pasted image, producing a wire message with an empty text content block that strict
- * downstream backends reject with "message content cannot be empty".
  */
 class LanternaReplScreenQueuedCommandGuardTest {
 

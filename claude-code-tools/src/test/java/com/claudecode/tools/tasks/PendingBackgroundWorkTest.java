@@ -12,7 +12,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-
 @Timeout(20)
 class PendingBackgroundWorkTest {
 
@@ -20,7 +19,6 @@ class PendingBackgroundWorkTest {
         return new TaskRegistry(TaskStore.inMemory());
     }
 
-    /** A task in the requested state, walked through RUNNING as the store demands. */
     private static TaskState task(TaskRegistry registry, TaskType type, TaskStatus status) {
         TaskState created = registry.store().create(type, type + " task");
         registry.store().updateStatus(created.id(), TaskStatus.RUNNING);

@@ -112,7 +112,6 @@ public record StatusLineInput(
         }
     }
 
-
     public String toJson() {
         ObjectNode root = JsonUtils.getMapper().createObjectNode();
 

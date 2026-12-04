@@ -1,12 +1,6 @@
 /**
  * Step-level process grouping over the reduced transcript (`MessageState[]`),
  * adapted from upstream deepseek-harness `conversation-nodes/process-groups.ts`.
- *
- * Consecutive thinking and tool-call work between independent user messages or
- * assistant text replies is segmented into one `StepProcessGroupEntry` so long
- * multi-tool runs (including live/running turns and turns that end on tools)
- * collapse to one header line in compact mode and expand inside a capped
- * scrolling container (`max-height: min(400px, 50vh)`).
  */
 import type { MessageState } from './conversations'
 import {

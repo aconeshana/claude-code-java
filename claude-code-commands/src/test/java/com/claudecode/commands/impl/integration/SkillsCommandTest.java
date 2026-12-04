@@ -1,6 +1,5 @@
 package com.claudecode.commands.impl.integration;
 
-
 import org.apache.commons.lang3.Strings;
 import com.claudecode.commands.CommandContext;
 import com.claudecode.commands.CommandResult;
@@ -15,7 +14,6 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
-
 
 class SkillsCommandTest {
 
@@ -76,8 +74,7 @@ class SkillsCommandTest {
 
     @Test
     void removedSubcommands_areNotSpecialCased(@TempDir Path cwd) {
-        // "add my-skill" used to create a file; now it's just args to the
-        // viewer, which lists (headless) — it must NOT write anything.
+
         CommandContext ctx = builder(cwd).build();
         command.execute(ctx, "add my-skill");
         assertFalse(Files.exists(cwd.resolve(".claude/skills/my-skill.md")),

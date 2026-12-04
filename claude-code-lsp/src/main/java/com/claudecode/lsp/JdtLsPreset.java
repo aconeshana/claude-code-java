@@ -25,7 +25,9 @@ public final class JdtLsPreset {
 
     private JdtLsPreset() {}
 
-    /** Resolve the jdt.ls launch command, trying the environment variable then well-known install paths. */
+    /**
+ * Resolve the jdt.ls launch command, trying the environment variable then well-known install paths.
+ */
     public static Optional<List<String>> resolveCommand() {
         return resolveCommand(null);
     }

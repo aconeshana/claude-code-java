@@ -22,7 +22,7 @@
 
 ### 1. 自带模型路由
 
-自带模型路由配置，对于不喜欢太重的 cc-switch 方案的用户，直接内置 `anthropic` / `chat` / `responses` / `gemini` 四种协议兼容，并支持在 TUI `/models` 与 Web UI 中一键探测提供商模型列表批量导入。
+自带模型路由配置，对于不喜欢太重的 cc-switch 方案的用户，直接内置 `anthropic` / `chat` / `responses` / `gemini` 四种协议兼容，并支持在 TUI `/model` 与 Web UI 中一键探测提供商模型列表批量导入。
 
 <!-- 媒体位 1：模型路由演示截图 / 配置界面截图 -->
 ![模型路由演示](docs/acceptance-assets/add-custom-model.png)
@@ -79,7 +79,7 @@
 只会打印一条 `cd … && claude --resume …` 提示让你自己重开一个进程。
 
 我们把它做成了左侧常驻的**项目抽屉**（Codex desktop 风格的两级 项目 → 会话 树）：
-footer 最左侧按钮、点击或 `/project` 打开，`↑/↓` 走行、`→/←` 展开收起、`Enter` resume、
+footer 最左侧按钮、鼠标点击或 `/resume` 打开，`↑/↓` 走行、`→/←` 展开收起、`Enter` resume、
 `x` 两段式删除、`Space` 直接开一个宽幅可滚动的会话预览（和 resume 选择器同一条渲染管线，
 预览出来长什么样，resume 之后就长什么样）。项目索引带**指纹校验的持久化缓存**（文件数 +
 最新 mtime），没变过的目录直接命中缓存，改动过的目录只重扫那一个目录，几百个会话也不卡。
@@ -129,98 +129,17 @@ claude web stop      # 停止 Web 守护进程及其托管的 CC Connector sidec
 
 更多解耦架构细节与全量前后端 HTTP/SSE 协议见 [docs/web-gateway-architecture.md](docs/web-gateway-architecture.md)。
 
-## Architecture
+## 架构与工程规范
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                claude-code-cli (Picocli)                    │
-│                 应用入口 / CLI 解析 / 组合根                    │
-│  claude-code-sdk：独立 JVM query transport + 进程内 SDK MCP  │
-├─────────────────────────────────────────────────────────────┤
-│                  claude-code-ui (Lanterna)                  │
-│    终端 UI：REPL、消息渲染、输入、Vim 模式、Markdown            │
-├──────────────────┬──────────────────┬───────────────────────┤
-│  claude-code-    │  claude-code-    │  claude-code-         │
-│  commands        │  tools           │  services             │
-│  斜杠命令系统     │  工具系统         │  compact/hooks/memory  │
-├──────────────────┴──────────────────┴───────────────────────┤
-│                  claude-code-runtime                        │
-│     QuerySession │ turn/session orchestration │ ports       │
-├─────────────────────────────────────────────────────────────┤
-│                   claude-code-core                          │
-│  Protocol │ Message │ Value Object │ Pure Policy │ Config   │
-├──────────────────┬──────────────────────┬───────────────────┤
-│  claude-code-api │  claude-code-mcp     │  claude-code-lsp   │
-│  模型路由 + 三协议 │  MCP 客户端          │  语言服务器协议      │
-│  自定义模型路由     │                      │                    │
-│  Anthropic/OpenAI │                      │                    │
-├──────────────────┴──────────────────────┴───────────────────┤
-│                   claude-code-http                          │
-│           共享 OkHttp 传输（api / mcp / lsp 共用）            │
-├─────────────────────────────────────────────────────────────┤
-│  claude-code-session │ claude-code-permissions              │
-│        会话持久化       │          权限引擎                    │
-└─────────────────────────────────────────────────────────────┘
-```
+仓库采用 **Java 25 + Gradle 9.7** 多模块分层架构（16 个产品模块 + React/Vite `webui/` + Lean 4 `formal/` 形式化证明），完整模块清单、依赖图约束与构建门禁以单一事实源为准：
 
-| 模块 | 描述 |
-|------|------|
-| `claude-code-core` | 稳定模型协议、消息系统、纯策略和值对象 |
-| `claude-code-http` | 共享 OkHttp 传输层（api / mcp / lsp 共用） |
-| `claude-code-api` | 模型路由 + 四协议（Anthropic / OpenAI Chat / OpenAI Responses / Gemini）+ 4×4 协议编解码 |
-| `claude-code-permissions` | 权限系统（allow/deny/ask） |
-| `claude-code-runtime` | 查询/会话交易编排、Session Link 协议与端口（中枢） |
-| `claude-code-gateway` | 独立 Web 守护进程 HTTP+SSE 网关、多 TUI 聚合镜像、CC Connector 控制面、定时任务与局域网模型代理 |
-| `claude-code-tools` | 工具系统（工具实现 + 配套支持类） |
-| `claude-code-commands` | 斜杠命令系统 + 命令适配器 |
-| `claude-code-mcp` | Model Context Protocol 集成 |
-| `claude-code-session` | 会话管理（JSONL 持久化） |
-| `claude-code-services` | 服务层：compact、hooks、memory 等 |
-| `claude-code-ui` | 终端 UI：渲染器、对话框、菜单、Vim 模式 |
-| `claude-code-lsp` | Language Server Protocol 集成 |
-| `claude-code-cli` | CLI 入口与组合根 |
-| `claude-code-sdk` | 进程外 Agent SDK、控制协议与进程内 SDK MCP server |
-| `claude-code-app` | 应用打包与分发 |
+- **模块地图与开发规范**：[`CLAUDE.md`](CLAUDE.md)（架构边界与依赖方向由 `ModuleArchitectureTest` / `GuideOwnershipTest` 自动守护）
+- **运行时多进程拓扑**：[`docs/architecture.md`](docs/architecture.md) · [`docs/web-gateway-architecture.md`](docs/web-gateway-architecture.md)
+- **精确依赖版本**：[`gradle/libs.versions.toml`](gradle/libs.versions.toml)
 
 ### JVM 与原生二进制双启动
 
-整个项目基于 **Java 25** 开发，支持两种运行形态：既可通过 JVM 直接运行
-fat JAR，也可编译为 **GraalVM native 二进制**直接执行。
-
-| 对比项 | JVM fat JAR | GraalVM 原生二进制 |
-|--------|-------------|--------------------|
-| 启动方式 | `java -jar claude-code-app.jar` | 直接执行编译出的可执行文件 |
-| 启动时间 | < 2s | < 500ms |
-| 适用场景 | 日常开发、快速迭代、调试与观察日志 | 秒级启动、脚本化调用、CI 集成 |
-| 产物 | 包含全部依赖的 fat JAR | 平台绑定的独立可执行文件 |
-
-原生二进制提供三种编译档位，按目标取舍资源与体积：
-
-- `nativeQuickCompile`（`-Ob`）：功能完整、构建资源消耗低，适合日常验证
-- `nativeCompile`（GraalVM 默认 `-O2`）：用于性能基准与吞吐回归
-- `nativeReleaseCompile`（`-Os`）：优先压缩最终体积，用于正式发布
-
-## 技术栈
-
-| 类别 | 技术 |
-|------|------|
-| 语言 | Java 25+ (Records, Sealed Classes, Pattern Matching, Virtual Threads) |
-| 构建 | Gradle 9.7 + Kotlin DSL |
-| JSON | Jackson 2.18.9 |
-| HTTP | OkHttp 5.4.0（共享传输层） |
-| 终端 UI | **[Lanterna fork](https://github.com/aconeshana/lanterna) 3.2.0-cc4** —— 深度魔改的终端框架 |
-| CLI | Picocli 4.7.6 |
-| Markdown | commonmark-java 0.22.0 |
-| 日志 | SLF4J 2.0.13 + Logback 1.5.34 |
-| 工具库 | Commons Lang3 3.18.0, Commons IO 2.16.1, Caffeine 3.1.8 |
-| LSP | Eclipse LSP4J 0.24.0 |
-| 平台 | JNA 5.19.1（Windows 终端后端） |
-| 即时通信 | **[cc-connect fork](https://github.com/aconeshana/cc-connect)** —— 发行包随带的 Session Host sidecar |
-| 测试 | JUnit 5.10.3, jqwik 1.9.0 (属性测试) |
-
-> **`scripts/` 下的开发辅助脚本（`pty_ui_benchmark.py`、`pty_high_frequency_e2e.py`
-> 等）仅供开发/性能复现，不参与 native 二进制或 fat JAR 的构建与运行时依赖；
-> 可选 Python 依赖见 [`scripts/requirements.txt`](scripts/requirements.txt)。
+支持 **JVM fat JAR**（`java -jar poco.jar`，适合日常开发调试）与 **GraalVM 原生二进制**（`poco`，启动 `< 500ms`，提供 `nativeQuickCompile` `-Ob`、`nativeCompile` `-O2`、`nativeReleaseCompile` `-Os` 三档位）。`scripts/` 下的辅助脚本仅供性能复现，不参与运行时打包。
 
 ## 快速开始
 
@@ -235,10 +154,10 @@ fat JAR，也可编译为 **GraalVM native 二进制**直接执行。
 
 | 平台 | 资产 |
 |------|------|
-| macOS（本机架构） | `claude-code-app-darwin-arm64`（Apple Silicon）或 `claude-code-app-darwin-amd64`（Intel） |
-| Linux | `claude-code-app-linux-arm64` 或 `claude-code-app-linux-amd64` |
-| Windows | `claude-code-app-windows-amd64.exe` |
-| 任意平台（JVM 备选） | `claude-code-app.jar`（跨平台，需 Java 25） |
+| macOS（本机架构） | `poco-darwin-arm64`（Apple Silicon）或 `poco-darwin-amd64`（Intel） |
+| Linux | `poco-linux-arm64` 或 `poco-linux-amd64` |
+| Windows | `poco-windows-amd64.exe` |
+| 任意平台（JVM 备选） | `poco.jar`（跨平台，需 Java 25） |
 
 > **二进制跨平台限制**：native 二进制与构建平台绑定，不能跨 OS/架构复用；
 > Apple Silicon / Windows ARM 需在对应机器上构建。
@@ -251,13 +170,13 @@ fat JAR，也可编译为 **GraalVM native 二进制**直接执行。
 **推荐 —— 原生二进制**（零依赖，启动最快）：
 
 ```bash
-chmod +x claude-code-app && ./claude-code-app
+chmod +x poco-darwin-arm64 && ./poco-darwin-arm64
 ```
 
 **备选 —— JVM 版**（任意平台，需本机装有 Java 25）：
 
 ```bash
-java -jar claude-code-app.jar
+java -jar poco.jar
 ```
 
 ## 许可证

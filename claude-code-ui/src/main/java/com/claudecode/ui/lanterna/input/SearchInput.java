@@ -8,12 +8,9 @@ import java.text.BreakIterator;
 import java.util.ArrayList;
 import java.util.List;
 
-
 public final class SearchInput {
 
-
     public interface Listener {
-
 
         void onExit();
 
@@ -44,7 +41,6 @@ public final class SearchInput {
     public int cursorOffset() {
         return cursorOffset;
     }
-
 
     public void reset(String initialQuery) {
         query.setLength(0);
@@ -221,7 +217,6 @@ public final class SearchInput {
         listener.onChange();
     }
 
-    /** Deletes [target, cursor), pushing the killed text; no-op when empty. */
     private void killTo(int target, KillRing.Direction direction) {
         if (target < cursorOffset) {
             KillRing.INSTANCE.push(query.substring(target, cursorOffset), direction);

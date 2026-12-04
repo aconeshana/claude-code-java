@@ -5,18 +5,6 @@ import com.googlecode.lanterna.TerminalTextUtils;
 /**
  * The visible slice of a single-line text buffer, plus the cursor's char offset within that slice.
  *
- * <p>The window scrolls so the insertion point always stays on screen — long pasted text no longer
- * hides edits happening at the tail (a plain prefix-clip made backspace look dead). Widths are
- * measured in display columns, not chars: double-width (CJK) input occupies two columns per char,
- * and slicing by char count would push the tail past the right edge where
- * {@code InlineOverlay.clip} cuts it off.
- *
- * <ul>
- *   <li>Covers: the horizontal-scroll behaviour of {@code TextInput} for the {@code Other} row of
- *       the list card and the design card's {@code Rl} notes editor. TODO: the bundle's input is
- *       {@code multiline}; this window stays single-line.</li>
- * </ul>
- *
  * @param start        index of the first visible char within the full text
  * @param visible      the visible slice
  * @param cursorColumn the cursor's char offset within {@link #visible}
@@ -33,7 +21,7 @@ public record TextWindow(int start, String visible, int cursorColumn) {
     public static TextWindow of(String text, int cursor, int viewWidth) {
         int safeWidth = Math.max(1, viewWidth);
         int safeCursor = Math.max(0, Math.min(cursor, text.length()));
-        // colPrefix[i] = display columns of text[0..i)
+
         int[] colPrefix = new int[text.length() + 1];
         for (int i = 0; i < text.length(); i++) {
             colPrefix[i + 1] = colPrefix[i]

@@ -31,9 +31,6 @@ final class PrestartTextGUIThreadFactory implements TextGUIThreadFactory {
     static final int GUI_THREAD_PRIORITY = Math.min(Thread.MAX_PRIORITY,
         Thread.NORM_PRIORITY + 1);
 
-    /**
-     * Interactive terminal input must not inherit Lanterna's idle 16 ms frame throttle.
-     */
     private static final long IDLE_FRAME_GAP_MS = 4L;
     private static final long ACTIVE_INPUT_WINDOW_NS = TimeUnit.MILLISECONDS.toNanos(150L);
     private static final long ACTIVE_IDLE_PARK_NS = TimeUnit.MICROSECONDS.toNanos(25L);
@@ -82,17 +79,6 @@ final class PrestartTextGUIThreadFactory implements TextGUIThreadFactory {
             processedInput);
     }
 
-    /**
-     * Runs one queued GUI task without letting its failure reach {@code mainLoop}.
-     *
-     * <p>An escaping {@code RuntimeException} lands in Lanterna's exception handler,
-     * whose default answer is to stop the GUI thread — one bad render task would
-     * freeze input and paint for the whole session, with the process still alive and
-     * the turn still streaming. An escaping {@code Error} kills the loop outright.
-     * Neither is a proportionate response to a single task, and neither is
-     * distinguishable at the terminal from a hung turn, so a failed task is logged
-     * and the loop moves on to the next one.
-     */
     private static void runIsolated(Runnable task) {
         try {
             task.run();
@@ -101,14 +87,9 @@ final class PrestartTextGUIThreadFactory implements TextGUIThreadFactory {
         }
     }
 
-    /**
-     * Unlike Lanterna's {@code SeparateTextGUIThread}, this loop deliberately
-     * skips the eager {@code updateScreen} before queued construction tasks.
-     * The first cycle drains those tasks and then emits one complete frame.
-     */
     private static final class DeferredThread extends AbstractTextGUIThread
             implements AsynchronousTextGUIThread {
-        /** How often {@link #invokeAndWait} re-checks whether the loop still drains tasks. */
+
         private static final long STOPPED_LOOP_RECHECK_MS = 50L;
 
         private final Thread thread;
@@ -192,6 +173,7 @@ final class PrestartTextGUIThreadFactory implements TextGUIThreadFactory {
             }
         }
 
+        @SuppressWarnings("PMD.NoBusyWaitThreadSleepInLoop")
         private void mainLoop() {
             long previousFrameAt = 0L;
             long responsiveUntil = 0L;

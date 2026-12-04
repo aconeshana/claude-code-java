@@ -4,9 +4,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Configuration for {@link SystemPromptService#buildSystemPrompt}.
- */
+/** Configuration for {@link SystemPromptService#buildSystemPrompt}. */
 public record SystemPromptConfig(
     String modelId,
     String apiProvider,
@@ -35,8 +33,6 @@ public record SystemPromptConfig(
     String claudeMdContent,
 
     Path memoryDir,
-    
-
 
     List<String> simpleSystemPromptModelPatterns,
 

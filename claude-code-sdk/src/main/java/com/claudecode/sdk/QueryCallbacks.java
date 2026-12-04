@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 /**
  * User callback contracts dispatched from SDK control requests.
-permission, hook, dialog, and auth callbacks.</li></ul>
+ * permission, hook, dialog, and auth callbacks.</li></ul>
  */
 public final class QueryCallbacks {
     private QueryCallbacks() {}

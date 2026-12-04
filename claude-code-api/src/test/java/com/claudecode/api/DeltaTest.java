@@ -6,9 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Tests for Delta types serialization/deserialization.
- */
+/** Tests for Delta types serialization/deserialization. */
 class DeltaTest {
 
     @Test

@@ -11,13 +11,6 @@ import java.util.function.Predicate;
 /**
  * Immutable context for permission checking, containing the current mode, active rules, working
  * directory, and additional directories.
- *
- * <p>{@code bypassPermissionsModeAvailable} records whether this session was launched with the
- * bypass capability. The engine needs it because entering plan mode swaps {@code mode} to
- * {@link PermissionMode#PLAN} while bypass must keep auto-allowing; without the flag the
- * capability is invisible for the duration of the plan. This mirrors the original's
- * {@code isBypassPermissionsModeAvailable} field on its own tool-permission context
- * (2.1.197 and 2.1.236 both carry it; 236 names the effective-mode predicate {@code pZa}).
  */
 public record ToolPermissionContext(
     Path workingDirectory,
@@ -44,9 +37,7 @@ public record ToolPermissionContext(
         this(workingDirectory, mode, rules, additionalDirs, pathContext, false);
     }
 
-    /**
-     * Compact constructor ensuring defensive copies of mutable collections.
-     */
+    /** Compact constructor ensuring defensive copies of mutable collections. */
     public ToolPermissionContext {
         rules = List.copyOf(rules);
         additionalDirs = Map.copyOf(additionalDirs);
@@ -54,16 +45,12 @@ public record ToolPermissionContext(
             ? PermissionPathContext.defaults(workingDirectory) : pathContext;
     }
 
-    /**
-     * Creates a minimal context with just a working directory and default mode.
-     */
+    /** Creates a minimal context with just a working directory and default mode. */
     public static ToolPermissionContext of(Path workingDirectory) {
         return new ToolPermissionContext(workingDirectory, PermissionMode.DEFAULT, List.of(), Map.of());
     }
 
-    /**
-     * Returns a new context with the given rules added.
-     */
+    /** Returns a new context with the given rules added. */
     public ToolPermissionContext addRules(List<PermissionRule> newRules) {
         List<PermissionRule> merged = new ArrayList<>(this.rules);
         merged.addAll(newRules);
@@ -71,17 +58,13 @@ public record ToolPermissionContext(
             bypassPermissionsModeAvailable);
     }
 
-    /**
-     * Returns a new context with all rules replaced.
-     */
+    /** Returns a new context with all rules replaced. */
     public ToolPermissionContext replaceRules(List<PermissionRule> newRules) {
         return new ToolPermissionContext(workingDirectory, mode, newRules, additionalDirs, pathContext,
             bypassPermissionsModeAvailable);
     }
 
-    /**
-     * Returns a new context with rules matching the predicate removed.
-     */
+    /** Returns a new context with rules matching the predicate removed. */
     public ToolPermissionContext removeRules(Predicate<PermissionRule> filter) {
         List<PermissionRule> remaining = this.rules.stream()
             .filter(filter.negate())
@@ -90,9 +73,7 @@ public record ToolPermissionContext(
             bypassPermissionsModeAvailable);
     }
 
-    /**
-     * Returns a new context with the mode changed.
-     */
+    /** Returns a new context with the mode changed. */
     public ToolPermissionContext setMode(PermissionMode newMode) {
         return new ToolPermissionContext(workingDirectory, newMode, rules, additionalDirs, pathContext,
             bypassPermissionsModeAvailable);
@@ -132,9 +113,7 @@ public record ToolPermissionContext(
             bypassPermissionsModeAvailable);
     }
 
-    /**
-     * Returns a new context with the specified directories removed (by path).
-     */
+    /** Returns a new context with the specified directories removed (by path). */
     public ToolPermissionContext removeDirectories(List<Path> dirs) {
         Map<Path, RuleSource> remaining = new LinkedHashMap<>(this.additionalDirs);
         dirs.stream().map(Path::normalize).toList().forEach(remaining.keySet()::remove);
@@ -142,9 +121,7 @@ public record ToolPermissionContext(
             bypassPermissionsModeAvailable);
     }
 
-    /**
-     * Builder for constructing ToolPermissionContext instances.
-     */
+    /** Builder for constructing ToolPermissionContext instances. */
     public static class Builder {
         private Path workingDirectory = Path.of(".");
         private PermissionMode mode = PermissionMode.DEFAULT;
@@ -186,9 +163,7 @@ public record ToolPermissionContext(
         }
     }
 
-    /**
-     * Creates a new builder.
-     */
+    /** Creates a new builder. */
     public static Builder builder() {
         return new Builder();
     }

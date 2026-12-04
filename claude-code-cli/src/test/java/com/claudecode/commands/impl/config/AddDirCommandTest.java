@@ -1,6 +1,5 @@
 package com.claudecode.commands.impl.config;
 
-
 import org.apache.commons.lang3.Strings;
 import com.claudecode.commands.CommandContext;
 import com.claudecode.commands.CommandResult;
@@ -37,10 +36,7 @@ class AddDirCommandTest {
 
     @BeforeEach
     void setUp() {
-        // Gate's working directory deliberately outside tempDir's project-under-test
-        // subtree, so directories created directly under tempDir count as new
-        // ("Success") rather than "already accessible" — the latter is exercised
-        // explicitly below with a directory placed inside cwd.
+
         cwd = tempDir.resolve("cwd");
         gate = new PermissionGate(ToolPermissionContext.of(cwd));
     }

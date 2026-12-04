@@ -12,9 +12,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Map;
 import java.util.List;
 
-/**
- * /insights — analyze all Claude Code sessions and generate a shareable usage report.
- */
+/** /insights — analyze all Claude Code sessions and generate a shareable usage report. */
 @SlashCommand(
     name = "insights",
     description = "Generate a report analyzing your Claude Code sessions"
@@ -55,11 +53,9 @@ public class InsightsCommand implements AnnotatedCommand {
             .build());
     }
 
-
     static String buildPrompt(InsightsPort.Report report, String reportUrl) {
         InsightsPort.Stats data = report.stats();
         Map<String, JsonNode> insights = report.insights();
-
 
         String sessionLabel = data.totalSessionsScanned() != null
                 && data.totalSessionsScanned() > data.totalSessions()
@@ -71,7 +67,6 @@ public class InsightsCommand implements AnnotatedCommand {
             String.format("%,d messages", data.totalMessages()),
             Math.round(data.totalDurationHours()) + "h",
             data.gitCommits() + " commits");
-
 
         JsonNode atAGlance = insights.get("at_a_glance");
         String summaryText;

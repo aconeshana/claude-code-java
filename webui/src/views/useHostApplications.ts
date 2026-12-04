@@ -19,11 +19,6 @@ const NOTHING: readonly HostApplication[] = []
 /**
  * Ask the host desktop which applications open one workspace file.
  *
- * The answer is stable for a given file — a user grants a new association only
- * by acting outside this app — so this reads once per path and keeps the result
- * rather than re-asking on every render. A failed query is retryable, because
- * the failure is almost always the gateway answering before its board is up.
- *
  * @param sessionId the session whose workspace the path belongs to
  * @param path      the workspace file to query, or null when no card is shown
  * @returns the applications plus their query's state

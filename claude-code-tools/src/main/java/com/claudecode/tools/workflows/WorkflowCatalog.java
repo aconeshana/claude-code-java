@@ -48,9 +48,6 @@ public final class WorkflowCatalog {
             .toList();
     }
 
-
-
-
     public Optional<WorkflowDefinition> find(String name, Path cwd) {
         if (name == null) return Optional.empty();
         return load(cwd).stream()

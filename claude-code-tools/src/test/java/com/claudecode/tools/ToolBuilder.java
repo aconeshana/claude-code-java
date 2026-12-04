@@ -9,9 +9,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
-/**
- * Test-only builder for creating {@link Tool} fixtures from lambdas, so tests (e.g.
- */
+/** Test-only builder for creating {@link Tool} fixtures from lambdas, so tests. */
 public class ToolBuilder<I, O> {
 
     private String name;
@@ -90,9 +88,6 @@ public class ToolBuilder<I, O> {
                 autoClassifierProjection, interruptBehavior);
     }
 
-    /**
-     * Internal Tool implementation backed by builder-provided functions.
-     */
     private static final class BuiltTool<I, O> extends Tool<I, O> {
         private final ToolIdentity identity;
         private final String description;

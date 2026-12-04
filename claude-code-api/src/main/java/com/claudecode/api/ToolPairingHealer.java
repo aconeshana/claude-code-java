@@ -39,17 +39,7 @@ final class ToolPairingHealer {
 
     record HealedTurn(String role, List<ContentBlock> blocks) {}
 
-    /**
-     * Normalizes raw {@link CreateMessageRequest.RequestMessage} turns by:
-     * <ol>
-     *   <li>Joining consecutive {@code assistant} messages whose boundary splits parallel tool calls</li>
-     *   <li>Coalescing consecutive user {@code tool_result} turns while preserving sibling user blocks</li>
-     *   <li>Ordering {@code ToolResultBlock}s to match the preceding assistant's {@code ToolUseBlock} order</li>
-     *   <li>Synthesizing interrupted {@code ToolResultBlock}s for unanswered assistant tool calls</li>
-     *   <li>Demoting orphan {@code ToolResultBlock}s (no matching open call) to plain user text</li>
-     *   <li>Deduplicating repeated {@code ToolResultBlock}s for the same {@code tool_use_id}</li>
-     * </ol>
-     */
+    /** Normalizes raw {@link CreateMessageRequest.RequestMessage} turns by: */
     static List<HealedTurn> healRequestMessages(List<CreateMessageRequest.RequestMessage> messages) {
         if (messages == null || messages.isEmpty()) return List.of();
 

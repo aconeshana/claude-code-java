@@ -22,31 +22,6 @@ import java.util.stream.Stream;
  * {@link SessionStorage#readMessages} for a reader that asks for the same
  * transcripts over and over: the webui gateway answering messages, context,
  * and changed-files requests about sessions another process is writing.
- *
- * <p>Every one of those requests used to parse the whole file. A long session
- * grows to tens of megabytes, and one page load fires dozens of requests at
- * the same transcript, each paying a second-long parse and all of them
- * competing for the same cores. Here a file is parsed once, and afterwards
- * only by its new tail: transcripts are append-only, so the rows already
- * parsed stay valid as long as the bytes they came from are still there.
- *
- * <p>The answer is always the one a whole-file read would give now:
- * <ul>
- *   <li>an unchanged file (same identity, size, and modification time) is
- *       served from memory;</li>
- *   <li>a grown file whose already-parsed prefix ends with the bytes it ended
- *       with before is parsed only from that prefix on;</li>
- *   <li>anything else — a file replaced by an atomic move, truncated, or
- *       rewritten in place — is parsed again from the start.</li>
- * </ul>
- * Only complete lines are kept as parsed prefix. A last line still being
- * written is parsed on every read, exactly as a whole-file read would parse
- * (and, while incomplete, skip) it, and is never mistaken for settled bytes.
- *
- * <p>Concurrent reads of one file share a single parse; reads of different
- * files do not wait for each other. Retained transcripts are bounded by the
- * total size of the files they came from, the least recently read evicted
- * first, so the reader never holds more than a few long sessions.
  */
 public final class TranscriptMessageCache {
 
@@ -119,7 +94,6 @@ public final class TranscriptMessageCache {
         }
     }
 
-    /** Drops least recently read transcripts until the retained bytes fit. */
     private void evictBeyondBudget(Path justRead) {
         long retained = slots.values().stream().mapToLong(Slot::retainedBytes).sum();
         if (retained <= byteBudget) return;
@@ -141,7 +115,6 @@ public final class TranscriptMessageCache {
         }
     }
 
-    /** One file's parse, guarded so concurrent reads of it share one. */
     private static final class Slot {
         private final ReentrantLock lock = new ReentrantLock();
         private volatile Snapshot snapshot;

@@ -7,16 +7,12 @@ import com.claudecode.core.memdir.AutoMemoryPrompt;
 
 import java.nio.file.Path;
 
-/**
- * Builds the /dream memory-consolidation prompt.
- */
+/** Builds the /dream memory-consolidation prompt. */
 public final class ConsolidationPromptGenerator {
 
     private ConsolidationPromptGenerator() {}
 
-    /**
-     * Builds the consolidation prompt.
-     */
+    /** Builds the consolidation prompt. */
     public static String buildConsolidationPrompt(
             Path memoryRoot, Path transcriptDir, String extra) {
 
@@ -39,16 +35,6 @@ public final class ConsolidationPromptGenerator {
         return body;
     }
 
-
-    // "index, not a dump"
-    // is literal text, NOT a placeholder):
-    //   %s = memoryRoot              (Memory directory:)
-    //   %s = DIR_EXISTS_GUIDANCE
-    //   %s = transcriptDir           (Session transcripts:)
-    //   %s = ENTRYPOINT_NAME         (Read <...> to understand the index)
-    //   %s = transcriptDir           (grep ... <transcriptDir>/)
-    //   %s = ENTRYPOINT_NAME         (Update <...> so it stays under)
-    //   %d = MAX_ENTRYPOINT_LINES
     private static final String BASE_TEMPLATE = """
         # Dream: Memory Consolidation
 

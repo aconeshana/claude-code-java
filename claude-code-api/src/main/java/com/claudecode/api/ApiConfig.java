@@ -5,9 +5,7 @@ import com.claudecode.core.model.ModelApiProtocol;
 
 import java.util.Map;
 
-/**
- * Configuration for API client creation.
- */
+/** Configuration for API client creation. */
 public record ApiConfig(
         ApiProvider provider,
         AnthropicConfig anthropic,
@@ -23,9 +21,7 @@ public record ApiConfig(
         VERTEX
     }
 
-    /**
-     * Creates a config for the Anthropic provider.
-     */
+    /** Creates a config for the Anthropic provider. */
     public static ApiConfig anthropic(String apiKey, String model) {
         return new ApiConfig(
                 ApiProvider.ANTHROPIC,

@@ -26,21 +26,6 @@ import org.apache.commons.lang3.Strings;
  * tokenised code lines, structured-patch hunks with the theme's diff palette, and the
  * dimmed variants used for rejected changes. Also owns the path-display helpers those
  * previews share (cwd-relative paths, diff language by extension, plan-file detection).
- *
- * <p>All members are stateless; colour dimming blends against the theme background once
- * per use site so word backgrounds are never double-dimmed.
- *
- * <ul>
- *   <li>{@code src/components/StructuredDiff.tsx} / {@code src/utils/diff.ts} — hunk
- *       layout, line-number gutter width, added/removed line and word backgrounds.</li>
- *   <li>{@code src/components/FileEditToolUseRejectedMessage.tsx} — {@code dim=true}
- *       selects the dimmed theme backgrounds directly instead of dimming the normal
- *       ones.</li>
- *   <li>{@code src/components/HighlightedCode.tsx} — token scope to colour/style mapping
- *       for code previews.</li>
- *   <li>{@code src/utils/file.ts} — {@code getDisplayPath}: cwd-relative, then
- *       {@code ~}-relative, then absolute.</li>
- * </ul>
  */
 final class SourceCodePainter {
 
@@ -105,10 +90,7 @@ final class SourceCodePainter {
                 case '-' -> palette.removedDecoration();
                 default -> LanternaTheme.welcomeDim();
             };
-            // lineBg is already the theme's dim variant when dim=true; only word/decoration/
-            // foreground material gets dimmed here (mirrors Ink dimColor on the diff Text),
-            // so lineBg must never be re-dimmed. Dimming happens once at each use site below
-            // to avoid stacking blends on wordBg.
+
             String number = view.lineNo() == null ? "" : Integer.toString(view.lineNo());
             String gutter = marker == '@'
                 ? " ".repeat(digits) + "   "

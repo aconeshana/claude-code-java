@@ -9,7 +9,6 @@ import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class OutputLimitsTest {
 
     private static Function<String, String> env(String value) {

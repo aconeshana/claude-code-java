@@ -13,7 +13,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-
 class SettingsSchemaTest {
 
     private static List<FieldError> validate(String json) {
@@ -95,8 +94,6 @@ class SettingsSchemaTest {
 
     @Test
     void transcriptClassifierKeysRemainPassthroughInTheExternalBuild() {
-
-
 
         assertEquals(List.of(), validate("{\"skipAutoPermissionPrompt\": \"future-value\"}"));
     }

@@ -31,11 +31,6 @@ import org.junit.jupiter.api.Test;
  * End-to-end evidence for the copy path: a real {@link SelectionController}
  * driving a real {@link TerminalScreen}, with the actual OSC 52 payload the
  * controller emits captured and decoded.
- *
- * <p>This is the Java-side counterpart of the pty harness used against the
- * released 2.1.236 binary: instead of an external pty reading the terminal, the
- * test installs a terminal-output seam and reads the same {@code ESC ] 52 ; c ;
- * <base64> BEL} sequence. The layouts fed here are the ones measured from 236.
  */
 class SelectionCopyEndToEndTest {
 
@@ -66,7 +61,6 @@ class SelectionCopyEndToEndTest {
         setTerminalOut(null);
     }
 
-    /** Capture the OSC 52 payload emitted while {@code body} runs. */
     private static String capturedCopy(Runnable body) {
         ByteArrayOutputStream sink = new ByteArrayOutputStream();
         setTerminalOut(new PrintStream(sink, true, StandardCharsets.UTF_8));

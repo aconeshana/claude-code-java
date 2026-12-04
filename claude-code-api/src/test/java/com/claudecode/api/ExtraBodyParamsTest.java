@@ -9,7 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-
 class ExtraBodyParamsTest {
 
     @Test
@@ -73,7 +72,6 @@ class ExtraBodyParamsTest {
 
         AnthropicSdkClient.applyExtraBodyParams(
             root, ExtraBodyParams.parse("{\"output_config\":{\"effort\":\"low\",\"format\":{}}}"));
-
 
         // its own assignment when the key is already present — user wins per key,
         // computed keys the user did not set survive.

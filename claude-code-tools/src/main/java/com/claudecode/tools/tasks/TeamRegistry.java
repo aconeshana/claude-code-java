@@ -15,7 +15,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-
 public final class TeamRegistry {
 
     private static final TeamRegistry INSTANCE = new TeamRegistry();
@@ -64,9 +63,7 @@ public final class TeamRegistry {
         return teams.containsKey(name);
     }
 
-    /**
-     * Finds the team whose {@code leadSessionId} matches {@code sessionId}, if any.
-     */
+    /** Finds the team whose {@code leadSessionId} matches {@code sessionId}, if any. */
     public Optional<TeamState> findByLeadSessionId(String sessionId) {
         if (sessionId == null) return Optional.empty();
         return teams.values().stream()
@@ -78,9 +75,7 @@ public final class TeamRegistry {
         teams.remove(name);
     }
 
-    /**
-     * Registers a spawned teammate in both the in-memory state and the persisted team file.
-     */
+    /** Registers a spawned teammate in both the in-memory state and the persisted team file. */
     public void addAgent(String name, String agentId, String displayName,
                          String agentType, String model, String cwd) {
         TeamState s = teams.get(name);
@@ -90,7 +85,6 @@ public final class TeamRegistry {
             updatePersistedMember(name, agentId, displayName, agentType, model, cwd, true);
         }
     }
-
 
     void setAgentActive(String name, String agentId, boolean active) {
         TeamState s = teams.get(name);
@@ -105,9 +99,7 @@ public final class TeamRegistry {
         }
     }
 
-    /**
-     * Active agents that are NOT the lead.
-     */
+    /** Active agents that are NOT the lead. */
     public List<String> activeNonLeadAgents(String name) {
         TeamState s = teams.get(name);
         if (s == null) return List.of();
@@ -121,7 +113,6 @@ public final class TeamRegistry {
         }
         return out;
     }
-
 
     private static List<String> readPersistedActiveNonLeadAgents(String name, String leadAgentId) {
         if (name == null) return null;
@@ -155,7 +146,6 @@ public final class TeamRegistry {
         String value = node.get(field).asText();
         return StringUtils.isBlank(value) ? null : value;
     }
-
 
     private static synchronized void updatePersistedMember(String teamName, String agentId,
                                                             String displayName, String agentType,

@@ -14,20 +14,12 @@ import static org.junit.jupiter.api.Assertions.*;
  * {@code layout} and {@code selectedIdx} were separate mutable fields, so a repaint could read
  * a freshly published 3-slot layout alongside the previous 7-slot selection and blow up in
  * {@code markerColumns().get(6)}.
- *
- * <p>These tests exercise the state holder directly rather than through Lanterna, so the
- * consistency property is checked without a terminal and without depending on timing.
  */
 class EffortSliderStateTest {
 
-    /**
-     * gpt-5.6's capability list. With the ultracode slot appended this is the widest slider the
-     * picker can open — seven slots.
-     */
     private static final List<String> SIX_LEVELS =
         List.of("none", "low", "medium", "high", "xhigh", "max");
 
-    /** opus-4-5: the narrowest, three slots and no ultracode. */
     private static final List<String> THREE_SLOT_LEVELS = List.of("low", "medium", "high");
 
     @Test
@@ -108,12 +100,6 @@ class EffortSliderStateTest {
             .animated(), "high is a static colour");
     }
 
-    /**
-     * A reader racing a writer must never see a mixed pair. Both threads hammer the same
-     * reference while the writer alternates between the widest and narrowest layouts; the
-     * reader resolves the marker on every snapshot it observes. Under the old two-field design
-     * this is exactly the interleaving that threw.
-     */
     @Test
     void concurrentReadsAlwaysSeeAConsistentLayoutAndSelection() throws Exception {
         AtomicReference<EffortSliderState> holder =

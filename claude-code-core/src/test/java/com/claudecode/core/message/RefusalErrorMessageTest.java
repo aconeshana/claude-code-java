@@ -11,9 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The one line a refused turn puts in front of the user, in each of the three shapes.
- */
+/** The one line a refused turn puts in front of the user, in each of the three shapes. */
 class RefusalErrorMessageTest {
 
     private static final String OPUS = "claude-opus-4-5";

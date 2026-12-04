@@ -10,9 +10,7 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Gitignore-style matcher for file permission rule content.
- */
+/** Gitignore-style matcher for file permission rule content. */
 final class FilePermissionRuleMatcher {
 
     private FilePermissionRuleMatcher() {}
@@ -31,8 +29,6 @@ final class FilePermissionRuleMatcher {
             return new RootedPattern(value.substring(2), drive + ":/");
         }
 
-        // when running on Windows. Accepting it here keeps the matcher
-        // deterministic for cross-platform tests without changing Unix rules.
         if (value.matches("^//[A-Za-z]/.*")) {
             char drive = Character.toUpperCase(value.charAt(2));
             return new RootedPattern(value.substring(3), drive + ":/");
@@ -87,12 +83,6 @@ final class FilePermissionRuleMatcher {
             : FileReadIgnorePattern.atRoot(rooted.relativePattern(), rooted.root());
     }
 
-    /**
-     * {@code ignore.test(path)} treats an ignored directory as hiding its
-     * descendants. Check every candidate prefix so {@code foo/*} has the same
-     * behavior as the npm {@code ignore} package, while its {@code *} token
-     * still never consumes a slash.
-     */
     private static boolean gitignoreMatches(String pattern, String path, boolean caseFold) {
         String p = pattern == null ? "" : pattern.replace('\\', '/');
         String candidate = path == null ? "" : path.replace('\\', '/');
@@ -104,10 +94,7 @@ final class FilePermissionRuleMatcher {
         if (Strings.CS.endsWith(p, "/**")) {
             String prefix = p.substring(0, p.length() - 3);
             if (Strings.CS.startsWith(prefix, "/")) prefix = prefix.substring(1);
-            // matches ignore: a trailing /** matches the directory itself and
-            // everything beneath it. Both checks are glob-aware (so "foo-*/**"
-            // matches "foo-bar/baz"), and the bare-directory check is anchored so
-            // a non-slash prefix glob cannot match a mid-path segment.
+
             if (matchesSinglePattern("/" + prefix, candidate)) return true;
             return matchesSinglePattern(prefix + "/**", candidate);
         }

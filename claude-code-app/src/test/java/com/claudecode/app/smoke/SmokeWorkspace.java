@@ -12,15 +12,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.commons.lang3.Strings;
 
-/**
- * One target's isolated home, working directory, and pre-recorded session.
- * <p>Session-origin flags cannot be smoked against an empty machine — {@code -c} on a fresh home
- * continues nothing and would pass without ever deserializing a recorded message, which is exactly
- * the code the harness exists to exercise. So one launch seeds a real transcript first, and every
- * case of that target then shares this home and cwd. Sharing is load-bearing rather than
- * convenient: the project directory a transcript lands in is keyed by cwd, so a case that ran
- * somewhere else would find nothing to continue.
- */
+/** One target's isolated home, working directory, and pre-recorded session. */
 final class SmokeWorkspace {
 
     private final Path home;

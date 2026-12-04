@@ -10,24 +10,6 @@ import java.util.OptionalLong;
 /**
  * Consumer-owned boundary for one session's model selection and context
  * usage, projected for the webui composer's model seat and context meter.
- *
- * <p>The gateway must not depend on the services, commands, or session
- * modules, so the CLI composition root injects both halves: the model
- * choices mirror the TUI {@code /model} catalogue (built-ins, custom
- * models, allowlist), and the context numbers reuse the claude-hud
- * status-line computation — {@code TokenEstimator.contextInputTokens}
- * over the session's messages divided by the model's resolved context
- * window. The port speaks only gateway-owned records plus core
- * {@code Message} rows; the gateway never re-implements token
- * accounting.
- *
- * <p>Every method addresses one session, resolved the way the protocol
- * turn runner routes {@code metadata.session_id}: a blank id means the
- * active TUI session; a known headless id means that open headless
- * session; the active TUI session's own id means the TUI engine; any
- * other known id is its on-disk transcript (a read-only target — the
- * selection halves report empty and reject changes; the usage half
- * still measures the transcript rows).
  */
 public interface GatewaySessionContextPort {
 
@@ -90,7 +72,7 @@ public interface GatewaySessionContextPort {
             Integer usedPercentage,
             ContextBreakdown breakdown) {
 
-        /** True once a finalized API usage anchor exists to measure from. */
+        /** True once a finalized API usage anchor exists to measure. */
         public boolean measured() {
             return usedTokens != null;
         }

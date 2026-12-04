@@ -7,9 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * What the pause dialog says while it waits for the user to choose a model.
- */
+/** What the pause dialog says while it waits for the user to choose a model. */
 class RefusalFallbackPromptCopyTest {
 
     private static final String FABLE = "claude-fable-5";

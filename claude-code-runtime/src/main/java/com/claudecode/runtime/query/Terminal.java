@@ -1,9 +1,6 @@
 package com.claudecode.runtime.query;
 
-
-/**
- * Terminal return value of the query loop, indicating why the loop ended.
- */
+/** Terminal return value of the query loop, indicating why the loop ended. */
 sealed interface Terminal permits
     Terminal.Normal,
     Terminal.MaxTurns,
@@ -36,14 +33,10 @@ sealed interface Terminal permits
     /** Loop stopped because creating or consuming the model stream threw. */
     record StreamError(String message, Throwable cause) implements Terminal {}
 
-
     record StopHookPrevented(String stopReason) implements Terminal {}
-
 
     record HookStopped(String stopReason) implements Terminal {}
 
-    /**
-     * Loop stopped because the abort signal was triggered.
-     */
+    /** Loop stopped because the abort signal was triggered. */
     record Aborted(String reason) implements Terminal {}
 }

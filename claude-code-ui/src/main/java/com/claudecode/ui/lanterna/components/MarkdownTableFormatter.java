@@ -11,20 +11,6 @@ import java.util.regex.Pattern;
 /**
  * Detects markdown tables in a multi-line string and rewrites them as
  * Unicode-box-drawn tables aligned by a 3-step column-width algorithm.
- * <p>
- * Ports the column-width logic from
- *
- * <ol>
- *   <li>Compute <b>idealWidth</b> (full content) and <b>minWidth</b>
- *       (longest single word) per column.</li>
- *   <li>If all idealWidths fit → use ideal.</li>
- *   <li>If totalMin fits → distribute remaining space proportionally to
- *       each column's overflow (ideal − min).</li>
- *   <li>Otherwise → scale minWidths by {@code available/totalMin}, hard-wrap.</li>
- * </ol>
- *
- * Vertical (key-value) fallback fires when any row would exceed
- * {@link TableBorders#MAX_ROW_LINES} lines after wrapping.
  */
 public final class MarkdownTableFormatter {
 
@@ -32,7 +18,6 @@ public final class MarkdownTableFormatter {
     private static final Pattern SEP_PATTERN =
         Pattern.compile("^\\s*\\|?(\\s*:?-+:?\\s*\\|)+\\s*:?-+:?\\s*\\|?\\s*$");
 
-    /** Default terminal width when we can't query the actual terminal. */
     private static final int DEFAULT_TERMINAL_WIDTH = 80;
 
     /**
@@ -95,7 +80,6 @@ public final class MarkdownTableFormatter {
         return parts;
     }
 
-
     private static String renderTable(List<String[]> rows, int terminalWidth) {
         if (rows.isEmpty()) return "";
         int cols = rows.getFirst().length;
@@ -117,7 +101,6 @@ public final class MarkdownTableFormatter {
             }
         }
 
-
         int borderOverhead = TableBorders.computeBorderOverhead(cols);
         int available = Math.max(
             terminalWidth - borderOverhead - TableBorders.SAFETY_MARGIN,
@@ -137,7 +120,6 @@ public final class MarkdownTableFormatter {
         sb.append(borderRow(widths, '└', '┴', '┘'));
         return sb.toString();
     }
-
 
     static int[] computeColumnWidths(int[] idealWidths, int[] minWidths, int available) {
         int cols = idealWidths.length;
@@ -177,7 +159,6 @@ public final class MarkdownTableFormatter {
         return widths;
     }
 
-    /** Width of the longest word in {@code text} (space-separated). */
     private static int longestWordWidth(String text) {
         if (StringUtils.isBlank(text)) return TableBorders.MIN_COLUMN_WIDTH;
         int max = TableBorders.MIN_COLUMN_WIDTH;
@@ -221,7 +202,6 @@ public final class MarkdownTableFormatter {
         return sb.toString();
     }
 
-    /** Truncate {@code text} to at most {@code maxWidth} display columns. */
     private static String truncateToWidth(String text, int maxWidth) {
         if (maxWidth <= 0) return "";
         int cols = 0;

@@ -24,13 +24,6 @@ class ExecutableFinderTest {
             Map.of("PATH", temp.toString()), temp.resolve("cwd"), Platform.LINUX).orElseThrow());
     }
 
-    /**
-     * Windows environment blocks name the variable "Path" (the JDK's System.getenv view
-     * resolves it case-insensitively), but find() consumes plain map copies such as
-     * SubprocessEnvironment.snapshot(), where the lookup is case-sensitive. The finder
-     * must locate PATH whatever case the block uses or every bare-command lookup on a
-     * default Windows install returns empty.
-     */
     @Test void resolvesExecutableFromWindowsPathCasedEnvironment() throws Exception {
         Assumptions.assumeTrue(Platform.IS_WINDOWS);
         Path executable = temp.resolve("demo.exe");
@@ -56,7 +49,6 @@ class ExecutableFinderTest {
         assertTrue(ExecutableFinder.find("where").isPresent());
     }
 
-    /** A junk PATH entry (illegal path characters) must not abort the remaining lookup. */
     @Test void skipsUnparsablePathEntries() throws Exception {
         Assumptions.assumeTrue(Platform.IS_WINDOWS);
         Path executable = temp.resolve("demo.exe");

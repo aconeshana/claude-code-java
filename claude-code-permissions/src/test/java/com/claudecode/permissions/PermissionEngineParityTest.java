@@ -14,19 +14,11 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
-
 class PermissionEngineParityTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private PermissionEngine engine;
 
-    /**
-     * Working directory for the cases that need a real file on disk. It must be a
-     * temporary directory rather than a path inside the project: the earlier
-     * version wrote into the gitignored {@code claude-code-permissions/target/}
-     * without creating it, so these cases passed only on a tree that already had
-     * build leftovers and failed on every fresh checkout.
-     */
     @TempDir
     private Path workDir;
 
@@ -41,18 +33,9 @@ class PermissionEngineParityTest {
         return node;
     }
 
-    // Finding 1: content (path) rules are bucketed by the canonical file-tool name
-    // (FILE_EDIT_TOOL_NAME="Edit" / FILE_READ_TOOL_NAME="Read"). An "Edit(...)" rule
-    // must also match Write / NotebookEdit invocations. Only content rules bucket —
-    // a bare rule keeps strict name matching.
-
     @Test
     void editBucketRuleAllowsWriteAndNotebookEditTools() throws Exception {
-        // The working directory must be absolute and symlink-resolved: the file
-        // matcher roots relative path rules at it; a literal "." would make
-        // isWithin(candidate, ".") fail and the allow rule would never fire.
-        // The rule keeps a nested pattern so the relative match spans a directory
-        // separator rather than a bare file name.
+
         Path cwd = workDir.toRealPath();
         Path rel = cwd.resolve("nested/perm-rel.txt");
         Files.createDirectories(rel.getParent());
@@ -96,9 +79,6 @@ class PermissionEngineParityTest {
             engine.evaluateDetailed("Edit", input("file_path", "/wd/foobar/baz"), ctx).decision());
     }
 
-
-    // runs BEFORE the 1.7 safety check). Editing on would
-    // otherwise hit the safety gate and return Ask.
     @Test
     void sessionClaudeFolderAllowBypassesSafety(@TempDir Path dir) throws Exception {
         Path cwd = dir.toRealPath();
@@ -145,7 +125,6 @@ class PermissionEngineParityTest {
             engine.evaluateDetailed("Write", input("file_path", settings.toString()), noGlob).decision());
     }
 
-
     // ordinary path-safety asks. In bypassPermissions, sensitive file writes and
     // untrusted network reads therefore fall through to the mode Allow. Explicit
     // ask/deny rules remain higher-priority checks.
@@ -184,17 +163,6 @@ class PermissionEngineParityTest {
                 input("file_path", "//server/share/file.txt"), defaults).decision());
     }
 
-    // An explicit DENY rule outranks bypass; an explicit ASK rule does not.
-    //
-    // The ask half was previously asserted the other way round, which is what made
-    // a bypassed session prompt on every write. The original's rule layer returns
-    // its ask as a tool-level verdict (2.1.311's Bash `_8` returns
-    // `{behavior:"ask", decisionReason:{type:"rule"}}` and its callers pass it up
-    // unchanged), and the mode layer then adjudicates it against the same
-    // effective-mode predicate that decides everything else. `bypassPermissions`
-    // there is grouped with `default` — it is the mode layer, not the rule layer,
-    // that owns the bypass outcome. Deny is evaluated ahead of both and is never
-    // swallowed.
     @Test
     void bypassModeStillRespectsExplicitDenyRulesButSwallowsExplicitAskRules(@TempDir Path dir) {
         Path cwd = dir.toAbsolutePath().normalize();
@@ -257,10 +225,6 @@ class PermissionEngineParityTest {
                 dontAsk).decision());
     }
 
-    // Finding 8: an unrecognized content rule (input has no known field such as
-    // file_path/command/content) must NOT match the whole serialized JSON — it
-    // returns null and falls through to the mode decision (Ask in DEFAULT mode),
-    // instead of letting input.toString spuriously match a glob.
     @Test
     void unrecognizedContentRuleDoesNotMatchWholeJson() {
         ToolPermissionContext ctx = ToolPermissionContext.builder()
@@ -287,12 +251,6 @@ class PermissionEngineParityTest {
             engine.evaluateDetailed("StrangeTool", withContent, contentCtx).decision());
     }
 
-    // A rule-sourced ask is an ordinary ask: bypassPermissions still swallows it.
-    // The original routes every decision through the effective-mode predicate
-    // (2.1.311 `fu`, `mode==="bypassPermissions" || mode==="plan" && isBypassPermissionsModeAvailable`)
-    // and only a bypass-immune circuit breaker may survive; the rule that produced
-    // the ask is irrelevant to that. Returning the ask rule first is what made the
-    // WebUI prompt on every out-of-directory write even with Bypass on.
     @Test
     void bypassModeSwallowsRuleSourcedAsk(@TempDir Path dir) throws Exception {
         Path cwd = dir.toRealPath();
@@ -358,7 +316,6 @@ class PermissionEngineParityTest {
         assertInstanceOf(PermissionDecision.Allow.class,
             engine.evaluateDetailed("Grep", input("file_path", "/wd/data.log"), ctx).decision());
     }
-
 
     // Finding 1, inverse direction: the bucket is one-way. A "Write(...)" rule must
     // NOT allow an Edit invocation, because the lookup always fetches rules by the

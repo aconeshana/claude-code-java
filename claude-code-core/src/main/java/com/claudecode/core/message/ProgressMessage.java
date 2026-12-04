@@ -7,9 +7,7 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * A progress message indicating ongoing work.
- */
+/** A progress message indicating ongoing work. */
 public record ProgressMessage(
     @JsonProperty("uuid") String uuid,
     @JsonProperty("content") String content,
@@ -46,7 +44,6 @@ public record ProgressMessage(
     public Optional<Instant> timestamp() {
         return Optional.ofNullable(timestampValue);
     }
-
 
     public record ProgressData(
         @JsonProperty("type") String type,
@@ -94,7 +91,6 @@ public record ProgressMessage(
         public boolean isEphemeral() {
             return type != null && EPHEMERAL_TYPES.contains(type);
         }
-
 
         public static final Set<String> EPHEMERAL_TYPES = Set.of(
             "bash_progress", "powershell_progress", "mcp_progress", "sleep_progress");

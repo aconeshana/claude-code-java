@@ -44,7 +44,6 @@ class SkillToolTest {
         context = ToolExecutionContext.of(new AbortController(), "test-session");
     }
 
-
     private static String injectedBody(ToolResult r) {
         List<Message> msgs = r.newMessages();
         assertNotNull(msgs, "expected an injected message");
@@ -191,8 +190,6 @@ class SkillToolTest {
         assertEquals("Execute skill: pdf", tool.description(MAPPER.createObjectNode().put("skill", "pdf"), context));
     }
 
-
-
     private SkillTool toolWith(String skillName, String body) throws IOException {
         Path skillsDir = tempDir.resolve("skills197");
         Path skillDir = skillsDir.resolve(skillName);
@@ -300,8 +297,6 @@ class SkillToolTest {
         assertEquals("Skill demo:release cannot be used with Skill tool due to disable-model-invocation",
             ack(result));
     }
-
-
 
     @Test
     void contextModifierCarriesModelEffortAllowedTools() throws IOException {

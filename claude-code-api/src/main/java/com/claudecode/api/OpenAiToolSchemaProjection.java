@@ -9,9 +9,7 @@ import org.apache.commons.lang3.Strings;
 
 import java.util.Map;
 
-/**
- * Normalizes function input schemas for OpenAI Chat and Responses endpoints.
- */
+/** Normalizes function input schemas for OpenAI Chat and Responses endpoints. */
 @Explanation("OpenAI tool-schema compatibility projection")
 final class OpenAiToolSchemaProjection {
 

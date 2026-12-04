@@ -65,7 +65,7 @@ final class SecureStorageCodec {
 
     /**
      * Encodes {@code data} on top of {@code priorRawJson} (which may carry
- * unknown fields we must preserve). Our known top-level fields are
+     * unknown fields we must preserve). Our known top-level fields are
      * always replaced with the encoded state; extras are re-applied last so
      * an in-memory update to a foreign field survives.
      */

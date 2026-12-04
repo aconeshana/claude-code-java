@@ -51,6 +51,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
@@ -84,8 +85,8 @@ final class GatewayTrajectoryHandler {
     private final Function<String, Optional<MirrorHub.StreamingDraft>> streaming;
     private final Predicate<String> isLiveSession;
     private final Path configHome;
-    private final java.util.concurrent.ConcurrentHashMap<String, ObjectNode> trajectoryCache =
-        new java.util.concurrent.ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, ObjectNode> trajectoryCache =
+        new ConcurrentHashMap<>();
     private final TrajectoryTranscriptReader reader = new TrajectoryTranscriptReader();
 
     private record ToolOutcome(ToolResultBlock result, Object toolUseResult, Long timestampMs) {}

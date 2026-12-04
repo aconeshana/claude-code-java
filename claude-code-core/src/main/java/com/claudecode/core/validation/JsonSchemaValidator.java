@@ -14,7 +14,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
-
 public class JsonSchemaValidator {
 
     private static final Pattern EMAIL_PATTERN =
@@ -42,12 +41,6 @@ public class JsonSchemaValidator {
         return errors.isEmpty() ? ValidationResult.ok() : new ValidationResult(false, errors);
     }
 
-    /**
-     * Recursive JSON-Schema dispatcher. Resolves enum / type / nullability at the
-     * current node, then recurses into object properties, array items, or scalar
-     * (string/number) constraints as appropriate. {@code path} is the JSON-Path
-     * prefix used to label collected errors.
-     */
     private void validateJson(JsonNode value, JsonNode schema, String path, List<String> errors) {
         if (schema == null || schema.isMissingNode() || !schema.isObject()) {
             return; // absence of schema = no constraint
@@ -160,11 +153,6 @@ public class JsonSchemaValidator {
         return "unknown";
     }
 
-    /**
-     * Validates an object node against a JSON-Schema object: required properties, per-property
-     * recursion, and {@code additionalProperties: false} (which rejects any key not declared in {@code
-     * properties}).
-     */
     private void validateObjectJson(JsonNode value, JsonNode schema, String path, List<String> errors) {
         JsonNode props = schema.get("properties");
         JsonNode required = schema.get("required");
@@ -199,7 +187,6 @@ public class JsonSchemaValidator {
         }
     }
 
-    /** Validates array length bounds (min/maxItems) and recursively each item via {@code items}. */
     private void validateArrayJson(JsonNode value, JsonNode schema, String path, List<String> errors) {
         JsonNode min = schema.get("minItems");
         JsonNode max = schema.get("maxItems");
@@ -217,7 +204,6 @@ public class JsonSchemaValidator {
         }
     }
 
-    /** Validates string length bounds (min/maxLength), {@code pattern}, and {@code format}. */
     private void validateStringJson(JsonNode value, JsonNode schema, String path, List<String> errors) {
         String str = value.asText();
         JsonNode min = schema.get("minLength");
@@ -239,7 +225,6 @@ public class JsonSchemaValidator {
         }
     }
 
-    /** Validates numeric bounds: minimum/maximum, exclusiveMinimum/Maximum, and multipleOf. */
     private void validateNumberJson(JsonNode value, JsonNode schema, String path, List<String> errors) {
         double num = value.asDouble();
         JsonNode min = schema.get("minimum");
@@ -272,11 +257,6 @@ public class JsonSchemaValidator {
         return validateFormat(value, format);
     }
 
-    /**
-     * Dispatch table for JSON-Schema {@code format} keywords. Each case maps a
-     * declared format (uri, email, uuid, date-time, date, time, ipv4, ipv6) to a
-     * concrete checker. Unknown formats are accepted (no false rejection).
-     */
     private boolean validateFormat(String value, String format) {
         return switch (format) {
             case "uri" -> validateUri(value);

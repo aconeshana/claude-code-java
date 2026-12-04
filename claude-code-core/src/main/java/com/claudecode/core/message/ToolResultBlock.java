@@ -10,9 +10,7 @@ import com.claudecode.core.serialization.JsonUtils;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * A tool result content block — the result of executing a tool.
- */
+/** A tool result content block — the result of executing a tool. */
 public record ToolResultBlock(
     @JsonProperty("tool_use_id") String toolUseId,
     @JsonProperty("content") List<ContentBlock> content,
@@ -54,9 +52,7 @@ public record ToolResultBlock(
             Boolean.TRUE.equals(isError), isError != null, false);
     }
 
-    /**
-     * JSONL representation preserves the field's presence, not merely its boolean value.
-     */
+    /** JSONL representation preserves the field's presence, not merely its boolean value. */
     @JsonProperty("is_error")
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public Boolean serializedIsError() {

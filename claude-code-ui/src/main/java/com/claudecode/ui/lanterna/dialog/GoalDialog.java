@@ -29,9 +29,7 @@ import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 import org.apache.commons.lang3.StringUtils;
-/**
- * Read-only status panel opened by interactive {@code /goal} with no argument.
- */
+/** Read-only status panel opened by interactive {@code /goal} with no argument. */
 public final class GoalDialog extends Panel implements InlineOverlay {
 
     private static final int LEFT_PAD = 2;
@@ -71,9 +69,7 @@ public final class GoalDialog extends Panel implements InlineOverlay {
         showActive(() -> goal, () -> nowMillis, () -> currentTokens, onClose, false);
     }
 
-    /**
-     * Live active-goal view.
-     */
+    /** Live active-goal view. */
     public synchronized void showActive(Supplier<HookDispatcher.ActiveGoal> goalSupplier,
                                         LongSupplier nowSupplier,
                                         LongSupplier tokenSupplier,

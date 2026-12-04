@@ -9,9 +9,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Shared output-token target for one top-level user turn.
- */
+/** Shared output-token target for one top-level user turn. */
 public final class TurnTokenBudget {
 
     private static final Pattern START = Pattern.compile(

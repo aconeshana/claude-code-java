@@ -10,10 +10,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * jdt.ls discovery logic. The lifecycle tests below require a real jdt.ls
- * install and only run when {@code JDT_LS_PATH} is set.
- */
 class JdtLsPresetTest {
 
     private Path tempDir;
@@ -34,10 +30,7 @@ class JdtLsPresetTest {
     @Test
     void resolveCommand_missingEverywhere_returnsEmpty() {
         Path bogusOverride = tempDir.resolve("does-not-exist.sh");
-        // Without JDT_LS_PATH set and no real install, this only asserts the
-        // explicit override path is honored (absent -> falls through); we
-        // can't assert a hard "empty" here since a dev machine may have a
-        // real jdt.ls installed via VS Code, which is a legitimate hit.
+
         var resolved = JdtLsPreset.resolveCommand(bogusOverride);
         assertNotNull(resolved); // never throws, always returns an Optional
     }

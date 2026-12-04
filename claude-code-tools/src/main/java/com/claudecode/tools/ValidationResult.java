@@ -1,8 +1,6 @@
 package com.claudecode.tools;
 
-/**
- * Result of {@link Tool#validateInput}.
- */
+/** Result of {@link Tool#validateInput}. */
 public sealed interface ValidationResult {
 
     record Valid() implements ValidationResult {}

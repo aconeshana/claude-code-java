@@ -15,7 +15,6 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class AnthropicSdkClientRetryTest {
 
     private HttpServer server;
@@ -24,7 +23,7 @@ class AnthropicSdkClientRetryTest {
     private final AtomicReference<int[]> statusSequence = new AtomicReference<>(new int[]{200});
     private final AtomicReference<String> errorBody = new AtomicReference<>(
         "{\"error\":{\"type\":\"overloaded_error\",\"message\":\"stub\"}}");
-    /** okhttp-sse requires a real {@code text/event-stream} response to treat a 200 as a successful connection. */
+
     private boolean sseResponse = false;
     private final AtomicReference<String> requestIdHeader = new AtomicReference<>();
 

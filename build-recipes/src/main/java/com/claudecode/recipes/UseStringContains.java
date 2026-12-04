@@ -5,7 +5,7 @@ import com.google.errorprone.refaster.annotation.BeforeTemplate;
 import org.apache.commons.lang3.Strings;
 import org.openrewrite.java.template.RecipeDescriptor;
 
-/** Refaster templates that replace substring {@code indexOf} checks with {@link Strings.CS}. */
+/** Refaster templates that replace substring {@code indexOf} checks with {@code Strings.CS}. */
 public final class UseStringContains {
 
     private UseStringContains() {

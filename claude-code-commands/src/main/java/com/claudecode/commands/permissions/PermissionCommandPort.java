@@ -3,9 +3,7 @@ package com.claudecode.commands.permissions;
 import java.nio.file.Path;
 import java.util.List;
 
-/**
- * Live permission capabilities consumed by command policies.
- */
+/** Live permission capabilities consumed by command policies. */
 public interface PermissionCommandPort {
 
     record Snapshot(boolean wired, String mode, List<String> allowRules,

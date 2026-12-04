@@ -26,13 +26,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
-/**
- * Projects SDK/domain output into Session Link events without terminal rendering.
- */
+/** Projects SDK/domain output into Session Link events without terminal rendering. */
 @Explanation("Semantic SDKMessage projection for collaboration endpoints")
 public final class SessionLinkEventSink implements SessionSink {
 
-    /** Activity-line truncation width, kept equal to the gateway's own constant. */
     private static final int ACTIVITY_MAX_LEN = 120;
 
     private final String sessionId;
@@ -85,17 +82,6 @@ public final class SessionLinkEventSink implements SessionSink {
         }
     }
 
-    /**
-     * Projects one sub-agent progress tick — the child's live activity line.
-     *
-     * <p>This mirrors the gateway's {@code tool.progress} frame field-for-field
-     * ({@code tool_use_id}/{@code kind}/{@code agent_id}/{@code prompt}/
-     * {@code progress}/{@code message}/{@code content}), because a supervisor
-     * following a remote TUI session has to reduce both sources into the same
-     * client-side shape. {@code content} falls back to {@code output} only when
-     * no child message produced an activity line, so the two projections never
-     * overwrite each other.
-     */
     private void publishProgress(SDKMessage.Progress progress) {
         ProgressMessage message = progress.message();
         if (message == null || message.data() == null) return;
@@ -117,14 +103,6 @@ public final class SessionLinkEventSink implements SessionSink {
         publish("tool.progress", payload);
     }
 
-    /**
-     * One line of activity for a child message: its first tool call, else its prose.
-     *
-     * <p>This repeats {@code GatewayMirrorHub}'s projection deliberately rather
-     * than sharing code across the module boundary: the runtime cannot depend
-     * on the gateway, and a supervisor merges both sources into one view, so the
-     * two must agree on tool-name fallbacks, argument selection, and truncation.
-     */
     private static String activityText(Message message) {
         if (message instanceof AssistantMessage assistant) return assistantActivity(assistant);
         if (!(message instanceof UserMessage user) || user.message() == null) return null;
@@ -152,7 +130,6 @@ public final class SessionLinkEventSink implements SessionSink {
         return prose.isEmpty() ? null : prose.toString();
     }
 
-    /** The first textual argument of a tool call, truncated to one line. */
     private static String argsSummary(JsonNode input) {
         if (input == null || !input.isObject()) return "";
         for (var field : input.properties()) {
@@ -240,17 +217,6 @@ public final class SessionLinkEventSink implements SessionSink {
         return envelope == null || StringUtils.isBlank(envelope.id()) ? null : envelope.id();
     }
 
-    /**
-     * Carries the assistant step boundary through the {@code metadata} channel rather than as a
-     * top-level {@code message_id}.
-     *
-     * <p>The Session Link protocol rejects unknown top-level payload fields outright (the Go
-     * client decodes with {@code DisallowUnknownFields}; {@code protocol_test.go} pins that
-     * behavior), and its event payloads declare no {@code message_id}. {@code metadata} is the
-     * protocol's sanctioned open map, so a step id there is additive for clients that do not read
-     * it. The gateway's own mirror projection is a different wire and keeps sending
-     * {@code message_id} at the top level, which is what the Web UI's step grouping consumes.
-     */
     private static void putStepId(ObjectNode payload, String stepId) {
         if (stepId != null) payload.putObject("metadata").put("message_id", stepId);
     }

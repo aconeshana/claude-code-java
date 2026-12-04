@@ -26,7 +26,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.claudecode.ui.lanterna.dialog.AddDirDialog;
 
-
 class WorkspaceTabTest {
 
     @TempDir Path tempDir;
@@ -92,7 +91,6 @@ class WorkspaceTabTest {
             .additionalDirs(dirs)
             .build());
         WorkspaceTab t = tabWithDirs(gate);
-
 
         assertEquals(18, t.getPreferredSize().getRows());
     }
@@ -209,8 +207,6 @@ class WorkspaceTabTest {
         send(t, UP);
         assertTrue(requested.get());
     }
-
-
 
     private record Recorded(String text, TextColor color) {}
 

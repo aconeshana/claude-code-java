@@ -16,11 +16,11 @@ import java.nio.file.attribute.FileTime;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * Task-specific cross-process lock compatible with the released proper-lockfile protocol.
- */
+/** Task-specific cross-process lock compatible with the released proper-lockfile protocol. */
 final class TaskFileLock {
 
     private static final int MAX_RETRIES = 30;
@@ -67,7 +67,6 @@ final class TaskFileLock {
         }
     }
 
-    /** Migrates the regular lock files left by the previous Java-only FileChannel protocol. */
     private static boolean removeUnlockedLegacyFile(Path companion) throws IOException {
         BasicFileAttributes attributes;
         try {
@@ -141,6 +140,7 @@ final class TaskFileLock {
         private final Path companion;
         private final Object fileKey;
         private final AtomicBoolean closed = new AtomicBoolean();
+        private final CountDownLatch closeSignal = new CountDownLatch(1);
         private final Thread heartbeat;
 
         private LockHandle(Path companion, Object fileKey) {
@@ -154,7 +154,7 @@ final class TaskFileLock {
         private void heartbeatLoop() {
             try {
                 while (!closed.get()) {
-                    Thread.sleep(UPDATE_INTERVAL);
+                    if (closeSignal.await(UPDATE_INTERVAL.toMillis(), TimeUnit.MILLISECONDS)) return;
                     if (closed.get() || !ownsCurrentDirectory()) return;
                     Files.setLastModifiedTime(companion, FileTime.from(Instant.now()));
                 }
@@ -179,6 +179,7 @@ final class TaskFileLock {
         @Override
         public void close() throws IOException {
             if (!closed.compareAndSet(false, true)) return;
+            closeSignal.countDown();
             heartbeat.interrupt();
             if (ownsCurrentDirectory()) {
                 Files.deleteIfExists(companion);

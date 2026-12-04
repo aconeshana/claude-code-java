@@ -37,11 +37,6 @@ class CliTranscriptMetricsFoldTest {
         assertThat(metrics.get().outputTokens()).isEqualTo(40);
     }
 
-    /**
-     * Rows of a different session cannot be replayed as this one's total: the
-     * tracker rejects the sequence and the fold reports absent, never a
-     * partial sum.
-     */
     @Test
     void reportsAbsentWhenTheRowsBelongToAnotherSession(@TempDir Path project) throws IOException {
         Path transcript = project.resolve("s-1.jsonl");
@@ -50,7 +45,6 @@ class CliTranscriptMetricsFoldTest {
         assertThat(fold.of("s-1", transcript)).isEmpty();
     }
 
-    /** An unchanged transcript is not replayed again: the same fold answers. */
     @Test
     void reusesTheFoldWhileTheTranscriptIsUnchanged(@TempDir Path project) throws IOException {
         Path transcript = project.resolve("s-1.jsonl");
@@ -62,7 +56,6 @@ class CliTranscriptMetricsFoldTest {
         assertThat(second).isSameAs(first);
     }
 
-    /** A rewritten transcript is replayed again rather than answered from the old fold. */
     @Test
     void replaysAgainOnceTheTranscriptChanged(@TempDir Path project) throws IOException {
         Path transcript = project.resolve("s-1.jsonl");
@@ -87,7 +80,6 @@ class CliTranscriptMetricsFoldTest {
         assertThat(fold.of(null, transcript)).isEmpty();
     }
 
-    /** One measured turn, in the seq order the tracker's strict replay requires. */
     private static String rows(String sessionId) {
         SessionMetricsEvent.Kind[] kinds = {
             SessionMetricsEvent.Kind.SESSION_START,

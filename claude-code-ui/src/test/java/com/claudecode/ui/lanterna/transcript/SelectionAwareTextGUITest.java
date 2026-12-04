@@ -85,11 +85,7 @@ class SelectionAwareTextGUITest {
 
     @Test
     void aContinuationRowKeepsItsTrailingWhitespaceLikeTheReleasedBuild() throws Exception {
-        // 2.1.236 trims a row's trailing whitespace only when the next row is not
-        // a continuation of the same paragraph: a run may have been split across
-        // the fold, so those spaces belong to the text. The row here is narrower
-        // than the terminal, so the trimmed read stops at the last glyph and the
-        // continuation read carries the spaces past it.
+
         Env e = env(20, 4);
         put(e.screen, 0, 0, "AAAA    ");
 
@@ -466,13 +462,6 @@ class SelectionAwareTextGUITest {
         assertEquals("f", e.term.getBufferCharacter(0, 0).getCharacterString());
     }
 
-    /**
-     * Lanterna throws from its paint path for content it refuses to render (a
-     * control character in a Label, say). That throw used to unwind through
-     * {@code updateScreen} into the GUI loop's fatal handler, which stops the
-     * thread and freezes the whole TUI on its last frame. One window's bad
-     * content must cost only that window's frame.
-     */
     @Test
     void aWindowThatThrowsWhilePaintingDoesNotAbortTheFrame() throws Exception {
         Env e = env(20, 4);

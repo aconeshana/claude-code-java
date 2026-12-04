@@ -135,13 +135,6 @@ class ApiMessageFormatterAttachmentTest {
             out.getFirst().content());
     }
 
-    /**
-     * End-to-end shape check: a compact summary turn followed by several
-     * {@link AttachmentMessage}s (as {@code DefaultManualCompactStrategy}
-     * actually appends them after a compaction) all survive formatting, in
-     * order, none silently dropped — the exact sequence the model would see
-     * on the wire immediately after a {@code /compact}.
-     */
     @Test
     void summaryFollowedByMultipleAttachmentsAllSurviveInOrder() {
         Message summary = MessageFactory.createUserMessage("Conversation summary: ...", false);

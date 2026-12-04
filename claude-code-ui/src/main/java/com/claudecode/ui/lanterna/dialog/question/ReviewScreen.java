@@ -17,44 +17,7 @@ import java.util.Map;
 import java.util.Set;
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * The tab past the last question: every answer so far, and a confirm widget that submits them.
- *
- * <p>Authority is the {@code 2.1.236} bundle, where this screen is {@code Fys}. The host reaches it
- * when the tab index equals the question count, and only when the request has a {@code Submit} tab
- * at all.
- *
- * <ul>
- *   <li>Covers: {@code Fys}'s layout — the rule, the tab strip, the bold title, the
- *       unanswered-questions status row, the answer list, the closing prompt, and the confirm rows.
- *       See {@link #render(Context, int)}.</li>
- *   <li>Covers: {@code VP} and {@code yi}/{@code _ro} — the two-column status row and the
- *       {@code warning} icon and colour it selects. See {@link #INCOMPLETE_NOTICE}.</li>
- *   <li>Covers: {@code NE} — the two-column bullet cell each answered question hangs from, and
- *       {@code wm}, the dim left rule a gutter-flagged question text is wrapped in.</li>
- *   <li>Covers: {@code Xl} together with the select it builds ({@code Tn} / {@code KRl} /
- *       {@code xRl}): two options in {@code confirm}-first order, focus wrapping at both ends,
- *       {@code enter} to accept, {@code escape} to cancel, and digits that submit outright rather
- *       than only moving the focus. See {@link #handleKey(KeyStroke, int)}.</li>
- *   <li>Covers: {@code l2g} — a request counts as fully answered only when every question has a
- *       non-blank answer. See {@link Context#allQuestionsAnswered()}.</li>
- * </ul>
- *
- * <p>Two behaviours differ from {@link DesignQuestionView} and are the bundle's, not this port's.
- * The confirm select <em>wraps</em> where the design card clamps, because {@code Xl} passes neither
- * {@code onUpFromFirstItem} nor {@code onDownFromLastItem}. And {@code Tab} does nothing here:
- * {@code xRl} intercepts it for its input-mode toggle and calls {@code preventDefault} even when no
- * toggle is wired, so the host's {@code Tabs} context never sees it — the tab strip's own
- * {@code ←}/{@code →} remain the way back to a question.
- *
- * <p>Not covered: {@code W3}, the permission decision reason {@code Fys} renders above the closing
- * prompt. It only draws when the permission result carries a {@code decisionReason} or a matched
- * ask rule, which an {@code AskUserQuestion} request never does, and this port has no counterpart
- * for it.
- *
- * <p>The screen is stateless. Its only mutable value is which confirm row holds the focus, which
- * the host owns and passes in.
- */
+/** The tab past the last question: every answer so far, and a confirm widget that submits them. */
 public final class ReviewScreen {
 
     /** {@code qFe}'s title, painted bold in the text colour. */
@@ -83,13 +46,12 @@ public final class ReviewScreen {
 
     private static final int CONFIRM_OPTIONS = 2;
 
-    /** {@code NE}'s bullet cell and {@code VP}'s icon cell are both two columns wide. */
     private static final int ICON_CELL_WIDTH = 2;
 
     private ReviewScreen() {}
 
     /**
-     * Everything the screen paints from.
+     * Everything the screen paints.
      *
      * @param questions     every question in the request, in order
      * @param answers       the answers recorded so far, keyed by {@link DisplayQuestion#key()}
@@ -208,21 +170,15 @@ public final class ReviewScreen {
 
     // ── rows ────────────────────────────────────────────────────────────────
 
-    /** {@code K_} with no title — one full-width rule in the inactive colour. */
     private static List<Segment> rule(int columns) {
         return SegmentLines.plain(
             String.valueOf(TableBorders.HORIZONTAL).repeat(Math.max(0, columns)), inactive());
     }
 
-    /** {@code VP} — a two-column icon cell then the message, both in the status colour. */
     private static List<Segment> statusRow(String icon, String message, TextColor color) {
         return List.of(new Segment(pad(icon), color), new Segment(message, color));
     }
 
-    /**
-     * {@code NE} inside {@code wm}: the question hangs off a two-column bullet cell, indented one
-     * column, and gains a dim left rule when its text claims a multi-line slot.
-     */
     private static List<List<Segment>> questionLines(DisplayQuestion question, int columns) {
         DisplayQuestion.DisplayText title = question.displayQuestion();
         String text = StringUtils.defaultIfEmpty(title.text(), MISSING_QUESTION_TEXT);
@@ -246,13 +202,11 @@ public final class ReviewScreen {
         return lines;
     }
 
-    /** The answer sits two further columns in, arrow and all, in the success colour. */
     private static List<Segment> answerRow(String answer) {
         return SegmentLines.plain(
             "   " + Figures.ARROW_RIGHT + " " + answer, LanternaTheme.toolSuccess());
     }
 
-    /** One numbered {@code Tn} option row: the pointer, a dim ordinal, then the label. */
     private static List<Segment> confirmRow(String label, int index, boolean focused) {
         return List.of(
             focused
@@ -263,7 +217,6 @@ public final class ReviewScreen {
                 focused ? LanternaTheme.suggestion() : LanternaTheme.inputText()));
     }
 
-    /** Right-pads a glyph into Ink's fixed-width icon box. */
     private static String pad(String glyph) {
         return StringUtils.rightPad(glyph, ICON_CELL_WIDTH);
     }

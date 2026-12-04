@@ -28,9 +28,7 @@ final class TombstoneEmitter {
         if (message != null) users.add(message);
     }
 
-    /**
-     * The rows a sweep would withdraw right now, in the order it would withdraw them.
-     */
+    /** The rows a sweep would withdraw right now, in the order it would withdraw them. */
     List<Message> pending() {
         List<Message> pending = new ArrayList<>(assistants.size() + users.size());
         pending.addAll(assistants);
@@ -41,9 +39,6 @@ final class TombstoneEmitter {
     boolean hasAssistantRows() {
         return !assistants.isEmpty();
     }
-
-    
-
 
     List<Message> retractAll(DefaultQuerySession engine, Consumer<SDKMessage> emit) {
         if (assistants.isEmpty() && users.isEmpty()) return List.of();

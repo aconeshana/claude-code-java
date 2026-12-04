@@ -103,9 +103,11 @@ public final class MessageSelectorDialog extends Panel implements InlineOverlay 
         SUMMARIZE_UP_TO                // partial-compact UP TO the picked message
     }
 
-    /** Final selection returned to the caller. Never carries a Summarize action —
+    /**
+     * Final selection returned to the caller. Never carries a Summarize action —
      *  those resolve internally via {@link SummarizeExecutor} and hide the dialog
-     *  with a {@code null} result. */
+     *  with a {@code null} result.
+     */
     public record Selection(UserMessage message, RestoreAction action) {}
 
     /**
@@ -129,7 +131,6 @@ public final class MessageSelectorDialog extends Panel implements InlineOverlay 
         PICK_MESSAGE, PICK_OPTION, SUMMARIZING, RESTORING, RESTORE_ERROR
     }
 
-    /** Options list entry for the options phase. */
     private record Option(String label, RestoreAction action) {}
 
     private final Body body;
@@ -165,12 +166,10 @@ public final class MessageSelectorDialog extends Panel implements InlineOverlay 
     private List<FileHistoryManager.Snapshot> lastFileHistorySnapshots = List.of();
     private String parentSessionId;
 
-    /** Non-null enables checkpoint diff inspection; code actions still require changed files. */
     private FileHistoryManager fileHistoryManager;
-    /** Diff preview for {@link #pickedMessage}, computed once on entering {@link Phase#PICK_OPTION}. */
+
     private FileHistoryManager.DiffStats diffPreview;
     private boolean canRestoreCode;
-
 
     private volatile String pendingExitKey = null;
     private long lastInterruptPress;
@@ -237,17 +236,13 @@ public final class MessageSelectorDialog extends Panel implements InlineOverlay 
         invalidate();
     }
 
-    /**
-     * Activate the dialog against the engine's current message list and wire the result callback.
-     */
+    /** Activate the dialog against the engine's current message list and wire the result callback. */
     public synchronized void show(List<Message> allMessages, SummarizeExecutor summarizeExecutor,
                                    Consumer<Selection> onResult) {
         show(allMessages, null, null, summarizeExecutor, onResult);
     }
 
-    /**
-     * Full overload: a non-null {@code fileHistoryManager} enables checkpoint diff inspection.
-     */
+    /** Full overload: a non-null {@code fileHistoryManager} enables checkpoint diff inspection. */
     public synchronized void show(List<Message> allMessages, FileHistoryManager fileHistoryManager,
                                    SummarizeExecutor summarizeExecutor, Consumer<Selection> onResult) {
         show(allMessages, fileHistoryManager, null, summarizeExecutor, onResult);
@@ -312,9 +307,7 @@ public final class MessageSelectorDialog extends Panel implements InlineOverlay 
         enterMessagePhase();
     }
 
-    /**
-     * Opens directly on the restore-options phase for Message Actions.
-     */
+    /** Opens directly on the restore-options phase for Message Actions. */
     public synchronized void showPreselected(
             List<Message> allMessages,
             FileHistoryManager fileHistoryManager,
@@ -475,7 +468,6 @@ public final class MessageSelectorDialog extends Panel implements InlineOverlay 
         return truncateToRow ? clipPreviewLine(text, rowWidth) : text;
     }
 
-    /** Matches 2.1.197's text extraction: join every text block and ignore non-text blocks. */
     private static String joinedTextBlocks(MessageContent content) {
         if (content == null) return null;
         if (content.text() != null) return content.text();
@@ -489,7 +481,6 @@ public final class MessageSelectorDialog extends Panel implements InlineOverlay 
         return StringUtils.trimToNull(joined);
     }
 
-    /** Aggregates structured Edit/Write results after one selectable prompt and before the next. */
     private static FileHistoryManager.DiffStats computeDiffStatsBetweenMessages(
             List<Message> messages, String fromMessageId, String toMessageId) {
         int startIndex = indexOfMessage(messages, fromMessageId);
@@ -590,7 +581,6 @@ public final class MessageSelectorDialog extends Panel implements InlineOverlay 
 
     @Override public boolean isActive() { return active; }
 
-
     public static boolean isSelectable(UserMessage um) {
         return HumanTurns.isTypedTurn(um);
     }
@@ -604,9 +594,6 @@ public final class MessageSelectorDialog extends Panel implements InlineOverlay 
         invalidate();
     }
 
-    /**
-     * Populate {@link #optionList} for the second phase and reset the cursor.
-     */
     private void enterOptionsPhase() {
         if (fileHistoryManager == null || guiInvoker == null) {
             applyDiffPreview(fileHistoryManager != null ? computeDiffPreview(pickedMessage) : null);
@@ -673,9 +660,6 @@ public final class MessageSelectorDialog extends Panel implements InlineOverlay 
             ? summarizeUpToFeedback : summarizeFromFeedback;
     }
 
-    /**
-     * Confirms a Summarize action and hands it to {@link #summarizeExecutor}.
-     */
     private void enterSummarizingPhase(RestoreAction action, String feedback) {
         runPreRestoreOnce();
         this.phase = Phase.SUMMARIZING;
@@ -732,7 +716,6 @@ public final class MessageSelectorDialog extends Panel implements InlineOverlay 
         summarizingSpinnerFuture = null;
     }
 
-
     private static String describeOption(RestoreAction action) {
         if (action == null) return "The conversation will be unchanged.";
         return switch (action) {
@@ -743,7 +726,6 @@ public final class MessageSelectorDialog extends Panel implements InlineOverlay 
                 + "messages will remain unchanged — you will stay at the end of the conversation.";
         };
     }
-
 
     private String describeOptionSecondLine(RestoreAction action) {
         if (action == null) return "The code will be unchanged.";
@@ -760,7 +742,6 @@ public final class MessageSelectorDialog extends Panel implements InlineOverlay 
             && (action == RestoreAction.RESTORE_CODE
                 || action == RestoreAction.RESTORE_CODE_AND_CONVERSATION);
     }
-
 
     private String describeCodeRestore() {
         if (diffPreview == null) return null;
@@ -1089,14 +1070,12 @@ public final class MessageSelectorDialog extends Panel implements InlineOverlay 
         invalidate();
     }
 
-
     private static boolean isUpKey(KeyStroke key) {
         if (key.getKeyType() == KeyType.ARROW_UP) return true;
         if (key.getKeyType() != KeyType.CHARACTER || key.getCharacter() == null) return false;
         char c = key.getCharacter();
         return key.isCtrlDown() ? c == 'p' : c == 'k';
     }
-
 
     private static boolean isDownKey(KeyStroke key) {
         if (key.getKeyType() == KeyType.ARROW_DOWN) return true;
@@ -1109,9 +1088,6 @@ public final class MessageSelectorDialog extends Panel implements InlineOverlay 
         return key.getKeyType() == KeyType.CHARACTER && key.isCtrlDown()
             && key.getCharacter() != null && Character.toLowerCase(key.getCharacter()) == c;
     }
-
-
-
 
     private boolean handleGlobalKey(KeyStroke key, AtomicBoolean deliver) {
         ContextKeybindingDispatcher.Result resolved = keybindings.resolve("Global", key);
@@ -1370,8 +1346,6 @@ public final class MessageSelectorDialog extends Panel implements InlineOverlay 
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-
-    // true); keep the UI-local InlineOverlay clip at this rendering boundary.
     private static String clipPreviewLine(String s, int maxColumns) {
         return FormatUtils.truncateSingleLine(s.strip(), Math.max(0, maxColumns));
     }
@@ -1708,7 +1682,6 @@ public final class MessageSelectorDialog extends Panel implements InlineOverlay 
             g.disableModifiers(SGR.ITALIC);
         }
 
-        /** Keeps {@code selected} within a {@code visible}-row scroll window. */
         private int clampScroll(int selected, int total, int visible) {
             int offset = scrollOffset;
             if (selected < offset) offset = selected;
@@ -1718,7 +1691,6 @@ public final class MessageSelectorDialog extends Panel implements InlineOverlay 
             return offset;
         }
 
-        /** Centers the selected message where possible, matching the original selector. */
         private int messageWindowOffset(int selected, int total, int visible) {
             if (visible <= 0) return 0;
             int offset = Math.max(0,

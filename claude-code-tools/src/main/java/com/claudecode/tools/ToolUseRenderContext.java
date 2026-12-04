@@ -3,9 +3,7 @@ package com.claudecode.tools;
 import com.claudecode.core.message.ProgressMessage;
 import java.util.List;
 
-/**
- * Per-call state available to {@link Tool#renderToolUseTag}.
- */
+/** Per-call state available to {@link Tool#renderToolUseTag}. */
 public record ToolUseRenderContext(
     String toolUseId,
     Object toolUseResult,

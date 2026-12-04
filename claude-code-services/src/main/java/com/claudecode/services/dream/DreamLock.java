@@ -8,14 +8,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 
-/**
- * Lock file whose mtime IS lastConsolidatedAt; body is the holder's PID.
- */
+/** Lock file whose mtime IS lastConsolidatedAt; body is the holder's PID. */
 public final class DreamLock {
 
     private static final String LOCK_FILE = ".consolidate-lock";
 
-    /** Stale past this even if the PID is live (PID-reuse guard). */
     private static final long HOLDER_STALE_MS = 60 * 60 * 1000L;
 
     private final Path lockPath;
@@ -24,10 +21,6 @@ public final class DreamLock {
         this.lockPath = memoryRoot.resolve(LOCK_FILE);
     }
 
-    /**
-     * mtime of the lock file = lastConsolidatedAt. 0 if absent.
-     * Per-turn cost: one stat.
-     */
     public long readLastConsolidatedAt() {
         try {
             return FileUtils.modificationTimeMillis(lockPath);

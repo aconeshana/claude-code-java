@@ -36,7 +36,6 @@ final class AgentColorPicker extends Panel {
 
     private static final int LEFT_PAD = 2;
 
-    /** {@code null} for "automatic". */
     private final List<String> options = buildOptions();
 
     private boolean pickerVisible;

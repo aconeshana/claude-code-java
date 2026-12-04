@@ -17,36 +17,6 @@ import org.apache.commons.lang3.StringUtils;
 /**
  * The design-question card: a narrow option column on the left, a bordered preview of the focused
  * option on the right, an inline notes editor beneath it, and a {@code Chat about this} row.
- *
- * <p>Authority is the {@code 2.1.236} bundle, where this component is {@code d$c}. It is chosen
- * over the plain list card by {@link QuestionSanitizer#isDesignVariant(DisplayQuestion)}.
- *
- * <ul>
- *   <li>Covers: {@code d$c}'s layout — the top rule, the tab strip, the gutter-wrapped title, the
- *       {@code 30}-column option list beside the preview box, the {@code Notes:} row, the second
- *       rule, the chat row, and the chord footer. See {@link #render(Context, QuestionState)}.</li>
- *   <li>Covers: {@code d$c}'s key handler {@code F} together with the helpers it calls
- *       ({@code W}, {@code B}, {@code Y}, {@code ee}, {@code J}, {@code G}) — navigation clamps
- *       instead of wrapping, digits only move the focus, and {@code escape} inside the notes editor
- *       leaves the editor rather than the card. See {@link #handleKey}.</li>
- *   <li>Covers: the host's {@code Tabs} keybinding context, whose {@code left}/{@code right} reach
- *       this card because {@code F} claims neither — the notes editor does, so they only move the
- *       caret while it is open.</li>
- *   <li>Covers: {@code K_} (the full-width rule), {@code wm} (the multi-line title gutter), and
- *       {@code qFe} (the bold title).</li>
- *   <li>Covers: {@code jEi} — the answer recorded when notes are submitted with nothing selected.
- *       See {@link #NOTES_ONLY}.</li>
- *   <li>Covers: {@code qr} / {@code it} / {@code $Xe} — the footer's chord list, its {@code " · "}
- *       separator, and the chord spellings from {@code LgS}.</li>
- * </ul>
- *
- * <p>Deviation: the bundle computes the preview width as {@code columns - 30 - 4} with no floor, so
- * a terminal narrower than {@link #MIN_TERMINAL_COLUMNS} would give it a negative width. This port
- * reports that case through {@link #fitsTerminal(int)} so the host can fall back to
- * {@link ListQuestionView} instead of laying out a broken card.
- *
- * <p>The view is stateless: it paints a {@link QuestionState} and interprets keys against it. The
- * answer model and the tool result belong to the host dialog.
  */
 public final class DesignQuestionView {
 
@@ -73,10 +43,8 @@ public final class DesignQuestionView {
     /** {@code Rl}'s {@code columns} — the notes editor's own scroll window, not the card's width. */
     static final int NOTES_EDITOR_COLUMNS = 60;
 
-    /** {@code LgS}'s spellings for the arrow chords, joined by {@code $Xe}'s {@code arrowSep}. */
     private static final String ARROW_CHORDS = "↑/↓";
 
-    /** {@code qr}'s separator between chords. */
     private static final String CHORD_SEPARATOR = " · ";
 
     private DesignQuestionView() {}
@@ -181,16 +149,11 @@ public final class DesignQuestionView {
 
     // ── rows ────────────────────────────────────────────────────────────────
 
-    /** {@code K_} with no title — one full-width rule in the inactive colour. */
     private static List<Segment> rule(int columns) {
         return SegmentLines.plain(
             String.valueOf(TableBorders.HORIZONTAL).repeat(Math.max(0, columns)), inactive());
     }
 
-    /**
-     * {@code qFe} inside {@code wm}: a bold title, prefixed line by line with a dim vertical rule
-     * when {@code needsGutter} says it claims a multi-line slot.
-     */
     private static List<List<Segment>> titleLines(DisplayQuestion question, int columns) {
         DisplayQuestion.DisplayText title = question.displayQuestion();
         Segment styled = new Segment(title.text(), LanternaTheme.inputText(), null, null,
@@ -214,7 +177,6 @@ public final class DesignQuestionView {
         return lines;
     }
 
-    /** The option column beside the preview box, the blank row, and the notes row. */
     private static List<List<Segment>> twoColumnLines(
             Context context, QuestionState state, DisplayQuestion question) {
         List<List<Segment>> left = optionRows(question, state);
@@ -248,10 +210,6 @@ public final class DesignQuestionView {
         return List.copyOf(row);
     }
 
-    /**
-     * One row per option: the pointer, a dim ordinal, the label, and a tick once it is selected.
-     * The design variant deliberately omits descriptions — only the list card shows them.
-     */
     private static List<List<Segment>> optionRows(DisplayQuestion question, QuestionState state) {
         List<DisplayQuestion.DisplayOption> options = question.options();
         List<List<Segment>> rows = new ArrayList<>(options.size());
@@ -277,7 +235,6 @@ public final class DesignQuestionView {
         return focused ? LanternaTheme.suggestion() : LanternaTheme.inputText();
     }
 
-    /** {@code te} — the focused option's preview, or the standing notice for a withheld one. */
     private static String previewContent(DisplayQuestion question, QuestionState state) {
         List<DisplayQuestion.DisplayOption> options = question.options();
         if (state.focus() < 0 || state.focus() >= options.size()) return PreviewBox.NO_PREVIEW;
@@ -288,7 +245,6 @@ public final class DesignQuestionView {
         };
     }
 
-    /** {@code Notes:} plus either the live editor or the dim, italic hint. */
     private static List<Segment> notesRow(QuestionState state) {
         List<Segment> row = new ArrayList<>(4);
         row.add(new Segment(NOTES_LABEL + " ", LanternaTheme.suggestion()));
@@ -320,7 +276,6 @@ public final class DesignQuestionView {
                 state.chatFocused() ? LanternaTheme.suggestion() : LanternaTheme.inputText()));
     }
 
-    /** {@code qr} joins {@code it} chords with a dim {@code " · "}; the whole row is inactive. */
     private static List<Segment> footer(Context context, QuestionState state) {
         List<String> chords = new ArrayList<>(6);
         chords.add("Enter to select");
@@ -365,10 +320,6 @@ public final class DesignQuestionView {
         };
     }
 
-    /**
-     * Inside the notes editor only {@code escape} and {@code enter} are the card's; everything else
-     * is the {@code TextInput}'s, so {@code escape} leaves the editor rather than the dialog.
-     */
     private static Action notesKey(KeyStroke key, DisplayQuestion question, QuestionState state) {
         switch (key.getKeyType()) {
             case ESCAPE -> {
@@ -389,7 +340,6 @@ public final class DesignQuestionView {
         return new Action.None();
     }
 
-    /** {@code ee} — an already-selected option still wins; bare notes answer with {@code jEi}. */
     private static Action submitNotes(DisplayQuestion question, QuestionState state) {
         List<Integer> selected = state.selectedIndices();
         if (!selected.isEmpty()) {
@@ -421,7 +371,6 @@ public final class DesignQuestionView {
         };
     }
 
-    /** {@code B} — Enter records the focused option and answers with its raw value. */
     private static Action select(DisplayQuestion question, QuestionState state) {
         int focus = state.focus();
         if (focus < 0 || focus >= question.options().size()) return new Action.None();
@@ -429,7 +378,6 @@ public final class DesignQuestionView {
         return new Action.Answer(question.options().get(focus).value());
     }
 
-    /** {@code n} opens the notes editor; {@code 1}-{@code 9} only move the focus. */
     private static Action characterKey(KeyStroke key, QuestionState state, int count) {
         Character character = key.getCharacter();
         if (character == null || key.isCtrlDown() || key.isAltDown()) return new Action.None();

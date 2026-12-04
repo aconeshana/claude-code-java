@@ -143,7 +143,6 @@ final class AnthropicWireCodec implements ProtocolCodec {
         return b.build();
     }
 
-
     private static ObjectNode encodeAnthropicRequest(CreateMessageRequest request) {
         ObjectNode root = JsonUtils.getMapper().createObjectNode();
         root.put("model", request.model() != null ? request.model() : "");
@@ -376,7 +375,6 @@ final class AnthropicWireCodec implements ProtocolCodec {
         return out;
     }
 
-
     private static String extractAnthropicSystem(JsonNode sys) {
         if (sys == null || sys.isNull()) return "";
         if (sys.isTextual()) return sys.asText();
@@ -393,7 +391,6 @@ final class AnthropicWireCodec implements ProtocolCodec {
         }
         return "";
     }
-
 
     private static final class AnthropicSseEventTranslator implements EventSourceStreamBridge.EventTranslator {
         private final Set<String> offeredTools;
@@ -513,7 +510,6 @@ final class AnthropicWireCodec implements ProtocolCodec {
             buffered.clear();
         }
     }
-
 
     private static final class AnthropicLiveProjector implements ProtocolWireCodec.StreamProjector {
         private Usage usage = Usage.EMPTY;

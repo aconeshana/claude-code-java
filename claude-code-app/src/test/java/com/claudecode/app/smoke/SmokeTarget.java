@@ -6,12 +6,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/**
- * One executable form of the application, and how to invoke it.
- */
+/** One executable form of the application, and how to invoke it. */
 record SmokeTarget(String name, List<String> launch) {
 
-    /** Native flavours in the order a developer most likely rebuilt them. */
     private static final List<String> NATIVE_FLAVOURS =
         List.of("nativeQuickCompile", "nativeCompile", "nativeReleaseCompile");
 
@@ -19,10 +16,6 @@ record SmokeTarget(String name, List<String> launch) {
      * The jar is supplied by the task that runs this, which builds it first. Native images are
      * only discovered, because they sit off the default build path and cannot be built without a
      * GraalVM toolchain — a missing one degrades to a reported skip.
-     *
-     * <p>{@code smoke.targets} narrows the result to a comma-separated list of names. Iterating on
-     * the plan against the jar alone is otherwise needlessly slow, since every case is a real
-     * process and a stale native binary fails for reasons the plan is not being edited about.
      *
      * @param jar            the fat jar, or {@code null} when the harness was run without one
      * @param buildDirectory this module's build directory, the only place native images appear

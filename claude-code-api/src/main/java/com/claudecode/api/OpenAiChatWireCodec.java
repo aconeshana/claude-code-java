@@ -187,7 +187,6 @@ final class OpenAiChatWireCodec implements ProtocolCodec {
         return b.build();
     }
 
-
     private static ObjectNode encodeChatResponse(ApiMessage msg) {
         ObjectNode out = JsonUtils.getMapper().createObjectNode();
         out.put("id", StringUtils.defaultIfBlank(msg.id(), "chatcmpl_" + UUID.randomUUID()));
@@ -245,7 +244,6 @@ final class OpenAiChatWireCodec implements ProtocolCodec {
         }
         return out;
     }
-
 
     private static String encodeChatSse(List<StreamEvent> events, String fallbackModel) {
         StringBuilder sb = new StringBuilder();
@@ -346,7 +344,6 @@ final class OpenAiChatWireCodec implements ProtocolCodec {
         sb.append("data: ").append(chunk).append("\n\n");
     }
 
-
     private static String extractChatContentText(JsonNode content) {
         if (content == null || content.isNull()) return "";
         if (content.isTextual()) return content.asText();
@@ -386,7 +383,6 @@ final class OpenAiChatWireCodec implements ProtocolCodec {
         }
         return List.copyOf(out);
     }
-
 
     private static final class ChatLiveProjector implements ProtocolWireCodec.StreamProjector {
         private String id = "chatcmpl_" + UUID.randomUUID().toString().substring(0, 12);

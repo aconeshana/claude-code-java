@@ -11,9 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Input data passed to hook commands as context.
- */
+/** Input data passed to hook commands as context. */
 public record HookInput(
     HookEvent event,
     Optional<String> toolName,
@@ -65,13 +63,11 @@ public record HookInput(
             Optional.empty(), Optional.empty(), extra);
     }
 
-
     public static HookInput forStop(boolean stopHookActive, String lastAssistantMessage,
                                     String sessionId, String cwd, String permissionMode) {
         return forStop(stopHookActive, lastAssistantMessage, sessionId, cwd,
             permissionMode, null, null);
     }
-
 
     public static HookInput forStop(boolean stopHookActive, String lastAssistantMessage,
                                     String sessionId, String cwd, String permissionMode,
@@ -97,7 +93,6 @@ public record HookInput(
         return forStop(stopHookActive, null, null, null, null);
     }
 
-
     public static HookInput forStopFailure(String error, String lastAssistantMessage,
                                            String sessionId, String cwd) {
         Map<String, Object> extra = baseFields(sessionId, cwd, null);
@@ -109,12 +104,10 @@ public record HookInput(
             Optional.empty(), Optional.empty(), Optional.empty(), extra);
     }
 
-
     public static HookInput forUserPromptSubmit(String prompt, String sessionId,
                                                 String cwd, String permissionMode) {
         return forUserPromptSubmit(prompt, sessionId, cwd, permissionMode, null);
     }
-
 
     public static HookInput forUserPromptSubmit(String prompt, String sessionId,
                                                 String cwd, String permissionMode,
@@ -127,7 +120,6 @@ public record HookInput(
         return new HookInput(HookEvent.USER_PROMPT_SUBMIT, Optional.empty(),
             Optional.empty(), Optional.empty(), Optional.empty(), extra);
     }
-
 
     public static HookInput forUserPromptExpansion(
             String expansionType, String commandName, String commandArgs,
@@ -143,7 +135,6 @@ public record HookInput(
             Optional.empty(), Optional.empty(), Optional.empty(), extra);
     }
 
-
     public static HookInput forSessionStart(String source, String sessionId, String cwd) {
         Map<String, Object> extra = baseFields(sessionId, cwd, null);
         extra.put("source", source);
@@ -155,7 +146,6 @@ public record HookInput(
         return forSessionStart(source, null, null);
     }
 
-
     public static HookInput forSubagentStart(String agentId, String agentType,
                                              String sessionId, String cwd) {
         Map<String, Object> extra = baseFields(sessionId, cwd, null);
@@ -164,7 +154,6 @@ public record HookInput(
         return new HookInput(HookEvent.SUBAGENT_START, Optional.empty(),
             Optional.empty(), Optional.empty(), Optional.empty(), extra);
     }
-
 
     public static HookInput forSubagentStop(
             String agentId, String agentTranscriptPath, String agentType,
@@ -192,7 +181,6 @@ public record HookInput(
             Optional.empty(), Optional.empty(), Optional.empty(), extra);
     }
 
-
     public static HookInput forSessionEnd(String reason, String sessionId, String cwd) {
         Map<String, Object> extra = baseFields(sessionId, cwd, null);
         extra.put("reason", reason);
@@ -204,7 +192,6 @@ public record HookInput(
         return forSessionEnd(reason, null, null);
     }
 
-    /** matches the CwdChanged payload: base cwd is the new cwd plus old_cwd/new_cwd. */
     public static HookInput forCwdChanged(String oldCwd, String newCwd, String sessionId) {
         Map<String, Object> extra = baseFields(sessionId, newCwd, null);
         extra.put("old_cwd", oldCwd);
@@ -212,7 +199,6 @@ public record HookInput(
         return new HookInput(HookEvent.CWD_CHANGED, Optional.empty(),
             Optional.empty(), Optional.empty(), Optional.empty(), extra);
     }
-
 
     public static HookInput forConfigChange(String source, String filePath,
                                             String sessionId, String cwd) {
@@ -223,14 +209,12 @@ public record HookInput(
             Optional.empty(), Optional.empty(), extra);
     }
 
-
     public static HookInput forWorktreeCreate(String name, String sessionId, String cwd) {
         Map<String, Object> extra = baseFields(sessionId, cwd, null);
         extra.put("name", name);
         return new HookInput(HookEvent.WORKTREE_CREATE, Optional.empty(),
             Optional.empty(), Optional.empty(), Optional.empty(), extra);
     }
-
 
     public static HookInput forWorktreeRemove(String worktreePath, String sessionId, String cwd) {
         Map<String, Object> extra = baseFields(sessionId, cwd, null);
@@ -239,13 +223,11 @@ public record HookInput(
             Optional.empty(), Optional.empty(), Optional.empty(), extra);
     }
 
-
     public static HookInput forTaskCreated(String taskId, String subject, String description,
                                             String sessionId, String cwd, String permissionMode) {
         return forTaskCreated(taskId, subject, description, null, null,
             sessionId, cwd, permissionMode);
     }
-
 
     public static HookInput forTaskCreated(
             String taskId, String subject, String description,
@@ -263,13 +245,11 @@ public record HookInput(
             Optional.empty(), Optional.empty(), Optional.empty(), extra);
     }
 
-
     public static HookInput forTaskCompleted(String taskId, String subject, String description,
                                               String sessionId, String cwd, String permissionMode) {
         return forTaskCompleted(taskId, subject, description, null, null,
             sessionId, cwd, permissionMode);
     }
-
 
     public static HookInput forTaskCompleted(
             String taskId, String subject, String description,
@@ -287,12 +267,10 @@ public record HookInput(
             Optional.empty(), Optional.empty(), Optional.empty(), extra);
     }
 
-
     public static HookInput forPreCompact(String trigger, String customInstructions,
                                            String sessionId, String cwd) {
         return forPreCompact(trigger, customInstructions, sessionId, cwd, null);
     }
-
 
     public static HookInput forPreCompact(String trigger, String customInstructions,
                                            String sessionId, String cwd,
@@ -308,7 +286,6 @@ public record HookInput(
             Optional.empty(), Optional.empty(), Optional.empty(), extra);
     }
 
-
     public static HookInput forPostCompact(String trigger, String compactSummary,
                                             String sessionId, String cwd) {
         Map<String, Object> extra = baseFields(sessionId, cwd, null);
@@ -320,9 +297,7 @@ public record HookInput(
             Optional.empty(), Optional.empty(), Optional.empty(), extra);
     }
 
-    /**
-     * Fired once per memory file loaded into the system-prompt tail block.
-     */
+    /** Fired once per memory file loaded into the system-prompt tail block. */
     public static HookInput forInstructionsLoaded(String filePath, String memoryType,
                                                    String loadReason, List<String> globs,
                                                    String sessionId, String cwd) {
@@ -416,7 +391,6 @@ public record HookInput(
             Optional.empty(), Optional.empty(), extra);
     }
 
-
     public static HookInput forMessageDisplay(
             String turnId, String messageId, int index, boolean finalDelta, String delta,
             String sessionId, String cwd) {
@@ -440,7 +414,6 @@ public record HookInput(
             Optional.empty(), Optional.empty(), baseFields(sessionId, cwd, null));
     }
 
-
     private static Map<String, Object> baseFields(String sessionId, String cwd, String permissionMode) {
         Map<String, Object> m = new LinkedHashMap<>();
         if (sessionId != null) m.put("session_id", sessionId);
@@ -452,9 +425,7 @@ public record HookInput(
         return m;
     }
 
-    /**
-     * Serializes this input to a JSON string matching the compatibility Claude Code hook format.
-     */
+    /** Serializes this input to a JSON string matching the compatibility Claude Code hook format. */
     public String toJson() {
         ObjectNode node = JsonUtils.getMapper().createObjectNode();
 

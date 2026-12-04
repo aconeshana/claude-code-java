@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.LongSupplier;
 
-
 public final class ContextKeybindingDispatcher {
 
     public sealed interface Result permits Result.Action, Result.Consumed, Result.None {
@@ -21,7 +20,7 @@ public final class ContextKeybindingDispatcher {
     private static final long CHORD_TIMEOUT_MS = 1000;
     private static final Result.Consumed CONSUMED = new Result.Consumed();
     private static final Result.None NONE = new Result.None();
-    /** Immutable default binding graph is shared by every dialog/input surface. */
+
     private static final KeybindingResolver DEFAULT_RESOLVER =
         KeybindingResolver.defaultResolver();
     private final LongSupplier clock;
@@ -43,12 +42,16 @@ public final class ContextKeybindingDispatcher {
         this.pendingChord = null;
     }
 
-    /** Lets the prompt bypass resolver allocation for ordinary printable keys when no chord is active. */
+    /**
+ * Lets the prompt bypass resolver allocation for ordinary printable keys when no chord is active.
+ */
     boolean hasPendingChord() {
         return pendingChord != null;
     }
 
-    /** Whether a UI surface must consult the resolver instead of its allocation-free native defaults. */
+    /**
+ * Whether a UI surface must consult the resolver instead of its allocation-free native defaults.
+ */
     public boolean isCustomizationEnabled() {
         return store != null && store.isEnabled();
     }

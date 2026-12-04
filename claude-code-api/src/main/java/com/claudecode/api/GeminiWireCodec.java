@@ -267,7 +267,6 @@ final class GeminiWireCodec implements ProtocolCodec {
 
     // ── Outbound Anthropic Request & Response Encoders ───────────────────────
 
-
     private static ObjectNode encodeGeminiResponse(ApiMessage msg) {
         ObjectNode out = JsonUtils.getMapper().createObjectNode();
         ObjectNode cand = out.putArray("candidates").addObject();
@@ -323,13 +322,11 @@ final class GeminiWireCodec implements ProtocolCodec {
 
     // ── SSE Stream Translation (Wire SSE -> StreamEvents -> Wire SSE) ─────────
 
-
     private static String encodeGeminiSse(List<StreamEvent> events, String fallbackModel) {
         ApiMessage aggregated = WireCodecSupport.aggregateEventsToMessage(events, fallbackModel);
         ObjectNode unary = encodeGeminiResponse(aggregated);
         return "data: " + unary + "\n\n";
     }
-
 
     private static JsonNode camelCaseGeminiBody(JsonNode node) {
         if (node == null || node.isNull()) return node;
@@ -368,7 +365,6 @@ final class GeminiWireCodec implements ProtocolCodec {
         }
         return sb.isEmpty() ? s : sb.toString();
     }
-
 
     private static ContentBlock geminiMediaToBlock(JsonNode p) {
         if (p.has("inlineData") && p.get("inlineData").isObject()) {
@@ -443,7 +439,6 @@ final class GeminiWireCodec implements ProtocolCodec {
         }
         return new GeminiFunctionOutput(raw.toString(), false);
     }
-
 
     private static final class GeminiSseAdapter implements EventSourceStreamBridge.EventTranslator {
         private final String fallbackModel;
@@ -561,7 +556,6 @@ final class GeminiWireCodec implements ProtocolCodec {
     }
 
     // ── Live Incremental SSE Projectors (StreamEvent -> Target SSE Frames) ───
-
 
     private static final class GeminiLiveProjector implements ProtocolWireCodec.StreamProjector {
         private String responseId = "gem_" + UUID.randomUUID().toString().substring(0, 12);

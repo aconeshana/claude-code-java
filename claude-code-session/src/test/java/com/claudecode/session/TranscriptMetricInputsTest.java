@@ -55,7 +55,6 @@ class TranscriptMetricInputsTest {
             StandardOpenOption.CREATE, StandardOpenOption.APPEND);
     }
 
-    /** What the incremental read must equal: the whole-file reads, now. */
     private void assertMatchesWholeFileReads(Path file) {
         TranscriptMetricInputs.MetricInputs read = inputs.read(file);
         assertThat(read.events()).isEqualTo(storage.readSessionMetrics(file));
@@ -95,7 +94,6 @@ class TranscriptMetricInputsTest {
         assertThat(inputs.read(file).turnIds()).containsExactlyInAnyOrder("p1", "p3");
     }
 
-    /** The parent rule reaches back into rows read by an earlier pass. */
     @Test
     void aLaterPromptSeesAParentReadInAnEarlierPass() throws Exception {
         Path file = dir.resolve("s-1.jsonl");
@@ -108,7 +106,6 @@ class TranscriptMetricInputsTest {
         assertThat(inputs.read(file).turnIds()).isEmpty();
     }
 
-    /** A later row with the same uuid replaces the earlier one, as the uuid map does. */
     @Test
     void aRepeatedUuidKeepsItsLatestRow() throws Exception {
         Path file = dir.resolve("s-1.jsonl");
@@ -241,7 +238,6 @@ class TranscriptMetricInputsTest {
         assertThatThrownBy(() -> inputs.read(file)).isInstanceOf(UncheckedIOException.class);
     }
 
-    /** Many growth steps, each one matching a whole-file read of that moment. */
     @Test
     void everyAppendStepMatchesTheWholeFileReads() throws Exception {
         Path file = dir.resolve("s-1.jsonl");

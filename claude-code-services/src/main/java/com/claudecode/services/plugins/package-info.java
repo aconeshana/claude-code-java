@@ -1,4 +1,2 @@
-/**
- * Plugin system — manages built-in and external plugins.
- */
+/** Plugin system — manages built-in and external plugins. */
 package com.claudecode.services.plugins;

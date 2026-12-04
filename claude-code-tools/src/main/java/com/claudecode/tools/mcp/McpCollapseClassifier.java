@@ -6,7 +6,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-
 public final class McpCollapseClassifier {
 
     private static final Pattern CAMEL_BOUNDARY = Pattern.compile("([a-z])([A-Z])");

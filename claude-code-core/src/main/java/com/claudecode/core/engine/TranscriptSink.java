@@ -5,9 +5,7 @@ import com.claudecode.core.metrics.LlmRequestTraceRecord;
 import com.claudecode.core.metrics.SessionMetricsEvent;
 import java.util.List;
 
-/**
- * Sink for persisting conversation messages to a session transcript.
- */
+/** Sink for persisting conversation messages to a session transcript. */
 public interface TranscriptSink {
 
     /** Append a single message to the active session's transcript. */
@@ -57,8 +55,10 @@ public interface TranscriptSink {
      */
     default void recordLastPrompt(String sessionId, String prompt) {}
 
-    /** Append a model-querying prompt command as the visible last prompt.
-     * Local slash commands remain leaf-only through {@link #recordLastPrompt}. */
+    /**
+     * Append a model-querying prompt command as the visible last prompt.
+     * Local slash commands remain leaf-only through {@link #recordLastPrompt}.
+     */
     default void recordQueriedCommandLastPrompt(String sessionId, String prompt) {
         recordLastPrompt(sessionId, prompt);
     }
@@ -70,7 +70,6 @@ public interface TranscriptSink {
      * remains part of the same submitted turn.
      */
     default void recordPreCompactLastPrompt(String sessionId, String prompt) {}
-
 
     default void prepareManualCompactMetadata(String sessionId) {}
 
@@ -91,9 +90,7 @@ public interface TranscriptSink {
         recordPreCompactLastPrompt(sessionId, currentPrompt);
     }
 
-    /**
-     * Cache the latest interactive prompt without appending a JSONL row yet.
-     */
+    /** Cache the latest interactive prompt without appending a JSONL row yet. */
     default void cacheLastPrompt(String sessionId, String prompt) {}
 
     /** Append the currently cached interactive {@code last-prompt}, if any. */

@@ -1,9 +1,7 @@
 package com.claudecode.commands.parsing;
 
 import org.apache.commons.lang3.StringUtils;
-/**
- * Parsed representation of a slash command entered by the user.
- */
+/** Parsed representation of a slash command entered by the user. */
 public record ParsedSlashCommand(String commandName, String args, boolean isMcp) {
 
     /**

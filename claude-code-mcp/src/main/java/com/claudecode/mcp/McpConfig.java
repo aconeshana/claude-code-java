@@ -3,9 +3,7 @@ package com.claudecode.mcp;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Aggregated MCP configuration after merging all levels.
- */
+/** Aggregated MCP configuration after merging all levels. */
 public record McpConfig(
     Map<String, McpServerConfig> servers,
     Map<String, McpServerScope> scopes,
@@ -39,9 +37,7 @@ public record McpConfig(
         this(servers, Map.of(), List.of(), List.of());
     }
 
-    /**
-     * Returns all enabled server configurations.
-     */
+    /** Returns all enabled server configurations. */
     public List<McpServerConfig> enabledServers() {
         return servers.values().stream()
             .filter(s -> !s.disabled())

@@ -22,13 +22,6 @@ import org.junit.jupiter.api.Timeout;
 /**
  * {@code GET /api/file-suggestions} over loopback HTTP: the composer's
  * {@code @} completion surface.
- *
- * <p>The properties under test are the wire contract the webui menu depends
- * on: rows arrive as {@code {path, directory}}, a directory row keeps its
- * trailing slash (that is what makes descending work by plain typing), the
- * query reaches the port decoded (a path with a space must survive the query
- * string), and the route is authenticated like every other {@code /api}
- * surface.
  */
 class GatewayFileSuggestionsInteropTest {
 
@@ -79,11 +72,6 @@ class GatewayFileSuggestionsInteropTest {
         }
     }
 
-    /**
-     * The query carries a path the user typed, and a path may contain a space.
-     * The value must arrive decoded — an undecoded {@code %20} would make the
-     * endpoint search for a directory literally named {@code my%20file}.
-     */
     @Test
     @Timeout(20)
     void decodesTheQueryBeforeAskingThePort() throws Exception {
@@ -103,7 +91,6 @@ class GatewayFileSuggestionsInteropTest {
         assertThat(seen.toString()).isEqualTo("src/my file");
     }
 
-    /** An absent query is the blank one (the workspace root listing). */
     @Test
     @Timeout(20)
     void treatsAnAbsentQueryAsBlank() throws Exception {
@@ -123,7 +110,6 @@ class GatewayFileSuggestionsInteropTest {
         assertThat(seen.toString()).isEmpty();
     }
 
-    /** The route sits behind the same bearer check as every other /api face. */
     @Test
     @Timeout(20)
     void requiresTheLaunchToken() throws Exception {

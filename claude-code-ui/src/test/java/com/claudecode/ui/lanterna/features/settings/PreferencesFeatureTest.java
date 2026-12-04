@@ -44,7 +44,6 @@ import org.junit.jupiter.api.Test;
 import com.claudecode.runtime.settings.SettingsManagementPort;
 import com.claudecode.ui.lanterna.repl.ReplTranscriptSink;
 
-
 class PreferencesFeatureTest {
 
     private static final StreamingClient NOOP_CLIENT = new StreamingClient() {
@@ -342,10 +341,7 @@ class PreferencesFeatureTest {
 
         ModelPickerDialog picker = (ModelPickerDialog) feature.modelView();
         assertTrue(picker.isActive());
-        // 2.1.197 dispatches /model as an ordinary local-jsx command
-        // (`tengu_immediate_model_command` defaults to false), which mounts the picker with
-        // shouldHidePromptInput=true; the SmartLayout equivalent is a collapsed InputPanel so the
-        // picker sits in the pinned bottom zone instead of floating in the transcript.
+
         assertEquals(0, input.getPreferredSize().getRows(),
             "the prompt collapses while the picker is open");
 

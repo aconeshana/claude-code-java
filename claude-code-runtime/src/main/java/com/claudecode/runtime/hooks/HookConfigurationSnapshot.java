@@ -3,9 +3,7 @@ package com.claudecode.runtime.hooks;
 import com.claudecode.core.text.StringUtils;
 import java.util.*;
 
-/**
- * Presentation-neutral snapshot of the configured hook graph.
- */
+/** Presentation-neutral snapshot of the configured hook graph. */
 public record HookConfigurationSnapshot(
     List<HookEntry> hooks,
     Map<HookEvent, HookEventMetadata> metadata

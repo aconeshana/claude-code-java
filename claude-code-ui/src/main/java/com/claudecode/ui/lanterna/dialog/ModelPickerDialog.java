@@ -52,7 +52,6 @@ public final class ModelPickerDialog extends Panel implements InlineOverlay {
 
     private enum ViewMode { LIST, DELETE_CONFIRM }
 
-    /** Effort metadata resolved with the option snapshot, away from the GUI thread. */
     private record EffortOptionMetadata(
         String focusModel,
         boolean supportsEffort,
@@ -125,25 +124,19 @@ public final class ModelPickerDialog extends Panel implements InlineOverlay {
     private boolean active;
     private List<ModelOption> options;
     private int selectedIdx;
-    /** Index of the model that was active when the picker opened — marked with a ✓, unmoving. */
+
     private int originalIdx;
-    /** Displayed effort level (null until the user toggles or a session effort seeds it). */
+
     private String effort;
     private boolean hasToggledEffort;
-    /** User-tier effort loaded before the dialog reaches the GUI thread. */
+
     private String priorPersistedEffort;
-    /** Exact names loaded from the custom-model catalogue. */
+
     private Set<String> customModelNames = Set.of();
     private Consumer<ModelPickResult> onResult;
-    /** Last rendered picker extent; stable arrow-key frames reuse its cleared background. */
+
     private TerminalSize renderedSize;
-    /**
-     * Screen position the picker was last fully painted at. {@link SmartLayout} shifts this
-     * panel's Y row whenever a sibling pinned-zone component (task list, spinner) changes height
-     * while the picker stays open, without changing its size. A size-only staleness check would
-     * miss that shift and leave the new row's stale transcript characters unpainted underneath the
-     * partially-redrawn picker.
-     */
+
     private TerminalPosition renderedPosition;
     private int lastRenderedSelection = -1;
     private ModelOption lastRenderedEffortOption;
@@ -153,15 +146,15 @@ public final class ModelPickerDialog extends Panel implements InlineOverlay {
     private long renderGeneration;
     private boolean effortRefreshDeferred;
     private boolean effortRefreshScheduled;
-    /** Offline organization allowlist; defaults to unrestricted for standalone/test use. */
+
     private Predicate<String> modelAllowed = _ -> true;
     private Supplier<List<CustomModelConfig>> customModelsSupplier;
     private Function<String, CompletionStage<Void>> customModelDeleteHandler;
-    /** Receives the {@code i} shortcut's image-model selection; null disables the shortcut. */
+
     private Consumer<ImageModelResult> onImageModelResult;
-    /** Configured image-processing model, marked on its row while the picker is open. */
+
     private String imageModel;
-    /** Receives the {@code e} shortcut's edit request for the selected custom model. */
+
     private Consumer<String> onEditCustomModel;
     private boolean builtInFamiliesVisible = true;
     private ViewMode viewMode = ViewMode.LIST;
@@ -185,13 +178,6 @@ public final class ModelPickerDialog extends Panel implements InlineOverlay {
         return new StablePickerPanelRenderer();
     }
 
-    /**
-     * Picker geometry is immutable between arrow presses. Lanterna's stock
-     * {@link Panel.DefaultPanelRenderer} nevertheless reruns the linear layout
-     * whenever the child is invalid, even though only two pointer cells changed.
-     * Retain the existing child bounds until the panel size or layout manager
-     * changes, while still drawing the child into the retained window image.
-     */
     private final class StablePickerPanelRenderer implements ComponentRenderer<Panel> {
         private TerminalSize lastSize;
 
@@ -224,7 +210,6 @@ public final class ModelPickerDialog extends Panel implements InlineOverlay {
     public void setBuiltInFamiliesVisible(boolean visible) {
         this.builtInFamiliesVisible = visible;
     }
-
 
     @Explanation("Adds user-defined Anthropic, Chat Completions, and Responses models to /model.")
     public void setCustomModelsSupplier(Supplier<List<CustomModelConfig>> supplier) {
@@ -304,7 +289,7 @@ public final class ModelPickerDialog extends Panel implements InlineOverlay {
 
     /**
      * {@link #show} with an injectable env lookup — the seam that keeps
-     * {@link ModelPickerDialogTest} independent of the real process environment
+     * unit tests independent of the real process environment
      * (a dev machine may legitimately have {@code ANTHROPIC_DEFAULT_*_MODEL} set,
      * which would otherwise make option content, and therefore test assertions,
      * depend on who's running the suite). Production callers use the public
@@ -366,7 +351,6 @@ public final class ModelPickerDialog extends Panel implements InlineOverlay {
             loadImageModelSetting());
     }
 
-    /** Reads the configured image model away from this UI class's settings seams. */
     private String loadImageModelSetting() {
         if (imageModelSettingReader == null) return null;
         try {
@@ -376,14 +360,8 @@ public final class ModelPickerDialog extends Panel implements InlineOverlay {
         }
     }
 
-    /** Live image-model settings reader; installed by the composition layer. */
     private Supplier<String> imageModelSettingReader;
 
-    /**
-     * Whether dynamic workflow orchestration is available. Installed by the composition layer
-     * because the gate lives behind settings and policy the UI module must not reach into.
-     * Absent, the picker simply never offers the ultracode slot.
-     */
     private BooleanSupplier workflowsAvailableReader;
 
     /** Installs the live image-model settings reader used by {@link #prepare}. */
@@ -608,9 +586,6 @@ public final class ModelPickerDialog extends Panel implements InlineOverlay {
                 == Objects.equals(secondDisplay, secondMetadata.defaultLevel()));
     }
 
-    /**
-     * Adjust the focused model's effort.
-     */
     private void adjustEffort(int direction) {
         effortRefreshDeferred = false;
         ModelOption opt = options.get(selectedIdx);
@@ -628,11 +603,6 @@ public final class ModelPickerDialog extends Panel implements InlineOverlay {
         invalidate();
     }
 
-    /**
-     * Builds the option list: Default + stable Fable/Opus/Sonnet/Haiku aliases (with label/description
-     * and effective ID resolved through {@link ModelCatalog}), then appends {@code modelPreference} at
-     * the end when it isn't already one of the four values above.
-     */
     private static List<ModelOption> buildOptions(String modelPreference,
                                                    Function<String, String> envLookup,
                                                    boolean includeBuiltIns) {
@@ -652,7 +622,6 @@ public final class ModelPickerDialog extends Panel implements InlineOverlay {
                 && base.stream().anyMatch(option -> Strings.CS.equals("sonnet", option.value()));
         if (opusPlanAvailable && Strings.CI.equals("opusplan",
                 modelPreference != null ? modelPreference.trim() : "")) {
-
 
             base.add(new ModelOption("opusplan", "Opus Plan Mode",
                 "Use Opus in plan mode, Sonnet otherwise"));
@@ -717,12 +686,6 @@ public final class ModelPickerDialog extends Panel implements InlineOverlay {
         return -1;
     }
 
-    /**
-     * The effective label for the effort row: the current selection when this model can honour
-     * it, otherwise the model's own default. {@code ultracode} survives here only while the
-     * focused model still offers the slot — moving to a model without it falls back rather than
-     * showing a level the user cannot confirm.
-     */
     private String displayEffort(EffortOptionMetadata metadata) {
         if (effort == null) return metadata.defaultLevel();
         return metadata.effortCycle().contains(effort)
@@ -746,10 +709,7 @@ public final class ModelPickerDialog extends Panel implements InlineOverlay {
                 && capabilities.known() && !capabilities.supports(effort)
                 && !(EffortHelpers.isUltracode(effort) && metadata.ultracodeAvailable());
             if (!hasToggledEffort && (unknownCustom || incompatibleCurrent)) {
-                // A level inherited from the previous model is not an explicit
-                // choice for this endpoint. Clear it to auto; the request router
-                // can then learn support only after the user deliberately picks
-                // a level with ←/→.
+
                 resolve(new ModelPickResult(opt.value(), "auto"));
                 return;
             }
@@ -764,11 +724,6 @@ public final class ModelPickerDialog extends Panel implements InlineOverlay {
         resolve(new ModelPickResult(opt.value(), resolvedEffort));
     }
 
-    /**
-     * Marks the selected model as the image-processing model — the endpoint
-     * that reads image content for models configured {@code multimodal: false}.
-     * The picker stays open so the marker is visible immediately.
-     */
     private synchronized void setImageModelSelected() {
         if (viewMode != ViewMode.LIST || onImageModelResult == null
                 || options == null || options.isEmpty()) return;
@@ -782,10 +737,6 @@ public final class ModelPickerDialog extends Panel implements InlineOverlay {
         if (handler != null) handler.accept(new ImageModelResult(next));
     }
 
-    /**
-     * Reopens the editor form on the selected custom model. The picker closes —
-     * the editor's own callback reopens the flow after save or cancel.
-     */
     private synchronized void editSelectedCustomModel() {
         if (viewMode != ViewMode.LIST || onEditCustomModel == null
                 || options == null || options.isEmpty()) return;
@@ -951,9 +902,6 @@ public final class ModelPickerDialog extends Panel implements InlineOverlay {
         invalidate();
     }
 
-    /** Total rows: header + subtitle + blank + N options + blank + effort + blank + footer.
-     *  0 while idle — {@code options} is only built by {@link #show}; {@code PickerRenderer}'s
-     *  {@code getPreferredSize} is queried by the layout manager even when inactive. */
     private int totalRows() {
         if (options == null) return 0;
         return OPTIONS_START + options.size() + 4;
@@ -973,7 +921,6 @@ public final class ModelPickerDialog extends Panel implements InlineOverlay {
     @Override public Interactable previousFocus(Interactable fromThis) {
         return active ? super.previousFocus(fromThis) : null;
     }
-
 
     // ──────────────────────────────────────────────────────────────────────────
     // Renderer

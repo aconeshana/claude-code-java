@@ -219,10 +219,6 @@ class SlashCommandDispatcherThreadingTest {
         assertEquals(1, host.finished.get());
     }
 
-    /**
-     * The host gets the typed input (for the processing placeholder) and a cancel
-     * hook bound to the command itself, so Esc reaches the running execution.
-     */
     @Test
     void typedLongRunningCommandHandsTheHostItsInputAndCancelHook() throws Exception {
         AtomicBoolean cancelled = new AtomicBoolean();
@@ -254,10 +250,6 @@ class SlashCommandDispatcherThreadingTest {
         assertTrue(cancelled.get());
     }
 
-    /**
-     * 236 force-ends the guard on Esc and the late {@code onQuery} still runs the command's
-     * prompt, against the aborted controller: it becomes an already-cancelled turn.
-     */
     @Test
     void interruptedLongRunningCommandSubmitsItsPromptAsAnAbortedTurn() throws Exception {
         TrackingHost host = new TrackingHost();
@@ -291,10 +283,6 @@ class SlashCommandDispatcherThreadingTest {
         assertEquals("/slow-prompt", host.interruptedPrompt.get());
     }
 
-    /**
-     * 236's {@code run} finds the guard taken by a turn the cancel drained: the command's visible
-     * messages are resurrected into the queue; the command does not run again.
-     */
     @Test
     void interruptedPromptBehindARunningTurnResurrectsItsBreadcrumb() throws Exception {
         TrackingHost host = new TrackingHost();
@@ -337,10 +325,6 @@ class SlashCommandDispatcherThreadingTest {
         assertEquals("prompt", host.queued.getFirst().mode());
     }
 
-    /**
-     * A force-ended local command whose result lands while a drained turn runs: 236's
-     * {@code run} re-enqueues the non-meta user messages instead of appending them.
-     */
     @Test
     void forceEndedLocalResultBehindARunningTurnIsResurrected() throws Exception {
         TrackingHost host = new TrackingHost();

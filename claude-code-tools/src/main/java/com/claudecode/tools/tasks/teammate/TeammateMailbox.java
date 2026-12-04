@@ -17,7 +17,7 @@ public final class TeammateMailbox {
     private static final TeammateMailbox INSTANCE = new TeammateMailbox();
 
     private final ConcurrentHashMap<String, BlockingQueue<Mail>> boxes = new ConcurrentHashMap<>();
-    /** Maps a teammate's human-readable name to its inbox key (task id). */
+
     private final ConcurrentHashMap<String, String> nameToInbox = new ConcurrentHashMap<>();
 
     private TeammateMailbox() {}

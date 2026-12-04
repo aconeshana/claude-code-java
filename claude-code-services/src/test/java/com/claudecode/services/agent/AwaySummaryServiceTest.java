@@ -40,7 +40,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-
 class AwaySummaryServiceTest {
 
     private String savedUserDir;
@@ -52,11 +51,10 @@ class AwaySummaryServiceTest {
         }
     }
 
-    /** Records every fork request and streams back a single text block. */
     private static final class RecordingStreamingClient implements StreamingClient {
         final List<StreamRequest> requests = new ArrayList<>();
         volatile String response;
-        /** Thrown from the first {@code createStream} only, to model an overloaded primary. */
+
         private volatile RuntimeException firstFailure;
         /** Runs just before {@link #firstFailure} is thrown, e.g. to fire an abort. */
         volatile Runnable beforeFailure = () -> { };
@@ -116,7 +114,6 @@ class AwaySummaryServiceTest {
         }
     }
 
-    /** A recap service over a live session, the shape both callers wire up. */
     private record Harness(AwaySummaryService service, RecordingStreamingClient client,
                            DefaultQuerySession engine) {
     }
@@ -144,7 +141,6 @@ class AwaySummaryServiceTest {
         return msgs;
     }
 
-    /** A conversation that already spent a turn calling a tool. */
     private static List<Message> conversationThatCalledATool() {
         ObjectMapper mapper = new ObjectMapper();
         return List.of(
@@ -162,7 +158,6 @@ class AwaySummaryServiceTest {
         return MessageFactoryBridge.awaySummary();
     }
 
-    /** Bridges to the core MessageFactory without widening its test surface. */
     private static final class MessageFactoryBridge {
         static Message awaySummary() {
             return MessageFactory.createAwaySummaryMessage("previous recap");
@@ -178,13 +173,6 @@ class AwaySummaryServiceTest {
         System.setProperty("user.dir", cwd.toString());
     }
 
-    /**
-     * The bug this class is the regression guard for: the recap used to be a
-     * bare side query with {@code tools: []} and no system prompt, so every
-     * conversation that had already called a tool produced a request the
-     * Messages API rejects — {@code tool_use} blocks with no declared tools —
-     * and {@code /recap} answered "Couldn't generate a recap" forever.
-     */
     @Test
     void recapForkCarriesTheToolCatalogForAConversationThatCalledATool() {
         Harness h = harness("Refactoring the parser.");
@@ -207,10 +195,6 @@ class AwaySummaryServiceTest {
             "The user stepped away"));
     }
 
-    /**
-     * 236 {@code JXn} prefers the saved main-loop parameters over a rebuild:
-     * reusing them verbatim is what keeps the prompt-cache prefix intact.
-     */
     @Test
     void recapPrefersTheSavedMainLoopRequestOverARebuild() {
         Harness h = harness("Back to the parser.");
@@ -243,11 +227,6 @@ class AwaySummaryServiceTest {
             "the snapshot carries skipCacheWrite=false; the fork must override it");
     }
 
-    /**
-     * 236 {@code $lT} refuses to rebuild when the conversation holds nothing
-     * summarizable, so the caller says "nothing to recap" instead of spending a
-     * request that can only fail.
-     */
     @Test
     void rebuildWithoutAnythingSummarizableReportsNoTurnWithoutCallingTheModel() {
         Harness h = harness("unused");
@@ -400,16 +379,6 @@ class AwaySummaryServiceTest {
         assertTrue(h.client().requests.isEmpty());
     }
 
-    /**
-     * The recap fork must carry the session's Fast Mode state and its cooldown
-     * callback. It used to reconstruct {@code StreamRequest} with 20 positional
-     * arguments, which silently bound to the pre-Fast-Mode convenience
-     * constructor and hardcoded {@code fastMode=false, onFastModeFailure=null}:
-     * a recap in a Fast Mode session went out without {@code speed: "fast"}
-     * (billed and latency-shaped as a normal request), and a rate-limited recap
-     * never entered the cooldown, so the session kept firing fast requests at an
-     * endpoint already rejecting them.
-     */
     @Test
     void recapForkPropagatesFastModeAndItsFailureCallbackFromTheParent() {
         Harness h = harness("Back on the parser.");
@@ -434,14 +403,6 @@ class AwaySummaryServiceTest {
             "the callback must be the parent's, not an inert stand-in");
     }
 
-    /**
-     * An overloaded primary with {@code --fallback-model} configured must retry
-     * on the fallback. The adapter signals this by throwing
-     * {@link FallbackTriggeredError}, a {@code RuntimeException} that the broad
-     * {@code catch (Exception)} used to swallow into a generic "Couldn't
-     * generate a recap" — while a side question under identical conditions
-     * recovered transparently.
-     */
     @Test
     void overloadedPrimaryWithAFallbackModelRecapsViaTheFallback() {
         Harness h = harness("Recapped on the fallback.");
@@ -465,10 +426,6 @@ class AwaySummaryServiceTest {
             "the fallback attempt clears its own fallback so it cannot recurse");
     }
 
-    /**
-     * Without a fallback model there is nothing to retry, so the signal stays a
-     * failure rather than becoming an unbounded second attempt.
-     */
     @Test
     void overloadedPrimaryWithoutAFallbackModelStillFails() {
         Harness h = harness("unused");
@@ -479,7 +436,6 @@ class AwaySummaryServiceTest {
         assertEquals(1, h.client().requests.size(), "no fallback configured, no retry");
     }
 
-    /** 236 {@code JXn} returns {@code aborted} before issuing anything once the signal fired. */
     @Test
     void abortedBeforeStartReportsAbortedWithoutCallingTheModel() {
         Harness h = harness("unused");
@@ -491,7 +447,6 @@ class AwaySummaryServiceTest {
         assertTrue(h.client().requests.isEmpty());
     }
 
-    /** A cancelled HTTP call surfaces as an exception; it is the user's abort, not a failure. */
     @Test
     void abortDuringTheForkReportsAbortedRatherThanFailed() {
         Harness h = harness("unused");
@@ -503,10 +458,6 @@ class AwaySummaryServiceTest {
             h.service().synthesizeRecap(conversationThatCalledATool(), abort).kind());
     }
 
-    /**
-     * The fork carries the caller's signal on both lookup paths; inheriting the
-     * main loop's controller would cancel the recap after an interrupted turn.
-     */
     @Test
     void forkCarriesTheCallersAbortSignalNotTheMainLoopController() {
         Harness h = harness("Recapped.");

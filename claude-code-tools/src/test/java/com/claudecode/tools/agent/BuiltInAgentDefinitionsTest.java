@@ -180,7 +180,6 @@ class BuiltInAgentDefinitionsTest {
             ToolExecutionContext.of(new AbortController(), "agent-prompt"));
         assertTrue(Strings.CS.contains(prompt, "Available agent types"));
 
-
         // explains that prompts should prove understanding; it does not use
         // the historical "Write a concrete prompt" wording.
         assertTrue(Strings.CS.contains(prompt, "Writing the prompt"));

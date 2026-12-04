@@ -46,9 +46,7 @@ public final class WorkingDirectoryPaths {
         return true;
     }
 
-    /**
-     * Whether {@code path} is equal to or nested inside {@code workingPath}.
-     */
+    /** Whether {@code path} is equal to or nested inside {@code workingPath}. */
     public static boolean isWithin(Path path, Path workingPath) {
         String candidate = forComparison(normalize(path));
         String working = forComparison(normalize(workingPath));
@@ -72,9 +70,6 @@ public final class WorkingDirectoryPaths {
         return path;
     }
 
-    /**
-     * Applies macOS mount aliasing, then unconditional lowercasing.
-     */
     private static String forComparison(Path normalized) {
         String s = normalized.toString();
         s = s.replaceFirst("^/private/var/", "/var/");

@@ -11,12 +11,6 @@ import java.util.function.BooleanSupplier;
  * irreducible behaviors only the screen can perform, plus the one piece of live turn state a
  * dispatch decision needs. Split out so the dispatcher is unaware of the concrete screen
  * implementation and can be built/tested independently.
- *
- * <p>This is a pure <em>behavior</em> port: every method is something the REPL <em>does</em>
- * (submit a query, queue, exit, toggle fast mode) or a live-state query that cannot be captured
- * as a snapshot ({@link #isTurnInFlight}). The concrete components a slash command reads and
- * renders into — message panel, input panel, gui, query engine, permission gate — are not
- * behaviors and need no inversion; they are injected as plain references via {@link ReplRefs}.
  */
 public interface SlashHost {
 
@@ -93,9 +87,7 @@ public interface SlashHost {
 
     void stop();
 
-    /**
-     * Request an orderly shutdown of the REPL.
-     */
+    /** Request an orderly shutdown of the REPL. */
     default void requestShutdown(String reason, int exitCode) { stop(); }
 
     /** Backwards-compatible overload — implies {@code exitCode = 0}. */
@@ -104,7 +96,9 @@ public interface SlashHost {
     /** Live turn state — a genuine query (cannot be a construction-time snapshot). */
     boolean isTurnInFlight();
 
-    /** Whether a long-running local command ({@code /compact}, ...) or a {@code !} bash command is active. */
+    /**
+ * Whether a long-running local command ({@code /compact}, ...) or a {@code !} bash command is active.
+ */
     default boolean isLongRunningCommandInFlight() { return false; }
 
     /**

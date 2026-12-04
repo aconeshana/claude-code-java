@@ -11,7 +11,7 @@ import java.util.Map;
 
 /**
  * Public options for launching and controlling an out-of-process query.
-public and internal query options.</li></ul>
+ * public and internal query options.</li></ul>
  */
 public final class QueryOptions {
     Path cwd;

@@ -1,6 +1,5 @@
 package com.claudecode.runtime.query;
 
-
 import com.claudecode.core.engine.PermissionAskCallback;
 import com.claudecode.core.engine.ToolExecutionContext;
 import com.claudecode.core.message.Message;
@@ -8,9 +7,7 @@ import com.claudecode.core.message.Message;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Immutable parameters for a single query invocation.
- */
+/** Immutable parameters for a single query invocation. */
 record QueryParams(
     List<Message> messages,
     String systemPrompt,
@@ -27,9 +24,7 @@ record QueryParams(
     TaskBudget taskBudget,
     QueryDeps deps) {
 
-    /**
-     * Per-query task budget — distinct from the {@code TOKEN_BUDGET} feature flag.
-     */
+    /** Per-query task budget — distinct from the {@code TOKEN_BUDGET} feature flag. */
     record TaskBudget(int total) {}
 
     /** Minimal builder for constructing QueryParams from a prompt string. */

@@ -19,7 +19,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.apache.commons.lang3.Strings;
 
-
 @CacheTier(CacheTier.Tier.MAIN_LOOP)
 public final class AutoModeClassifierService implements AutoModeClassifier {
 

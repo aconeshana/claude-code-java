@@ -2,23 +2,19 @@ package com.claudecode.services.hooks;
 
 import org.apache.commons.lang3.StringUtils;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
 import com.claudecode.core.engine.HookDispatcher;
+import com.claudecode.core.serialization.YamlUtils;
 
 import java.util.*;
 
-/**
- * Hooks configuration.
- */
+/** Hooks configuration. */
 public record HooksSettings(
     Map<HookEvent, List<HookMatcher>> eventHooks
 ) implements HookDispatcher.InvocationHooks {
 
     public static final HooksSettings EMPTY = new HooksSettings(Map.of());
 
-    /**
-     * Returns matchers for the given event, or empty list if none configured.
-     */
+    /** Returns matchers for the given event, or empty list if none configured. */
     public List<HookMatcher> getMatchers(HookEvent event) {
         return eventHooks.getOrDefault(event, List.of());
     }
@@ -66,7 +62,7 @@ public record HooksSettings(
             return EMPTY;
         }
         try {
-            return fromJson(new YAMLMapper().readTree(rawYaml.stripLeading()));
+            return fromJson(YamlUtils.readTree(rawYaml.stripLeading()));
         } catch (Exception _) {
             return EMPTY;
         }

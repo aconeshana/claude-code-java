@@ -517,8 +517,6 @@ class BackgroundTasksDialogTest {
         assertFalse(d.isActive());
     }
 
-
-
     private static TaskState task(TaskType type, TaskStatus status) {
         TaskState t = TaskState.withId("t-" + type + "-" + status, type, "desc");
         return switch (status) {
@@ -619,8 +617,6 @@ class BackgroundTasksDialogTest {
             "x must judge kill eligibility on the live status");
     }
 
-
-
     @Test
     void tickRefresh_detailTaskNoLongerBackground_fallsBackToList() {
         TaskRegistry registry = newRegistry();
@@ -689,8 +685,6 @@ class BackgroundTasksDialogTest {
         d.show(() -> {}); // single task -> straight to detail
         awaitDetailRows(d, 20);
 
-        // 9 fixed rows + (10 output lines + 1 note) = 20. A fixed-height 11
-        // used to clip the footer as soon as output passed ~2 lines.
         assertEquals(20, d.detailRowCount());
         assertEquals(20, d.calculatePreferredSize().getRows());
     }

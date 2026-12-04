@@ -61,9 +61,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-/**
- * Core AI interaction engine.
- */
+/** Core AI interaction engine. */
 public class DefaultQuerySession implements QuerySession, QuerySession.Submission,
     QuerySession.Conversation, QuerySession.Configuration, QuerySession.Execution,
     QuerySession.Forks {
@@ -77,21 +75,16 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         + "give a recommendation, not an exhaustive survey";
 
     private final QuerySessionSpec config;
-    /** Stateless prompt assembler reused for this engine's session lifetime. */
+
     private final SystemPromptService systemPromptService;
     private volatile StreamingClient.StreamRequest lastCacheSafeForkRequest;
     private final List<Message> mutableMessages;
-    /** Transcript loader (on-disk) for {@link #findUnresolvedToolUse}; null → in-memory only. */
+
     private final Function<String, List<Message>> transcriptLoader;
     private final AbortController abortController;
-    /** Mid-turn steer flag over the currently executing tools; lives for the session
-     *  so every submitted query drives the same tracker. */
+
     private final InterruptibleToolTracker interruptibleToolTracker = new InterruptibleToolTracker();
-    /**
-     * Process shutdown and submit-interrupt suppress the synthetic human
-     * interruption row even when another cancellation reason won the
-     * AbortController's first-write-wins race.
-     */
+
     private final AtomicBoolean softInterruptRequested = new AtomicBoolean();
     // Task 48.20 / 75.1: Structured permission denials (replaces List<String>)
     private volatile List<SDKMessage.PermissionDenial> permissionDenials;
@@ -99,14 +92,9 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
     private volatile Usage totalUsage;
     private volatile boolean hasHandledOrphanedPermission;
     private final Map<String, String> readFileState;
-    /**
-     * Session-scoped read-before-write cache — one shared instance handed to every tool call via {@link
-     * ToolExecutionContext#fileStateCache}, not per-tool static state.
-     */
+
     private final FileStateCache fileStateCache;
-    /**
-     * Distinct CLI names invoked via the {@code Bash} tool during this session.
-     */
+
     private final Set<String> bashTools;
     private final Set<String> discoveredSkillNames;
     private final Set<String> loadedNestedMemoryPaths;
@@ -114,11 +102,9 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
     private final Set<String> nestedMemoryAttachmentTriggers;
 
     private volatile boolean compactionOccurred;
-    /** One prior compact interval retained for fullscreen rewind selection, matching 2.1.197. */
+
     private volatile List<Message> rewindScrollbackMessages = List.of();
-    /**
-     * Snapshot of the tool names announced to the model on the PREVIOUS turn.
-     */
+
     private volatile List<String> previousTurnTools;
     private final SessionIdentity sessionIdentity;
 
@@ -148,9 +134,7 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         return QuerySessionGitStatus.computeSnapshot(cwd);
     }
 
-    /**
-     * Replaces the memo once a project switch is committed.
-     */
+    /** Replaces the memo once a project switch is committed. */
     public static void publishGitStatusSnapshot(String snapshot) {
         QuerySessionGitStatus.publishSnapshot(snapshot);
     }
@@ -170,17 +154,11 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
     private volatile RefusalFallbackPrompt refusalFallbackPrompt;
     private volatile FileChangeListener fileChangeListener;
     private volatile TranscriptSink transcriptSink;
-    /** Optional adapter notification immediately before each main model request starts. */
+
     private volatile Runnable beforeModelRequestCallback;
-    /** {@code /rewind} "Restore code" backend — {@code null} when disabled (see {@link QuerySessionSpec#fileHistoryEnabled}). */
+
     private final FileHistoryManager fileHistoryManager;
-    /**
-     * The id of the user message that started the turn currently executing tools — set by {@link
-     * com.claudecode.runtime.query.QueryLoop} right after the new {@code UserMessage} joins {@link
-     * #mutableMessages}, read by {@link ConcurrentToolRunner} when building each {@link
-     * ToolExecutionContext} so {@link FileHistoryManager#trackEdit} knows which snapshot a pre-write
-     * backup belongs to.
-     */
+
     private volatile String currentTurnMessageId;
 
     private volatile String modelOverride;
@@ -190,7 +168,7 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
 
     private volatile String attributionMcpServer;
     private volatile String attributionMcpTool;
-    /** Current top-level turn's shared workflow token target/counter. */
+
     private volatile TurnTokenBudget turnTokenBudget;
     private final SessionMetricsTracker sessionMetrics;
 
@@ -249,9 +227,7 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
     @Override
     public Forks forks() { return this; }
 
-    /**
-     * Submits a message and returns a streaming iterator of SDK messages.
-     */
+    /** Submits a message and returns a streaming iterator of SDK messages. */
     @Override public Iterator<SDKMessage> submitMessage(Object prompt, SubmitOptions options) {
         config.headlessTurnProfiler().startTurn();
         awaitStartupReadiness();
@@ -263,10 +239,7 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         QuerySessionSpec config = getConfig();
         SubmitOptions effectiveOptions = options != null ? options : SubmitOptions.DEFAULT;
         if (effectiveOptions.startAborted()) {
-            // The interrupt gesture ended before this turn began, so the cancel has to be
-            // in place before QueryLoop's constructor starts the thread that dispatches the
-            // request. Aborting after the constructor — as a caller-side interrupt would —
-            // races that thread and can let a cancelled prompt reach the model.
+
             abortController.abort("user-cancel");
         }
         if (effectiveOptions.permissionMode() == null) {
@@ -298,9 +271,7 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         return new QueryLoop(this, params, prompt, effectiveOptions);
     }
 
-    /**
-     * Submits a structured query via {@link QueryParams} and returns a streaming iterator.
-     */
+    /** Submits a structured query via {@link QueryParams} and returns a streaming iterator. */
     Iterator<SDKMessage> submitMessage(QueryParams params) {
         config.headlessTurnProfiler().startTurn();
         awaitStartupReadiness();
@@ -328,18 +299,14 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         return submitMessage(builder.build());
     }
 
-    /**
-     * Interrupts the current query with reason "user-cancel".
-     */
+    /** Interrupts the current query with reason "user-cancel". */
     @Override public void interrupt() {
         log.warn("[ABORT] engine.interrupt() (reason=user-cancel) on thread '{}'",
             Thread.currentThread().getName(), new Throwable("interrupt() call site"));
         abortController.abort("user-cancel");
     }
 
-    /**
-     * Stops the active query without emitting a visible interruption sentinel.
-     */
+    /** Stops the active query without emitting a visible interruption sentinel. */
     @Override public void softInterrupt() {
         log.warn("[ABORT] engine.softInterrupt() (reason=interrupt, silent) on thread '{}'",
             Thread.currentThread().getName(), new Throwable("softInterrupt() call site"));
@@ -352,9 +319,7 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         return softInterruptRequested.get();
     }
 
-    /**
-     * Returns an unmodifiable view of the current message history.
-     */
+    /** Returns an unmodifiable view of the current message history. */
     @Override public List<Message> getMessages() {
         return Collections.unmodifiableList(mutableMessages);
     }
@@ -370,9 +335,7 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         }
     }
 
-    /**
-     * Returns the session ID for this engine instance.
-     */
+    /** Returns the session ID for this engine instance. */
     @Override public String getSessionId() {
         return sessionIdentity.get();
     }
@@ -471,17 +434,10 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
 
     // ---- Task 6.2: fetchSystemPromptParts ----
 
-    /**
-     * Constructs the full system prompt from parts.
-     */
+    /** Constructs the full system prompt from parts. */
     @Override public String fetchSystemPromptParts() {
         // CLAUDE.md / memory content deliberately does NOT go into the system
 
-        // message's <system-reminder> (getUserContext → prependUserContext),
-        // which QueryLoop.buildClaudeMdUserContext matches (it reads
-        // the same claudeMdContentSupplier). Keeping it out of `system` also
-        // keeps the cached system prefix stable when memory files change
-        // mid-session.
         return assembleSystemPrompt(null);
     }
 
@@ -498,10 +454,7 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         // return it verbatim. Otherwise assemble from sections using default
         // config derived from the QuerySessionSpec fields we have.
         String override = config.systemPrompt();
-        // Dynamic prompt inputs from the app layer (language / skills / output
-        // style / MCP instructions / additional dirs) — fetched fresh per
-        // assembly so settings changes take effect on the next turn. Engines
-        // wired without a supplier (tests, workers) fall back to defaults.
+
         SystemPromptRuntime runtime = SystemPromptRuntime.empty();
         if (config.promptRuntimeSupplier() != null) {
             try {
@@ -511,11 +464,7 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
                 // Prompt enrichment is best-effort — never block the query.
             }
         }
-        // Live cwd (not config.workingDirectory, which is frozen at QuerySessionSpec
-        // construction time) — a mid-session worktree switch (EnterWorktreeTool /
-        // ExitWorktreeTool / /resume restore) mutates System.setProperty("user.dir", ...)
-        // and env_info_simple needs to reflect it on the very next turn, same reasoning
-        // as isWorktree below.
+
         String liveCwd = runtime.isWorktree()
             ? System.getProperty("user.dir", config.workingDirectory())
             : (StringUtils.isNotBlank(config.workingDirectory())
@@ -547,7 +496,6 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         boolean hasAppendSystemPrompt = StringUtils.isNotBlank(append);
         StringBuilder sb = new StringBuilder();
 
-
         // is supplied, even though the custom body itself replaces defaults.
         // The wire layer recognizes this exact string and splits it into its
         // own cacheable system block.
@@ -564,11 +512,6 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         // prompt parts — so the block goes on the wire with a "gitStatus: "
         // key prefix. Memoized process-wide (see gitStatusMemoized).
 
-        // when customSystemPrompt is supplied.  In that mode the caller's
-        // prompt replaces the default prompt, so gitStatus must not be appended
-        // to the custom block (it would change the caller-provided text and the
-        // cacheable wire payload).  Default prompt assembly still receives the
-        // cached git context below.
         if (override == null && gitStatus != null && !StringUtils.isBlank(gitStatus)) {
             sb.append("\n\n").append("gitStatus: ").append(gitStatus);
         }
@@ -576,9 +519,7 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         return sb.toString();
     }
 
-    /**
-     * Returns the effective prompt in the same independently countable sections consumed by.
-     */
+    /** Returns the effective prompt in the same independently countable sections consumed by. */
     @Override public List<String> assembleSystemPromptParts(String claudeMd) {
         String override = config.systemPrompt();
         if (StringUtils.isNotBlank(override)) {
@@ -656,12 +597,6 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         }
     }
 
-    /**
-     * Returns the process-level memoized git status, computing it on first use — Preserves
-     * compatibility with {@code getGitStatus = memoize(...)}: git subprocesses run once per process,
-     * and the block stays identical across turns so the system prompt remains a stable API-cache prefix
-     * even while the working tree changes mid-session.
-     */
     private String gitStatusMemoized() {
         return initialGitStatusSnapshot(config.gitStatusWorkingDirectory());
     }
@@ -851,7 +786,6 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         return effortOverride;
     }
 
-
     @Override public String getAttributionSkill() {
         return attributionSkill;
     }
@@ -888,7 +822,7 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
 
     /**
      * Finds the assistant message carrying the given {@code toolUseId}'s tool_use request, provided
-     * that request has NOT yet been answered by a {@code tool_result} (i.e.
+     * that request has NOT yet been answered by a {@code tool_result}.
      */
     @Override public Optional<AssistantMessage> findUnresolvedToolUse(String toolUseId) {
 
@@ -941,15 +875,6 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         return Optional.of(found);
     }
 
-    /**
-     * Cross-turn mailbox for async background work (currently only
-     * {@link MemoryExtractor}) whose completion arrives after the turn that
-     * triggered it has already finished streaming — background extraction
-     * runs an actual multi-turn sub-conversation and routinely outlives the
-     * triggering turn's {@link com.claudecode.runtime.query.QueryLoop}, whose queue nothing is
-     * still polling by the time it completes. Queued here, drained and
-     * emitted at the very start of whichever turn happens to run next.
-     */
     private final Queue<SystemMessage> pendingNotifications = new ConcurrentLinkedQueue<>();
 
     /** Fire-and-forget: stash a system message to surface at the start of the next turn. */
@@ -1018,7 +943,6 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
     @Override public Set<String> getDiscoveredSkillNames() {
         return discoveredSkillNames;
     }
-
 
     @Override public CostCalculator getCostCalculator() {
         return CostCalculator.forModel(config.model());
@@ -1208,13 +1132,6 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
      * Installs the port a refused turn uses to ask whether it may move to another
      * model. The callback blocks the calling Virtual Thread until the dialog is
      * answered, exactly like {@link #setPermissionAskCallback}.
-     *
-     * <p>Installing one is what makes the question reachable at all: its presence
-     * is the {@code dialogHostAvailable} fact
-     * {@code RefusalFallbackDecision.suppression} consults, and a host that
-     * installs none switches models silently. Even with one installed the dialog
-     * only appears once the user turns {@code switchModelsOnFlag} off, since that
-     * setting is consulted first.
      */
     @Override public void setRefusalFallbackPrompt(RefusalFallbackPrompt prompt) {
         this.refusalFallbackPrompt = prompt;
@@ -1229,9 +1146,6 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
             : new DenialRecordingPermissionAskCallback(delegate, this::addPermissionDenial);
     }
 
-    /**
-     * Wraps a {@link PermissionAskCallback} to record a denial on any non-allow result.
-     */
     private record DenialRecordingPermissionAskCallback(PermissionAskCallback delegate,
                                                         Consumer<SDKMessage.PermissionDenial> recorder) implements
         PermissionAskCallback {
@@ -1248,12 +1162,10 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         }
     }
 
-
     private static String sdkCompatToolName(String name) {
         return Strings.CS.equals("Agent", name) ? "Task" : name;
     }
 
-    /** Safely converts a tool-input JSON object into the {@code Map} the denial record expects. */
     private static Map<String, Object> toMap(JsonNode input) {
         if (input == null || !input.isObject()) return Map.of();
         try {
@@ -1298,10 +1210,6 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         this.beforeModelRequestCallback = callback;
     }
 
-    /**
-     * Callback fired after a successful compact (manual {@code /compact} or auto-compact) so the app
-     * layer can re-append session metadata to the JSONL EOF.
-     */
     private volatile Runnable postCompactCallback;
 
     @Override public Runnable getPostCompactCallback() {
@@ -1312,9 +1220,6 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         this.postCompactCallback = callback;
     }
 
-    /**
-     * UI callback for auto-compact progress events (spinner colour/message overrides).
-     */
     private volatile Consumer<CompactProgressEvent> onCompactProgress;
 
     @Override public Consumer<CompactProgressEvent> getOnCompactProgress() {
@@ -1326,9 +1231,7 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
     }
 
     // ---- MessageQueueManager (MCP channel + notification injection) ----
-    /**
-     * Priority queue for injecting messages between query turns.
-     */
+
     private final MessageQueueManager messageQueue;
 
     /** Returns the session-scoped message queue (never null). */
@@ -1376,7 +1279,9 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         lastCacheSafeForkRequest = null;
     }
 
-    /** Replace active messages while retaining the exact fullscreen prefix chosen by partial compact. */
+    /**
+ * Replace active messages while retaining the exact fullscreen prefix chosen by partial compact.
+ */
     @Override public void loadCompactedMessages(
             List<Message> messages, List<Message> retainedRewindMessages) {
         synchronized (mutableMessages) {
@@ -1393,13 +1298,6 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         if (messages != null) mutableMessages.addAll(messages);
     }
 
-    /**
-     * Drops from the retained interval every message the compaction re-anchored after the
-     * boundary, so the preserved segment is moved rather than duplicated. Without this the
-     * segment would appear twice in {@link #getMessagesForRewind()} — once in the interval and
-     * once in the active list — and a rewind that sliced the combined view would resurrect the
-     * same {@code tool_use} / {@code tool_result} ids twice.
-     */
     private static List<Message> retainedScrollback(
             List<Message> compacted, List<Message> retained) {
         if (retained == null || retained.isEmpty()) return List.of();
@@ -1410,7 +1308,6 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         }
         return retained.stream().filter(m -> !reanchored.contains(m.uuid())).toList();
     }
-
 
     @Override public String startNewSession() {
         if (hookDispatcher != null) {
@@ -1451,15 +1348,6 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
      * Repoints this engine's write-target identity at an already-existing
      * session without touching conversation state — the counterpart to
      * {@link #startNewSession} for {@code /resume} and {@code /branch}.
-     * <p>
-     * Both commands load their own message list via a separate
-     * {@code loadMessages} call; the one thing they were missing is this —
-     * without it, {@code sink.record(engine.getSessionId, message)} in
-     * {@code QueryLoop} keeps reading the pre-switch id, so every
-     * message sent after an in-place resume/branch silently lands in the
-     * OLD session's JSONL file instead of the resumed/forked one. Found while
-     * reviewing {@code /branch} (2026-07-08) — the same gap existed in both
-     * the {@code /resume} picker and {@code /resume <id>} text path.
      *
      * @param existingSessionId id of the session to switch to; must be non-blank
      * @return {@code existingSessionId}, for fluent call sites
@@ -1507,7 +1395,6 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         return Collections.unmodifiableList(permissionDenials);
     }
 
-    /** Starts a fresh result-scoped denial bucket for one submitted query. */
     private void beginPermissionDenialTurn() {
         permissionDenials = new CopyOnWriteArrayList<>();
     }
@@ -1550,12 +1437,16 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         return config.fastModeController();
     }
 
-    /** @see #currentTurnMessageId */
+    /**
+ *  @see #currentTurnMessageId
+ */
     String getCurrentTurnMessageId() {
         return currentTurnMessageId;
     }
 
-    /** @see #currentTurnMessageId */
+    /**
+ *  @see #currentTurnMessageId
+ */
     @Override public void setCurrentTurnMessageId(String messageId) {
         this.currentTurnMessageId = messageId;
     }
@@ -1598,9 +1489,7 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
     /** Snapshot the current turn's tools so the next turn can diff against them. */
     @Override public void setPreviousTurnTools(List<String> tools) { this.previousTurnTools = tools; }
 
-    /**
-     * Per-turn attachment orchestrator.
-     */
+    /** Per-turn attachment orchestrator. */
     @Override public AttachmentService getAttachmentService() {
         return config.attachmentService();
     }

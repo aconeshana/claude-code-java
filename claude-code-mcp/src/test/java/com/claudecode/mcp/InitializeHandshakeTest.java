@@ -123,7 +123,6 @@ class InitializeHandshakeTest {
         assertEquals("mock", conn.getServerInfo().get("name").asText());
     }
 
-
     @Test
     void connect_rejectsInitializeFailure_andRemovesConnection() {
         ScriptedTransport t = new ScriptedTransport();
@@ -154,11 +153,6 @@ class InitializeHandshakeTest {
         return res;
     }
 
-    /**
-     * Wraps {@link McpClientManager} but replaces transport creation with a
-     * pre-built scripted transport, exercising the real manager-owned connect
-     * lifecycle without needing a server process.
-     */
     private static final class HarnessClientManager extends McpClientManager {
         private final ScriptedTransport transport;
         HarnessClientManager(ScriptedTransport t) { this.transport = t; }

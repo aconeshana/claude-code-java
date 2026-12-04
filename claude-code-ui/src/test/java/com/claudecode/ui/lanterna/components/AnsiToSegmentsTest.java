@@ -1,6 +1,5 @@
 package com.claudecode.ui.lanterna.components;
 
-
 import org.apache.commons.lang3.Strings;
 
 import com.googlecode.lanterna.TextColor;

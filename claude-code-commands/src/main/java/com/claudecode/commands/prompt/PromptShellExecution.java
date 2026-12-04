@@ -7,9 +7,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Parses and expands shell interpolation embedded in markdown prompt text.
- */
+/** Parses and expands shell interpolation embedded in markdown prompt text. */
 public final class PromptShellExecution {
 
     private static final Pattern BLOCK_PATTERN =

@@ -14,7 +14,6 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class InitCommandTest {
 
-
     private static final Path TS_INIT = referenceSourceRoot()
         .resolve("src/commands/init.ts");
 
@@ -24,7 +23,6 @@ class InitCommandTest {
             ? Path.of(System.getProperty("user.home"), "claude-code-reference")
             : Path.of(configured);
     }
-
 
     private static String extractTsTemplate(String name) throws Exception {
         String src = Files.readString(TS_INIT);
@@ -58,8 +56,7 @@ class InitCommandTest {
 
     @Test
     void promptFor_switchesOnTheGate() {
-        // Regression guard: a prior version switched only the description on
-        // CLAUDE_CODE_NEW_INIT and always returned OLD from execute.
+
         assertSame(InitCommand.OLD_INIT_PROMPT, InitCommand.promptFor(false));
         assertSame(InitCommand.NEW_INIT_PROMPT, InitCommand.promptFor(true));
     }

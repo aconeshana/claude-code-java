@@ -40,7 +40,6 @@ import com.claudecode.tools.ValidationResult;
 )
 public class ExitPlanModeTool extends AnnotatedTool<JsonNode, StructuredToolOutput> {
 
-
     @Override
     public String searchHint() {
         return "present plan for approval and start coding (plan mode only)";
@@ -60,7 +59,6 @@ public class ExitPlanModeTool extends AnnotatedTool<JsonNode, StructuredToolOutp
         return ToolTexts.description("ExitPlanMode");
     }
 
-
     @Override
     public String prompt(ToolExecutionContext context) {
         String prompt = ToolTexts.prompt("ExitPlanMode");
@@ -75,7 +73,6 @@ public class ExitPlanModeTool extends AnnotatedTool<JsonNode, StructuredToolOutp
         // the trailing.passthrough wins, so extra keys are accepted.
         var schema = createObjectSchema();
         ObjectNode properties = (ObjectNode) schema.get("properties");
-
 
         ObjectNode allowedPrompts = properties.putObject("allowedPrompts");
         allowedPrompts.put("description",
@@ -110,14 +107,10 @@ public class ExitPlanModeTool extends AnnotatedTool<JsonNode, StructuredToolOutp
         return schema;
     }
 
-
-
     @Override public boolean isEnabled() { return InteractiveChannelGate.terminalInteractionAvailable(); }
-
 
     /** Teammates use the leader mailbox; only the main session opens the UI prompt. */
     @Override public boolean requiresUserInteraction() { return currentTeammate() == null; }
-
 
     @Override
     public PermissionDecision checkPermissions(JsonNode input, ToolPermissionContext context) {
@@ -126,7 +119,6 @@ public class ExitPlanModeTool extends AnnotatedTool<JsonNode, StructuredToolOutp
         }
         return new PermissionDecision.Ask(null, input, "Exit plan mode?", null, null);
     }
-
 
     @Override
     public ValidationResult validateInput(JsonNode input, ToolExecutionContext context) {
@@ -181,7 +173,6 @@ public class ExitPlanModeTool extends AnnotatedTool<JsonNode, StructuredToolOutp
                     StandardCharsets.UTF_8);
             } catch (IOException _) {
 
-                // in-memory plan. Preserve that non-fatal behavior.
             }
         }
         String plan = inputPlan != null ? inputPlan : PlanFiles.getPlan(sessionId, agentId);

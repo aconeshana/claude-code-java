@@ -1,6 +1,5 @@
 package com.claudecode.tools.powershell;
 
-
 import com.claudecode.core.platform.Platform;
 import com.claudecode.core.process.SubprocessEnvironment;
 
@@ -13,9 +12,7 @@ import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * Isolated PowerShell syntax checker.
- */
+/** Isolated PowerShell syntax checker. */
 final class PowerShellParser {
 
     private static final long TIMEOUT_MS = 5_000L;

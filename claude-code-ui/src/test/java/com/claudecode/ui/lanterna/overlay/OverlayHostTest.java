@@ -79,10 +79,7 @@ class OverlayHostTest {
 
     @Test
     void theMouseWheelFallsThroughToTheScrollHandlerByDefault() {
-        // The wheel is a terminal gesture, not a keybinding: a pending question card in the
-        // released client still lets the user scroll the transcript behind it. The host must
-        // decline the event outright — and leave `deliver` untouched — so the window router
-        // reaches its own MOUSE_EVENT branch.
+
         OverlayHost host = new OverlayHost();
         TestOverlay overlay = new TestOverlay();
         overlay.active = true;

@@ -15,9 +15,7 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
-/**
- * Shared strict JSON read-modify-write protocol for editable settings files.
- */
+/** Shared strict JSON read-modify-write protocol for editable settings files. */
 public final class SettingsFileStore {
 
     private static final ConcurrentHashMap<Path, ReentrantLock> PATH_LOCKS =
@@ -39,15 +37,11 @@ public final class SettingsFileStore {
                 : JsonUtils.getMapper().createObjectNode();
     }
 
-
     private static JsonNode readRawRoot(Path path) throws IOException {
         if (!targetExists(path)) {
             return JsonUtils.getMapper().createObjectNode();
         }
-        // parseSettingsFileUncached treats a blank settings file as an empty
-        // object before invoking JSON.parse.  Keep the same read-modify-write
-        // behavior here, including a UTF-8 BOM followed only by whitespace;
-        // an editor should be able to populate an intentionally empty file.
+
         String content = Files.readString(path);
         if (StringUtils.isBlank(JsonUtils.stripBom(content))) {
             return JsonUtils.getMapper().createObjectNode();
@@ -61,10 +55,7 @@ public final class SettingsFileStore {
         lock.lock();
         try {
         JsonNode existing = readRawRoot(path);
-        // lodash.mergeWith keeps an existing array as the merge target when
-        // the update object has only string keys; JSON.stringify therefore
-        // writes the array back unchanged. Preserve that malformed-root
-        // behavior instead of silently converting it into a settings object.
+
         if (existing.isArray()) {
             writeNode(path, existing);
             return;
@@ -146,11 +137,9 @@ public final class SettingsFileStore {
         FileUtils.atomicReplace(path, temp ->
             FileUtils.writeString(temp, JsonUtils.toPrettyJson(root) + "\n"));
 
-        // and diagnostic engine is the single authoritative invalidation boundary.
         SettingsSnapshots.invalidateForReload();
     }
 
-    /** Follows the final link and distinguishes a true ENOENT from other read failures. */
     private static boolean targetExists(Path path) throws IOException {
         try {
             Files.readAttributes(path, BasicFileAttributes.class);

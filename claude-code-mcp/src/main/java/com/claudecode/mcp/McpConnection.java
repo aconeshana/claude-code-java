@@ -12,23 +12,13 @@ public class McpConnection implements AutoCloseable {
 
     private final McpServerConfig config;
     private final McpTransport transport;
-    /**
-     * Lazily-populated tool list for this connection.
-     */
+
     private volatile List<McpToolInfo> cachedTools;
-    /**
-     * Server-declared capabilities from the {@code initialize} handshake (the {@code
-     * result.capabilities} object).
-     */
+
     private volatile JsonNode serverCapabilities;
-    /** Server-declared {@code serverInfo} from initialize (name / version / title). */
+
     private volatile JsonNode serverInfo;
-    /**
-     * Protocol version the server agreed on. Typically echoes the client's
-     * requested version; may be downgraded if the server only supports an
-     * older MCP spec (e.g. we send {@code "2024-11-05"} and the server
-     * returns {@code "2024-11-05"}).
-     */
+
     private volatile String protocolVersion;
     private volatile boolean initialized;
 
@@ -90,9 +80,6 @@ public class McpConnection implements AutoCloseable {
         this.instructions = McpUtils.truncateDescription(result.path("instructions").asText(null));
     }
 
-    /**
-     * Server-declared usage instructions from initialize (optional per MCP spec).
-     */
     private volatile String instructions;
 
     public String getInstructions() {

@@ -25,19 +25,6 @@ import org.slf4j.LoggerFactory;
  * {@code {"async":true}} handshake, config-declared async hooks, background
  * completion with the {@code asyncTimeout} kill floor, and {@code asyncRewake}
  * model wake-ups.
- *
- * <ul>
- *   <li>{@code src/utils/hooks.ts} — {@code executeHookCommand}: subprocess
- *       launch, stdin/env {@code HOOK_INPUT}, exit-code 2 blocking semantics,
- *       JSON stdout precedence, timeout kill.</li>
- *   <li>{@code src/utils/hooks.ts} — {@code runAsyncHook} / async handshake
- *       detection and {@code asyncTimeout} enforcement.</li>
- *   <li>{@code src/utils/hooks/AsyncHookRegistry.ts} — registration of
- *       still-running hooks whose results are re-injected on a later turn
- *       (state lives in {@link AsyncHookRegistry}).</li>
- *   <li>{@code src/utils/hooks/registerSkillHooks.ts} — {@code CLAUDE_PLUGIN_ROOT}
- *       substitution and environment for skill-provided hooks.</li>
- * </ul>
  */
 final class BashHookExecutor {
 
@@ -46,11 +33,6 @@ final class BashHookExecutor {
     /** Default timeout for normal tool hooks. */
     static final int TOOL_HOOK_TIMEOUT_SECONDS = 600;  // 10 minutes
 
-    /**
-     * Per-dispatch capture that lets the compact outcome aggregator distinguish
-     * an output-driven async handoff from an ordinary no-output Skip without
-     * changing the public HookResult contract used by direct callers.
-     */
     private static final ScopedValue<OutputDrivenAsyncCapture> OUTPUT_DRIVEN_ASYNC_CAPTURE =
         ScopedValue.newInstance();
 
@@ -72,7 +54,6 @@ final class BashHookExecutor {
         }
     }
 
-    /** A still-running bash hook subprocess plus its drain threads. */
     private record RunningBashHook(
         Process process,
         StringBuilder stderr,
@@ -84,16 +65,9 @@ final class BashHookExecutor {
     private final HookRegistry registry;
     private final HookEffects effects;
     private final HookOutputParser parser;
-    /**
-     * Per-engine registry of in-flight output-driven and config-async hooks.
-     * Completed responses are polled by {@link #checkForAsyncHookResponses}
-     * and re-injected as attachments on a later turn.
-     */
+
     private final AsyncHookRegistry asyncHooks = new AsyncHookRegistry();
-    /**
-     * When true, async hooks (both config-declared and output-driven) are NOT backgrounded — they
-     * run synchronously so the caller blocks until completion.
-     */
+
     private volatile boolean forceSync;
 
     BashHookExecutor(HookSessionContext context, HookRegistry registry, HookEffects effects,
@@ -156,17 +130,9 @@ final class BashHookExecutor {
             .orElse(defaultTimeoutMillis);
 
         try {
-            // Launch the subprocess. Throws IOException on broken pipe → the
-            // caller returns Skip, matching the synchronous failure path. The
-            // returned handle keeps the live process + drain threads so async
-            // paths can hand it to a background thread.
+
             RunningBashHook h = startProcess(cmd, input);
 
-            // Read stdout manually (no try-with-resources) so that, if the hook
-            // self-declares output-driven async via its first stdout line
-            // ({"async":true,...}), we can hand the still-open stream + process
-            // to a background thread without the reader auto-closing
-            // process.getInputStream(). See completeInBackground.
             StringBuilder stdout = new StringBuilder();
             boolean handedOff = false;
             try {
@@ -256,12 +222,6 @@ final class BashHookExecutor {
         }
     }
 
-    /**
-     * Resolves the timeout for an output-driven async hook. An explicit
-     * {@code asyncTimeout} in the handshake overrides the command's effective
-     * execution timeout; otherwise the hook retains the same configured/default
-     * timeout it had before being backgrounded.
-     */
     @Explanation("Enforces the asyncTimeout supplied by an asynchronous hook handshake")
     private static long resolveAsyncTimeout(String firstLineJson, long commandTimeoutMillis) {
         long fromHandshake = -1;
@@ -279,20 +239,11 @@ final class BashHookExecutor {
         return commandTimeoutMillis;
     }
 
-    /**
-     * Completes a backgrounded async hook: drains remaining stdout on a side thread, enforces the
-     * {@code asyncTimeoutMs} floor (force-kill on overrun), records the result in the registry when
-     * {@code registerIntoRegistry} is true, and (for {@code asyncRewake} hooks) enqueues a
-     * task-notification on exit 2.
-     */
     private void completeInBackground(RunningBashHook h, BashCommandHook cmd,
             long asyncTimeoutMs, HookInput input, String processId, boolean registerIntoRegistry) {
         Thread.ofVirtual().start(() -> {
             try {
-                // Drain remaining stdout on a side thread so we never block the
-                // timeout logic on a still-running process — blocking on a full
-                // readLine() here would let the hook run to completion and defeat
-                // the asyncTimeout kill below.
+
                 StringBuilder rest = new StringBuilder();
                 Thread stdoutDrain = Thread.ofVirtual().start(() -> {
                     try {
@@ -306,10 +257,7 @@ final class BashHookExecutor {
                 });
                 boolean done;
                 try {
-                    // Enforce the timeout FIRST — a hung hook must be killed at
-                    // asyncTimeoutMs, not after joining the drain threads. Joining
-                    // stderr first would let a 1s-sleep hook finish before the
-                    // 200ms timeout is ever checked.
+
                     done = h.process.waitFor(asyncTimeoutMs, TimeUnit.MILLISECONDS);
                     if (!done) {
                         h.process.destroyForcibly();   // asyncTimeout floor: kill a hung hook
@@ -358,10 +306,6 @@ final class BashHookExecutor {
         });
     }
 
-    /**
-     * Launches a BashCommandHook subprocess and returns a handle with the still-running process plus
-     * its stderr/stdout drains.
-     */
     private RunningBashHook startProcess(BashCommandHook cmd, HookInput input) throws IOException {
         Path skillRoot = registry.skillRoot(cmd);
         String command = cmd.command();
@@ -415,10 +359,6 @@ final class BashHookExecutor {
         return new RunningBashHook(process, stderr, stderrDrain, stdoutReader);
     }
 
-    /**
-     * Registers a still-running async hook (output-driven or config-async) so
-     * its completed result can later be polled and re-injected as an attachment.
-     */
     private String registerPending(BashCommandHook cmd, HookInput input,
                                    long asyncTimeoutMs, RunningBashHook h) {
         String hookEvent = HookOutcomes.hookEventName(input);

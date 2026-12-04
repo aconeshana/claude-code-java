@@ -6,9 +6,7 @@ import com.claudecode.tools.tasks.InProcessTeammateTask;
 
 import java.util.function.Supplier;
 
-/**
- * Permission-ask callback installed on a teammate's sub-agent context.
- */
+/** Permission-ask callback installed on a teammate's sub-agent context. */
 public final class TeammatePermissionAskCallback implements PermissionAskCallback {
 
     private final Supplier<InProcessTeammateTask> taskSupplier;

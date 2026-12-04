@@ -82,7 +82,6 @@ class TaskTerminalEvictionTest {
             "notification loss must never be hidden by terminal-task eviction");
     }
 
-
     @Test
     void pausedWorkflowSurvivesEvictionBecauseItIsTheOnlyResumeHandle(@TempDir Path dir)
             throws Exception {

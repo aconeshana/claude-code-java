@@ -14,23 +14,7 @@ import com.claudecode.tools.BuiltInTool;
 import com.claudecode.tools.ToolTexts;
 import com.claudecode.tools.ValidationResult;
 
-/**
- * CronCreate — schedule a recurring or one-shot cron prompt.
- *
- * <ul>
- *   <li>schema
- *       ({@code cron}, {@code prompt}, {@code recurring}, {@code durable}),
- *       validateInput (5-field expr, nextRun, max 50 jobs, no-durable-teammate),
- *       call (addCronTask, setScheduledTasksEnabled), mapToolResultToToolResultBlockParam</li>
- *   <li>{@code addCronTask}, store model</li>
- *   <li>{@code parseCronExpression}, {@code cronToHuman}</li>
- *   <li>runtime cron/durable
- *       gates and both branches of the model-facing prompt.</li>
- * </ul>
- *
- * The runtime fire-while-idle loop is provided by {@link CronScheduler} and is
- * wired by the interactive REPL composition root.
- */
+/** CronCreate — schedule a recurring or one-shot cron prompt. */
 @BuiltInTool(
     name = "CronCreate",
     shouldDefer = true
@@ -55,7 +39,6 @@ public class CronCreateTool extends AnnotatedTool<JsonNode, String> {
         return ToolTexts.description("CronCreate",
             durableEnabled.getAsBoolean() ? "durable" : "session-only");
     }
-
 
     @Override
     public String prompt(ToolExecutionContext context) {
@@ -102,7 +85,6 @@ public class CronCreateTool extends AnnotatedTool<JsonNode, String> {
 
         schema.set("required", mapper().createArrayNode().add("cron").add("prompt"));
 
-
         // keys. createObjectSchema is permissive; set strict.
         schema.put("additionalProperties", false);
         return schema;
@@ -143,7 +125,6 @@ public class CronCreateTool extends AnnotatedTool<JsonNode, String> {
             context == null ? null : context.sessionId());
         String humanSchedule = CronUtils.toHuman(cron);
 
-
         String where = durable
             ? "Persisted to .claude/scheduled_tasks.json"
             : "Session-only (not written to disk, dies when Claude exits)";
@@ -156,7 +137,6 @@ public class CronCreateTool extends AnnotatedTool<JsonNode, String> {
                 + where + ". It will fire once then auto-delete.";
         }
     }
-
 
     private static final long ONE_SHOT_DURABLE_THRESHOLD_MS = 6L * 60 * 60 * 1000;
 
@@ -195,14 +175,12 @@ public class CronCreateTool extends AnnotatedTool<JsonNode, String> {
 
     @Override public boolean isEnabled() { return cronEnabled.getAsBoolean(); }
 
-
     @Override public String searchHint() { return "schedule a recurring or one-shot prompt"; }
 
     @Override public Object toAutoClassifierInput(JsonNode input) {
         if (input == null) return "";
         return input.path("cron").asText("") + ": " + input.path("prompt").asText("");
     }
-
 
     @Override
     public ToolResult mapResult(Object rawResult, JsonNode input, ToolExecutionContext context) {

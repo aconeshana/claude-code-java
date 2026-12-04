@@ -5,9 +5,7 @@ import com.claudecode.commands.metadata.SlashCommand;
 import com.claudecode.commands.CommandContext;
 import com.claudecode.commands.CommandResult;
 
-/**
- * {@code /workflows} — opens the running/completed dynamic-workflow browser.
- */
+/** {@code /workflows} — opens the running/completed dynamic-workflow browser. */
 @SlashCommand(
     name = "workflows",
     description = "Browse running and completed workflows"

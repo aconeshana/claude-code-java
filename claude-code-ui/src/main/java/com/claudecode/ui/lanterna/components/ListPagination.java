@@ -7,7 +7,6 @@ package com.claudecode.ui.lanterna.components;
  */
 public final class ListPagination {
 
-
     static final int DEFAULT_MAX_VISIBLE = 5;
 
     private final int maxVisible;
@@ -29,7 +28,6 @@ public final class ListPagination {
         this.selectedIndex = 0;
         this.scrollOffset = 0;
     }
-
 
     public void select(int newIndex) {
         selectedIndex = Math.max(0, Math.min(newIndex, Math.max(0, totalItems - 1)));

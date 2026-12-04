@@ -16,24 +16,18 @@ import java.util.Set;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Validates a user config and reports warnings.
- */
+/** Validates a user config and reports warnings. */
 public final class KeybindingValidator {
 
     private KeybindingValidator() {}
-
 
     public enum WarningType {
         PARSE_ERROR, DUPLICATE, RESERVED, INVALID_CONTEXT, INVALID_ACTION
     }
 
-
     public enum Severity { ERROR, WARNING }
 
-    /**
-     * A single validation issue.
-     */
+    /** A single validation issue. */
     public record KeybindingWarning(
         WarningType type,
         Severity severity,
@@ -44,7 +38,6 @@ public final class KeybindingValidator {
         String suggestion
     ) {}
 
-    /** One structurally-valid block earmarked for cross-block checks. */
     private record ValidBlock(String context, Map<String, String> bindings) {}
 
     private static final List<String> VALID_CONTEXTS =
@@ -76,9 +69,7 @@ public final class KeybindingValidator {
         return dedupe(warnings);
     }
 
-    /**
-     * Validate a user keybindings <em>config file</em> (what's actually on disk).
-     */
+    /** Validate a user keybindings <em>config file</em> (what's actually on disk). */
     public static List<KeybindingWarning> validateFile(String rawJson) {
         JsonNode root;
         try {
@@ -144,8 +135,6 @@ public final class KeybindingValidator {
     static boolean isValidContext(String value) {
         return VALID_CONTEXTS.contains(value);
     }
-
-
 
     private static List<KeybindingWarning> validateBlock(JsonNode block, int blockIndex) {
         List<KeybindingWarning> warnings = new ArrayList<>();
@@ -239,8 +228,6 @@ public final class KeybindingValidator {
         return warnings;
     }
 
-
-
     private static KeybindingWarning validateKeystroke(String keystroke) {
         for (String part : keystroke.toLowerCase(Locale.ROOT).split("\\+")) {
             if (part.trim().isEmpty()) {
@@ -261,11 +248,6 @@ public final class KeybindingValidator {
         return null;
     }
 
-
-
-    /**
-     * Scans the RAW JSON text for a key repeated inside the same {@code bindings} object (e.g.
-     */
     private static List<KeybindingWarning> checkDuplicateKeysInJson(String rawJson) {
         List<KeybindingWarning> warnings = new ArrayList<>();
         if (StringUtils.isBlank(rawJson)) return warnings;
@@ -335,8 +317,6 @@ public final class KeybindingValidator {
         return warnings;
     }
 
-
-
     private static List<KeybindingWarning> checkDuplicates(List<ValidBlock> blocks) {
         List<KeybindingWarning> warnings = new ArrayList<>();
         Map<String, Map<String, String>> seenByContext = new HashMap<>();
@@ -360,8 +340,6 @@ public final class KeybindingValidator {
         }
         return warnings;
     }
-
-
 
     private static List<KeybindingWarning> checkReservedShortcuts(List<ValidBlock> blocks) {
         List<KeybindingWarning> warnings = new ArrayList<>();
@@ -400,9 +378,7 @@ public final class KeybindingValidator {
         return out;
     }
 
-    /**
-     * Format one warning for terminal display.
-     */
+    /** Format one warning for terminal display. */
     public static String formatWarning(KeybindingWarning w) {
         String icon = w.severity() == Severity.ERROR ? "✗" : "⚠";
         String msg = icon + " Keybinding " + w.severity().name().toLowerCase(Locale.ROOT) + ": " + w.message();
@@ -412,9 +388,7 @@ public final class KeybindingValidator {
         return msg;
     }
 
-    /**
-     * Format all warnings, grouped by severity.
-     */
+    /** Format all warnings, grouped by severity. */
     public static String formatWarnings(List<KeybindingWarning> warnings) {
         if (warnings.isEmpty()) return "";
         List<KeybindingWarning> errors = new ArrayList<>();

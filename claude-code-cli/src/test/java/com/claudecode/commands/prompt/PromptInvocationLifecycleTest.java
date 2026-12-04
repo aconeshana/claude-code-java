@@ -1,6 +1,5 @@
 package com.claudecode.commands.prompt;
 
-
 import com.claudecode.core.message.TextBlock;
 import com.claudecode.core.engine.HookDispatcher;
 import com.claudecode.services.hooks.BashCommandHook;

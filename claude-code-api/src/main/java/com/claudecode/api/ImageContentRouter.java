@@ -14,41 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/**
- * Routes image content blocks away from text-only endpoints.
- *
- * <p>When the request's target endpoint is configured {@code multimodal: false} and
- * the request carries image blocks, each image is first sent (alone) to the
- * configured image-capable model, whose textual description replaces the image
- * block on the wire. This prevents the text-only endpoint's 400
- * ("Model only supports text input") while keeping the visual content available
- * to the main model as text.
- *
- * <p>Image blocks are recognized both at the top level of a message's content
- * array and nested inside {@code tool_result.content} (Read and MCP tools return
- * images there), in both Map and Jackson {@code JsonNode} shapes.
- *
- * <p>Captions are memoized in an {@link ImageCaptionCache} supplied by the caller
- * and keyed by image content, because the rewrite only applies to the wire copy:
- * the session history keeps the original image blocks, so an uncached router
- * re-describes the entire history's images on every single turn. Reuse buys both
- * the obvious latency saving and prompt-cache stability, since a re-described
- * image yields different words every turn and invalidates the main endpoint's
- * cache from the image's position onwards.
- *
- * <p><b>Sequence-label constraint.</b> Only the model's raw description is
- * cached, never the assembled block. The {@code [n of m]} suffix produced by
- * {@link CaptionCounter} numbers images by their order <em>within the current
- * request</em>; caching the assembled text would pin whichever suffix the image
- * happened to get the first time and make it wrong (and unstable) in later
- * requests. So on a cache hit the description is reused verbatim while the suffix
- * is regenerated from this request's counter.
- *
- * <p>The router is deliberately conservative: any failure while captioning leaves
- * the original image block in place, so a misconfigured image model degrades to
- * the pre-existing behavior (the endpoint's own error) instead of failing the
- * whole turn locally. Failures are never cached — the next turn retries.
- */
+/** Routes image content blocks away from text-only endpoints. */
 @Explanation("Image captioning fallback for text-only custom endpoints")
 final class ImageContentRouter {
 
@@ -104,15 +70,9 @@ final class ImageContentRouter {
         }
     }
 
-    /**
-     * Everything one captioning pass needs: where to send images, how to label the
-     * resulting blocks, and where previously described images are remembered. The
-     * counter is request-scoped mutable state; the cache outlives the request.
-     */
     private record CaptionContext(
         LlmClient client, String modelName, ImageCaptionCache cache, CaptionCounter counter) {}
 
-    /** Numbers captions across the whole request so the model can tell images apart. */
     private static final class CaptionCounter {
         private final int total;
         private int next;
@@ -140,7 +100,6 @@ final class ImageContentRouter {
         return count;
     }
 
-    /** Message-level conversion: swaps image blocks for caption text blocks. */
     private static CreateMessageRequest.RequestMessage convertMessage(
             CreateMessageRequest.RequestMessage message, CaptionContext context) {
         Object content = message.content();
@@ -151,10 +110,6 @@ final class ImageContentRouter {
         return message;
     }
 
-    /**
-     * Converts one content value (a block list, a JSON block array, or a plain
-     * string); returns the original reference when nothing was captioned.
-     */
     private static Object convertContent(Object content, CaptionContext context) {
         if (content instanceof List<?> blocks) {
             return convertListBlocks(blocks, context);
@@ -196,11 +151,6 @@ final class ImageContentRouter {
         return converted != null ? converted : array;
     }
 
-    /**
-     * One block's replacement, or null to keep it. A top-level image block is
-     * captioned directly; a tool_result's inner content array is converted
-     * recursively so nested images are captioned too.
-     */
     private static Object replaceBlock(Object block, CaptionContext context) {
         if (block instanceof Map<?, ?> map) {
             if (isImageBlock(map)) {
@@ -309,11 +259,6 @@ final class ImageContentRouter {
         return Strings.CS.equals("tool_result", Objects.toString(block.get("type"), null));
     }
 
-    /**
-     * Reuses this image's remembered description, or sends the image to the image
-     * model once and remembers the result; returns {@code null} on any failure
-     * (keep the original block, and do not remember the failure).
-     */
     private static Object captionBlock(Object imageBlock, CaptionContext context) {
         long start = System.nanoTime();
         try {
@@ -346,11 +291,6 @@ final class ImageContentRouter {
         }
     }
 
-    /**
-     * Assembles the placeholder text block. The sequence suffix is taken from this
-     * request's counter — see the class comment: it must never be cached with the
-     * description, or the same image would carry a stale position in later requests.
-     */
     private static Map<String, Object> captionTextBlock(String caption, CaptionContext context) {
         Map<String, Object> replacement = new LinkedHashMap<>();
         replacement.put("type", "text");

@@ -5,9 +5,7 @@ import java.util.List;
 import com.claudecode.core.message.AttachmentPayload;
 import com.claudecode.core.message.CompactionReminderAttachment;
 
-/**
- * Reminds the model that auto-compaction is enabled and it has unlimited context through it.
- */
+/** Reminds the model that auto-compaction is enabled and it has unlimited context through it. */
 public final class CompactionReminderAttachmentProvider implements AttachmentProvider {
 
     @Override

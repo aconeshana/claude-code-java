@@ -11,14 +11,10 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Shared MCP helpers that don't belong to a single transport/manager.
- */
+/** Shared MCP helpers that don't belong to a single transport/manager. */
 final class McpUtils {
 
-    /**
-     * Maximum length (in chars) of a tool or server description that we forward to the model.
-     */
+    /** Maximum length (in chars) of a tool or server description that we forward to the model. */
     static final int MAX_MCP_DESCRIPTION_LENGTH = 2048;
 
     private static final String TRUNCATION_MARKER = "… [truncated]";

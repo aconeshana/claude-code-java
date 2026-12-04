@@ -4,24 +4,7 @@ import org.apache.commons.lang3.StringUtils;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Validates bounded-integer environment variables.
- *
- * Values use a leading signed decimal integer; unset or invalid values use the
- * default, non-positive values are invalid, and values above the upper limit
- * are capped.
- *
- * <p>Lives in {@code claude-code-core} so every consumer of the same env var
- * shares one parse: the tool layer ({@code OutputLimits} /
- * {@code TaskOutputFormatting} in {@code claude-code-tools}, which apply
- * {@code BASH_MAX_OUTPUT_LENGTH} / {@code TASK_MAX_OUTPUT_LENGTH} at the real
- * truncation points), the API layer ({@code ModelOutputTokens} in
- * {@code claude-code-services}, which calls this directly — there is no
- * facade class in between), and {@code /doctor}'s "Environment Variables"
- * section ({@code DoctorDiagnosticsCollector}, also a direct caller). Keeping
- * all of them on this one function guarantees doctor's verdict matches what
- * the tool/request layers actually do.
- */
+/** Validates bounded-integer environment variables. */
 public final class EnvValidation {
 
     private static final Pattern LEADING_INTEGER = Pattern.compile("^\\s*([+-]?\\d+)");

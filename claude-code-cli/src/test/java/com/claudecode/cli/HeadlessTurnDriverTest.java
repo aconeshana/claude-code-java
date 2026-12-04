@@ -27,13 +27,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-/**
- * The turn facts a headless session reports when a web-composed turn ends.
- *
- * <p>Regression cover for every web-opened session's turn tail reading
- * {@code 用时 0秒}: the driver completed each turn with a constant zero
- * elapsed time instead of the turn's wall clock.
- */
+/** The turn facts a headless session reports when a web-composed turn ends. */
 class HeadlessTurnDriverTest {
 
     private static final long TURN_MILLIS = 60;
@@ -175,7 +169,6 @@ class HeadlessTurnDriverTest {
             });
     }
 
-    /** An engine whose single turn streams nothing and takes {@link #TURN_MILLIS}. */
     private static QuerySession engineTakingAWhile() {
         Iterator<SDKMessage> slowEmptyTurn = new Iterator<>() {
             private boolean waited;
@@ -201,7 +194,6 @@ class HeadlessTurnDriverTest {
         return proxy(QuerySession.class, "submission", submission);
     }
 
-    /** A proxy answering one method; any other call is a test defect. */
     private static <T> T proxy(Class<T> type, String method, Object answer) {
         return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
             (_, called, _) -> {

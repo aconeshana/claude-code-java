@@ -35,9 +35,7 @@ import java.util.stream.Stream;
 import com.claudecode.ui.lanterna.overlay.InlineOverlay;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 
-/**
- * Read-only, scrollable skills list for {@code /skills}.
- */
+/** Read-only, scrollable skills list for {@code /skills}. */
 public final class SkillsDialog extends Panel implements InlineOverlay {
 
     private static final int LEFT_PAD = 2;
@@ -46,7 +44,6 @@ public final class SkillsDialog extends Panel implements InlineOverlay {
 
     private enum State { HIDDEN, LOADING, SHOWN }
 
-    /** One pre-rendered line: text + colour + emphasis + optional interactive Skill ref. */
     private record Row(String text, TextColor color, boolean bold, Skill skill) {
         static Row plain(String text) { return new Row(text, LanternaTheme.inputText(), false, null); }
         static Row dim(String text)   { return new Row(text, LanternaTheme.welcomeDim(), false, null); }
@@ -55,7 +52,6 @@ public final class SkillsDialog extends Panel implements InlineOverlay {
             return new Row(text, color, false, skill);
         }
     }
-
 
     private static final List<Map.Entry<Skill.SkillSource, String>> GROUP_ORDER = List.of(
         Map.entry(Skill.SkillSource.PROJECT, "Project skills"),
@@ -193,7 +189,6 @@ public final class SkillsDialog extends Panel implements InlineOverlay {
         return out;
     }
 
-
     private Row renderSkill(Skill s) {
         String frontmatter = Stream.of(s.name(), s.description())
             .filter(org.apache.commons.lang3.StringUtils::isNotBlank)
@@ -214,7 +209,6 @@ public final class SkillsDialog extends Panel implements InlineOverlay {
             color, s);
     }
 
-
     private String groupSubtitle(Skill.SkillSource source, List<Skill> groupSkills) {
         if (source == Skill.SkillSource.MCP) return null;
         // Plugin skills span multiple plugin cache roots — a single path
@@ -227,7 +221,6 @@ public final class SkillsDialog extends Panel implements InlineOverlay {
             : file.getParent();              // <root>/<name>.md
         return displayPath(root);
     }
-
 
     private String displayPath(Path p) {
         String s = p.toString();

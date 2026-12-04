@@ -8,7 +8,7 @@ import java.util.Map;
 
 /**
  * Lossless SDK settings object that preserves unknown keys.
-generated open {@code Settings} type.</li></ul>
+ * generated open {@code Settings} type.</li></ul>
  */
 public record Settings(ObjectNode value) {
     public Settings {

@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Builds the headless session factory for {@code claude web} from the same toolchain the TUI
- * uses, scoped to the directory {@code claude web} was launched from.
+ * uses, scoped to the directory {@code claude web} was launched.
  *
  * <p>The bootstrap and toolchain report warnings and their own failures through a
  * {@link CliOutput}, which the caller supplies: binding one to a process-global stream is a
@@ -20,7 +20,6 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 final class WebHeadlessSessions {
 
-    /** Bounds the wait for response headers so a stalled upstream fails the turn instead of hanging it. */
     private static final Duration HEADLESS_STREAM_CONNECT_TIMEOUT = Duration.ofSeconds(60);
 
     private WebHeadlessSessions() {
@@ -60,10 +59,7 @@ final class WebHeadlessSessions {
             toolchain.llmClient(),
             workspace.launch().model(),
             toolchain.modelAvailability().showBuiltInModelFamilies());
-        // Standalone `claude web` is a machine-wide daemon with no single "current
-        // project": a fresh session opened without an explicit project_path falls
-        // back to ~/.claude/default-workspace rather than the shell directory that
-        // happened to launch the daemon.
+
         return new CliHeadlessGatewaySessions(
             factory, CliHeadlessGatewaySessions.DEFAULT_WORKSPACE_SENTINEL,
             lanProxy, pluginRuntime, toolchain.customModelCatalog(), toolchain.taskBoard());

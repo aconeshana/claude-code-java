@@ -4,9 +4,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.util.function.Function;
 
-/**
- * The one switch that turns the client-driven refusal-fallback lane off.
- */
+/** The one switch that turns the client-driven refusal-fallback lane off. */
 public final class RefusalFallbackFeature {
 
     private static final String DISABLE_ENV = "CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK";

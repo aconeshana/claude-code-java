@@ -6,7 +6,6 @@ import com.claudecode.commands.CommandContext;
 import com.claudecode.commands.CommandResult;
 import com.claudecode.commands.context.ContextMarkdownFormatter;
 
-
 /**
  * {@code /context} — visualize how much of the model's context window is in use, category by
  * category.

@@ -6,9 +6,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
 
 import java.util.Locale;
 
-/**
- * Wire protocol used by a user-defined model endpoint.
- */
+/** Wire protocol used by a user-defined model endpoint. */
 @Explanation("Wire protocol selection for user-defined model endpoints")
 public enum ModelApiProtocol {
     ANTHROPIC("anthropic"),

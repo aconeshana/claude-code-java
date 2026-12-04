@@ -3,9 +3,7 @@ package com.claudecode.core.engine;
 import java.nio.file.Path;
 import java.util.List;
 
-/**
- * Application-owned effects emitted by successful hook JSON output.
- */
+/** Application-owned effects emitted by successful hook JSON output. */
 public interface HookEffectSink {
 
     HookEffectSink NOOP = new HookEffectSink() { };

@@ -9,7 +9,6 @@ import com.claudecode.runtime.query.QuerySession;
  * question or a local-agent prompt from the coordinator panel) executes under: the live
  * session's cwd, permission callback, file-state caches, and current model snapshot.
  *
- * <p>TS coverage (paths relative to the claude-code repo root):
  * <ul>
  *   <li>{@code Tool.ts} — {@code ToolUseContext} assembled for tool calls that originate from
  *       the REPL rather than from a model turn.</li>

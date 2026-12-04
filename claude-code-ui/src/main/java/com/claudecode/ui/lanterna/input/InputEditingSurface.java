@@ -23,15 +23,10 @@ interface InputEditingSurface {
     /** Current absolute UTF-16 cursor offset, saved by legacy reverse-i-search. */
     int currentCursorOffset();
 
-    /**
-     * Apply a history entry to the box (strip mode prefix, set text / mode override, restore the
-     * entry's chips, collapse multi-line bodies to a chip, and place the caret.
-     */
+    /** Apply a history entry to the box. */
     void applyEntry(PromptHistory.Entry entry, boolean cursorToStart);
 
-    /**
-     * Restore the saved draft on Down-to-index-0, including.
-     */
+    /** Restore the saved draft on Down-to-index-0. */
     void restoreDraft(String text, InputPanel.Mode modeOverride,
                       Map<Integer, PastedContent> pasted, boolean cursorToStart);
 
@@ -42,7 +37,9 @@ interface InputEditingSurface {
     void restoreSearchDraft(String text, InputPanel.Mode modeOverride,
                             Map<Integer, PastedContent> pasted, int cursorOffset);
 
-    /** Set box text without moving the caret (reverse-i-search cancel restores the pre-search draft). */
+    /**
+ * Set box text without moving the caret (reverse-i-search cancel restores the pre-search draft).
+ */
     void setText(String text);
 
     /** Set box text and move the caret to the end (reverse-i-search applies the current match). */
@@ -53,7 +50,6 @@ interface InputEditingSurface {
 
     /** Show a transient hint line (search prompt / "Ctrl+R to search" affordance). */
     void showHint(String text, TextColor color, long timeoutMs);
-
 
     void setHistoryLabel(String label);
 

@@ -1,23 +1,4 @@
-/**
- * The right column's review, driven through the real vendored stores.
- *
- * This suite carries the ground `ChangesModal.test.tsx` used to hold — the
- * host's loading / missing / binary / oversized states and the diff drawing —
- * now that the modal is gone and `ReviewTab` is the only surface that mounts a
- * comparison.
- *
- * It stubs `fetch` rather than a client function on purpose. The two vendored
- * stores (and `host-read-store` under them) decide what a response *means*, and
- * their decode guards are exactly what the white-screen regression arrived
- * through: a response the guard accepts but the renderer cannot draw throws
- * inside render and takes the tree with it. Going around the stores would test
- * a path the app never uses.
- *
- * The stores read through `readAuthorized`, so the stub also stands in for the
- * launch-token lookup: without a captured token that helper refuses to issue the
- * request at all, and every case below would read an unauthenticated transport
- * failure instead of the routed answer.
- */
+/** The right column's review, driven through the real vendored stores. */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

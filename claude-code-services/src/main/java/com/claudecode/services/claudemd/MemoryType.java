@@ -1,8 +1,6 @@
 package com.claudecode.services.claudemd;
 
-/**
- * Classification of a CLAUDE.md memory file by scope.
- */
+/** Classification of a CLAUDE.md memory file by scope. */
 public enum MemoryType {
     /** {@code ~/.claude/CLAUDE.md} and {@code ~/.claude/rules/*.md}. */
     USER,

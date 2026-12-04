@@ -39,20 +39,6 @@ import org.slf4j.LoggerFactory;
  * Write previews (numbered, truncated to 10 lines on {@code create}), NotebookEdit cell
  * sources, and the dimmed "User rejected …" preview painted when a permission prompt
  * declines the change.
- *
- * <ul>
- *   <li>{@code src/tools/FileEditTool/UI.tsx} — {@code Added N lines, removed M lines} and
- *       the inline structured patch.</li>
- *   <li>{@code src/tools/FileWriteTool/UI.tsx} — {@code Wrote/Updated N lines to path}
- *       with a highlighted preview; {@code isResultTruncated} folds only {@code create}.</li>
- *   <li>{@code src/tools/NotebookEditTool/UI.tsx} — {@code Updated cell id:} plus the new
- *       source.</li>
- *   <li>{@code src/components/FileEditToolUseRejectedMessage.tsx} and the Write/Notebook
- *       rejected siblings — dimmed diff or source preview under the rejection header; the
- *       input-only fallback reconstructs the preview without filesystem access.</li>
- *   <li>Plan files under the plans directory collapse to {@code /plan to preview} outside
- *       verbose mode.</li>
- * </ul>
  */
 final class FileChangeResultRenderer {
 
@@ -93,7 +79,6 @@ final class FileChangeResultRenderer {
         return true;
     }
 
-    /** Input-only replay/remote fallback; deliberately performs no filesystem access. */
     private static RejectedFileChangePreview fallbackRejectedFileChange(
             ToolInvocation invocation) {
         if (invocation == null || invocation.inputJson() == null) return null;
@@ -181,10 +166,7 @@ final class FileChangeResultRenderer {
             return true;
         }
         String type = node.path("type").asText();
-        // Accept Write results that carry full content for both {@code create}
-        // and {@code update}. An {@code update} with an empty {@code structuredPatch}
-        // (identical rewrite) previously bailed here and fell through to the generic
-        // folded output; 197's isResultTruncated never folds {@code update}.
+
         if (!isWriteContentType(type)
                 || !node.path("filePath").isTextual()
                 || !node.path("content").isTextual()) {
@@ -221,8 +203,7 @@ final class FileChangeResultRenderer {
         // preview is always non-empty (the empty case maps to "(No content)"),
         // so only the trailing-newline adjustment remains.
         if (Strings.CS.endsWith(preview, "\n")) available--;
-        // create truncates to 10 lines; update renders the full content because
-        // 197's isResultTruncated only ever folds {@code create}.
+
         int visible = host.verbose() || update ? available : Math.min(available, 10);
         int numberWidth = Math.max(1, Integer.toString(Math.max(lineCount, visible)).length());
         TmTokenizer.TokenizedCode tokenized = tokenizeCode(preview, diffLanguageForPath(filePath));
@@ -281,9 +262,6 @@ final class FileChangeResultRenderer {
         }
     }
 
-    /** Write results that carry a full {@code content} payload: new-file {@code create} and
-     * overwrite {@code update}. Both belong to the FileWriteTool UI family and must never
-     * fold to the generic collapsed output (197 folds only {@code create}, to 10 lines). */
     private static boolean isWriteContentType(String type) {
         return Strings.CS.equals("create", type) || Strings.CS.equals("update", type);
     }

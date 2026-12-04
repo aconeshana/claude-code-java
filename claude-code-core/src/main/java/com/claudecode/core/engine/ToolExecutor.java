@@ -24,9 +24,7 @@ public interface ToolExecutor {
 
     record McpAttribution(String serverName, String toolName) {}
 
-    /**
-     * Executes a tool and returns the result.
-     */
+    /** Executes a tool and returns the result. */
     ToolResult execute(String toolName, JsonNode input, ToolExecutionContext context);
 
     /**
@@ -45,9 +43,7 @@ public interface ToolExecutor {
         return new PostToolUseOutputResult.Applied(replacement);
     }
 
-    /**
-     * Returns the raw MCP identity for a registered tool.
-     */
+    /** Returns the raw MCP identity for a registered tool. */
     default McpAttribution mcpAttribution(String toolName) {
         if (toolName == null || !Strings.CS.startsWith(toolName, "mcp__")) return null;
         String remainder = toolName.substring("mcp__".length());
@@ -97,7 +93,6 @@ public interface ToolExecutor {
     default Map<String, String> getToolNameAliases() {
         return Map.of();
     }
-
 
     default List<String> getDeferredToolNames() {
         return List.of();

@@ -5,7 +5,6 @@ import com.googlecode.lanterna.TextColor;
 import com.googlecode.lanterna.gui2.TextGUIGraphics;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 
-
 public final class LanternaDraw {
 
     private LanternaDraw() {}

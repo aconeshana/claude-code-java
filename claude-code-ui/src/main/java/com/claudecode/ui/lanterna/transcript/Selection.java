@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
-
 public final class Selection {
 
     /** A point in display-row coordinates. Row grows downward (0 = viewport top). */
@@ -31,16 +30,9 @@ public final class Selection {
     // Below: newest entries at FRONT.
     private final List<String> scrolledOffAbove = new ArrayList<>();
     private final List<String> scrolledOffBelow = new ArrayList<>();
-    // Pre-clamp virtual rows. When anchor/focus row is clamped to the
-    // viewport edge during shiftSelection, the "true" row lives here so a
-    // reverse scroll can restore the on-screen position and pop the
-    // matching accumulator entry. null when no clamp debt exists. matches
 
     private Integer virtualAnchorRow;
     private Integer virtualFocusRow;
-
-
-
 
     public void startSelection(int col, int row) {
         this.anchor = new Point(col, row);
@@ -54,7 +46,6 @@ public final class Selection {
         this.virtualFocusRow = null;
     }
 
-
     public void updateSelection(int col, int row) {
         if (!isDragging) return;
         if (focus == null && anchor != null
@@ -64,11 +55,9 @@ public final class Selection {
         this.focus = new Point(col, row);
     }
 
-
     public void finishSelection() {
         this.isDragging = false;
     }
-
 
     public void clearSelection() {
         this.anchor = null;
@@ -80,9 +69,6 @@ public final class Selection {
         this.virtualFocusRow = null;
     }
 
-
-
-
     public boolean hasSelection() {
         return anchor != null && focus != null;
     }
@@ -92,14 +78,12 @@ public final class Selection {
         return isDragging;
     }
 
-
     public Bounds getSelectionBounds() {
         if (anchor == null || focus == null) return null;
         return comparePoints(anchor, focus) <= 0
             ? new Bounds(anchor, focus)
             : new Bounds(focus, anchor);
     }
-
 
     public boolean isCellSelected(int col, int row) {
         Bounds b = getSelectionBounds();
@@ -108,7 +92,6 @@ public final class Selection {
         if (row == b.start.row && col < b.start.col) return false;
         return row != b.end.row || col <= b.end.col;
     }
-
 
     public String getSelectedText(Function<Integer, String> rowText) {
         Bounds b = getSelectionBounds();
@@ -124,10 +107,7 @@ public final class Selection {
             if (full == null) full = "";
             int startCell = (row == b.start.row) ? b.start.col : 0;
             int endCell   = (row == b.end.row)   ? b.end.col  : Integer.MAX_VALUE;
-            // Cell edges resolve through the char that owns each cell, not
-            // through a cell→char index lookup: mapping the cell after a wide
-            // glyph's leading cell lands back on that glyph, which collapsed the
-            // slice to empty and dropped the character (2.1.236 includes it).
+
             int startChar = charIndexOwningCell(full, startCell);
             int endCharExclusive = endCell == Integer.MAX_VALUE
                 ? full.length() : charIndexAfterCell(full, endCell);
@@ -150,14 +130,12 @@ public final class Selection {
 
     // ── Phase 2: word/line selection + Shift+Click extend ──────────────
 
-
     public void selectWordAt(String rowText, int cellCol, int row) {
         if (StringUtils.isEmpty(rowText)) return;
         int charIdx = cellToChar(rowText, cellCol);
         if (charIdx >= rowText.length()) return;
         if (!isWordChar(rowText.charAt(charIdx))) {
 
-            // when wordBoundsAt returns null). Just start a normal selection.
             startSelection(cellCol, row);
             updateSelection(cellCol, row);
             return;
@@ -171,7 +149,6 @@ public final class Selection {
         this.focus = new Point(hiCell, row);
         this.isDragging = true;
     }
-
 
     public void selectLineAt(String rowText, int row) {
         int hiCell = (StringUtils.isEmpty(rowText)) ? 0
@@ -193,9 +170,7 @@ public final class Selection {
         this.isDragging = false;
     }
 
-    /**
-     * Keyboard-driven focus extension.
-     */
+    /** Keyboard-driven focus extension. */
     public void moveFocus(int col, int row) {
         if (focus == null) {
             // No active focus yet (anchor-only) — promote to a full
@@ -215,13 +190,10 @@ public final class Selection {
         return anchor;
     }
 
-    /**
-     * Anchor point (where the drag started), or null.
-     */
+    /** Anchor point (where the drag started), or null. */
     public Point getAnchor() {
         return anchor;
     }
-
 
     public enum FocusDir { LEFT, RIGHT, UP, DOWN, LINE_START, LINE_END, WORD_LEFT, WORD_RIGHT }
 
@@ -229,12 +201,6 @@ public final class Selection {
      * High-level convenience: shift focus by one step in {@code dir}.
      * Looks up the current row width via {@code rowText.apply(row)} for
      * LINE_END / clamping at horizontal edges.
-     *
-     * <p>Left/right mirror 2.1.236's {@code moveSelectionFocus}: the row edge is
-     * the terminal's last column ({@code width - 1}), not the row's text length,
-     * and stepping past either edge wraps to the adjacent row. Sticking to the
-     * text length instead would stall the caret at the last glyph, so dragging
-     * across a full-width line would silently drop the wrap-around cells.
      */
     public void moveFocus(FocusDir dir, Function<Integer, String> rowText, int termWidth) {
         Point f = getFocusOrAnchor();
@@ -284,9 +250,7 @@ public final class Selection {
 
     // ── Phase 3: scroll-shift + scrolled-off accumulators ──────────────
 
-    /**
-     * Shift the whole selection's row by {@code dRow} rows.
-     */
+    /** Shift the whole selection's row by {@code dRow} rows. */
     public void shiftSelection(int dRow, int maxRow) {
         if (anchor == null || focus == null) return;
         // Virtual rows track pre-clamp positions so reverse scrolls
@@ -344,9 +308,7 @@ public final class Selection {
         this.virtualFocusRow  = (vFocus  < 0 || vFocus  > maxRow) ? vFocus  : null;
     }
 
-    /**
-     * Shift only the anchor endpoint during drag-to-autoscroll.
-     */
+    /** Shift only the anchor endpoint during drag-to-autoscroll. */
     public void shiftAnchor(int dRow, int maxRow) {
         if (anchor == null) return;
         int raw = (virtualAnchorRow != null ? virtualAnchorRow : anchor.row) + dRow;
@@ -354,9 +316,7 @@ public final class Selection {
         this.virtualAnchorRow = (raw < 0 || raw > maxRow) ? raw : null;
     }
 
-    /**
-     * Capture rows that are about to scroll off the visible viewport.
-     */
+    /** Capture rows that are about to scroll off the visible viewport. */
     public void captureScrolledRows(String side, List<String> rows) {
         if (rows == null || rows.isEmpty()) return;
         if (Strings.CS.equals("above", side)) {
@@ -376,19 +336,11 @@ public final class Selection {
 
     // ── Helpers ─────────────────────────────────────────────────────────
 
-    /** Reading-order comparison: row first, then col. Negative ⇔ a before b. */
     private static int comparePoints(Point a, Point b) {
         int rowCmp = Integer.compare(a.row, b.row);
         return rowCmp != 0 ? rowCmp : Integer.compare(a.col, b.col);
     }
 
-    /**
-     * Convert a screen cell column to a String character index.
-     * Lanterna's {@link TerminalTextUtils#getStringCharacterIndex} walks
-     * the string accounting for CJK double-width chars; we cap at the
-     * string length so callers can pass {@code Integer.MAX_VALUE} to mean
-     * "end of row".
-     */
     private static int cellToChar(String s, int cellCol) {
         if (StringUtils.isEmpty(s)) return 0;
         int totalCells = TerminalTextUtils.getColumnWidth(s);
@@ -397,19 +349,6 @@ public final class Selection {
         return TerminalTextUtils.getStringCharacterIndex(s, cellCol);
     }
 
-    /**
-     * Start char index of the character <em>occupying</em> {@code cellCol} — the
-     * cell-boundary rule 2.1.236 applies when a selection begins. A wide glyph
-     * owns its leading cell and the padding cell to its right; a start landing
-     * on the padding owns no character, so the selection begins at the next one
-     * ({@code 14-15} on {@code 中文} yields {@code 文}, not {@code 中文}).
-     *
-     * <p>{@link TerminalTextUtils#getStringCharacterIndex} cannot express this:
-     * it maps the padding cell back onto the wide glyph itself (its own examples
-     * note {@code getStringCharacterIndex("英", 0)} and {@code (…, 1)} both
-     * return 0), which is why taking a substring from it silently drops a wide
-     * character whenever the selection edge lands on a leading cell.
-     */
     private static int charIndexOwningCell(String s, int cellCol) {
         if (StringUtils.isEmpty(s) || cellCol <= 0) return 0;
         int cell = 0;
@@ -420,11 +359,6 @@ public final class Selection {
         return s.length();
     }
 
-    /**
-     * Exclusive end char index for a selection ending at {@code cellCol} — the
-     * cell after the last one the selection covers, so a wide glyph whose
-     * leading cell is selected is included whole.
-     */
     private static int charIndexAfterCell(String s, int cellCol) {
         if (StringUtils.isEmpty(s) || cellCol < 0) return 0;
         int cell = 0;
@@ -435,16 +369,10 @@ public final class Selection {
         return s.length();
     }
 
-    /** Screen cells occupied by one char, matching Lanterna's width rules. */
     private static int cellWidth(char c) {
         return TerminalTextUtils.isCharCJK(c) ? 2 : 1;
     }
 
-    /**
-     * Inverse of {@link #cellToChar}: char index → screen cell column.
-     * Used by selectWordAt to convert word bounds (char indices) back to
-     * cell positions for Selection storage.
-     */
     private static int charToCell(String s, int charIdx) {
         if (StringUtils.isEmpty(s)) return 0;
         if (charIdx <= 0) return 0;

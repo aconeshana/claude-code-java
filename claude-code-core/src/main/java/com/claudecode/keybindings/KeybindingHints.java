@@ -1,9 +1,7 @@
 package com.claudecode.keybindings;
 
 import org.apache.commons.lang3.StringUtils;
-/**
- * Runtime shortcut labels used by terminal hints.
- */
+/** Runtime shortcut labels used by terminal hints. */
 public final class KeybindingHints {
 
     private KeybindingHints() {}

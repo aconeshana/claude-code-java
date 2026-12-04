@@ -17,9 +17,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 
-/**
- * Live handle for a shell command that started synchronously and may be detached in place.
- */
+/** Live handle for a shell command that started synchronously and may be detached in place. */
 public final class ForegroundShellTask {
     private static final long STALL_CHECK_INTERVAL_MS = 5_000;
     private static final long STALL_THRESHOLD_MS = 45_000;

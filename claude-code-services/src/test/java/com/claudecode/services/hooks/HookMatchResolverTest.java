@@ -9,9 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
-/**
- * Characterizes hook matching before its extraction from {@link HookEngine}.
- */
+/** Characterizes hook matching before its extraction from {@link HookEngine}. */
 class HookMatchResolverTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -84,11 +82,6 @@ class HookMatchResolverTest {
         assertTrue(HookMatchResolver.matchWildcardPattern("  git *  ", "git"));
     }
 
-    /**
-     * Pins the escaped-paren semantics the shared scanner now provides, so the extraction cannot
-     * silently change which parentheses delimit the rule content. The command text itself must
-     * contain real parens, which the rule spells with a leading backslash.
-     */
     @Test
     void matchesIfRulesWhoseContentContainsEscapedParens() {
         HookMatchResolver resolver = new HookMatchResolver();

@@ -143,8 +143,6 @@ class WebFetchToolTest {
         assertTrue(schema.get("properties").has("url"));
     }
 
-
-
     @Test
     void validateURLRejectsOverlongUrl() {
         String longUrl = "https://example.com/" + "a".repeat(2001);
@@ -166,8 +164,6 @@ class WebFetchToolTest {
     void validateURLAcceptsNormalUrl() {
         assertTrue(WebFetchTool.validateURL("https://example.com/path?q=1"));
     }
-
-
 
     @Test
     void isPermittedRedirectAllowsWwwAddRemoveAndSameOrigin() {

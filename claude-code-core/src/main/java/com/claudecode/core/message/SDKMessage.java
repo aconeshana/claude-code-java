@@ -6,9 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Sealed interface for all SDK output message types that QueryEngine yields.
- */
+/** Sealed interface for all SDK output message types that QueryEngine yields. */
 public sealed interface SDKMessage permits
     SDKMessage.Assistant, SDKMessage.User, SDKMessage.System, SDKMessage.Notification,
     SDKMessage.Progress, SDKMessage.StreamEvent, SDKMessage.RawStreamEvent,
@@ -24,9 +22,7 @@ public sealed interface SDKMessage permits
     /** Internal UI signal emitted after final message-delta usage is in conversation state. */
     String ASSISTANT_USAGE_FINALIZED_EVENT = "assistant_usage_finalized";
 
-    /**
-     * An assistant message yielded from the query engine.
-     */
+    /** An assistant message yielded from the query engine. */
     record Assistant(
         AssistantMessage message,
         Usage usage,
@@ -45,16 +41,6 @@ public sealed interface SDKMessage permits
             this(message, usage, model, null, null, null);
         }
     }
-
-
-
-
-
-
-
-
-
-
 
     record User(
         UserMessage message,
@@ -85,40 +71,28 @@ public sealed interface SDKMessage permits
         }
     }
 
-    /**
-     * A system message yielded from the query engine.
-     */
+    /** A system message yielded from the query engine. */
     record System(SystemMessage message) implements SDKMessage {}
 
     /** Immediate UI notification surfaced by SDK/stream-json consumers. */
     record Notification(String key, String text, String priority) implements SDKMessage {}
 
-    /**
-     * A progress message yielded from the query engine.
-     */
+    /** A progress message yielded from the query engine. */
     record Progress(ProgressMessage message) implements SDKMessage {}
 
     /** Internal UI/progress event; never serialized as an SDK raw event. */
     record StreamEvent(String eventType, Object data) implements SDKMessage {}
 
-    /**
-     * Lossless Anthropic SSE event exposed by SDK {@code --include-partial-messages}.
-     */
+    /** Lossless Anthropic SSE event exposed by SDK {@code --include-partial-messages}. */
     record RawStreamEvent(JsonNode event, Long ttftMs) implements SDKMessage {}
 
-    /**
-     * An attachment message (structured_output, max_turns_reached, queued_command).
-     */
+    /** An attachment message (structured_output, max_turns_reached, queued_command). */
     record Attachment(String attachmentType, String content, String parentUuid) implements SDKMessage {}
 
-    /**
-     * A tombstone message (deleted/replaced message marker).
-     */
+    /** A tombstone message (deleted/replaced message marker). */
     record Tombstone(String replacedUuid) implements SDKMessage {}
 
-    /**
-     * A compact boundary message marking the boundary of a compaction operation.
-     */
+    /** A compact boundary message marking the boundary of a compaction operation. */
     record CompactBoundary(
         List<String> compactedMessageUuids,
         Usage preCompactUsage,
@@ -129,14 +103,10 @@ public sealed interface SDKMessage permits
         }
     }
 
-    /**
-     * A Haiku-generated one-line summary of a just-completed tool batch.
-     */
+    /** A Haiku-generated one-line summary of a just-completed tool batch. */
     record ToolUseSummary(String summary, List<String> precedingToolUseIds) implements SDKMessage {}
 
-    /**
-     * An API retry system message.
-     */
+    /** An API retry system message. */
     record ApiRetry(
         int attempt,
         int maxRetries,
@@ -150,11 +120,8 @@ public sealed interface SDKMessage permits
         }
     }
 
-    /**
-     * A stream request start marker.
-     */
+    /** A stream request start marker. */
     record StreamRequestStart(String model, int messageCount) implements SDKMessage {}
-
 
     record Status(String status, String compactResult, String compactError) implements SDKMessage {}
 
@@ -189,9 +156,7 @@ public sealed interface SDKMessage permits
         }
     }
 
-    /**
-     * A sparse background-task state patch, matching.
-     */
+    /** A sparse background-task state patch, matching. */
     record TaskUpdated(String taskId, Map<String, Object> patch) implements SDKMessage {}
 
     /** SDK-only terminal task bookend; it is not injected into model history. */
@@ -213,9 +178,7 @@ public sealed interface SDKMessage permits
         }
     }
 
-    /**
-     * The final result of a query engine run.
-     */
+    /** The final result of a query engine run. */
     record Result(
         String resultType,
         List<Message> messages,
@@ -229,9 +192,7 @@ public sealed interface SDKMessage permits
         double totalCost,
         List<PermissionDenial> permissionDenials,
         String fastModeState,
-        /**
-         * The validated payload from a successful {@code StructuredOutput} tool call, or {@code null}.
-         */
+        /** The validated payload from a successful {@code StructuredOutput} tool call, or {@code null}. */
         JsonNode structuredOutput,
         long durationMs,
         long durationApiMs,
@@ -274,28 +235,20 @@ public sealed interface SDKMessage permits
         }
     }
 
-    /**
-     * Structured permission denial record (replaces List<String>).
-     */
+    /** Structured permission denial record (replaces List<String>). */
     record PermissionDenial(
         @JsonProperty("tool_name") String toolName,
         @JsonProperty("tool_use_id") String toolUseId,
         @JsonProperty("tool_input") Map<String, Object> toolInput
     ) {}
 
-    /**
-     * An error that occurred during the query engine run.
-     */
+    /** An error that occurred during the query engine run. */
     record Error(Exception exception) implements SDKMessage {}
 
-    /**
-     * Sentinel record for iterator termination — not a real message.
-     */
+    /** Sentinel record for iterator termination — not a real message. */
     record Sentinel() implements SDKMessage {}
 
-    /**
-     * Factory method for creating an error SDKMessage.
-     */
+    /** Factory method for creating an error SDKMessage. */
     static SDKMessage error(Exception e) {
         return new Error(e);
     }

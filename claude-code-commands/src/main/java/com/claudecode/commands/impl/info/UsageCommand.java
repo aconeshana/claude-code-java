@@ -5,10 +5,7 @@ import com.claudecode.commands.metadata.SlashCommand;
 import com.claudecode.commands.CommandContext;
 import com.claudecode.commands.CommandResult;
 
-
-/**
- * /usage — show plan usage limits.
- */
+/** /usage — show plan usage limits. */
 @SlashCommand(
     name = "usage",
     description = "Show plan usage limits"

@@ -36,7 +36,6 @@ import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class RequestMessageNormalizerTest {
 
     private static final ImageBlock IMG = new ImageBlock(TextNode.valueOf("x"));
@@ -52,12 +51,6 @@ class RequestMessageNormalizerTest {
             false, false, null, MessageOrigin.USER, null, Instant.now(), null, null);
     }
 
-    /**
-     * A preceding assistant {@code tool_use} turn for the given id, so a
-     * following bare {@code ToolResultBlock} user message is not treated as an
-     * orphaned tool_result by {@link RequestMessageNormalizer#ensureToolResultPairing}
-     * (that pass only pairs against an immediately-preceding assistant turn).
-     */
     private static AssistantMessage assistantToolUse(String messageId, String toolUseId) {
         return new AssistantMessage(messageId, AssistantContent.of(List.of(
             new ToolUseBlock(toolUseId, "Bash", JsonNodeFactory.instance.objectNode()))));
@@ -96,7 +89,6 @@ class RequestMessageNormalizerTest {
     void promptTooLong_doesNotStripImage_regressionA() {
         // PROMPT_TOO_LONG is intentionally NOT registered in errorToBlockTypes, so
 
-        // strips nothing).
         UserMessage meta = metaUser("m1", new TextBlock("hi"), IMG);
         var out = RequestMessageNormalizer.stripMetaBlocksForTooLargeErrors(
             List.of(meta, MessageFactory.createAssistantAPIErrorMessage("Prompt is too long")));
@@ -408,7 +400,6 @@ class RequestMessageNormalizerTest {
             .orElseThrow();
     }
 
-
     @Test
     void normalizeForApi_dropsVirtualMessages() {
         UserMessage virtualUser = new UserMessage("uv", MessageContent.ofText("display only"),
@@ -427,7 +418,6 @@ class RequestMessageNormalizerTest {
         assertEquals("user", wire.getFirst().role());
     }
 
-
     @Test
     void normalizeForApi_convertsStandaloneLocalCommandToUserTurn() {
         SystemMessage localCmd = MessageFactory.createCommandInputMessage(
@@ -439,9 +429,6 @@ class RequestMessageNormalizerTest {
         assertEquals("user", wire.getFirst().role());
         assertEquals("<local-command-stdout>ok</local-command-stdout>", wire.getFirst().content());
     }
-
-    
-
 
     @SuppressWarnings("unchecked")
     @Test
@@ -464,11 +451,6 @@ class RequestMessageNormalizerTest {
         assertTrue(Strings.CS.contains(joined, "Total cost: $0.01"));
     }
 
-    /**
-     * Regression guard for the {@code default} branch: non-local_command
-     * system messages (e.g. a plain info/warning notice) must still be
-     * dropped entirely, exactly like before this change.
-     */
     @Test
     void normalizeForApi_dropsNonLocalCommandSystemMessage() {
         SystemMessage notice = new SystemMessage(

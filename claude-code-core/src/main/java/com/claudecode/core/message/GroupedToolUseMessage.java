@@ -7,9 +7,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * A message grouping multiple tool use operations together.
- */
+/** A message grouping multiple tool use operations together. */
 public record GroupedToolUseMessage(
     @JsonProperty("uuid") String uuid,
     @JsonProperty("toolUseIds") List<String> toolUseIds,

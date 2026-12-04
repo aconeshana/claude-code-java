@@ -35,22 +35,19 @@ import com.claudecode.core.annotation.Explanation;
 import com.claudecode.ui.lanterna.input.BackspaceRunKeyStroke;
 import com.claudecode.ui.lanterna.input.PlainTextKeyStroke;
 
-/**
- * {@link MultiWindowTextGUI} subclass hosting the SCREEN-LEVEL virtual text selection.
- */
+/** {@link MultiWindowTextGUI} subclass hosting the SCREEN-LEVEL virtual text selection. */
 public class SelectionAwareTextGUI extends MultiWindowTextGUI {
 
     private static final Logger log = LoggerFactory.getLogger(SelectionAwareTextGUI.class);
 
-    /** Selection state — wired after construction via {@link #wireSelection}. */
     private volatile Selection selection;
-    /** Routes intercepted press/drag/release to the SelectionController. */
+
     private volatile Consumer<MouseAction> selectionMouseHandler;
-    /** Clickable UI surfaces get first refusal before text selection begins. */
+
     private volatile Predicate<MouseAction> actionMouseHandler;
-    /** Retained image per Lanterna window, equivalent to MultiWindowTextGUI's private cache. */
+
     private final IdentityHashMap<Window, TextImage> windowBuffers = new IdentityHashMap<>();
-    /** Render failures already reported, so a permanently bad window logs once. */
+
     private final Set<String> reportedRenderFailures = new HashSet<>();
     private volatile Runnable inputBatchStart = () -> {};
     private volatile Runnable inputBatchEnd = () -> {};
@@ -156,10 +153,7 @@ public class SelectionAwareTextGUI extends MultiWindowTextGUI {
             }
             return true;
         }
-        // Selection mouse handling intentionally stays on its existing path.
-        // Keyboard input for an active inline modal, however, can skip the
-        // MultiWindowTextGUI -> Window -> component traversal because the
-        // WindowInputRouter gives the same overlay first claim unconditionally.
+
         if (!(key instanceof MouseAction) && inlineOverlayInputHandler.test(key)) return true;
         Consumer<MouseAction> handler = selectionMouseHandler;
         if (handler != null && key instanceof MouseAction ma) {
@@ -203,11 +197,7 @@ public class SelectionAwareTextGUI extends MultiWindowTextGUI {
                 TextCharacter tc = screen.getBackCharacter(col, row);
                 if (tc == null) continue;
                 if (tc.isDoubleWidth()) {
-                    // A wide glyph owns this cell plus the spacer cell to its
-                    // right. Writing that spacer independently makes Lanterna
-                    // clear the leading glyph, so treat both cells as one
-                    // render unit and only rewrite the glyph cell. Selecting
-                    // either half highlights the complete visible character.
+
                     boolean selected = sel.isCellSelected(col, row)
                         || col + 1 < size.getColumns()
                             && sel.isCellSelected(col + 1, row);
@@ -224,13 +214,6 @@ public class SelectionAwareTextGUI extends MultiWindowTextGUI {
         }
     }
 
-    /**
-     * The application always owns a full-screen main window. Lanterna's stock
-     * compositor nevertheless clears the equally-sized background pane before
-     * drawing that window, touching every terminal cell twice per keypress.
-     * Retain the same per-window images and post-rendering semantics while
-     * omitting only that fully covered background pass.
-     */
     private void drawWindowsWithoutCoveredBackground(TextGUIGraphics graphics) {
         List<Window> windows = new ArrayList<>(getWindows());
         getWindowManager().prepareWindows(this, windows, graphics.getSize());
@@ -279,11 +262,7 @@ public class SelectionAwareTextGUI extends MultiWindowTextGUI {
             try {
                 window.draw(content);
             } catch (RuntimeException renderFailure) {
-                // A single component's content must not take the GUI thread down
-                // with it: Lanterna rejects control characters at paint time, and
-                // the throw unwinds through updateScreen into the loop's fatal
-                // handler. Keep this window on its previous buffer, keep the rest
-                // of the frame, and keep input alive so the user can navigate out.
+
                 reportWindowRenderFailure(window, renderFailure);
                 continue;
             }
@@ -301,14 +280,6 @@ public class SelectionAwareTextGUI extends MultiWindowTextGUI {
         windowBuffers.keySet().retainAll(windows);
     }
 
-    /**
-     * Copies only cells whose retained window image differs from the screen
-     * back buffer. Lanterna's stock drawImage writes the complete 120x40 main
-     * window on every keystroke even when the prompt changed by one run; the
-     * terminal refresh performs the same comparison again immediately after.
-     * Keeping the retained image preserves modal-window uncover semantics while
-     * avoiding thousands of redundant back-buffer writes per input frame.
-     */
     private void compositeChangedCells(TerminalPosition position, TextImage image) {
         Screen screen = getScreen();
         TerminalSize screenSize = screen.getTerminalSize();
@@ -366,16 +337,7 @@ public class SelectionAwareTextGUI extends MultiWindowTextGUI {
         return rowText(screen, row, false);
     }
 
-    /**
-     * Extract one display row's text from the screen back buffer.
-     *
-     * <p>{@code isContinuation} mirrors the released 2.1.236 rule: trailing
-     * whitespace is stripped only on a row that ends a logical line. A row whose
-     * content continues into the next one may have had a run split across the
-     * fold by the wrapper, so its trailing spaces are part of that run and must
-     * survive. The back buffer alone cannot tell the two apart — it carries no
-     * wrap metadata — which is why the caller supplies the fact.
-     */
+    /** Extract one display row's text from the screen back buffer. */
     public static String rowText(Screen screen, int row, boolean isContinuation) {
         TerminalSize size = screen.getTerminalSize();
         if (row < 0 || row >= size.getRows()) return "";

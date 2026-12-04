@@ -1,8 +1,6 @@
 package com.claudecode.core.constants;
 
-/**
- * Common ANSI foreground colors.
- */
+/** Common ANSI foreground colors. */
 public enum AnsiColor {
     RED("\u001B[31m"),
     GREEN("\u001B[32m"),

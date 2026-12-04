@@ -48,12 +48,6 @@ class WebGatewayRecordTest {
         assertThat(file).doesNotExist();
     }
 
-    /**
-     * A gateway started by an older build left a record with only the two
-     * original fields. Reading it still has to identify that gateway: a user
-     * stuck behind such a process is exactly who needs {@code stop} and
-     * {@code status}, so failing here would strand them.
-     */
     @Test
     void recordFromAnOlderBuildReportsDefaultsInsteadOfFailing() throws Exception {
         Path file = home.resolve("web-gateway.json");
@@ -68,7 +62,6 @@ class WebGatewayRecordTest {
         assertThat(live.get().startedAtMillis()).isZero();
     }
 
-    /** A blank version is the same display problem as a missing one. */
     @Test
     void blankVersionIsReportedAsUnknown() throws Exception {
         Path file = home.resolve("web-gateway.json");

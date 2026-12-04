@@ -18,9 +18,7 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Process-local settings-source selection and dynamic source state.
- */
+/** Process-local settings-source selection and dynamic source state. */
 public final class SettingsSources {
 
     private static final Logger LOG = LoggerFactory.getLogger(SettingsSources.class);
@@ -248,12 +246,6 @@ public final class SettingsSources {
             && normalized.equals(localPath) && !enabledPaths.contains(normalized);
     }
 
-    /**
-     * Resolves the root used for source-selection checks. Worktree transitions update the
-     * process original cwd and must take effect immediately; before startup wiring, retain the
-     * root supplied to the last explicit source configuration instead of silently falling back
-     * to the JVM launch directory.
-     */
     private static Path settingsSelectionRoot(String fallbackCwd) {
         Path original = CwdState.getOriginalCwd();
         if (original != null) return original.toAbsolutePath().normalize();

@@ -11,9 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/**
- * Executes the confirmed user action that stops every running background agent.
- */
+/** Executes the confirmed user action that stops every running background agent. */
 final class BackgroundAgentCancellationAction {
 
     private BackgroundAgentCancellationAction() {}

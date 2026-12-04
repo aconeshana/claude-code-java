@@ -18,7 +18,6 @@ import java.util.concurrent.Future;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class TrustConfigStoreTest {
 
     @TempDir Path tempDir;
@@ -38,7 +37,6 @@ class TrustConfigStoreTest {
         TrustConfigStore.setConfigPathForTesting(configFile());
     }
 
-    /** Redirects config + anchors the trust key to {@code cwd} (matches compatibility baselineCwd). */
     private void setup(Path cwd) {
         redirect();
         TrustConfigStore.setOriginalCwd(cwd);
@@ -217,8 +215,6 @@ class TrustConfigStoreTest {
             "auth must survive a trust write (GH #3117 guard)");
         assertTrue(root.get("projects").has(TrustConfigStore.getProjectPathForConfig(cwd)));
     }
-
-
 
     @Test
     void migrateRemovesLegacyTrustedFolders() throws Exception {

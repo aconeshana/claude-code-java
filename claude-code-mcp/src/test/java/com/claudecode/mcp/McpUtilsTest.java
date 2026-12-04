@@ -15,7 +15,6 @@ class McpUtilsTest {
 
     // ── expandEnvVarsInString ──────────────────────────────────────────────
 
-    /** HOME exists on POSIX hosts, USERPROFILE on Windows — expansion reads the process environment verbatim. */
     private static String homeVar() {
         return System.getenv("HOME") != null ? "HOME" : "USERPROFILE";
     }

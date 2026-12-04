@@ -5,14 +5,11 @@ import com.claudecode.core.state.CwdState;
 import java.nio.file.Path;
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * Resolves the filesystem locations for the file-backed settings sources.
- */
+/** Resolves the filesystem locations for the file-backed settings sources. */
 public final class SettingsPaths {
 
     private SettingsPaths() {}
 
-    /**, or the cowork variant when enabled. */
     public static Path userSettingsPath() {
         return SettingsPathResolver.userSettingsPath();
     }
@@ -29,9 +26,7 @@ public final class SettingsPaths {
             .resolve(".claude").resolve("settings.local.json");
     }
 
-    /**
-     * Resolves the session's project root for project/local settings.
-     */
+    /** Resolves the session's project root for project/local settings. */
     public static Path sessionProjectRoot(String fallbackCwd) {
         Path original = CwdState.getOriginalCwd();
         if (original != null) return original.toAbsolutePath().normalize();
@@ -55,9 +50,7 @@ public final class SettingsPaths {
         return localSettingsPath(sessionProjectRoot(fallbackCwd).toString());
     }
 
-    /**
-     * OS-specific path to the administrator-managed policy settings file.
-     */
+    /** OS-specific path to the administrator-managed policy settings file. */
     public static Path policySettingsPath() {
         return SettingsPathResolver.policySettingsPath();
     }

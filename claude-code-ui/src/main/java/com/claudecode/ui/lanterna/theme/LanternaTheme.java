@@ -9,9 +9,7 @@ import com.claudecode.core.process.SubprocessEnvironment;
 import com.claudecode.permissions.PermissionMode;
 import com.googlecode.lanterna.TextColor;
 
-/**
- * Maps Claude Code's 6-theme color system to Lanterna TextColor.RGB.
- */
+/** Maps Claude Code's 6-theme color system to Lanterna TextColor.RGB. */
 public final class LanternaTheme {
 
     public enum Scheme { AUTO, DARK, LIGHT, DARK_DALTONIZED, LIGHT_DALTONIZED, DARK_ANSI, LIGHT_ANSI }
@@ -50,7 +48,6 @@ public final class LanternaTheme {
         return theme();
     }
 
-
     public static String activeThemeName() {
         Scheme resolved = resolveAuto(current);
         return resolved.name().toLowerCase(Locale.ROOT).replace('_', '-');
@@ -62,13 +59,11 @@ public final class LanternaTheme {
         if (current == Scheme.AUTO) ensureAutoWatcher();
     }
 
-    /** Returns the active {@link Theme} for this scheme. */
     private static Theme theme() {
         Scheme resolved = resolveAuto(current);
         return Themes.get(resolved.name().toLowerCase(Locale.ROOT).replace('_', '-'));
     }
 
-    /** Resolve {@link Scheme#AUTO} via {@link SystemTheme}; passthrough for explicit schemes. */
     private static Scheme resolveAuto(Scheme s) {
         if (s != Scheme.AUTO) return s;
         return SystemTheme.getSystemTheme() == SystemTheme.Mode.LIGHT ? Scheme.LIGHT : Scheme.DARK;
@@ -93,13 +88,9 @@ public final class LanternaTheme {
     // ── Brand ──────────────────────────────────────────────────────────────
     public static TextColor claude()               { return toLC(theme().claude()); }
     public static TextColor claudeShimmer()        { return toLC(theme().claudeShimmer()); }
-    /**
-     * System-spinner blue — used while compact hooks are running.
-     */
+    /** System-spinner blue — used while compact hooks are running. */
     public static TextColor systemSpinner()        { return toLC(theme().claudeBlue_FOR_SYSTEM_SPINNER()); }
-    /**
-     * System-spinner shimmer blue.
-     */
+    /** System-spinner shimmer blue. */
     public static TextColor systemSpinnerShimmer() { return toLC(theme().claudeBlueShimmer_FOR_SYSTEM_SPINNER()); }
 
     // ── Prompt ────────────────────────────────────────────────────────────
@@ -139,14 +130,10 @@ public final class LanternaTheme {
     public static TextColor agentPink()     { return toLC(theme().pink_FOR_SUBAGENTS_ONLY()); }
     public static TextColor agentCyan()     { return toLC(theme().cyan_FOR_SUBAGENTS_ONLY()); }
 
-    /**
-     * Theme-driven foreground for the swarm banner badge.
-     */
+    /** Theme-driven foreground for the swarm banner badge. */
     public static TextColor inverseText()   { return toLC(theme().inverseText()); }
 
-    /**
-     * Maps an agent color name to its theme TextColor.
-     */
+    /** Maps an agent color name to its theme TextColor. */
     public static TextColor agentColor(String name) {
         if (name == null) return null;
         return switch (name) {
@@ -223,7 +210,6 @@ public final class LanternaTheme {
         TextColor removedDecoration
     ) {}
 
-
     public static DiffRenderPalette diffRenderPalette() {
         Scheme resolved = resolveAuto(current);
         return switch (resolved) {
@@ -262,17 +248,13 @@ public final class LanternaTheme {
         };
     }
 
-    /** matches color-diff's fixed xterm indices below truecolor for dark themes. */
     private static TextColor darkDiffColor(int r, int g, int b, int indexed) {
         return CHALK_LEVEL >= 3 ? new TextColor.RGB(r, g, b) : new TextColor.Indexed(indexed);
     }
 
-
     public static TextColor professionalBlue() { return toLC(theme().professionalBlue()); }
 
-    /**
-     * Resolve a {@link PermissionMode} to its theme-keyed display color.
-     */
+    /** Resolve a {@link PermissionMode} to its theme-keyed display color. */
     public static TextColor colorFor(PermissionMode mode) {
         if (mode == null) return inputText();
         return switch (mode.colorKey()) {
@@ -302,9 +284,6 @@ public final class LanternaTheme {
     // Helpers
     // ─────────────────────────────────────────────────────────────────────
 
-    /**
-     * Resolved chalk-equivalent color level (0=none, 1=16, 2=256, 3=truecolor).
-     */
     private static final int CHALK_LEVEL = resolveChalkLevel();
 
     /** Public accessor for the resolved chalk-equivalent level. Used for diagnostics. */
@@ -332,14 +311,6 @@ public final class LanternaTheme {
         return 2;
     }
 
-    /**
-     * Convert RGB to xterm-256 index using chalk's algorithm exactly.
-     * matches color-convert rgb.ansi256:
-     *   greyscale: r==g==b → grey ramp 232-255 (or 16/231 at extremes)
-     *   color cube: 16 + 36*round(r/255*5) + 6*round(g/255*5) + round(b/255*5)
-     * Note: chalk uses Math.round; Lanterna's Indexed.fromRGB uses floor — they
-     * diverge for values mid-way between cube steps (e.g. g=39 → round=1 vs floor=0).
-     */
     private static int rgbToAnsi256(int r, int g, int b) {
         if (r == g && g == b) {
             if (r < 8)   return 16;
@@ -352,9 +323,7 @@ public final class LanternaTheme {
             +      (int) Math.round(b / 255.0 * 5);
     }
 
-    /**
-     * Convert a {@link RgbColor} to a Lanterna {@link TextColor}.
-     */
+    /** Convert a {@link RgbColor} to a Lanterna {@link TextColor}. */
     public static TextColor toLC(RgbColor c) {
         if (c.ansi() != null) return c.ansi();
         if (CHALK_LEVEL < 3) {
@@ -363,9 +332,7 @@ public final class LanternaTheme {
         return new TextColor.RGB(c.r(), c.g(), c.b());
     }
 
-    /**
-     * Linear interpolation between two TextColors at factor {@code t} (0..1).
-     */
+    /** Linear interpolation between two TextColors at factor {@code t} (0..1). */
     public static TextColor interpolate(TextColor from, TextColor to, double t) {
         if (t <= 0) return from;
         if (t >= 1) return to;

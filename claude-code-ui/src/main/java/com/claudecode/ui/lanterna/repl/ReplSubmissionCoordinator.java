@@ -46,22 +46,6 @@ import com.claudecode.ui.lanterna.slash.SlashHost;
  * Owns the interactive text-to-turn pipeline: routes submitted prompt text through history,
  * bash, slash, and the busy-turn queue, then builds the {@link UserInput} for every way a turn
  * can start (typed, remote, slash-expanded, prompt command, queued drain, plan continuation).
- *
- * <p>TS coverage (paths relative to the claude-code repo root):
- * <ul>
- *   <li>{@code utils/handlePromptSubmit.ts} — the busy-turn branch of
- *       {@code onSubmit}: reading {@code hasInterruptibleToolInProgress} and
- *       aborting the active turn before enqueuing (the queue-steer path in
- *       {@code handleQuery}), plus the plain queue-only fallback.</li>
- *   <li>{@code screens/REPL.tsx} — {@code onQuery}/{@code executeQuery}: turning display
- *       text + expanded content + pasted chips into the user turn, tagging the argv startup
- *       prompt, and the queued-command drain that re-routes {@code /}-prefixed queue entries
- *       through slash dispatch.</li>
- *   <li>{@code utils/messageQueueManager.ts} — {@code enqueue} bookkeeping surfaced as the
- *       transcript queue-operation records around {@link #renderAndQueue}.</li>
- *   <li>{@code components/permissions/PermissionRequest.tsx} — the "clear context and
- *       implement plan" approval continuation ({@link #acceptPlanWithClearedContext}).</li>
- * </ul>
  */
 final class ReplSubmissionCoordinator {
 
@@ -106,9 +90,9 @@ final class ReplSubmissionCoordinator {
     private final LongRunningCommandPresenter longRunningPresenter;
     private final BashModeSubmissions bashSubmissions;
     private volatile boolean longRunning;
-    /** The long-running command holding the loading state; null when none does. */
+
     private volatile LongRunningHandle currentLongRunning;
-    /** True only while the one-shot argv prompt is synchronously routed through handleInput. */
+
     private boolean routingInteractiveStartupPrompt;
     private volatile boolean lastSubmittedInputWasInteractiveStartupPrompt;
 
@@ -179,7 +163,6 @@ final class ReplSubmissionCoordinator {
         // the compact "[Pasted text #1 +40 lines]" line the user actually saw.
         history.addEntry(value, sessionId(), System.getProperty("user.dir"), projectRoot, raw);
         input.resetHistory();
-
 
         // dispatching, "so queued commands and immediate commands both receive the
         // expanded text from when it was submitted". Without this the model only ever
@@ -294,23 +277,12 @@ final class ReplSubmissionCoordinator {
         return true;
     }
 
-    /**
-     * Queue steer: when the active turn's executing tools are all steerable, a submission that
-     * is about to queue aborts the turn first so the drained queue starts at once — the twin of
-     * handlePromptSubmit's hasInterruptibleToolInProgress branch. A long-running slash command
-     * or {@code !} command owns no engine turn and never steers.
-     */
     private void steerActiveTurn() {
         if (turns.isInFlight() && turns.hasInterruptibleToolInProgress()) {
             turns.interruptForQueuedSubmit();
         }
     }
 
-    /**
-     * A {@code !} command holds the loading state like 236's reserved guard, so Esc reaches
-     * {@code interruptBashIfRunning}; there is no spinner ({@code BashModeProgress} has
-     * {@code showSpinner:!1}) — the bash pill streams its own progress.
-     */
     private void runBash(String command, BooleanSupplier forceEnded, Runnable onFinished) {
         input.setIsLoading(true);
         bash.handle(command, onFinished,
@@ -330,7 +302,6 @@ final class ReplSubmissionCoordinator {
         return true;
     }
 
-    /** A bash run gave up the busy state, on completion or force-ended (maybe off the GUI thread). */
     private void bashReleased() {
         submission.guiInvoker().accept(() -> {
             if (!turns.isInFlight() && !longRunning && !bashSubmissions.isRunning()) {
@@ -340,10 +311,6 @@ final class ReplSubmissionCoordinator {
         });
     }
 
-    /**
-     * 236's {@code run} when a force-ended command's late result finds a drained turn holding
-     * the guard: its non-meta user messages are re-enqueued as prompts instead of appended.
-     */
     private boolean resurrectLateBashResult(List<UserMessage> messages, BooleanSupplier forceEnded) {
         if (!forceEnded.getAsBoolean() || !turns.isInFlight()) return false;
         List<String> texts = PromptResurrection.userTexts(messages);
@@ -354,7 +321,6 @@ final class ReplSubmissionCoordinator {
         return true;
     }
 
-    /** {@link SlashHost.LongRunningCommand} for one presenter token. */
     private final class LongRunningHandle implements SlashHost.LongRunningCommand {
         private final long token;
         private volatile boolean interrupted;
@@ -399,9 +365,6 @@ final class ReplSubmissionCoordinator {
         else executeQuery(value, value, pasted);
     }
 
-    /**
-     * Queue an already-expanded submission.
-     */
     private void enqueue(String value, Map<Integer, PastedContent> pasted,
                          String preExpansionValue, String originKind,
                          QueuePriority priority) {
@@ -454,9 +417,7 @@ final class ReplSubmissionCoordinator {
         turns.enqueue(queued);
     }
 
-    /**
-     * Drain a batch of {@link QueuedCommand}s from the in-flight queue.
-     */
+    /** Drain a batch of {@link QueuedCommand}s from the in-flight queue. */
     void executeQueuedCommands(List<QueuedCommand> batch) {
         if (batch.isEmpty()) return;
         var transcript = queryEngine().execution().getTranscriptSink();
@@ -479,32 +440,13 @@ final class ReplSubmissionCoordinator {
             slash.dispatch(text);
             return;
         }
-        // matches handleInput/handleRemoteQuery's blank-input guard for human-typed
-        // submissions: a queued command must never reach turnEngine.submit() with
-        // neither text nor a pasted image. Without this, a malformed task-notification
-        // or an orphaned-permission command that (contrary to the assumption below)
-        // reached this UI-edge drain with its payload already consumed elsewhere would
-        // submit an empty user turn — which serializes to a wire message with an empty
-        // text content block. Real incident: that empty block survived into a
-        // tool_result-heavy turn and downstream strict backends rejected it with
-        // "message content cannot be empty".
+
         if (QueuedCommandMapper.isBlankQueuedCommand(cmd, text)) {
             log.warn("executeQueuedCommands: dropping queued command with blank text and no "
                 + "pasted image (mode={}, originKind={})", cmd.mode(), cmd.originKind());
             return;
         }
-        // mode == "orphaned-permission" / "task-notification": route as plain query.
-        // isMeta: passed through — the message will be sent to the model but
-        // the UI does not currently filter meta messages differently.
-        // bridgeOrigin is retained only as legacy queue provenance; no bridge
-        // command filter exists after the bridge subsystem removal.
-        //
-        // NOTE: a *payload-bearing* orphaned-permission command (from the SDK control
-        // broker, cli module) is consumed by the engine's in-loop drain
-        // (QueryHelpers.drainQueuedCommands → OrphanedPermissionExecutor), never here.
-        // The UI edge drain only ever sees a payload-less orphaned-permission, which the
-        // UI mode never enqueues in the first place — so routing it as a plain query is a
-        // harmless fallback, not a behavior change.
+
         UserInput input = QueuedCommandMapper.applyQueuedCommandProvenance(
             UserInput.builder(text, text)
             .pasted(cmd.pastedContents())
@@ -534,9 +476,7 @@ final class ReplSubmissionCoordinator {
         submit(input);
     }
 
-    /**
-     * Execute a query with separate display text and actual query content.
-     */
+    /** Execute a query with separate display text and actual query content. */
     void executeQuery(String displayText, String queryContent,
                       Map<Integer, PastedContent> pasted) {
         executeQuery(displayText, queryContent, pasted, false);
@@ -663,7 +603,6 @@ final class ReplSubmissionCoordinator {
         if (titles != null) titles.onUserQuery(text, slashInvocation);
     }
 
-    /** Every turn start funnels through here: first-turn transcript metadata, then submit. */
     private void submit(UserInput input) {
         submission.turnView().prepareFirstTurnTranscriptMetadata(input);
         turns.submit(input);

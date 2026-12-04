@@ -28,9 +28,7 @@ public final class RefusalFallbackDecision {
         CANCELLED
     }
 
-    /**
-     * The host facts the decision reads.
-     */
+    /** The host facts the decision reads. */
     public record Host(
         boolean mainThread,
         boolean dialogHostAvailable,
@@ -75,9 +73,7 @@ public final class RefusalFallbackDecision {
     private RefusalFallbackDecision() {
     }
 
-    /**
-     * Why no dialog will be shown, or {@code null} when the user should be asked.
-     */
+    /** Why no dialog will be shown, or {@code null} when the user should be asked. */
     public static Suppression suppression(Host host) {
         if (!host.mainThread()) return Suppression.SUBAGENT;
         if (!host.dialogHostAvailable()) return Suppression.NO_DIALOG_HOST;

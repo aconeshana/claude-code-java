@@ -16,9 +16,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Unit tests for {@link AgentDefinitionLoader} — frontmatter parsing and agent loading.
- */
+/** Unit tests for {@link AgentDefinitionLoader} — frontmatter parsing and agent loading. */
 class AgentDefinitionLoaderTest {
 
     // ── extractFrontmatter ────────────────────────────────────────────────────
@@ -214,10 +212,7 @@ class AgentDefinitionLoaderTest {
 
     @Test
     void parseAgentMarkdown_quotedScalar_unescapesBackslashesAndQuotes(@TempDir Path tmp) throws IOException {
-        // Regression: parseYamlScalar previously stripped only the surrounding
-        // quotes with no unescaping at all, so a description written by
-        // AgentFileWriter.formatAsMarkdown (which escapes \ -> \\ and " -> \")
-        // came back out on the next read still containing the raw escapes.
+
         Path f = tmp.resolve("quoted.md");
         Files.writeString(f, """
             ---
@@ -390,8 +385,6 @@ class AgentDefinitionLoaderTest {
         return BuiltInAgentDefinitions.AgentDefinition.builder(name, marker)
             .tools(List.of("*")).source(source).build();
     }
-
-
 
     @Test
     void getParseErrors_collectsNamedFileMissingDescription_andStillLoadsRest(@TempDir Path tmp)
@@ -641,7 +634,7 @@ class AgentDefinitionLoaderTest {
     @Test
     void parseCliAgents_preservesWildcardAndDisallowedTools() {
         var agents = AgentDefinitionLoader.parseCliAgents(
-            "{\"reviewer\":{\"description\":\"d\",\"prompt\":\"p\"," 
+            "{\"reviewer\":{\"description\":\"d\",\"prompt\":\"p\","
                 + "\"tools\":[\"*\"],\"disallowedTools\":[\"Bash\"]}}");
         assertEquals(List.of("*"), agents.getFirst().tools());
         assertEquals(List.of("Bash"), agents.getFirst().disallowedTools());

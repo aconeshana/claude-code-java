@@ -17,7 +17,6 @@ import com.claudecode.ui.lanterna.repl.ReplTranscriptSink;
 /** Unit coverage for {@link MemoryFeature}'s GUI-free result orchestration and path shortening. */
 class MemoryFeatureTest {
 
-    /** Captures transcript output written through the sink seam. */
     private static final class CapturingSink implements ReplTranscriptSink {
         final List<String> lines = new ArrayList<>();
         @Override public void system(String text) { lines.add("system:" + text); }

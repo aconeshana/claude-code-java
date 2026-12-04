@@ -63,14 +63,6 @@ public final class GitignoreHelper {
         return runGitCheck(cwd, home, "check-ignore", relativePath);
     }
 
-    /**
-     * Runs a git subcommand and returns whether it exited 0, degrading to false
-     * on any error/timeout. {@code HOME} is pinned to {@code home} so
-     * {@code git check-ignore} consults the same global gitignore this class
-     * writes to; without the pin, git would resolve the global ignore from the
-     * inherited {@code HOME}, and a caller running with a substituted home would
-     * read a different file than it writes.
-     */
     private static boolean runGitCheck(String cwd, Path home, String... args) {
         try {
             String[] cmd = new String[args.length + 1];

@@ -228,11 +228,6 @@ class QueryLoopTest {
             .deps(fakeDeps(events))
             .build();
 
-        // A blank raw-String prompt matches a queued command with empty text reaching
-        // runPreamble directly (bypassing the UI-edge blank-input guard in
-        // LanternaReplScreen.executeQueuedCommands). Without the fallback branch this
-        // used to become a literal TextBlock(""), which strict downstream backends
-        // reject with "message content cannot be empty".
         drain(new QueryLoop(engine, params, "", SubmitOptions.DEFAULT));
 
         UserMessage userMsg = engine.getMessages().stream()
@@ -1586,12 +1581,7 @@ class QueryLoopTest {
 
     @Test
     void pastedImage_reachesModelViaSlashCommandResubmit() {
-        // Slash/prompt/skill commands re-enter the model through the same prompt path:
-        // SlashCommandDispatcher captures inputPanel.getPastedContents() and passes it into
-        // host.executeQuery(display, commandOutput, pasted) -> submitMessage -> QueryLoop
-        // (runPreamble). A non-local slash prompt falls through to forQuery (DefaultQuerySession
-        // .processUserInput default branch), so the shared image wiring applies. This test
-        // proves the slash re-submit path delivers pasted images to the model.
+
         var events = endTurnEvents("ok");
         var engine = new DefaultQuerySession(QuerySessionSpec.builder()
             .llmClient(new StreamingClient() {
@@ -1624,8 +1614,6 @@ class QueryLoopTest {
 
         drain(new QueryLoop(engine, params, "/review this picture", options));
 
-
-        // with the raw (untrimmed) command output as the text.
         UserMessage main = engine.getMutableMessages().stream()
             .filter(m -> m instanceof UserMessage um
                 && um.imagePasteIds() != null && um.imagePasteIds().contains(3))
@@ -2600,7 +2588,6 @@ class QueryLoopTest {
             .anyMatch(content -> Strings.CS.contains(content, "<available-deferred-tools>")));
     }
 
-
     @Test
     void structuredOutputIsCapturedAndSurfacedOnResult() throws Exception {
         JsonNode payload = new ObjectMapper().readTree("{\"answer\":42}");
@@ -2886,10 +2873,7 @@ class QueryLoopTest {
     }
 
     // ------------------------------------------------------------------------
-    // Characterization tests for the stream-consumption loop (runLoop lines
-    // ~370-482) — locking down current behavior before extracting it into a
-    // standalone consumeStream method. These must stay green, unchanged,
-    // across the refactor.
+
     // ------------------------------------------------------------------------
 
     @Test
@@ -2952,10 +2936,7 @@ class QueryLoopTest {
 
     @Test
     void contentBlocksAreOrderedByStopEventNotByStartOrIndex() {
-        // Block index 1 STARTS first but STOPS first too here would be trivial;
-        // the interesting case is when start order and stop order diverge from
-        // index order: index 1 starts before index 0, and index 1 also stops
-        // before index 0. contentBlocks must reflect stop order.
+
         var events = List.<StreamingClient.StreamingEvent>of(
             new StreamingClient.StreamingEvent.MessageStartEvent(
                 "msg-1", "test-model", List.of(), new Usage(1, 0, 0, 0)),
@@ -3304,10 +3285,7 @@ class QueryLoopTest {
             new StreamingClient.StreamingEvent.ContentBlockStartEvent(0, "text", null, null),
             new StreamingClient.StreamingEvent.ContentBlockDeltaEvent(0, "text_delta", "partial reply"),
             new StreamingClient.StreamingEvent.ContentBlockStopEvent(0),
-            // stopReason arrives null on the first delta, then non-null on the
-            // second — Anthropic usage events are cumulative snapshots, so the
-            // last output_tokens value replaces the earlier values. The non-null
-            // stopReason must also win over the earlier null one.
+
             new StreamingClient.StreamingEvent.MessageDeltaEvent(null, new Usage(0, 3, 0, 0)),
             new StreamingClient.StreamingEvent.MessageDeltaEvent("max_tokens", new Usage(0, 2, 0, 0)),
             new StreamingClient.StreamingEvent.MessageStopEvent()

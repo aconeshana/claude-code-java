@@ -47,7 +47,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-
 class CommandMetadataParityTest {
 
     @Test
@@ -60,10 +59,7 @@ class CommandMetadataParityTest {
                 () -> assertEquals("<color|default>", new ColorCommand().argumentHint()),
                 () -> assertEquals("<optional custom summarization instructions>",
                     new CompactCommand().argumentHint()),
-                // 236's hint is a getter over the focused model:
-                // `[${TYe(model).join("|")}${Cte(model)?"|ultracode":""}|auto]`. Java's command
-                // metadata has no model at hint time, so it publishes the superset; ultracode
-                // belongs in it because the gate is evaluated when the level is applied.
+
                 () -> assertEquals("[none|minimal|low|medium|high|xhigh|max|ultracode|auto]",
                     new EffortCommand().argumentHint()),
                 () -> assertEquals("[enable|disable [server-name]]",
@@ -169,12 +165,10 @@ class CommandMetadataParityTest {
             () -> assertTrue(new CostCommand().supportsNonInteractive()),
             () -> assertTrue(new VersionCommand().supportsNonInteractive()),
 
-
             () -> assertTrue(new InitCommand().supportsNonInteractive()),
             () -> assertTrue(new InsightsCommand().supportsNonInteractive()),
             () -> assertTrue(new DreamCommand().supportsNonInteractive()),
             () -> assertTrue(new GoalCommand().supportsNonInteractive()),
-
 
             () -> assertFalse(new ClearCommand().supportsNonInteractive()),
             () -> assertFalse(new KeybindingsCommand().supportsNonInteractive()),

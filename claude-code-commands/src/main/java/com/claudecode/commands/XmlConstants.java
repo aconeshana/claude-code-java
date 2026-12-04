@@ -48,12 +48,6 @@ public final class XmlConstants {
     /** {@code <local-command-caveat>} — caveat/warning from a local slash command. */
     public static final String LOCAL_COMMAND_CAVEAT_TAG   = "local-command-caveat";
 
-    
-
-
-
-
-
     public static final List<String> TERMINAL_OUTPUT_TAGS = List.of(
             BASH_INPUT_TAG,
             BASH_STDOUT_TAG,
@@ -99,9 +93,7 @@ public final class XmlConstants {
     /** {@code <worktree>} — top-level worktree info block. */
     public static final String WORKTREE_TAG               = "worktree";
 
-
     public static final String WORKTREE_PATH_TAG          = "worktreePath";
-
 
     public static final String WORKTREE_BRANCH_TAG        = "worktreeBranch";
 
@@ -135,24 +127,11 @@ public final class XmlConstants {
     /** {@code <fork-boilerplate>} — wraps rules/format boilerplate in a fork child's first message. */
     public static final String FORK_BOILERPLATE_TAG       = "fork-boilerplate";
 
-    
-
-
-
-
     public static final String FORK_DIRECTIVE_PREFIX      = "Your directive: ";
 
     // ── Slash command argument conventions ───────────────────────────────────
 
-    
-
-
-
     public static final List<String> COMMON_HELP_ARGS = List.of("help", "-h", "--help");
-
-    
-
-
 
     public static final List<String> COMMON_INFO_ARGS = List.of(
             "list", "show", "display", "current", "view", "get",

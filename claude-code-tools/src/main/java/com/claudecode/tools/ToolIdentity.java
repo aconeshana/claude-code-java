@@ -4,9 +4,7 @@ import org.apache.commons.lang3.StringUtils;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Immutable canonical name and input-only aliases for a tool.
- */
+/** Immutable canonical name and input-only aliases for a tool. */
 public record ToolIdentity(String name, List<String> aliases) {
 
     public ToolIdentity(String name) {

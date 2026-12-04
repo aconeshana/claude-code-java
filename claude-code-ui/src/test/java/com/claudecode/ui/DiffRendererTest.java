@@ -16,20 +16,9 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Tests for diff rendering with ANSI colors.
- * <p>
- * After the 2026-06-26 theme alignment, DiffRenderer emits 24-bit RGB SGR
- * pulled from {@code LanternaTheme.activeTheme.diffAdded / diffRemoved
- * / subtle} instead of the bare 8-color ANSI escapes. Tests assert the
- * theme RGB shows up in the output rather than the legacy {@code AnsiColor}.
- */
+/** Tests for diff rendering with ANSI colors. */
 class DiffRendererTest {
 
-    /**
-     * Returns the SGR opener that {@link Ansi#coloredRgb} actually emits under
-     * the current chalk level. level=3 -> 24-bit; level<3 -> 256-color.
-     */
     private static String rgbSgr(int r, int g, int b) {
         if (LanternaTheme.chalkLevel() >= 3) {
             return "" + (char) 27 + "[38;2;" + r + ";" + g + ";" + b + "m";
@@ -196,8 +185,6 @@ class DiffRendererTest {
 
     // ---- renderHunk (structured engine consumed by DiffDialog) --------------
 
-    /** Flattens a line view's segments into a single text string (tests use it
-     *  only when every segment is the same kind). */
     private static String segText(List<DiffRenderer.Segment> segs) {
         StringBuilder sb = new StringBuilder();
         for (var s : segs) sb.append(s.text());
@@ -379,8 +366,6 @@ class DiffRendererTest {
         }
     }
 
-    /** Zips the kinds of the removed/added segment lists pairwise as a single
-     *  interleaved list (index 2n -> removed, 2n+1 -> added) for pairing asserts. */
     private static List<DiffRenderer.SegKind> segKinds(
             List<DiffRenderer.Segment> removed, List<DiffRenderer.Segment> added) {
         List<DiffRenderer.SegKind> kinds = new ArrayList<>();

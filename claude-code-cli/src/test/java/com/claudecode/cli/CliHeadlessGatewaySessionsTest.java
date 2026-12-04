@@ -57,7 +57,6 @@ class CliHeadlessGatewaySessionsTest {
         TaskRegistry.resetGlobalForTest();
     }
 
-    /** A minimal streaming client: the assembled engine never submits a turn here. */
     private static final class EmptyStreamingClient implements StreamingClient {
         @Override
         public Iterator<StreamingClient.StreamingEvent> createStream(
@@ -123,7 +122,7 @@ class CliHeadlessGatewaySessionsTest {
         assertThat(listing).hasSize(2);
         assertThat(listing.getFirst().sessionId()).isEqualTo("ws-1");
         assertThat(listing.getFirst().projectPath())
-            .isEqualTo(com.claudecode.session.SessionManager.canonicalizePath(mainProject.toString()));
+            .isEqualTo(SessionManager.canonicalizePath(mainProject.toString()));
 
         sessions.close("ws-1");
         assertThat(sessions.list()).singleElement()
@@ -192,11 +191,7 @@ class CliHeadlessGatewaySessionsTest {
 
     @Test
     void openedHistorySessionRestoresDurableMetrics() throws IOException {
-        // One persisted turn: a user row (promptSource + uuid — the turn id
-        // readMetricTurnIds requires) followed by a contiguous
-        // java-session-metrics event stream. Opening the history session
-        // restores the fold into the live engine: the same rows the TUI
-        // /resume path consumes.
+
         String sessionId = "ws-metrics";
         SessionManager manager = new SessionManager(mainProject.toString());
         Path transcript = manager.getSessionFile(sessionId);
@@ -269,10 +264,6 @@ class CliHeadlessGatewaySessionsTest {
         assertThat(metrics.complete()).isFalse();
     }
 
-    /**
-     * One persisted {@code java-session-metrics} row in the transcript
-     * writer's exact wire shape, optionally carrying usage buckets.
-     */
     private static String metricRow(String sessionId, long seq, String event,
             String turnId, long turn, long step) {
         return metricRow(sessionId, seq, event, turnId, turn, step, null);
@@ -312,15 +303,7 @@ class CliHeadlessGatewaySessionsTest {
 
     @Test
     void openFreshSessionPersistsExactlyOneSessionStartRow() throws IOException {
-        // The recorder flushes transcript rows asynchronously, so a restore
-        // that reads after the sink install races its own session/start row:
-        // an unflushed queue makes the read miss the row and the empty-events
-        // restore branch emits a second session/start with a reset seq,
-        // permanently breaking the strict-sequence restore. A fresh open must
-        // persist exactly one session/start row and keep the live fold
-        // complete, so a later reopen restores the fold from a clean stream.
-        // Deferred materialization: the row only lands once the session's
-        // first chain message materializes the file, so seed one row first.
+
         String sessionId = "ws-fresh-single-start";
         CliHeadlessGatewaySessions sessions = sessions();
         sessions.open(new GatewayHeadlessSessions.OpenRequest(sessionId, null));
@@ -357,7 +340,6 @@ class CliHeadlessGatewaySessionsTest {
         assertThat(seqs).containsExactly(0L);
     }
 
-    /** Reads the transcript's custom metric rows, waiting for at least {@code min} to flush. */
     private static List<String> awaitRows(Path transcript, int min) throws IOException {
         List<String> rows = List.of();
         for (int i = 0; i < 200; i++) {

@@ -19,7 +19,6 @@ import com.claudecode.core.message.FileContentAttachment;
 import com.claudecode.core.message.ImageFileAttachment;
 import com.claudecode.core.imagestore.ImageResizer;
 
-
 public final class AtMentionedFilesProvider implements AttachmentProvider {
 
     private static final Pattern MENTION = Pattern.compile("(?:^|\\s)@((?:[^\\s\\\\]|\\\\ )+)");

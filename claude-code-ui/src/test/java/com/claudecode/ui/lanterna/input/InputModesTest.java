@@ -6,9 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import com.claudecode.ui.lanterna.input.InputPanel.Mode;
 import org.junit.jupiter.api.Test;
 
-/**
- * Unit tests for the stateless {@link InputModes} prefix helpers.
- */
+/** Unit tests for the stateless {@link InputModes} prefix helpers. */
 class InputModesTest {
 
     @Test

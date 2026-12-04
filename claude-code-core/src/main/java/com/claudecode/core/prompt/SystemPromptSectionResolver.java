@@ -6,9 +6,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
-/**
- * Resolves and caches {@link SystemPromptSection} instances into their concrete string bodies.
- */
+/** Resolves and caches {@link SystemPromptSection} instances into their concrete string bodies. */
 public final class SystemPromptSectionResolver {
 
     private static final ConcurrentMap<String, Optional<String>> CACHE = new ConcurrentHashMap<>();
@@ -43,16 +41,12 @@ public final class SystemPromptSectionResolver {
         return out;
     }
 
-    /**
-     * Drop all cached section values.
-     */
+    /** Drop all cached section values. */
     public static void clearAll() {
         CACHE.clear();
     }
 
-    /**
-     * Number of currently-cached entries. For diagnostics / tests only.
-     */
+    /** Number of currently-cached entries. For diagnostics / tests only. */
     public static int cacheSize() {
         return CACHE.size();
     }

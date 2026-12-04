@@ -7,9 +7,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 
-/**
- * One unified-diff hunk in structured form.
- */
+/** One unified-diff hunk in structured form. */
 public record StructuredPatchHunk(
     @JsonProperty("oldStart") int oldStart,
     @JsonProperty("oldLines") int oldLines,

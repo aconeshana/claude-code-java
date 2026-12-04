@@ -10,27 +10,14 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-/**
- * Selection state for the workflow rows rendered inside the coordinator panel.
- *
- * <p>Rows are the current-process workflow tasks joined with their persisted
- * {@link WorkflowRun}; persisted history without a live task has no footer
- * row. Selection follows the task id so an eviction elsewhere in the list
- * never silently moves the highlight.
- *
- * <ul>
- *   <li>{@code src/components/CoordinatorAgentStatus.tsx} — the workflow rows of
- *       the coordinator status block and their {@code enter view · x stop/clear}
- *       affordances.</li>
- * </ul>
- */
+/** Selection state for the workflow rows rendered inside the coordinator panel. */
 final class WorkflowFooter {
 
     private WorkflowRunStore runs;
     private TaskRegistry registry;
     private boolean selected;
     private int index;
-    /** Keeps selection on the same workflow when another row is evicted. */
+
     private String selectedTaskId;
 
     void setRunStore(WorkflowRunStore runs) { this.runs = runs; }

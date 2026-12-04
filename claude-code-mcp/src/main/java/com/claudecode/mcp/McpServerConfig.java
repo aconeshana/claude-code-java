@@ -4,9 +4,7 @@ import org.apache.commons.lang3.StringUtils;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Configuration for a single MCP server.
- */
+/** Configuration for a single MCP server. */
 public record McpServerConfig(
     String name,
     String command,

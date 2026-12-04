@@ -34,8 +34,6 @@ class StringUtilsTest {
         assertEquals("abc...", StringUtils.truncateWithSuffix("abcdef", 3, "..."));
     }
 
-    /** Counts newline characters — for windows terminated by a trailing '\n',
-     *  this equals the line count, which is what {@code progressTail} keys on. */
     private static int nl(String s) {
         return (int) s.chars().filter(c -> c == '\n').count();
     }
@@ -79,10 +77,6 @@ class StringUtilsTest {
         // fullOutput keeps the last 100 lines -> here the whole window (10 lines).
         assertEquals(10, nl(t.last100()));
 
-        // newline that TERMINATES a line, so for a 10-line (trailing-newline)
-        // window the 5th newline from the end lands one line earlier than a
-        // naive "last 5 lines" — i.e. 4 lines here. We assert the faithful,
-        // bounded result: <= 5 lines and a strict suffix of fullOutput.
         assertEquals(4, nl(t.last5()));
         assertTrue(Strings.CS.endsWith(t.last100(), t.last5()));
         assertNotEquals(t.last5(), t.last100());
@@ -96,8 +90,6 @@ class StringUtilsTest {
         String window = sb.toString();
 
         var t = StringUtils.progressTail(window);
-
-
 
         assertEquals(99, nl(t.last100()));
         assertTrue(nl(t.last5()) <= 5);

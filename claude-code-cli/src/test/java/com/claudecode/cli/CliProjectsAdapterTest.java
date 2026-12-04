@@ -77,11 +77,6 @@ class CliProjectsAdapterTest {
         GatewayProjectsPort.ProjectEntry renamed = adapter.renameProject(primaryDir.toString(), "Renamed App");
         assertThat(renamed.name()).isEqualTo("Renamed App");
 
-        // 3. Verify Claude Code compatibility:
-        //    - settings.local.json passes SettingsSchema validation with ZERO errors
-        //    - existing keys (permissions.allow, env.KEEP_ME) are untouched
-        //    - NO web-project custom keys leaked into settings.local.json
-        //    - .claude.json is byte-for-byte untouched
         String savedLocalRaw = Files.readString(localSettingsFile, StandardCharsets.UTF_8);
         JsonNode savedLocal = JsonUtils.parseTree(savedLocalRaw);
         var schemaErrors = SettingsSchema.validate(savedLocal);

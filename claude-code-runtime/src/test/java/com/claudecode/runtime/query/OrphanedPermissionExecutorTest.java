@@ -18,7 +18,6 @@ import java.util.Iterator;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-
 class OrphanedPermissionExecutorTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();

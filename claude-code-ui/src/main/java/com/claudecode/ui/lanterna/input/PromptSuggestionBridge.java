@@ -18,27 +18,6 @@ import org.apache.commons.lang3.Strings;
  * splice for files, last-shell-token splice for bash paths). It also holds the
  * mid-input command ghost ({@link InlineCommandCompletion}), which Tab accepts
  * in place.
- *
- * <p>Text rewriting is expressed as pure {@link Edit}s over the current text and
- * caret so the splice rules can be reasoned about without a live text box; the
- * {@link Host} applies the edit and performs the panel's post-edit bookkeeping.
- *
- * <ul>
- *   <li>{@code src/components/PromptInput/PromptInput.tsx} — suggestion
- *       keyboard protocol: Up/Down navigate, Tab accepts, Escape dismisses,
- *       Enter accepts a command and lets the same keystroke fall through to
- *       submit ({@code executeOnReturn}); bash-path completion is accept-only.</li>
- *   <li>{@code src/hooks/useTypeahead.ts} / {@code src/utils/typeahead/*} —
- *       {@code AT_TOKEN_HEAD_RE}, {@code PATH_CHAR_HEAD_RE} and
- *       {@code formatReplacementValue}: locating the {@code @token} around the
- *       caret, extending it over trailing path characters, quoting values with
- *       spaces and appending a trailing space.</li>
- *   <li>2.1.236 bundle prompt-input autocomplete context — while a ghost is
- *       showing ({@code yr = suggestions.length > 0 || !!inlineGhostText}) Tab
- *       accepts it, Up/Down and Escape are consumed without leaving it, and
- *       Enter submits; dismissing ({@code or}) clears only the dropdown. The
- *       empty-result notice owns no keys. See {@link #handleGhostKey}.</li>
- * </ul>
  */
 final class PromptSuggestionBridge {
 
@@ -58,7 +37,6 @@ final class PromptSuggestionBridge {
 
     private enum Context { NONE, STANDARD, BASH_PATH }
 
-    /** Leading path characters after the caret that belong to the {@code @token}. */
     private static final Pattern PATH_CHAR_HEAD =
         Pattern.compile("^[\\w\\p{L}\\p{N}\\p{M}_\\-./\\\\()\\[\\]~:]+");
 
@@ -154,12 +132,6 @@ final class PromptSuggestionBridge {
         };
     }
 
-    /**
-     * Enter accepts a standard suggestion. A completed command hides the panel
-     * and returns null so the same keystroke continues into the submit stage
-     * instead of requiring a second Enter; file suggestions stay accept-only.
-     * Bash-path completion is Tab-only, so Enter merely dismisses it.
-     */
     private Result handleEnter() {
         if (context == Context.BASH_PATH) {
             hide();
@@ -244,7 +216,6 @@ final class PromptSuggestionBridge {
         return new Edit(updated, atIdx + replacement.length());
     }
 
-    /** Index of the last {@code @} before the caret that starts a token, or -1. */
     private static int atTokenStart(String before) {
         for (int i = before.length() - 1; i >= 0; i--) {
             if (before.charAt(i) == '@'

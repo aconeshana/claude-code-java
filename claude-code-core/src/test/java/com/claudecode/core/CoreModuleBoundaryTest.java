@@ -12,9 +12,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
-/**
- * Prevents core source sets from depending on higher-level application modules.
- */
+/** Prevents core source sets from depending on higher-level application modules. */
 class CoreModuleBoundaryTest {
 
     private static final Pattern FORBIDDEN_IMPORT = Pattern.compile(

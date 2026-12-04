@@ -1,6 +1,5 @@
 package com.claudecode.commands.impl.git;
 
-
 import org.apache.commons.lang3.Strings;
 
 import com.claudecode.commands.CommandContext;
@@ -33,7 +32,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class BranchCommandTest {
 
-    /** Captures dispatchSessionEnd/dispatchSessionStartWithOutcome calls. */
     private static final class CapturingHooks implements HookDispatcher {
         final List<String> sessionEndReasons = new ArrayList<>();
         final List<String> sessionStartTriggers = new ArrayList<>();

@@ -13,16 +13,6 @@ import java.util.function.Supplier;
  * model-line repaint after {@code /model}, and the web quick-entry row that appears once the
  * gateway is up. The block's source-line range is shared with {@code PokemonFeature} through
  * {@link WelcomeBlockHolder}.
- *
- * <p>{@link #renderFresh()} is a GUI-thread call (it runs before the first layout pass so the
- * message panel reports the right height immediately); the two updaters may be called from any
- * thread and hop to the GUI thread.
- *
- * <p>TS coverage (paths relative to the claude-code repo root):
- * <ul>
- *   <li>{@code components/Logo.tsx} / {@code components/WelcomeBlock.tsx} — startup banner with
- *       the live model line.</li>
- * </ul>
  */
 final class WelcomePresenter {
 

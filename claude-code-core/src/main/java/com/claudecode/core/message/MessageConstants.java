@@ -8,7 +8,6 @@ import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-
 public final class MessageConstants {
 
     private MessageConstants() {}
@@ -32,9 +31,7 @@ public final class MessageConstants {
             "The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). " +
             "To tell you how to proceed, the user said:\n";
 
-    /**
-     * Model-facing marker for an ExitPlanMode rejection whose body is the rejected plan.
-     */
+    /** Model-facing marker for an ExitPlanMode rejection whose body is the rejected plan. */
     public static final String PLAN_REJECTION_PREFIX =
             """
             The agent proposed a plan that was rejected by the user. \
@@ -49,7 +46,7 @@ public final class MessageConstants {
 
     /**
      * Returned as a tool_result for a concurrency-safe tool whose parallel batch was aborted because a
-     * sibling (e.g.
+     * sibling.
      */
     public static String siblingErrorMessage(String toolName) {
         return "Cancelled: parallel tool call "
@@ -57,18 +54,7 @@ public final class MessageConstants {
                 + " errored";
     }
 
-
-
-
-
-
-
-
-
-
-
     public static final String SIBLING_ERROR_REASON = "sibling_error";
-
 
     public static String abortMessage(String reason) {
         return withMemoryCorrectionHint(REJECT_MESSAGE);
@@ -92,12 +78,9 @@ public final class MessageConstants {
     public static final String SYNTHETIC_TOOL_RESULT_PLACEHOLDER =
             "[Tool result missing due to internal error]";
 
-
     public static final String TOOL_USE_REMOVED_PLACEHOLDER = "[Tool use removed]";
 
-
     public static final String TOOL_USE_INTERRUPTED_PLACEHOLDER = "[Tool use interrupted]";
-
 
     public static final String ORPHANED_TOOL_RESULT_PLACEHOLDER =
             "[Orphaned tool result removed due to conversation resume]";
@@ -117,22 +100,18 @@ public final class MessageConstants {
 
     // ── Simple string builders ──────────────────────────────────────────────
 
-
     public static String autoRejectMessage(String toolName) {
         return "Permission to use " + toolName + " has been denied. " + DENIAL_WORKAROUND_GUIDANCE;
     }
-
 
     public static String dontAskRejectMessage(String toolName) {
         return "Permission to use " + toolName + " has been denied because Claude Code is running " +
                "in don't ask mode. " + DENIAL_WORKAROUND_GUIDANCE;
     }
 
-
     public static boolean isClassifierDenial(String content) {
         return Strings.CS.startsWith(content, AUTO_MODE_REJECTION_PREFIX);
     }
-
 
     public static String buildYoloRejectionMessage(String reason) {
         return AUTO_MODE_REJECTION_PREFIX + reason + ". " +
@@ -140,7 +119,6 @@ public final class MessageConstants {
                DENIAL_WORKAROUND_GUIDANCE + " " +
                "To allow this type of action in the future, the user can add a Bash permission rule to their settings.";
     }
-
 
     public static String buildClassifierUnavailableMessage(String toolName, String classifierModel) {
         return classifierModel + " is temporarily unavailable, so auto mode cannot determine the safety of " +
@@ -151,7 +129,6 @@ public final class MessageConstants {
     }
 
     // ── Message predicates ──────────────────────────────────────────────────
-
 
     public static boolean isSyntheticMessage(Message message) {
         if (message instanceof UserMessage um) {
@@ -174,7 +151,6 @@ public final class MessageConstants {
         return false;
     }
 
-
     public static AssistantMessage getLastAssistantMessage(List<Message> messages) {
         for (int i = messages.size() - 1; i >= 0; i--) {
             if (messages.get(i) instanceof AssistantMessage am) {
@@ -183,7 +159,6 @@ public final class MessageConstants {
         }
         return null;
     }
-
 
     public static boolean hasToolCallsInLastAssistantTurn(List<Message> messages) {
         for (int i = messages.size() - 1; i >= 0; i--) {
@@ -199,9 +174,7 @@ public final class MessageConstants {
 
     // ── Short ID derivation ─────────────────────────────────────────────────
 
-    /**
-     * Derives a short stable 6-char base36 ID from a UUID.
-     */
+    /** Derives a short stable 6-char base36 ID from a UUID. */
     public static String deriveShortMessageId(String uuid) {
         String hex = uuid.replace("-", "");
         if (hex.length() > 10) hex = hex.substring(0, 10);
@@ -210,18 +183,15 @@ public final class MessageConstants {
         return base36.length() > 6 ? base36.substring(0, 6) : base36;
     }
 
-
     public static String withMemoryCorrectionHint(String message) {
         return message;
     }
 
     // ── From  ─────────────────────────────────────
 
-
     public static final String NO_CONTENT_MESSAGE = "(no content)";
 
     // ── Type guard predicates ───────────────────────────────────────────────
-
 
     public static boolean isToolUseRequestMessage(Message message) {
         if (!(message instanceof AssistantMessage am)) return false;
@@ -229,7 +199,6 @@ public final class MessageConstants {
         if (ac == null || ac.content() == null) return false;
         return ac.content().stream().anyMatch(ToolUseBlock.class::isInstance);
     }
-
 
     public static boolean isToolUseResultMessage(Message message) {
         if (!(message instanceof UserMessage um)) return false;
@@ -239,7 +208,6 @@ public final class MessageConstants {
         List<ContentBlock> blocks = mc.blocks();
         return blocks != null && !blocks.isEmpty() && blocks.getFirst() instanceof ToolResultBlock;
     }
-
 
     public static boolean isNotEmptyMessage(Message message) {
         String type = message.type();
@@ -274,11 +242,9 @@ public final class MessageConstants {
         return true;
     }
 
-
     public static boolean isCompactBoundaryMessage(Message message) {
         return message instanceof SystemMessage sm && Strings.CS.equals("compact_boundary", sm.subtype());
     }
-
 
     public static int findLastCompactBoundaryIndex(List<? extends Message> messages) {
         for (int i = messages.size() - 1; i >= 0; i--) {
@@ -287,12 +253,10 @@ public final class MessageConstants {
         return -1;
     }
 
-
     public static <T extends Message> List<T> getMessagesAfterCompactBoundary(List<T> messages) {
         int boundaryIndex = findLastCompactBoundaryIndex(messages);
         return boundaryIndex == -1 ? messages : messages.subList(boundaryIndex, messages.size());
     }
-
 
     public static boolean shouldShowUserMessage(Message message, boolean isTranscriptMode) {
         if (!(message instanceof UserMessage um)) return true;
@@ -300,14 +264,12 @@ public final class MessageConstants {
         return !Boolean.TRUE.equals(um.isVisibleInTranscriptOnly()) || isTranscriptMode;
     }
 
-
     public static boolean isThinkingMessage(Message message) {
         if (!(message instanceof AssistantMessage am)) return false;
         AssistantContent ac = am.message();
         if (ac == null || ac.content() == null || ac.content().isEmpty()) return false;
         return ac.content().stream().allMatch(ThinkingBlock.class::isInstance);
     }
-
 
     public static int countToolCalls(List<Message> messages, String toolName, Integer maxCount) {
         int count = 0;
@@ -324,7 +286,6 @@ public final class MessageConstants {
         }
         return count;
     }
-
 
     public static boolean hasSuccessfulToolCall(List<Message> messages, String toolName) {
         String mostRecentToolUseId = null;
@@ -360,7 +321,6 @@ public final class MessageConstants {
 
     // ── Text utilities ──────────────────────────────────────────────────────
 
-
     public static String wrapInSystemReminder(String content) {
         return "<system-reminder>\n" + content + "\n</system-reminder>";
     }
@@ -369,16 +329,13 @@ public final class MessageConstants {
             "<(commit_analysis|context|function_analysis|pr_analysis)>.*?</\\1>\\n?",
             Pattern.DOTALL);
 
-
     public static String stripPromptXMLTags(String content) {
         return STRIPPED_TAGS_RE.matcher(content).replaceAll("").trim();
     }
 
-
     public static boolean isEmptyMessageText(String text) {
         return StringUtils.isBlank(stripPromptXMLTags(text)) || NO_CONTENT_MESSAGE.equals(text.trim());
     }
-
 
     public static String extractTextContent(List<ContentBlock> blocks, String separator) {
         return blocks.stream()
@@ -387,7 +344,6 @@ public final class MessageConstants {
                 .reduce((a, b) -> a + separator + b)
                 .orElse("");
     }
-
 
     public static String getContentText(MessageContent content) {
         if (content == null) return null;
@@ -399,7 +355,6 @@ public final class MessageConstants {
         }
         return null;
     }
-
 
     public static String getAssistantMessageText(Message message) {
         if (!(message instanceof AssistantMessage am)) return null;
@@ -414,7 +369,6 @@ public final class MessageConstants {
         return joined.isEmpty() ? null : joined;
     }
 
-
     public static String getUserMessageText(Message message) {
         if (!(message instanceof UserMessage um)) return null;
         return getContentText(um.message());
@@ -422,20 +376,17 @@ public final class MessageConstants {
 
     // ── Identifier utilities ───────────────────────────────────────────────
 
-
     public static String deriveUUID(String parentUuid, int index) {
         String hex = String.format("%012x", index);
         if (parentUuid.length() < 24) return parentUuid;
         return parentUuid.substring(0, 24) + hex;
     }
 
-
     public static boolean isSystemLocalCommandMessage(Message message) {
         return message instanceof SystemMessage sm && Strings.CS.equals("local_command", sm.subtype());
     }
 
     // ── Message list utilities ─────────────────────────────────────────────
-
 
     public static List<UserMessage> wrapMessagesInSystemReminder(List<UserMessage> messages) {
         List<UserMessage> result = new ArrayList<>(messages.size());
@@ -463,7 +414,6 @@ public final class MessageConstants {
         return result;
     }
 
-
     public static UserMessage mergeUserMessages(UserMessage a, UserMessage b) {
         List<ContentBlock> aBlocks = toBlockList(a.message());
         List<ContentBlock> bBlocks = toBlockList(b.message());
@@ -479,7 +429,6 @@ public final class MessageConstants {
         if (mc.blocks() != null) return mc.blocks();
         return List.of();
     }
-
 
     public static List<Message> filterWhitespaceOnlyAssistantMessages(List<Message> messages) {
         boolean hasChanges = false;
@@ -522,7 +471,6 @@ public final class MessageConstants {
         return true;
     }
 
-
     public static List<Message> filterTrailingThinkingFromLastAssistant(List<Message> messages) {
         if (messages.isEmpty()) return messages;
         Message last = messages.getLast();
@@ -548,7 +496,6 @@ public final class MessageConstants {
         result.set(result.size() - 1, copyAssistantWithContent(assistant, filtered));
         return result;
     }
-
 
     public static List<Message> ensureNonEmptyAssistantContent(List<Message> messages) {
         if (messages.isEmpty()) return messages;
@@ -577,9 +524,6 @@ public final class MessageConstants {
         return copyAssistantKeepingMeta(source, replacement);
     }
 
-
-
-
     private static AssistantMessage copyAssistantKeepingMeta(
             AssistantMessage source, AssistantContent content) {
         return new AssistantMessage(source.uuid(), content, source.isApiErrorMessage(),
@@ -588,9 +532,6 @@ public final class MessageConstants {
                 source.apiError(), source.error(),
                 source.isVirtual(), source.requestId(), source.advisorModel(), source.isMeta());
     }
-
-
-
 
     private static UserMessage copyUserKeepingMeta(UserMessage source, MessageContent content) {
         return new UserMessage(source.uuid(), content,
@@ -601,7 +542,6 @@ public final class MessageConstants {
                 source.isVirtual(), source.mcpMeta(), source.isVisibleInTranscriptOnly(),
                 source.planContent(), source.summarizeMetadata());
     }
-
 
     public static String getToolUseID(Message message) {
         return switch (message) {
@@ -616,7 +556,6 @@ public final class MessageConstants {
             default -> null;
         };
     }
-
 
     public static List<Message> stripSignatureBlocks(List<Message> messages) {
         boolean changed = false;
@@ -640,7 +579,6 @@ public final class MessageConstants {
         }
         return changed ? result : messages;
     }
-
 
     public static List<Message> filterOrphanedThinkingOnlyMessages(List<Message> messages) {
         // Pass 1: collect message IDs that have non-thinking content
@@ -675,9 +613,7 @@ public final class MessageConstants {
         return changed ? result : messages;
     }
 
-    /**
-     * Strips leading {@code <system-reminder>…</system-reminder>} blocks from text.
-     */
+    /** Strips leading {@code <system-reminder>…</system-reminder>} blocks from text. */
     public static String stripSystemReminders(String text) {
         if (text == null) return "";
         final String OPEN = "<system-reminder>";

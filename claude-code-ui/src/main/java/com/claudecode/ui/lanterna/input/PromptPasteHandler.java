@@ -11,27 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * Clipboard and bracketed-paste handling for the prompt.
- *
- * <p>Both entry points classify the payload the same way — clipboard image,
- * drag-dropped image path, large/multi-line text folded into a
- * {@code [Pasted text #N +X lines]} chip, or small text inserted inline — and
- * run the classification off the GUI thread because clipboard probing and
- * image decoding block. While pastes are in flight the hint shows
- * {@code Pasting text…} and an Enter is deferred until the last one lands, so
- * the submitted prompt always contains the chip.
- *
- * <ul>
- *   <li>{@code src/components/PromptInput/usePastedContent.ts} /
- *       {@code hooks/useTextInput.ts} — {@code onPaste} / {@code onImagePaste}
- *       classification: image, image path, long-text chip, inline text.</li>
- *   <li>{@code src/components/PromptInput/PromptInput.tsx} —
- *       {@code isPasting} state, the pasting indicator, and holding submit
- *       until the paste has resolved.</li>
- *   <li>{@code src/utils/imagePaste.ts} — clipboard image/text probing.</li>
- * </ul>
- */
+/** Clipboard and bracketed-paste handling for the prompt. */
 final class PromptPasteHandler {
 
     /** Panel services the paste flow needs. */
@@ -144,12 +124,6 @@ final class PromptPasteHandler {
         });
     }
 
-    /**
-     * Shared text classification: drag-dropped image path → image chip;
-     * large/multi-line → pasted-text chip; otherwise inline at the caret with
-     * newlines flattened (a SINGLE_LINE row cannot hold {@code \n}, and
-     * inserting one would fire ENTER → premature submit).
-     */
     private void classifyText(String text, int rows) {
         ImagePaste.ImageWithDimensions fromPath = ImagePaste.tryReadImageFromPath(text);
         if (fromPath != null) {
@@ -172,7 +146,6 @@ final class PromptPasteHandler {
         if (!inline.isEmpty()) scheduleInsert(inline, false);
     }
 
-    /** Registers a clipboard image; Ctrl+V also caches it on disk so the chip carries a path. */
     private void insertClipboardImage(ImagePaste.ImageWithDimensions img, boolean cacheOnDisk) {
         int pasteId = pastedContent.nextId();
         PastedContent content = imageContent(pasteId, img, null);
@@ -190,7 +163,6 @@ final class PromptPasteHandler {
             null, img.dimensions(), filePath);
     }
 
-    /** Chip insertion must run on the GUI thread; without a GUI there is nowhere to insert. */
     private void scheduleInsert(String chip, boolean armLazySpace) {
         Consumer<Runnable> invoker = host.guiInvoker();
         if (invoker != null) invoker.accept(() -> host.insertChip(chip, armLazySpace));

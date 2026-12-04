@@ -15,29 +15,6 @@ import org.apache.commons.lang3.StringUtils;
 /**
  * The bordered preview pane of the {@code AskUserQuestion} design card: an option's preview
  * rendered as markdown inside a box whose width adapts to its content.
- *
- * <p>Authority is the {@code 2.1.236} bundle. The decompiled TS tree's
- * {@code components/permissions/AskUserQuestionPermissionRequest/PreviewBox.tsx} describes the same
- * component but is wrong in two places — it lacks the per-line hard wrap and the {@code max(4, …)}
- * floor on the box width — so the geometry below follows the binary.
- *
- * <ul>
- *   <li>Covers: {@code r$c} — box geometry, the {@code │ … │} rows, the cut bar, and the
- *       minimum-height padding. See {@link #render(String, int, int, int, int)}.</li>
- *   <li>Covers: {@code n$c} — the wrapper that injects the syntax highlighter. Here markdown and
- *       fenced-code highlighting both come from {@link MarkdownRenderer}, whose
- *       {@code visit(FencedCodeBlock)} is the counterpart of the bundle's {@code rce()}.</li>
- *   <li>Covers: {@code T2g} (minimum width 40) and the default {@code maxLines} of 20. See
- *       {@link #MIN_WIDTH} and {@link #DEFAULT_MAX_LINES}.</li>
- *   <li>Covers: {@code H$c}'s {@code XFg} loop — the width every box on a card shares. See
- *       {@link #sharedMinWidth(List)}.</li>
- * </ul>
- *
- * <p>Deviation: the bundle renders markdown unwrapped and then applies {@code wrap-ansi}. This port
- * asks {@link MarkdownRenderer} to lay out at the same width first — that width only reaches its
- * table and rule logic — and then applies the same wrap through {@link SegmentLines#wrap}. Trailing
- * blank lines from the renderer are dropped, since they would otherwise inflate the box by rows the
- * bundle's own markdown pass never produces.
  */
 public final class PreviewBox {
 
@@ -50,7 +27,6 @@ public final class PreviewBox {
     /** Shown when an option's preview is absent or renders to nothing. */
     public static final String NO_PREVIEW = "No preview available";
 
-    /** Border plus the one column of padding on each side. */
     private static final int FRAME_WIDTH = 4;
 
     private PreviewBox() {}
@@ -172,7 +148,6 @@ public final class PreviewBox {
         return SegmentLines.plain(bar, LanternaTheme.toolWarning());
     }
 
-    /** The bundle paints the frame with {@code dimColor}; this theme's dim foreground is inactive. */
     private static TextColor border() {
         return LanternaTheme.welcomeDim();
     }

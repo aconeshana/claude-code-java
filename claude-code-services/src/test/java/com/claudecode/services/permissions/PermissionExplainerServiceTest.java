@@ -79,7 +79,6 @@ class PermissionExplainerServiceTest {
             JsonUtils.getMapper().createObjectNode().put("command", "ls"), null));
     }
 
-    /** Captures the single request and answers with a valid explain_command tool call. */
     private static final class CapturingToolClient implements LlmClient {
         CreateMessageRequest request;
 

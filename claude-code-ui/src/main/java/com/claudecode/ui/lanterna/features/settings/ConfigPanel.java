@@ -1,6 +1,5 @@
 package com.claudecode.ui.lanterna.features.settings;
 
-
 import com.claudecode.core.message.RefusalFallbackFeature;
 import com.claudecode.core.model.CustomModelConfig;
 import com.claudecode.core.text.FormatUtils;
@@ -121,28 +120,19 @@ public final class ConfigPanel extends Panel implements InlineOverlay {
 
     private final IntSupplier contentHeightSupplier;
     private boolean active;
-    /**
-     * Rendering-only visibility, distinct from {@link #active}.
-     */
+
     private boolean tabVisible = true;
     private Mode mode = Mode.LIST;
 
-    /**
-     * Whether the refusal-fallback lane is on, which is what decides if the
-     * {@code switchModelsOnFlag} row is offered. Production reads the process
-     * environment; tests inject a constant rather than mutating it.
-     */
     private BooleanSupplier refusalLaneEnabled = RefusalFallbackFeature::settingVisible;
 
     // Buffered-commit state.
     private Map<String, String> original = new LinkedHashMap<>();
     private Map<String, String> pending = new LinkedHashMap<>();
 
-
     private boolean hasAssistantMessage;
     private boolean showThinkingWarning;
 
-    /** Warning shown when toggling thinkingEnabled with an existing conversation. */
     private static final String THINKING_WARNING =
         "Changing thinking mode mid-conversation will increase latency and may reduce quality.";
 
@@ -157,9 +147,9 @@ public final class ConfigPanel extends Panel implements InlineOverlay {
     private final ArrayList<Item> filtered = new ArrayList<>(ITEMS.size());
     private List<Item> visibleItems = ITEMS;
     private List<SearchItem> searchableItems = List.of();
-    /** Prior queries within one open panel; backspace/restore never rescans the inventory. */
+
     private final Map<String, List<Item>> searchResultCache = new HashMap<>();
-    /** One terminal poll may deliver a complete word; filter only its final value. */
+
     private int inputBatchDepth;
     private boolean searchFilterDirty;
     private Consumer<Runnable> guiInvoker;
@@ -167,7 +157,7 @@ public final class ConfigPanel extends Panel implements InlineOverlay {
     private boolean searchFilterPending;
     private boolean clearRowsForPendingFilter;
     private String lastAppliedSearchQuery = "";
-    /** Static divider/footer rows survive same-mode input frames. */
+
     private TerminalSize renderedListSize;
     private Mode renderedListMode;
     private final ListArea listArea;
@@ -178,7 +168,7 @@ public final class ConfigPanel extends Panel implements InlineOverlay {
     private final OutputStylePickerDialog outputStyleSubmenu;
     private final ModelPickerDialog modelSubmenu = new ModelPickerDialog();
     private final StringValueEditor stringSubmenu = new StringValueEditor();
-    /** Settings/catalog metadata loaded by the owner away from the GUI thread. */
+
     private String modelPickerPriorPersistedEffort;
     private List<CustomModelConfig> modelPickerCustomModels;
     private ModelPickerDialog.PreparedModelPicker preparedModelPicker;
@@ -190,7 +180,6 @@ public final class ConfigPanel extends Panel implements InlineOverlay {
     private Consumer<Map<String, String>> onResult;
     private final ContextKeybindingDispatcher keybindings =
         new ContextKeybindingDispatcher();
-
 
     private Runnable onFocusHeaderRequest;
 
@@ -235,12 +224,6 @@ public final class ConfigPanel extends Panel implements InlineOverlay {
         return new IncrementalConfigPanelRenderer();
     }
 
-    /**
-     * Search edits keep the panel geometry stable. The stock renderer treats an
-     * invalid list child as a reason to re-layout and redraw every mounted cold
-     * submenu. Retain child bounds and redraw only invalid children unless a
-     * preferred size, visibility, layout, or terminal size actually changed.
-     */
     private final class IncrementalConfigPanelRenderer implements ComponentRenderer<Panel> {
         private TerminalSize lastSize;
         private final Map<Component, TerminalSize> preferredSizes = new IdentityHashMap<>();
@@ -347,12 +330,6 @@ public final class ConfigPanel extends Panel implements InlineOverlay {
         modelSubmenu.setBuiltInFamiliesVisible(visible);
     }
 
-
-
-
-
-
-
     void setModelPickerMetadata(String priorPersistedEffort,
                                 List<CustomModelConfig> customModels) {
         this.modelPickerPriorPersistedEffort = priorPersistedEffort;
@@ -364,7 +341,6 @@ public final class ConfigPanel extends Panel implements InlineOverlay {
     void setPreparedModelPicker(ModelPickerDialog.PreparedModelPicker prepared) {
         this.preparedModelPicker = prepared;
     }
-
 
     public synchronized void show(Map<String, String> currentValues,
                                   boolean hasAssistantMessage,
@@ -443,10 +419,7 @@ public final class ConfigPanel extends Panel implements InlineOverlay {
         inputBatchDepth--;
         if (inputBatchDepth == 0 && searchFilterDirty) {
             searchFilterDirty = false;
-            // A decoded PTY text/backspace run is one semantic edit. Its final
-            // query is already known before processInput returns, so rebuild
-            // the small precomputed inventory now and commit one complete
-            // frame instead of painting query-only and filtered-list frames.
+
             searchFilterGeneration++;
             searchFilterPending = false;
             clearRowsForPendingFilter = false;
@@ -639,7 +612,6 @@ public final class ConfigPanel extends Panel implements InlineOverlay {
 
         // Space / ←/→ / Tab = toggle in place. Must precede the type-to-search
 
-        // `e.key !== ' '` guard).
         boolean toggleKey = (t == KeyType.CHARACTER && ch != null && ch == ' ')
             || t == KeyType.ARROW_LEFT || t == KeyType.ARROW_RIGHT || t == KeyType.TAB;
         if (toggleKey) {
@@ -721,7 +693,6 @@ public final class ConfigPanel extends Panel implements InlineOverlay {
             }
             case ENUM -> {
 
-
                 // left/right/tab fired it (confirmed via handleKeyDown,
 
                 // deliberately as a more intuitive Java-side UX improvement.
@@ -771,8 +742,6 @@ public final class ConfigPanel extends Panel implements InlineOverlay {
         renderedListMode = null;
         activeSubmenu = modelSubmenu;
 
-        // cancel, nothing applied while browsing), so unlike theme there's no
-        // visual state to revert on Esc.
         String preference = pickerModelPreference(effective("model"));
         ModelPickerDialog.PreparedModelPicker prepared = preparedModelPicker;
         if (prepared == null || !Objects.equals(prepared.modelPreference(), preference)) {
@@ -883,11 +852,6 @@ public final class ConfigPanel extends Panel implements InlineOverlay {
         publishSearchFilter();
     }
 
-    /**
-     * Commits the edited query before painting the matching rows. The queued
-     * rebuild runs later in the same GUI cycle (there is no time debounce), so
-     * typing/backspace feedback is never held behind a complete list repaint.
-     */
     private void publishSearchFilter() {
         Consumer<Runnable> invoker = guiInvoker;
         if (invoker == null) {
@@ -921,9 +885,6 @@ public final class ConfigPanel extends Panel implements InlineOverlay {
         listArea.invalidate();
     }
 
-    /**
-     * {@link #ITEMS} minus the rows whose feature is switched off.
-     */
     private void prepareVisibleItems() {
         visibleItems = refusalLaneEnabled.getAsBoolean()
             ? ITEMS
@@ -951,7 +912,6 @@ public final class ConfigPanel extends Panel implements InlineOverlay {
         scrollOffset = Math.clamp(scrollOffset, 0, maxOffset);
     }
 
-    /** Stable list height keeps the settings overlay anchored while filtering. */
     private int listContentRows() {
         refreshViewport();
         return 3 + 2 + viewportRows() + (showThinkingWarning ? 1 : 0) + 2;

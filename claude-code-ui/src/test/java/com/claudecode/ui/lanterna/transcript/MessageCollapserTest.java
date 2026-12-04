@@ -103,7 +103,6 @@ class MessageCollapserTest {
         // Flush by sending a non-tool message
         collapser.dispatch(new SDKMessage.StreamEvent("content_block_delta", "done"), panel);
 
-
         assertEquals(1, panel.lines.stream()
             .filter(l -> Strings.CS.contains(l, "Read 2 files")).count(),
             "two Read calls must collapse to 'Read 2 files'; panel: " + panel.lines);
@@ -368,13 +367,6 @@ class MessageCollapserTest {
             "a folded shell call must not reach the per-card renderer");
     }
 
-
-
-    /**
-     * The assistant envelope repeats every streamed {@code tool_use} block. Folded ones must be
-     * stripped from it, or each folded call renders a redundant card beside the group row — with a
-     * shell call, a card whose output lives inside the group and so appears empty.
-     */
     @Test
     void theAssistantEnvelopeDoesNotRepaintFoldedCalls() {
         var cap = new CapturingDispatcher();
@@ -393,7 +385,6 @@ class MessageCollapserTest {
             "an envelope of nothing but folded tool calls must not be dispatched: " + cap.seen);
     }
 
-    /** A tool the group never folded still travels downstream inside the same envelope. */
     @Test
     void theEnvelopeKeepsBlocksTheGroupNeverFolded() {
         var cap = new CapturingDispatcher();
@@ -414,12 +405,6 @@ class MessageCollapserTest {
         assertEquals("toolu_c", ((ToolUseBlock) blocks.getFirst()).id());
     }
 
-    /**
-     * The order the streaming loop actually produces: {@code tool_streaming_start}, then the
-     * single-block assistant envelope on {@code content_block_stop}, and only then
-     * {@code tool_streaming_done}. The envelope therefore arrives before the fold is recorded, which
-     * is why swallowing the opening event has to register the id on its own.
-     */
     @Test
     void theEnvelopeEmittedBeforeTheFoldIsStillStripped() {
         var cap = new CapturingDispatcher();
@@ -437,11 +422,6 @@ class MessageCollapserTest {
             "the envelope of a folded call must not paint a card: " + cap.seen);
     }
 
-    /**
-     * The live stream interleaves one {@link SDKMessage.RawStreamEvent} per SSE frame with the
-     * synthetic UI events. The transcript paints nothing for it, so it must not seal the collapsed
-     * group either — otherwise every folded call gets its own singleton group row.
-     */
     @Test
     void rawStreamEventsBetweenFoldsDoNotSealTheGroup() {
         MessagePanel panel = new MessagePanel();
@@ -461,13 +441,6 @@ class MessageCollapserTest {
             "the group must count both folded reads: " + rows.getFirst());
     }
 
-    /**
-     * {@code QueryLoop} emits a {@link SDKMessage.StreamRequestStart} at the top of every loop
-     * iteration, i.e. once per API request, i.e. between every two tool-use round trips. The status
-     * bar shows the model and the transcript paints nothing for it, so — exactly like
-     * {@link SDKMessage.RawStreamEvent} — it must not seal the collapsed group. Treating it as live
-     * sealed the run after every folded call and defeated the interleaved-folding fix outright.
-     */
     @Test
     void streamRequestStartBetweenFoldsDoesNotSealTheGroup() {
         MessagePanel panel = new MessagePanel();
@@ -487,7 +460,6 @@ class MessageCollapserTest {
             "the group must count both folded reads: " + rows.getFirst());
     }
 
-    /** The dispatcher owns the list, so the collapser's view of it cannot drift. */
     @Test
     void theDispatcherReportsWhichMessagesPaintNothing() {
         assertTrue(LanternaMessageDispatcher.rendersNothing(
@@ -498,12 +470,6 @@ class MessageCollapserTest {
             new SDKMessage.StreamEvent("content_block_delta", "text")));
     }
 
-    /**
-     * A folded {@code git commit}'s badge is painted by the flush that seals its group. The
-     * turn-end path is {@code setLoading(false, panel)} → {@code flushReadSearchRun(panel)}, and
-     * the only flush that follows it is {@code resetTurn()}'s {@code flushPending(null)} — so a
-     * badge deferred to {@code flushPending} is discarded unseen, which is what used to happen.
-     */
     @Test
     void aFoldedGitCommitPaintsItsBadgeByTheEndOfTheTurn() {
         var collapser = new MessageCollapser(new LanternaMessageDispatcher(), /* verbose */ false);
@@ -519,7 +485,6 @@ class MessageCollapserTest {
                     .map(MessagePanel.StyledLine::text).toList());
     }
 
-    /** The badge must be painted exactly once, and must not survive into the following turn. */
     @Test
     void theGitBadgeDoesNotLeakIntoTheNextTurn() {
         var collapser = new MessageCollapser(new LanternaMessageDispatcher(), /* verbose */ false);
@@ -540,12 +505,6 @@ class MessageCollapserTest {
                     .map(MessagePanel.StyledLine::text).toList());
     }
 
-    /**
-     * Two groups in one turn, each folding its own {@code git commit}. The git fields used to
-     * outlive the first group, so the second group's {@code hadGitOp} was already true, its
-     * {@code gitOpBashCount} never incremented, and {@code max(0, bashCount - gitOpBashCount)}
-     * described the same call twice — once as a badge and once as "Ran 1 shell command".
-     */
     @Test
     void aSecondGroupsGitCommitIsNotAlsoCountedAsAShellCommand() {
         var collapser = new MessageCollapser(new LanternaMessageDispatcher(), /* verbose */ false);
@@ -658,7 +617,6 @@ class MessageCollapserTest {
             collapser.buildActiveGroupPhrase());
     }
 
-    /** 236 counts a shell command built only from read/search/list builtins as that kind instead. */
     @Test
     void activeGroupPhrase_bashOfListBuiltinCountsAsAListing() {
         var collapser = new MessageCollapser(new CapturingDispatcher(), false);

@@ -1,6 +1,5 @@
 package com.claudecode.keybindings;
 
-
 import com.claudecode.keybindings.KeystrokeParser.Chord;
 import com.claudecode.keybindings.KeystrokeParser.DisplayPlatform;
 import com.claudecode.keybindings.KeystrokeParser.Keystroke;

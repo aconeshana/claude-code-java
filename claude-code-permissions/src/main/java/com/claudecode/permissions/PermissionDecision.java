@@ -4,9 +4,7 @@ import com.claudecode.core.engine.PermissionUpdate;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.List;
 
-/**
- * Permission decision for tool permission checks — one of three mutually exclusive outcomes.
- */
+/** Permission decision for tool permission checks — one of three mutually exclusive outcomes. */
 public sealed interface PermissionDecision permits
     PermissionDecision.Allow,
     PermissionDecision.Ask,
@@ -30,19 +28,7 @@ public sealed interface PermissionDecision permits
     /** Tool execution is allowed. */
     record Allow() implements PermissionDecision {}
 
-    /**
-     * User should be asked for permission.
-     *
-     * <p>{@code breaker} classifies the safety concern behind the ask. It exists because bypass
-     * mode must swallow the tool's ordinary asks while still surfacing the few deliberately
-     * bypass-immune ones — and the blocking path or message text is not a reliable signal (any
-     * ask may carry either). {@code null} means "ordinary ask, not bypass-immune".
-     *
-     * <p>The original models the same idea structurally: 2.1.197 prefix-matches the reason
-     * ({@code "Dangerous rm operation"} / {@code "Dangerous rmdir operation"}); 2.1.236 replaces
-     * that with a {@code circuitBreaker} enum plus a table whose {@code bypassImmune} flags mark
-     * {@code dangerousRemoval} and {@code isolatePeerMachines}.
-     */
+    /** User should be asked for permission. */
     record Ask(String blockedPath, JsonNode updatedInput, String message,
                String suggestionRuleContent, String suggestionLabel,
                List<PermissionUpdate> suggestions,
@@ -90,9 +76,7 @@ public sealed interface PermissionDecision permits
         }
     }
 
-    /**
-     * Tool execution is denied.
-     */
+    /** Tool execution is denied. */
     record Deny(String message, DecisionReason reason) implements PermissionDecision {
         public Deny() {
             this(null, null);

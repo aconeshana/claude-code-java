@@ -3,13 +3,10 @@ package com.claudecode.core.message;
 import java.util.List;
 import java.util.StringJoiner;
 
-/**
- * Stateless utility for extracting text content from messages.
- */
+/** Stateless utility for extracting text content from messages. */
 public final class MessageNormalizer {
 
     private MessageNormalizer() {}
-
 
     public static String extractTextContent(List<? extends ContentBlock> blocks, String separator) {
         if (blocks == null) return "";
@@ -19,7 +16,6 @@ public final class MessageNormalizer {
         }
         return sj.toString();
     }
-
 
     public static String getContentText(MessageContent mc) {
         if (mc == null) return null;

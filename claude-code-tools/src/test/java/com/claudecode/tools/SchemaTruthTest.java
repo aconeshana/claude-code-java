@@ -20,7 +20,6 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.fail;
 
-
 class SchemaTruthTest {
 
     private static final Path TS_ROOT = referenceSourceRoot();
@@ -31,7 +30,6 @@ class SchemaTruthTest {
             ? Path.of(System.getProperty("user.home"), "claude-code-reference")
             : Path.of(configured);
     }
-
 
     private static final Map<String, String> TOOL_TS_DIR = Map.of(
             "Bash", "BashTool",
@@ -123,8 +121,6 @@ class SchemaTruthTest {
             fail(sb.toString());
         }
     }
-
-
 
     private String inputSchemaRegion(Path tsDir) throws IOException {
         try (var stream = Files.walk(tsDir)) {

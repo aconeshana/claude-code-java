@@ -140,13 +140,7 @@ class ReplSceneTest {
 
     @Test
     void columnOnlyPreferredSizeChange_doesNotRelayoutPinnedFooter() {
-        // The spinner animates while a tool runs: every 120ms frame it invalidates and its
-        // metric text (timer / token-count string) churns in WIDTH. SmartLayout derives every
-        // piece of child geometry from the ROW dimension alone (pinnedH → msgH, and each pinned
-        // child is assigned the full terminal width). A column-only preferred-size change must
-        // therefore not be classified as a layout change — otherwise doLayout re-runs on every
-        // animation frame and re-reads as a brief flicker on the pinned footer while streamed
-        // tool output scrolls beneath it.
+
         Panel root = ReplScene.createRoot();
         CountingComponent transcript = new CountingComponent(80, 20);
         CountingComponent pinned = new CountingComponent(80, 2);  // spinner-like footer

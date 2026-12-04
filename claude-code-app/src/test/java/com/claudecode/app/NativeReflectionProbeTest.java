@@ -8,20 +8,7 @@ import java.lang.reflect.Method;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Test;
 
-/**
- * Runtime reflection probe suite.
- *
- * <p>Exercises the production Jackson {@code ObjectMapper} ({@code JsonUtils.getMapper()})
- * over the core on-disk and wire models (plugins, custom models, transcripts, web workers,
- * tasks, and caches). Types are loaded by name from the runtime classpath so
- * {@code claude-code-app} preserves its strict compile-time module boundary.
- *
- * <p>When run under GraalVM's {@code -agentlib:native-image-agent} via
- * {@code :claude-code-app:verifyNativeAgentMetadata}, every reflective call made by Jackson
- * — including newly introduced calls after a Jackson upgrade such as
- * {@code PluginScope.wire()} — is recorded and verified against the native-image
- * reachability metadata.
- */
+/** Runtime reflection probe suite. */
 class NativeReflectionProbeTest {
 
     private static ObjectMapper productionMapper() throws Exception {

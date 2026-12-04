@@ -20,26 +20,19 @@ import java.util.stream.Stream;
 
 import org.apache.commons.lang3.Strings;
 
-/**
- * Turns the raw {@code -r}/{@code --resume} value into the restoration target it names.
- */
+/** Turns the raw {@code -r}/{@code --resume} value into the restoration target it names. */
 final class CliResumeTargetResolver {
 
-    /** Matches the {@code sessionId} field of one transcript entry. */
     private static final Pattern SESSION_ID_FIELD =
         Pattern.compile("\"sessionId\"\\s*:\\s*\"([^\"]+)\"");
 
     private CliResumeTargetResolver() {}
 
-    /**
-     * Which of the two transcript-file rules.
-     */
+    /** Which of the two transcript-file rules. */
     enum Mode {
 
-        /**: an absolute, case-sensitive  suffix. */
         INTERACTIVE,
 
-        /**: any path with a case-insensitive  suffix. */
         PRINT
     }
 
@@ -49,7 +42,6 @@ final class CliResumeTargetResolver {
         /** The flag was absent — {@code null} rather than an empty value. */
         record Absent() implements Target {}
 
-
         record Valueless() implements Target {}
 
         /**
@@ -58,9 +50,7 @@ final class CliResumeTargetResolver {
          */
         record Session(String sessionId, Path transcript) implements Target {}
 
-        /**
-         * A transcript named directly.
-         */
+        /** A transcript named directly. */
         record TranscriptFile(Path transcript, String sessionId, String rawValue)
             implements Target {}
 
@@ -113,9 +103,6 @@ final class CliResumeTargetResolver {
             .toList());
     }
 
-    /**
-     * The transcript-file guard, which.
-     */
     private static Path transcriptFilePath(String query, Mode mode) {
         boolean named = mode == Mode.INTERACTIVE
             ? Strings.CS.endsWith(query, ".jsonl")
@@ -137,14 +124,6 @@ final class CliResumeTargetResolver {
             transcript, transcriptSessionId(transcript, mode), rawValue);
     }
 
-    /**
-     * The identity an explicit transcript hands the launch, which the two branches source
-     * differently. Interactive startup passes  as its
-     * {@code sessionIdOverride}, so the file name decides. The print branch instead takes the id
-     * off the transcript's own last entry, falling back to a fresh identity — a renamed or
-     * exported log therefore keeps its recorded identity there rather than losing it to the name
-     * on disk.
-     */
     private static String transcriptSessionId(Path transcript, Mode mode) {
         String name = transcript.getFileName().toString();
         String basenameId =
@@ -154,11 +133,6 @@ final class CliResumeTargetResolver {
         return recorded != null ? recorded : basenameId;
     }
 
-    /**
-     * The {@code sessionId} of the transcript's last entry that carries one. Read as text rather
-     * than through {@code SessionStorage} because the whole point is to identify a file that may
-     * not live under any project directory, and because an unparsable line must not be fatal.
-     */
     private static String lastRecordedSessionId(Path transcript) {
         try (Stream<String> lines = Files.lines(transcript, StandardCharsets.UTF_8)) {
             return lines.map(CliResumeTargetResolver::sessionIdField)

@@ -31,7 +31,7 @@ renderer emits SGR sequences at all. For RGB theme colors, chalk level 3 emits
 
 ~~~java
 String colored = DiffRenderer.renderUnifiedDiff(rawDiffText);
-System.out.print(colored);
+cliOutput.print(colored);
 
 String diff = DiffRenderer.generateAndRenderDiff(oldCode, newCode, "Foo.java");
 ~~~
@@ -183,27 +183,9 @@ algorithm.
 not terminal display-cell width. Wide and combining characters therefore may
 not wrap at the same visual column as plain ASCII text.
 
-## 5. Verification and common pitfalls
+## 5. Key invariants
 
-- Preserve the prefix character in every `StructuredPatchHunk.lines()` entry.
-  Removing the leading context space changes row classification and strips the
-  first content character.
-- Keep the diff kind when splitting segments to add syntax foreground colors.
-- Choose the gutter policy for the consumer: `DiffDialog` and the transcript
-  renderer derive the width from rendered line numbers, while permission
-  previews intentionally use a fixed four-character number field.
-- Theme-dependent syntax foregrounds are resolved by `renderHunk`, while
-  consumer palettes are resolved during drawing. Rebuild structured views after
-  a theme change if previously rendered views are retained.
-- ANSI assertions must account for both `Ansi.isColorSupported()` and
-  `LanternaTheme.chalkLevel()`.
-- `DiffRendererTest` covers ANSI rendering, unified-diff generation, structured
-  numbering and segmentation, syntax decoration, and the
-  `syntaxHighlightingDisabled` fallback. `DiffRenderPaletteTest` checks
-  representative dark, light, daltonized, and ANSI palette behavior.
-
-Run the focused UI tests with:
-
-~~~bash
-./gradlew :claude-code-ui:test
-~~~
+- Preserve the prefix character (`+`, `-`, or leading space) in every `StructuredPatchHunk.lines()` entry.
+- Keep `SegKind` intact when splitting segments to attach syntax foreground colors.
+- `DiffDialog` and the transcript renderer derive gutter width from rendered line numbers, whereas permission previews intentionally use a fixed four-character number field.
+- Rebuild cached structured views after a theme change (`renderHunk` resolves syntax foregrounds at call time).

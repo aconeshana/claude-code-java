@@ -385,10 +385,7 @@ class TaskSystemTest {
 
     @Test
     void taskStopToolKillsLiveHandleViaRegistry() {
-        // Background tasks live in TaskRegistry.global's in-memory store and
-        // their live process handle is registered there. TaskStopTool must route
-        // the kill through the registry so the underlying task is actually
-        // terminated (HIGH fix #1) — not merely have its status flipped.
+
         TaskRegistry registry = TaskRegistry.global();
         TaskStore store = registry.store();
         TaskState task = store.create(TaskType.LOCAL_BASH, "sleep 1000");

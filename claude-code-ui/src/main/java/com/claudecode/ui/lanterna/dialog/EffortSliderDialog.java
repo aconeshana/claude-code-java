@@ -32,35 +32,17 @@ import com.claudecode.ui.lanterna.transcript.MessagePanel;
 /**
  * Inline {@code /effort} slider — sits between {@link MessagePanel} and {@link InputPanel} in the
  * SmartLayout stack, occupying zero rows when idle.
- *
- * <p>TS coverage:
- * <ul>
- *   <li>{@code src/commands/effort/effort.tsx} — the effort picker: arrow-key selection, the
- *       labelled track with its marker, per-level label styling (including the
- *       {@code ultracode} slot's inverted violet treatment), and the cost note.</li>
- * </ul>
- *
- * <p>Geometry lives in {@link EffortSliderLayout} and animation maths in
- * {@link EffortSliderEffects}; this class only paints and handles input.
  */
 public final class EffortSliderDialog extends Panel implements InlineOverlay {
 
-    /** Cells from the left edge of the body to the first dash of the slider. */
     private static final int LEFT_PAD = 3;
 
-    /** Screen row of the divider that separates the slider from the message stream. */
     private static final int DIVIDER_ROW = 0;
 
-    /** Screen row holding the label strip — also the row the ripple radiates from. */
     private static final int LABEL_ROW = 5;
 
-    /**
-     * Screen rows above the label row. Subtracting this maps a screen row into the ripple
-     * coordinate space {@link EffortSliderEffects} expects, whose origin row is the labels.
-     */
     private static final int HEADER_ROWS = 3;
 
-    /** Rows reserved for the cost-note blurb shown beneath the labels. */
     private static final int NOTE_ROWS = 3;
 
     private static final ScheduledExecutorService ANIMATION =
@@ -70,31 +52,16 @@ public final class EffortSliderDialog extends Panel implements InlineOverlay {
             return t;
         });
 
-    /**
-     * The whole of the slider's mutable state, as one immutable snapshot swapped wholesale.
-     *
-     * <p>{@code volatile} rather than guarded by this object's monitor: {@link #drawComponent}
-     * runs on the Lanterna GUI thread and must never block on the monitor that
-     * {@link #handleKey} and {@link #show} hold. A single reference read gives the renderer a
-     * self-consistent {@code (layout, selectedIdx)} pair by construction — see
-     * {@link EffortSliderState} for why holding them apart was a crash.
-     */
     private volatile EffortSliderState state = EffortSliderState.IDLE;
 
-    /** Guarded by {@code this}; only ever touched by the synchronized writers. */
     private ScheduledFuture<?> animation;
 
-    /** Interval {@link #animation} was scheduled at, so a change of accent can reschedule it. */
     private long animationPeriodMs;
 
     public EffortSliderDialog() {
         super(new LinearLayout(Direction.VERTICAL).setSpacing(0));
         SliderArea sliderArea = new SliderArea();
-        // FILL so the SliderArea spans the full Panel width — without this
-        // LinearLayout VERTICAL defaults to BEGINNING horizontal alignment,
-        // which clamps the child to its preferredSize width and pins it to
-        // column 0. The slider's "centred" look depends on getSize.getColumns
-        // being the full terminal width when drawComponent runs.
+
         sliderArea.setLayoutData(
             LinearLayout.createLayoutData(LinearLayout.Alignment.FILL));
         addComponent(sliderArea);
@@ -190,18 +157,6 @@ public final class EffortSliderDialog extends Panel implements InlineOverlay {
         invalidate();
     }
 
-    /**
-     * Start or stop the repaint timer so it only runs while an animated level is selected.
-     * The timer only calls {@link #invalidate}, which sets a dirty flag and never touches the
-     * component tree, so driving it from outside the GUI thread cannot invert lock order with
-     * the screen refresh.
-     *
-     * <p>The interval follows the selected accent: the ripple redraws faster than it advances
-     * so the wavefront reads as continuous, while the shimmer and rainbow are driven one repaint
-     * per label frame. A single 80 ms clock for all three made {@code labelFrame}'s 100 ms
-     * division alias into an uneven 2-1-2 cadence with one repaint in five painting an identical
-     * frame; matching the clocks makes those two animations advance exactly one step per redraw.
-     */
     private void syncAnimation() {
         EffortSliderState current = state;
         boolean wanted = current.animated();
@@ -251,12 +206,6 @@ public final class EffortSliderDialog extends Panel implements InlineOverlay {
     // Custom-drawn slider body
     // ──────────────────────────────────────────────────────────────────────
 
-    /**
-     * The slider body — drawn as a single custom component so we can paint per-character
-     * effects (rainbow, shimmer and ripple) that a Lanterna
-     * {@link com.googlecode.lanterna.gui2.Label} cannot express, since labels take a single
-     * foreground colour.
-     */
     private final class SliderArea extends AbstractComponent<SliderArea> {
         @Override protected ComponentRenderer<SliderArea> createDefaultRenderer() {
             return new SliderRenderer();
@@ -265,12 +214,6 @@ public final class EffortSliderDialog extends Panel implements InlineOverlay {
 
     private final class SliderRenderer implements ComponentRenderer<SliderArea> {
 
-        /**
-         * Geometry of one ripple frame. Upstream widens the strip to
-         * {@code Math.max(layout.width, columns)} and draws every rippled row from the screen's
-         * left edge ({@code col:-ie}), so the wash reaches both margins instead of stopping at
-         * the slider. {@code inset} is the slider's own offset inside that strip.
-         */
         private record RippleStrip(int leftX, int sliderWidth, int inset, int width) {
 
             static RippleStrip of(int leftX, int sliderWidth, int columns) {
@@ -345,7 +288,6 @@ public final class EffortSliderDialog extends Panel implements InlineOverlay {
                 "←/→ to adjust · Enter to confirm · Esc to cancel");
         }
 
-        /** Row 1 — the "Effort" heading. */
         private void drawTitle(TextGUIGraphics g, RippleStrip strip, Ripple ripple) {
             if (ripple != null) {
                 // The heading stays anchored at the pad while the wash runs the full width
@@ -361,7 +303,6 @@ public final class EffortSliderDialog extends Panel implements InlineOverlay {
             g.disableModifiers(SGR.BOLD);
         }
 
-        /** Rows 2-3 — a blank row, then the "Faster … Smarter" framing spanning the track. */
         private void drawFraming(TextGUIGraphics g, RippleStrip strip, Ripple ripple) {
             int width = strip.sliderWidth();
             String framing = "Faster"
@@ -380,7 +321,6 @@ public final class EffortSliderDialog extends Panel implements InlineOverlay {
             g.putString(strip.leftX(), 3, framing);
         }
 
-        /** Row 4 — the dashed track with the selection marker punched into it. */
         private void drawTrack(TextGUIGraphics g, EffortSliderState s, RippleStrip strip,
                 int marker, Ripple ripple) {
             int leftX = strip.leftX();
@@ -418,7 +358,6 @@ public final class EffortSliderDialog extends Panel implements InlineOverlay {
             g.setBackgroundColor(TextColor.ANSI.DEFAULT);
         }
 
-        /** Row 5 — the level labels, left-anchored at their computed starts. */
         private void drawLabels(TextGUIGraphics g, EffortSliderState s, RippleStrip strip,
                 Ripple ripple) {
             int leftX = strip.leftX();
@@ -449,7 +388,6 @@ public final class EffortSliderDialog extends Panel implements InlineOverlay {
             }
         }
 
-        /** Unselected labels are dim — except ultracode, the one level that keeps its colour. */
         private void drawUnselectedLabel(TextGUIGraphics g, int x, Slot slot) {
             g.disableModifiers(SGR.BOLD);
             g.setForegroundColor(slot.accent() == Accent.RIPPLE
@@ -457,7 +395,6 @@ public final class EffortSliderDialog extends Panel implements InlineOverlay {
             g.putString(x, LABEL_ROW, slot.value());
         }
 
-        /** Paint the selected label in its signature colour or animation. */
         private void drawSelectedLabel(TextGUIGraphics g, int x, Slot slot, long openedAtMs) {
             String text = slot.value();
             long frame = EffortSliderEffects.labelFrame(System.currentTimeMillis() - openedAtMs);
@@ -503,7 +440,6 @@ public final class EffortSliderDialog extends Panel implements InlineOverlay {
             }
         }
 
-        /** Row 6 — the ultracode sublabel, when that slot is present. Returns the next free row. */
         private int drawSublabel(TextGUIGraphics g, EffortSliderLayout layout, RippleStrip strip,
                 Ripple ripple) {
             if (layout.sublabelText() == null) return LABEL_ROW + 2;
@@ -521,7 +457,6 @@ public final class EffortSliderDialog extends Panel implements InlineOverlay {
             return y + 2;
         }
 
-        /** The cost note for the current selection. Returns the footer row. */
         private int drawNotes(TextGUIGraphics g, EffortSliderState s, int leftX, int y) {
             g.disableModifiers(SGR.BOLD);
             g.setForegroundColor(LanternaTheme.welcomeDim());
@@ -544,10 +479,6 @@ public final class EffortSliderDialog extends Panel implements InlineOverlay {
             };
         }
 
-        /**
-         * Draw {@code text} with the ripple applied per character. {@code startCol} is the
-         * text's offset from the slider's left edge, which is the ripple's coordinate origin.
-         */
         private void putRippled(TextGUIGraphics g, int leftX, int y, String text,
                 Ripple ripple, boolean dim, TextColor coveredColor, int startCol) {
             int rippleRow = y - HEADER_ROWS;
@@ -571,11 +502,6 @@ public final class EffortSliderDialog extends Panel implements InlineOverlay {
             g.setBackgroundColor(TextColor.ANSI.DEFAULT);
         }
 
-        /**
-         * Word-wrap {@code text} into up to {@link #NOTE_ROWS} rows of at most the slider width,
-         * drawn left-aligned at column {@code x} starting at row {@code y}. Truncates with no
-         * marker when the text overflows.
-         */
         private void wrapAndDraw(TextGUIGraphics g, String text, int width, int x, int y) {
             String[] words = text.split("\\s+");
             StringBuilder line = new StringBuilder();
@@ -598,6 +524,5 @@ public final class EffortSliderDialog extends Panel implements InlineOverlay {
         }
     }
 
-    /** One frame of the violet ripple: where it radiates from and how far it has spread. */
     private record Ripple(int originCol, double travel) {}
 }

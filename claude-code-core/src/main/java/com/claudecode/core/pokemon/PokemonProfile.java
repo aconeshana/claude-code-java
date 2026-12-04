@@ -9,9 +9,7 @@ import java.util.EnumMap;
 import java.util.Locale;
 import java.util.Map;
 
-/**
- * Persisted UI-only Pokémon shown in the Java welcome banner.
- */
+/** Persisted UI-only Pokémon shown in the Java welcome banner. */
 @Explanation("UI-only Pokémon identity displayed in the Java welcome banner.")
 public record PokemonProfile(
         String rootName,

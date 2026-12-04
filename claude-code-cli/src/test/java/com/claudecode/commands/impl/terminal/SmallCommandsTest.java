@@ -54,7 +54,6 @@ class SmallCommandsTest {
     void rewind_withLauncher_invokesItAndSkips() {
         // When openMessageSelector is wired (interactive REPL path) the command
 
-
         // {type: 'skip'} so nothing lands in the transcript.
         AtomicInteger fired = new AtomicInteger();
         CommandContext base = CommandContext.minimal();

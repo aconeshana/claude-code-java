@@ -8,9 +8,6 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * a map of marketplace name to source + cache metadata.
- */
 public record KnownMarketplaces(@JsonValue Map<String, Entry> entries) {
 
     @JsonCreator(mode = JsonCreator.Mode.DELEGATING)

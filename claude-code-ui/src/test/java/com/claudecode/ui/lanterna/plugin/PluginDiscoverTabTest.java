@@ -23,7 +23,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.claudecode.ui.lanterna.components.StyledText;
 
-
 class PluginDiscoverTabTest {
 
     private static final KeyStroke ESC = new KeyStroke(KeyType.ESCAPE);
@@ -387,8 +386,6 @@ class PluginDiscoverTabTest {
         assertEquals("alpha", panel.installedTab().selectedItem().name());
     }
 
-
-
     private static final KeyStroke UP = new KeyStroke(KeyType.ARROW_UP);
     private static final KeyStroke SPACE = new KeyStroke(' ', false, false);
     private static final KeyStroke KEY_I = new KeyStroke('i', false, false);
@@ -461,8 +458,6 @@ class PluginDiscoverTabTest {
         PluginDiscoverTab tab = openedTab(services, null);
         assertTrue(tabLines(tab).stream().noneMatch(l -> Strings.CS.contains(l, "installs")));
     }
-
-
 
     private PluginPanelServices searchableServices() {
         PluginPanelServices services = PluginPanelTestHarness.services(tmp);
@@ -574,8 +569,6 @@ class PluginDiscoverTabTest {
         send(new KeyStroke(KeyType.ARROW_RIGHT));
         assertEquals(PluginSettingsPanel.Tab.DISCOVER, panel.selectedTab());
     }
-
-
 
     @Test
     void spaceTogglesSelection_withCheckboxGlyphs() {

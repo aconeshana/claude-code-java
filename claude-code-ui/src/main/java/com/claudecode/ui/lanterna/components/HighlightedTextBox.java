@@ -20,21 +20,15 @@ import java.util.function.Supplier;
 
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * A {@link TextBox} that paints inline highlights and the prompt's visual-line projection.
- */
+/** A {@link TextBox} that paints inline highlights and the prompt's visual-line projection. */
 public class HighlightedTextBox extends TextBox {
 
-    /** Source of highlight spans for the current text — re-evaluated each draw. */
     private final Supplier<List<Highlight>> highlightSupplier;
 
-    /**
-     * Source of inline ghost text — re-evaluated each draw.
-     */
     private Supplier<String> ghostTextSupplier = () -> null;
 
     private Supplier<PromptTextLayout> visualLayoutSupplier = () -> null;
-    /** Absolute UTF-16 cursor offset paired with {@link #visualLayoutSupplier}. */
+
     private IntSupplier absoluteCaretOffsetSupplier = () -> 0;
 
     public void setGhostTextSupplier(Supplier<String> supplier) {
@@ -48,9 +42,7 @@ public class HighlightedTextBox extends TextBox {
             ? () -> 0 : caretOffsetSupplier;
     }
 
-    /**
-     * A coloured substring span: {@code [start, end)} positions plus the text colour to use.
-     */
+    /** A coloured substring span: {@code [start, end)} positions plus the text colour to use. */
     public record Highlight(int start, int end, TextColor color, boolean bold, int priority) {
         public Highlight(int start, int end, TextColor color) {
             this(start, end, color, false, 0);
@@ -64,8 +56,8 @@ public class HighlightedTextBox extends TextBox {
     }
 
     /**
- * Replace the logical text and discard a horizontal scroll offset that no longer fits the new
- * value.
+     * Replace the logical text and discard a horizontal scroll offset that no longer fits the new
+     * value.
      */
     @Override
     public synchronized HighlightedTextBox setText(String text) {
@@ -86,14 +78,7 @@ public class HighlightedTextBox extends TextBox {
     }
 
     private void resetViewportIfOutOfBounds() {
-        // The upward walk: AbstractComponent.getRenderer is synchronized and
-        // unconditionally calls getTheme, which recurses parent.getTheme
-        // (also synchronized) all the way to the window. Called from the
-        // synchronized setText above, that is child-monitor-then-ancestor —
-        // the reverse of updateScreen's top-down order. Base Lanterna's
-        // TextBox.setText does NOT touch the renderer; this override is what
-        // creates the hazard, hence the GUI-thread requirement documented on
-        // setText. Keep any new viewport logic renderer-free if you can.
+
         TextBoxRenderer renderer = getRenderer();
         TerminalPosition viewport = renderer.getViewTopLeft();
         int lastRow = Math.max(0, getLineCount() - 1);
@@ -106,7 +91,6 @@ public class HighlightedTextBox extends TextBox {
             renderer.setViewTopLeft(TerminalPosition.of(0, 0));
         }
     }
-
 
     static List<Highlight> resolveHighlights(List<Highlight> input) {
         if (input == null || input.isEmpty()) return List.of();
@@ -127,9 +111,6 @@ public class HighlightedTextBox extends TextBox {
     protected TextBoxRenderer createDefaultRenderer() {
         return new HighlightedTextBoxRenderer();
     }
-
-    
-
 
     private class HighlightedTextBoxRenderer implements TextBoxRenderer {
 
@@ -177,12 +158,7 @@ public class HighlightedTextBox extends TextBox {
                     .max().orElse(0);
                 return new TerminalSize(Math.max(longest, 10), visualLayout.lineCount());
             }
-            // Return actual line count + longest line width so the parent
-            // layout grows/shrinks with content. Original impl delegated back
-            // to component.getPreferredSize which forms a caching loop that
-            // freezes at the initial constructor size — fine for SINGLE_LINE
-            // (always 1 row) but breaks MULTI_LINE where Shift+Enter should
-            // add a row.
+
             int lineCount = Math.max(1, component.getLineCount());
             int longest = 0;
             for (int i = 0; i < lineCount; i++) {
@@ -218,11 +194,6 @@ public class HighlightedTextBox extends TextBox {
                 return;
             }
 
-
-            // DefaultTextBoxRenderer.drawTextArea bookkeeping for single-line.
-            // viewTopLeft.getColumn and caret column are CHARACTER indices,
-            // but the visibility test must compare SCREEN widths so CJK
-            // characters (2 cells) don't make the view scroll twice as fast.
             if (!component.isReadOnly()) {
                 TerminalPosition caret = component.getCaretPosition();
                 String caretLine = component.getLine(caret.getRow());
@@ -323,25 +294,8 @@ public class HighlightedTextBox extends TextBox {
             graphics.setForegroundColor(baseFg);
         }
 
-        /**
-         * Render one line with highlight spans spliced in. The line is sliced
-         * into runs: each run either falls entirely inside a highlight or
-         * entirely outside. {@link TextGUIGraphics#putString} is called once
-         * per run with the appropriate colour and SGR modifier set, so the
-         * spans appear inline within the user's typed text.
-         *
-         * <p><b>CJK note:</b> All positional variables here ({@code cursor},
-         * {@code viewStart}, {@code viewEnd}, etc.) are CHARACTER indices into
-         * {@code line}. The graphics API ({@link TextGUIGraphics#putString}'s
-         * x-coordinate) is in SCREEN COLUMNS, so we translate via
-         * {@link TerminalTextUtils#getColumnIndex} every time we paint a slice.
-         * Otherwise CJK input renders with gaps and the caret drifts.
-         */
         private void drawHighlightedLine(TextGUIGraphics graphics, String line, int viewCols) {
-            // Apply horizontal scroll: only paint the slice currently visible.
-            // viewStart/viewEnd remain character indices; cap viewEnd by char
-            // count first, then trim further if the resulting slice would
-            // overflow the visible screen width.
+
             int viewStart = Math.min(viewTopLeft.getColumn(), line.length());
             int viewEnd;
             int viewStartScreenCol = TerminalTextUtils.getColumnIndex(line, viewStart);
@@ -393,8 +347,6 @@ public class HighlightedTextBox extends TextBox {
 
             // Inline ghost text — draw the dim suffix AT THE CARET, after
 
-
-            // computes ghost in that case anyway).
             String ghost = ghostTextSupplier.get();
             if (StringUtils.isNotEmpty(ghost)) {
                 int caretCharIdx = Math.min(
@@ -420,7 +372,6 @@ public class HighlightedTextBox extends TextBox {
             }
         }
 
-        /** Returns the highlight covering {@code pos}, or null. */
         private Highlight findHighlightAt(List<Highlight> highlights, int pos) {
             for (Highlight h : highlights) {
                 if (pos >= h.start() && pos < h.end()) return h;
@@ -428,7 +379,6 @@ public class HighlightedTextBox extends TextBox {
             return null;
         }
 
-        /** Returns the start of the next highlight after {@code pos}, capped at {@code limit}. */
         private int nextHighlightStart(List<Highlight> highlights, int pos, int limit) {
             int best = limit;
             for (Highlight h : highlights) {

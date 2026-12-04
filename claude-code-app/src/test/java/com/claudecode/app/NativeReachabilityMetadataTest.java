@@ -34,39 +34,9 @@ import org.junit.jupiter.api.Test;
 /**
  * Executable guard against drift between the committed GraalVM reachability
  * metadata and the Jackson type closure the native image must reflect over.
- *
- * <p>The metadata file is a hand-maintained snapshot, so a record that gains a
- * component silently invalidates the constructor signature recorded for it. That
- * failure is invisible on the JVM and only surfaces as a
- * {@code MissingReflectionRegistrationError} once the native binary reaches the
- * affected payload — {@code AssistantContent} gaining {@code stop_details} broke
- * {@code --continue} exactly this way. This test recomputes the closure from the
- * live classes and requires every type in it to be registered with blanket
- * constructor access, so arity changes can no longer outrun the metadata.
- *
- * <p>Blanket registration is the invariant rather than an enumerated signature
- * list: Jackson binds records through their canonical constructor, and pinning
- * one arity buys nothing while guaranteeing drift.
- *
- * <p>Two invariants are checked, because registering a type does not register
- * its array class. Jackson materialises {@code X[]} while resolving generic
- * container members — {@code ArrayType.construct} calls
- * {@code Array.newInstance(X, 0)} — so a {@code List<X>} needs both {@code X}
- * and {@code X[]}. That second half was maintained by hand until a
- * {@code List<TodoItem>} reached the context-timeline fold in a native binary
- * and threw {@code MissingReflectionRegistrationError} for
- * {@code TodoItem[]}; the four array entries that predate this guard are
- * exactly the ones someone had already tripped over.
  */
 class NativeReachabilityMetadataTest {
 
-    /**
-     * Entry points Jackson binds reflectively: transcript rows restored by
-     * {@code --continue}/{@code --resume}, the request/response envelopes on the
-     * API wire, and the on-disk documents read during startup. Every
-     * {@code readValue}/{@code treeToValue} target in production code should be
-     * reachable from one of these.
-     */
     private static final List<String> ROOTS = List.of(
         "com.claudecode.core.message.Message",
         "com.claudecode.api.CreateMessageRequest",
@@ -80,13 +50,7 @@ class NativeReachabilityMetadataTest {
         "com.claudecode.services.plugins.marketplace.PluginManifest",
         "com.claudecode.services.insights.SessionFacets",
         "com.claudecode.tools.plan.PlanCatalogStore$Catalog",
-        // The two on-disk records behind `claude web`: the gateway publishes its
-        // own endpoint in WebGatewayRecord, and each interactive process publishes
-        // a WebWorkerRegistration for the supervisor to discover. Both are read and
-        // written through JsonUtils, and both were missing here — which is why
-        // `claude web -d` failed in every published native build even though the
-        // JVM suite was green. everyDeserializationTargetIsReachableFromARoot now
-        // derives this requirement from the call sites instead of trusting the list.
+
         "com.claudecode.cli.WebGatewayRecord",
         "com.claudecode.runtime.webworker.WebWorkerRegistration",
         // On-disk entities for the to-do list / background-task persistence,
@@ -122,11 +86,6 @@ class NativeReachabilityMetadataTest {
 
     private static final Pattern COMMENTS = Pattern.compile("(?s)/\\*.*?\\*/|//[^\\r\\n]*");
 
-    /**
-     * Audited production files that invoke dynamic reflection APIs directly and carry
-     * matching native-image registration/handling. Any new caller must be reviewed and
-     * explicitly added here.
-     */
     private static final Set<String> AUDITED_DIRECT_REFLECTION_FILES = Set.of(
         "claude-code-ui/src/main/java/com/claudecode/ui/lanterna/repl/LanternaReplScreen.java",
         "claude-code-ui/src/main/java/com/claudecode/ui/lanterna/repl/ReplExitController.java");
@@ -153,12 +112,6 @@ class NativeReachabilityMetadataTest {
             %s""".formatted(METADATA_PATH, String.join("\n", offenders)));
     }
 
-    /**
-     * Requires the array class of every collection element and array component
-     * in the closure. Only the {@code type} entry is needed — an array class has
-     * no constructors to reflect over, and {@code Array.newInstance} is
-     * permitted by the registration alone.
-     */
     @Test
     void everyCollectionElementTypeAllowsReflectiveArrayCreation() throws IOException {
         Set<String> registered = registeredTypeNames();
@@ -181,24 +134,6 @@ class NativeReachabilityMetadataTest {
             %s""".formatted(METADATA_PATH, String.join("\n", offenders)));
     }
 
-    /**
-     * Requires {@link #ROOTS} to keep up with the production code that deserializes
-     * into a concrete type.
-     *
-     * <p>Every other test here walks the closure hanging off {@code ROOTS}, so a type
-     * that is neither a root nor reachable from one is simply never visited — the
-     * guards pass while the native binary throws
-     * {@code MissingReflectionRegistrationError} in production. That is exactly how
-     * {@code WebGatewayRecord} escaped: {@code claude web -d} serializes it while
-     * publishing the gateway record, and it was in no root's closure, so
-     * {@code claude web -d} failed in every published native build while the full
-     * JVM suite stayed green.
-     *
-     * <p>The scan reads the call sites rather than trusting the list, because the
-     * list is what drifted. A shape it does not understand is reported as
-     * unverifiable instead of silently skipped, so the check cannot quietly lose
-     * coverage the way the hand-maintained list did.
-     */
     @Test
     void everyDeserializationTargetIsReachableFromARoot() throws IOException {
         Set<Class<?>> closure = jacksonClosure().types();
@@ -240,6 +175,66 @@ class NativeReachabilityMetadataTest {
             "Build-generated owned metadata must automatically register PluginScope with full reflection");
         assertTrue(generatedFull.contains("com.claudecode.services.plugins.marketplace.InstalledPlugins"),
             "Build-generated owned metadata must automatically register InstalledPlugins");
+    }
+
+    @Test
+    void generatedOwnedMetadataCoversGatewayAndSessionHostBoundaryDtosAndTypeReferences() throws IOException {
+        Path generated = repositoryRoot().resolve(GENERATED_OWNED_METADATA_PATH);
+        assertTrue(Files.isRegularFile(generated),
+            () -> "Build-generated owned metadata is missing: " + generated);
+        Set<String> generatedFull = typesWithBlanketReflectionAccess(List.of(generated));
+
+        List<String> requiredBoundaryDtos = List.of(
+            "com.claudecode.gateway.GatewayFileDiffPort$FileDiff",
+            "com.claudecode.gateway.GatewayFileDiffPort$ChangesSummary",
+            "com.claudecode.gateway.GatewayCcConnectPort$Snapshot",
+            "com.claudecode.gateway.GatewayCommandsPort$CommandEntry",
+            "com.claudecode.runtime.capabilities.SessionCapabilityPort$CapabilitiesSnapshot",
+            "com.claudecode.runtime.sessionhost.SessionHostEffortState",
+            "com.claudecode.runtime.sessionhost.SessionHostModelState",
+            "com.claudecode.runtime.sessionhost.SessionHostPermissionState",
+            "com.claudecode.runtime.sessionhost.SessionHostRewindController$Preview");
+        List<String> missingBoundary = requiredBoundaryDtos.stream()
+            .filter(type -> !generatedFull.contains(type))
+            .toList();
+        assertTrue(missingBoundary.isEmpty(), () -> """
+            Build-generated owned metadata is missing serialize-only / boundary DTO records \
+            returned across Gateway*Port, SessionCapabilityPort, and SessionHost*:
+
+            %s""".formatted(String.join("\n", missingBoundary)));
+
+        Pattern typeRefPattern = Pattern.compile("new\\s+TypeReference<([^>;]+)>\\s*\\(\\s*\\)");
+        Pattern tokenPattern = Pattern.compile("\\b([A-Z][A-Za-z0-9_$.]*)\\b");
+        List<String> missingTypeRefs = new ArrayList<>();
+        Path root = repositoryRoot();
+        for (Path module : moduleSourceRoots(root)) {
+            try (var paths = Files.walk(module)) {
+                for (Path source : paths.filter(Files::isRegularFile)
+                        .filter(p -> Strings.CS.endsWith(p.toString(), ".java"))
+                        .toList()) {
+                    String body = Files.readString(source);
+                    Matcher refMatcher = typeRefPattern.matcher(body);
+                    while (refMatcher.find()) {
+                        String genericArgs = refMatcher.group(1);
+                        Matcher tokMatcher = tokenPattern.matcher(genericArgs);
+                        while (tokMatcher.find()) {
+                            String candidate = tokMatcher.group(1);
+                            Class<?> resolved = resolveType(source, body, candidate);
+                            if (resolved != null
+                                    && Strings.CS.startsWith(resolved.getName(), "com.claudecode.")
+                                    && !generatedFull.contains(resolved.getName())) {
+                                missingTypeRefs.add(resolved.getName() + " (" + root.relativize(source) + ")");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(missingTypeRefs.isEmpty(), () -> """
+            Owned types referenced inside new TypeReference<...>() are missing from \
+            generated reachability metadata:
+
+            %s""".formatted(String.join("\n", missingTypeRefs)));
     }
 
     @Test
@@ -349,7 +344,6 @@ class NativeReachabilityMetadataTest {
             "com.fasterxml.jackson.databind.annotation.JsonDeserialize");
     }
 
-    /** One {@code readJson(file, X.class)} / {@code fromJson(text, X.class)} call site. */
     private record DeserializationSite(Path source, int line, String rawType, Class<?> target) {
         String describe() {
             String where = repositoryRoot().relativize(source.toAbsolutePath()) + ":" + line;
@@ -357,12 +351,6 @@ class NativeReachabilityMetadataTest {
         }
     }
 
-    /**
-     * Matches the deserializing overloads of {@code JsonUtils} and {@code ObjectMapper}
-     * and captures their type literal. The target is written as {@code Something.class}
-     * at the call site, which is what makes this statically extractable (including
-     * multi-line {@code readValue(...,\n Something.class)} calls).
-     */
     private static final Pattern DESERIALIZE_CALL = Pattern.compile(
         "\\b(?:readJson|fromJson|readJsonList|treeToValue|readValue|convertValue)\\s*\\([^;]*?,\\s*([A-Za-z_$][\\w.$]*)\\.class\\s*\\)");
 
@@ -399,11 +387,6 @@ class NativeReachabilityMetadataTest {
         return line;
     }
 
-    /**
-     * Resolves a source-level type name against the file's imports, enclosing class, and
-     * package. Only names that resolve to a class on the test classpath are returned;
-     * anything else comes back null so the caller can report it rather than assume it is fine.
-     */
     private static Class<?> resolveType(Path source, String body, String raw) {
         try {
             if (Strings.CS.contains(raw, ".")) {
@@ -449,7 +432,6 @@ class NativeReachabilityMetadataTest {
         }
     }
 
-    /** Every product module's {@code src/main/java}, so the scan cannot be narrowed by accident. */
     private static List<Path> moduleSourceRoots(Path root) throws IOException {
         List<Path> roots = new ArrayList<>();
         try (var modules = Files.list(root)) {
@@ -461,13 +443,6 @@ class NativeReachabilityMetadataTest {
         return roots;
     }
 
-    /**
-     * Collects the types the metadata grants unconditional constructor and public
-     * method access. Entries that enumerate individual {@code <init>} or method
-     * signatures (such as an enum registering {@code fromWire} but omitting
-     * {@code @JsonValue wire()}) are deliberately not accepted — that is the shape
-     * this guard exists to eliminate.
-     */
     private static Set<String> typesWithBlanketReflectionAccess() throws IOException {
         return typesWithBlanketReflectionAccess(metadataFiles());
     }
@@ -485,7 +460,6 @@ class NativeReachabilityMetadataTest {
         return registered;
     }
 
-    /** Every registered type name, whatever access the entry grants. */
     private static Set<String> registeredTypeNames() throws IOException {
         Set<String> registered = new LinkedHashSet<>();
         for (JsonNode entry : reflectionEntries(metadataFiles())) {
@@ -522,17 +496,14 @@ class NativeReachabilityMetadataTest {
         return entries;
     }
 
-    /**
-     * The walked type closure. {@code elements} is the subset that Jackson also
-     * needs an array class for: types reached through a collection or map type
-     * argument, or as an array component.
-     */
     private record Closure(Set<Class<?>> types, Set<Class<?>> elements) {
         static Closure empty() {
             return new Closure(new LinkedHashSet<>(), new LinkedHashSet<>());
         }
 
-        /** The same closure narrowed to our own types; JDK and third-party leaves are theirs to register. */
+        /**
+ * The same closure narrowed to our own types; JDK and third-party leaves are theirs to register.
+ */
         Closure owned() {
             return new Closure(owned(types), owned(elements));
         }
@@ -548,7 +519,6 @@ class NativeReachabilityMetadataTest {
         }
     }
 
-    /** Walks subtypes and serialized members from {@link #ROOTS}, keeping our own types. */
     private static Closure jacksonClosure() {
         Closure closure = Closure.empty();
         for (String root : ROOTS) {
@@ -634,11 +604,6 @@ class NativeReachabilityMetadataTest {
         }
     }
 
-    /**
-     * Notes that Jackson will need {@code type[]}. A nested container
-     * ({@code List<List<X>>}) contributes its raw type here and its own
-     * argument on the recursive visit.
-     */
     private static void recordElement(Type type, Closure closure) {
         switch (type) {
             case Class<?> raw when !raw.isPrimitive() -> closure.elements().add(raw);
@@ -652,11 +617,6 @@ class NativeReachabilityMetadataTest {
         }
     }
 
-    /**
-     * {@code @JsonIgnore} cannot target {@code RECORD_COMPONENT}, so a record-header
-     * annotation lands on the backing field and accessor instead. All three carriers
-     * must be checked or internal-only components look serialized.
-     */
     private static boolean isIgnored(Class<?> owner, RecordComponent component) {
         if (component.getAnnotation(JsonIgnore.class) != null) {
             return true;

@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-
 public final class LspRecommendationService {
 
     private static final int MAX_IGNORED_COUNT = 5;
@@ -83,9 +82,7 @@ public final class LspRecommendationService {
         }
     }
 
-    /**
-     * Find LSP plugin recommendations for {@code filePath}.
-     */
+    /** Find LSP plugin recommendations for {@code filePath}. */
     public List<LspPluginRecommendation> getMatchingLspPlugins(Path filePath) {
         if (isDisabled()) {
             return List.of();
@@ -161,9 +158,7 @@ public final class LspRecommendationService {
         return list;
     }
 
-    /** Extracted LSP metadata: covered extensions plus the launch command. */
     private record LspInfo(Set<String> extensions, String command) {}
-
 
     private static LspInfo extractLspInfo(JsonNode lspServers) {
         if (lspServers == null || lspServers.isNull()) {

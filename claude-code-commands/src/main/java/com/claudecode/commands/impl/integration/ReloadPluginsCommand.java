@@ -58,7 +58,6 @@ public class ReloadPluginsCommand implements AnnotatedCommand {
         return CommandResult.of(msg.toString());
     }
 
-
     private static String n(int count, String noun) {
         return count + " " + StringUtils.plural(count, noun);
     }

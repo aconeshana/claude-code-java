@@ -12,18 +12,6 @@ import org.apache.commons.lang3.Strings;
 /**
  * The transcript turns that each owe one complete metrics turn: the main
  * submitted user rows, indexed by uuid as a transcript is read.
- *
- * <p>A promptSource row whose transcript parent is a tool_result row is a
- * mid-turn injection (historically the queue drain stamping the then-current
- * prompt provenance), not a turn opener — it participates in an
- * already-measured turn and must not enter the coverage obligation, or a
- * single queued prompt drain would permanently poison the restore
- * completeness check. The structural parent check also self-heals older
- * transcripts written before drain rows stopped claiming prompt provenance.
- *
- * <p>Rows are kept as the few facts that rule reads, not as parsed trees, so
- * a long transcript's index stays small. A later row with the same uuid
- * replaces an earlier one, as a whole-file uuid map does.
  */
 final class MetricTurnIndex {
 
@@ -70,7 +58,6 @@ final class MetricTurnIndex {
         return row != null ? row : rowsByUuid.get(uuid);
     }
 
-    /** Whether a prompt row is chained onto a tool_result row. */
     private boolean injectedMidTurn(Row row, Map<String, Row> later) {
         if (row.parentUuid() == null) return false;
         Row parent = rowOf(row.parentUuid(), later);

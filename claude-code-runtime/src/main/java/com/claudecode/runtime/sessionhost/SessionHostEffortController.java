@@ -2,9 +2,7 @@ package com.claudecode.runtime.sessionhost;
 
 import com.claudecode.core.annotation.Explanation;
 
-/**
- * Reads and changes reasoning effort for one live application session.
- */
+/** Reads and changes reasoning effort for one live application session. */
 @Explanation("Session-scoped effort control for semantic remote endpoints")
 public interface SessionHostEffortController {
 

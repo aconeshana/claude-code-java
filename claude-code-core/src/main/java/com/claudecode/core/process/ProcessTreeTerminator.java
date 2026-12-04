@@ -5,9 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.locks.LockSupport;
 
-/**
- * Best-effort descendant-first termination for subprocess lifecycle boundaries.
- */
+/** Best-effort descendant-first termination for subprocess lifecycle boundaries. */
 public final class ProcessTreeTerminator {
 
     private static final long POLL_NANOS = Duration.ofMillis(10).toNanos();

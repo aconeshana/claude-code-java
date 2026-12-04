@@ -9,7 +9,6 @@ import com.claudecode.core.engine.StreamingClient;
 import com.claudecode.core.engine.SubAgentCompactServiceFactory;
 import com.claudecode.core.message.TokenEstimator;
 
-
 /**
  * Builds the per-invocation compact service for a sub-agent.
  *

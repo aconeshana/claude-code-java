@@ -20,9 +20,7 @@ import com.claudecode.ui.lanterna.repl.ReplCommandUiBridge;
 import com.claudecode.ui.lanterna.repl.ReplTranscriptSink;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 
-/**
- * Permission-rule and workspace-directory feature.
- */
+/** Permission-rule and workspace-directory feature. */
 public final class PermissionsFeature implements ReplCommandUiBridge.Permissions, ReplFeature {
 
     private record ChangeLine(String text, TextColor color) {}

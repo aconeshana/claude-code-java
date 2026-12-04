@@ -15,31 +15,11 @@ import java.util.function.Supplier;
 /**
  * Focus-driven away-summary trigger, mirroring the 2.1.236 bundle's
  * {@code bQg} hook.
- *
- * <p>Authority: 236 generates on the <b>blur event itself</b> (not a fixed
- * delay timer) once the conversation has been quiet for at least
- * {@link #CACHE_AGE_THRESHOLD_MS} since the last generation, and retries on
- * turn completion while still blurred. Regaining focus aborts any in-flight
- * generation. Conversation gates (minimum user turns, turns since the last
- * recap, last message already a recap) are evaluated by the generation port,
- * which shares the 236 {@code et0}/{@code hQg} logic with {@code /recap}.
- *
- * <p>236 gates that are server-side experiments (rate-limit probes, cache-age
- * probes, GrowthBook flags, telemetry) are intentionally not reproduced.
- *
- * <p>TS coverage:
- * <ul>
- *   <li>{@code src/hooks/useAwaySummary.ts} — blur/focus scheduling, abort on
- *       focus, disable-hint counter (236 binary {@code bQg}/{@code I()}; the
- *       decompiled TS tree predates the 236 cache-age rework, the binary is
- *       authoritative)</li>
- * </ul>
  */
 final class AwaySummaryTrigger implements AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(AwaySummaryTrigger.class);
 
-    /** 236 {@code Iqc}: default quiet period before a blur may generate. */
     private static final long CACHE_AGE_THRESHOLD_MS = 180_000;
 
     private final Supplier<List<Message>> messagesSupplier;
@@ -66,7 +46,7 @@ final class AwaySummaryTrigger implements AutoCloseable {
 
     /**
      * DEC 1004 focus change. On blur: generate immediately when the conversation
-     * has been quiet long enough (236 {@code I()} blurred branch); the
+     * has been quiet long enough ( blurred branch); the
      * turn-in-flight case defers to {@link #turnCompleted()}.
      */
     synchronized void focusChanged(boolean focused) {

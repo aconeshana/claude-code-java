@@ -4,9 +4,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.util.List;
 
-/**
- * Presentation- and loader-neutral definition of one plugin markdown command.
- */
+/** Presentation- and loader-neutral definition of one plugin markdown command. */
 public record PluginCommandDefinition(
     String name,
     String description,

@@ -4,9 +4,7 @@ import com.claudecode.core.text.FormatUtils;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Width-aware folding for shell/tool output displayed in the transcript.
- */
+/** Width-aware folding for shell/tool output displayed in the transcript. */
 final class ShellOutputTruncator {
 
     static final int MAX_VISIBLE_ROWS = 3;

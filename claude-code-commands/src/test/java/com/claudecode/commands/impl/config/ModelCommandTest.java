@@ -1,6 +1,5 @@
 package com.claudecode.commands.impl.config;
 
-
 import org.apache.commons.lang3.Strings;
 
 import com.claudecode.commands.CommandContext;
@@ -16,10 +15,8 @@ import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class ModelCommandTest {
 
-    /** Builds a full CommandContext wiring only the fields /model reads. */
     private static CommandContext ctx(String model, Consumer<String> setModel,
                                       Supplier<String> effortSupplier,
                                       Runnable modelLauncher,

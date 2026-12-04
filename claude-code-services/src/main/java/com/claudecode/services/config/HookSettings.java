@@ -13,13 +13,10 @@ import java.util.List;
 
 import org.apache.commons.lang3.Strings;
 
-/**
- * Resolves the effective settings-file hook configuration and hook policy gates.
- */
+/** Resolves the effective settings-file hook configuration and hook policy gates. */
 public final class HookSettings {
 
     private HookSettings() {}
-
 
     public static boolean areGoalHooksRestricted() {
         return areGoalHooksRestricted(effectiveSettings(SettingsPaths.currentSessionProjectRoot()));
@@ -95,9 +92,6 @@ public final class HookSettings {
         return hooks == null || hooks.isEmpty() ? HooksSettings.EMPTY : HooksSettings.fromJson(hooks);
     }
 
-    /**
-     * Absent or non-array setting → {@code null}.
-     */
     private static List<String> optionalStringArray(
             ObjectNode settings, String field) {
         if (settings == null || !settings.has(field)) {

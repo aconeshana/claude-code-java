@@ -1,6 +1,5 @@
 package com.claudecode.permissions;
 
-
 public enum PermissionBehavior {
     /** Allow the tool execution. */
     ALLOW,

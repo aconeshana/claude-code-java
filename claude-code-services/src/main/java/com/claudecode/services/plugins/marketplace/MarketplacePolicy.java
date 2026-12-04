@@ -66,14 +66,12 @@ public final class MarketplacePolicy {
         return allowlist == null ? List.of() : allowlist;
     }
 
-    /** hostPattern regexes from the allowlist (for the GitHub-shorthand error tip). */
     public List<String> hostPatternsFromAllowlist() {
         return allowedSources().stream()
             .filter(MarketplaceSource.HostPattern.class::isInstance)
             .map(entry -> ((MarketplaceSource.HostPattern) entry).hostPattern())
             .toList();
     }
-
 
     public static String formatSourceForDisplay(MarketplaceSource source) {
         return switch (source) {
@@ -89,7 +87,6 @@ public final class MarketplacePolicy {
             case MarketplaceSource.PathPattern pattern -> "pathPattern:" + pattern.pathPattern();
         };
     }
-
 
     public static String extractHostFromSource(MarketplaceSource source) {
         return switch (source) {
@@ -108,9 +105,7 @@ public final class MarketplacePolicy {
 
     // ── equality / equivalence ────────────────────────────────────────────────
 
-    /**
-     * Exact-source allowlist equality — ref/path must match (null and absent are equivalent).
-     */
+    /** Exact-source allowlist equality — ref/path must match (null and absent are equivalent). */
     static boolean sourcesEqual(MarketplaceSource a, MarketplaceSource b) {
         if (a instanceof MarketplaceSource.Url ua && b instanceof MarketplaceSource.Url ub) {
             return Objects.equals(ua.url(), ub.url());
@@ -200,7 +195,6 @@ public final class MarketplacePolicy {
         return false;
     }
 
-    /** Blocklist wildcard: no constraint blocks everything; a constraint must match exactly. */
     private static boolean constraintMatches(String blockedValue, String sourceValue) {
         if (StringUtils.isEmpty(blockedValue)) {
             return true;

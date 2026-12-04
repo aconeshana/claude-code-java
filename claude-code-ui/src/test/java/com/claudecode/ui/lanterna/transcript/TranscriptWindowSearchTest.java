@@ -17,9 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.opentest4j.TestAbortedException;
 
-/**
- * Unit tests for {@link TranscriptWindow}'s in-window search + n/N navigation.
- */
+/** Unit tests for {@link TranscriptWindow}'s in-window search + n/N navigation. */
 class TranscriptWindowSearchTest {
 
     private MessageHistory history;
@@ -174,12 +172,6 @@ class TranscriptWindowSearchTest {
         win.handleInput(chr('N'));
         assertEquals(-1, win.currentMatchIndex());
     }
-
-    // ctrlE-reapplies-search is covered by integration testing — unit setUp
-    // bypasses MessageHistory and appends directly to the panel, so Ctrl+E
-    // (which replays from history) clears those test-only lines. The
-    // re-apply-after-replay behaviour is verified by manual smoke testing
-    // until we wire a richer dispatcher fixture.
 
     private static void assumeAtLeast(int min, int actual) {
         if (actual < min) {

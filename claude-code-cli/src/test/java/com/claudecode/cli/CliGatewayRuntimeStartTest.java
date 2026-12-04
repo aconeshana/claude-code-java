@@ -28,25 +28,9 @@ import org.junit.jupiter.api.io.TempDir;
  * fixed-port single-instance rule. These tests bind real loopback sockets —
  * the double-binding hazard they guard against only exists against the real
  * {@code HttpServer}.
- *
- * <p>Every test binds through {@link #TEST_PORT}, never the production 19845.
- * The rule under test is "a gateway binds its one configured port, and a
- * second one fails rather than probing upward", and that is fully exercised on
- * any port. Binding the real one would make the suite fail on every machine
- * that is already serving the web UI — the developer's own running gateway, or
- * a TUI's in-process one — turning a correct system state into a red build.
- *
- * <p>The port is still a hard singleton within the class: the tests that
- * occupy it for real (both anti-probing ones) cannot run concurrently with
- * each other. JUnit runs them sequentially by default.
  */
 class CliGatewayRuntimeStartTest {
 
-    /**
-     * The port these tests bind, chosen from the ephemeral range and passed to
-     * the runtime through {@link CliGatewayRuntime#PORT_OVERRIDE_ENV}, which is
-     * the only supported way to move it — there is no probing to fall back on.
-     */
     private static final int TEST_PORT = 29745;
 
     private static final String TEST_URL_PREFIX = "http://127.0.0.1:" + TEST_PORT + "/?token=";
@@ -138,20 +122,9 @@ class CliGatewayRuntimeStartTest {
 
         String url = runtime.start().url();
 
-        // The port is the single-instance lock, so it must be exactly the one
-        // configured and never a neighbour: a gateway that quietly fell back to
-        // the next port would be reachable only by whoever read the startup
-        // line, and invisible to both the record and the web UI's fixed URL.
         assertThat(url).startsWith(TEST_URL_PREFIX);
     }
 
-    /**
-     * The property the fixed port exists to guarantee: a second web gateway
-     * cannot come up while one holds the configured port. A peer — another TUI
-     * or a standalone {@code claude web} supervisor — is simulated by a plain
-     * listener on the port, which is what the second gateway would collide
-     * with; the start must fail rather than probe upward.
-     */
     @Test
     @Timeout(20)
     void secondGatewayFailsWhileAnotherHoldsThePort() throws Exception {

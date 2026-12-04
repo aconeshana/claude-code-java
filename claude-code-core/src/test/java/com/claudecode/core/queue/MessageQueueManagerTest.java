@@ -13,7 +13,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MessageQueueManagerTest {
 
-
     @Test
     void enqueuePendingNotification_nullPriorityDefaultsToLater() {
         MessageQueueManager queue = new MessageQueueManager();
@@ -25,7 +24,6 @@ class MessageQueueManagerTest {
         assertEquals(QueuePriority.LATER, queue.peek().priority(),
             "unset priority must default to LATER for pending notifications");
     }
-
 
     @Test
     void enqueue_nullPriorityDefaultsToNext() {
@@ -39,10 +37,6 @@ class MessageQueueManagerTest {
             "unset priority must default to NEXT for user input");
     }
 
-    /**
-     * An explicit priority is always honored (never overridden by the default),
-     * for both enqueue paths.
-     */
     @Test
     void explicitPriorityIsHonored() {
         MessageQueueManager queue = new MessageQueueManager();

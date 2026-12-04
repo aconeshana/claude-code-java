@@ -11,7 +11,6 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.apache.commons.lang3.Strings;
 
-
 class PowerShellPermissionsTest {
 
     private static final Path CWD = Path.of("/home/user/project");

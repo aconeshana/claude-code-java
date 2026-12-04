@@ -13,9 +13,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Properties;
 
-/**
- * /version — print the version this session is running.
- */
+/** /version — print the version this session is running. */
 @SlashCommand(
     name = "version",
     description = "Print the version this session is running"
@@ -39,7 +37,6 @@ public class VersionCommand implements AnnotatedCommand {
             : version;
         return CommandResult.of(text);
     }
-
 
     public static String readVersion() {
         return VersionInfo.version();

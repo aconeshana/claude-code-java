@@ -44,15 +44,18 @@ public final class BackgroundTasksDialog extends Panel implements InlineOverlay 
     private static final int MIN_WIDTH = 64;
     private static final int MAX_VISIBLE_ROWS = 12;
 
-    /** Package-private (not {@code private}) so {@code BackgroundTasksDialogTest}
-     *  can assert on it directly, same pattern as {@code MessageSelectorDialog.Phase}. */
+    /**
+     * Package-private (not {@code private}) so {@code BackgroundTasksDialogTest}
+     *  can assert on it directly, same pattern as {@code MessageSelectorDialog.Phase}.
+     */
     enum Mode { LIST, DETAIL }
 
-    /** One row in list mode: either a Shells or Local agents entry.
-     *  Package-private for the same test-visibility reason as {@link Mode}. */
+    /**
+     * One row in list mode: either a Shells or Local agents entry.
+     *  Package-private for the same test-visibility reason as {@link Mode}.
+     */
     record ListItem(TaskState task, String label) {}
 
-    /** One visual row of the list body: a group header or a selectable item. */
     private record RenderRow(String header, int itemIndex) {
         static RenderRow header(String text) { return new RenderRow(text, -1); }
         static RenderRow item(int index) { return new RenderRow(null, index); }
@@ -79,8 +82,7 @@ public final class BackgroundTasksDialog extends Panel implements InlineOverlay 
     private List<ListItem> items = List.of();
     private int selectedIndex;
     private int scrollOffset;
-    /** Set true when the dialog opened straight into detail mode because
-     *  there was exactly one background task. Drives {@link #goBackToList}. */
+
     private boolean skippedListOnMount;
 
     // detail mode
@@ -105,16 +107,12 @@ public final class BackgroundTasksDialog extends Panel implements InlineOverlay 
         this.onViewAgent = onViewAgent == null ? _ -> {} : onViewAgent;
     }
 
-    /**
-     * Supplies the workflow route plus whether Back should restore the task list.
-     */
+    /** Supplies the workflow route plus whether Back should restore the task list. */
     public void setOnViewWorkflowRoute(BiConsumer<TaskState, Boolean> onViewWorkflow) {
         this.onViewWorkflow = onViewWorkflow == null ? (_, _) -> {} : onViewWorkflow;
     }
 
-    /**
-     * Activates the dialog against the live {@link TaskRegistry}.
-     */
+    /** Activates the dialog against the live {@link TaskRegistry}. */
     public synchronized void show(Runnable onClose) {
         this.onClose = onClose;
         List<TaskState> all = sortedBackgroundTasks();
@@ -158,7 +156,6 @@ public final class BackgroundTasksDialog extends Panel implements InlineOverlay 
         }
     }
 
-
     synchronized void tickRefresh() {
         if (!active) return;
         if (mode == Mode.LIST) {
@@ -178,7 +175,6 @@ public final class BackgroundTasksDialog extends Panel implements InlineOverlay 
 
     // ── data ─────────────────────────────────────────────────────────────
 
-
     private List<TaskState> sortedBackgroundTasks() {
         List<TaskState> all = new ArrayList<>(registry.listBackground());
         all.sort((a, b) -> {
@@ -190,10 +186,6 @@ public final class BackgroundTasksDialog extends Panel implements InlineOverlay 
         return all;
     }
 
-    /**
-     * Globally sorted, then partitioned into [shells…, monitors…, agents…] — the exact order the
-     * renderer draws.
-     */
     private void rebuildListItems(List<TaskState> sorted) {
         List<ListItem> shells = new ArrayList<>();
         List<ListItem> monitors = new ArrayList<>();
@@ -226,7 +218,6 @@ public final class BackgroundTasksDialog extends Panel implements InlineOverlay 
         this.items = shells;
     }
 
-    /** Re-reads the registry and re-clamps the cursor — the list-mode data path. */
     private void refreshListItems() {
         rebuildListItems(sortedBackgroundTasks());
         clampSelectedIndex();
@@ -242,10 +233,7 @@ public final class BackgroundTasksDialog extends Panel implements InlineOverlay 
     public synchronized void handleKey(KeyStroke key, AtomicBoolean deliver) {
         if (!active) return;
         if (key.getKeyType() == KeyType.PASTE) {
-            // Blood-earned rule (see InlineOverlay / MessageSelectorDialog):
-            // this overlay has no real Interactable holding GUI focus, so an
-            // unconsumed PASTE leaks straight into the main input behind it.
-            // This dialog has no text field of its own — just swallow it.
+
             deliver.set(false);
             return;
         }
@@ -412,7 +400,6 @@ public final class BackgroundTasksDialog extends Panel implements InlineOverlay 
             }));
     }
 
-
     private void goBackToList() {
         if (skippedListOnMount && registry.listBackground().size() <= 1) {
             close();
@@ -434,9 +421,6 @@ public final class BackgroundTasksDialog extends Panel implements InlineOverlay 
         invalidate();
     }
 
-    /**
-     * {@code x} in detail mode.
-     */
     private void killDetailTask() {
         Optional<TaskState> live = registry.get(detailTaskId);
         if (live.isEmpty() || live.get().status() != TaskStatus.RUNNING) {
@@ -480,7 +464,6 @@ public final class BackgroundTasksDialog extends Panel implements InlineOverlay 
 
     // ── sizing ───────────────────────────────────────────────────────────
 
-    /** The list body's visual rows (group headers + item rows) in render order. */
     private List<RenderRow> buildRenderRows() {
         List<RenderRow> rows = new ArrayList<>();
         int shellCount = 0;
@@ -531,9 +514,11 @@ public final class BackgroundTasksDialog extends Panel implements InlineOverlay 
         return rows;
     }
 
-    /** Scroll-window clamp — same contract as {@code MessageSelectorDialog}'s:
+    /**
+     * Scroll-window clamp — same contract as {@code MessageSelectorDialog}'s:
      *  keeps {@code selectedRow} inside a {@code visible}-row window over
-     *  {@code totalRows} rows. Package-private static for direct unit tests. */
+     *  {@code totalRows} rows. Package-private static for direct unit tests.
+     */
     static int clampScroll(int selectedRow, int totalRows, int visible, int currentOffset) {
         int offset = currentOffset;
         if (selectedRow < offset) offset = selectedRow;
@@ -551,8 +536,10 @@ public final class BackgroundTasksDialog extends Panel implements InlineOverlay 
         return detailRowCount();
     }
 
-    /** DETAIL-mode row count — delegates to {@link BackgroundTasksRenderer};
-     *  package-private so tests can pin the sizing arithmetic. */
+    /**
+     * DETAIL-mode row count — delegates to {@link BackgroundTasksRenderer};
+     *  package-private so tests can pin the sizing arithmetic.
+     */
     int detailRowCount() {
         return detailRenderer.detailRowCount(detailTaskId);
     }
@@ -633,8 +620,6 @@ public final class BackgroundTasksDialog extends Panel implements InlineOverlay 
             g.disableModifiers(SGR.ITALIC);
         }
 
-        /** Draws the scroll window over the header+item render rows. Returns
-         *  the row index just past the last drawn row. */
         private int drawWindowedRows(TextGUIGraphics g, int cols, int startRow) {
             List<RenderRow> rows = buildRenderRows();
             int selectedRow = 0;
@@ -665,7 +650,6 @@ public final class BackgroundTasksDialog extends Panel implements InlineOverlay 
             if (scrollOffset + visible < rows.size()) g.putString(cols - 2, y - 1, "↓");
             return y;
         }
-
 
         private void drawItemRow(TextGUIGraphics g, int row, ListItem item,
                                  int itemIndex, int maxActivityWidth) {

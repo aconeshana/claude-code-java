@@ -18,9 +18,7 @@ import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Manages connections to MCP servers.
- */
+/** Manages connections to MCP servers. */
 public class McpClientManager implements McpClientRuntime, AutoCloseable {
 
     @FunctionalInterface
@@ -31,28 +29,17 @@ public class McpClientManager implements McpClientRuntime, AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(McpClientManager.class);
 
     private final Map<String, McpConnection> connections = new ConcurrentHashMap<>();
-    /** Cached resources/list snapshots, invalidated on reconnect/list_changed. */
+
     private final Map<String, List<JsonNode>> resourceCache = new ConcurrentHashMap<>();
     private final Map<String, Object> reconnectLocks = new ConcurrentHashMap<>();
     private final Map<String, Set<String>> activeToolUseIdsByServer =
         new ConcurrentHashMap<>();
-    /** Active MCP progress listeners keyed by the progress token carried in tools/call._meta. */
+
     private final Map<String, Map<String, Consumer<JsonNode>>> progressListenersByServer =
         new ConcurrentHashMap<>();
 
-    /**
-     * Fires when a server sends {@code notifications/tools/list_changed}.
-     * The receiver is expected to re-run {@link #listToolsForServer} for the
-     * named server and refresh its {@code ToolRegistry} entries. Null in
-     * headless / test contexts — {@link #registerNotificationHandlers}
-     * silently no-ops when unset.
-     */
     private volatile Consumer<String> toolsChangedListener;
-    /**
-     * Fires when a server sends {@code notifications/prompts/list_changed}.
-     * Same shape as {@link #toolsChangedListener} — the receiver refreshes
-     * the slash-command registry via {@link #listPromptsForServer}.
-     */
+
     private volatile Consumer<String> promptsChangedListener;
     private volatile ElicitationHandler elicitationHandler;
     private volatile SdkControlTransport.MessageExchange sdkMessageExchange;
@@ -97,11 +84,6 @@ public class McpClientManager implements McpClientRuntime, AutoCloseable {
         this.promptsChangedListener = listener;
     }
 
-    /**
-     * Session-scoped priority queue for injecting MCP channel / notification
-     * messages between query turns. Shared with the owning {@code QueryEngine}.
-     * Null until wired by the app layer via {@link #setMessageQueue}.
-     */
     private volatile MessageQueueManager messageQueue;
 
     /**
@@ -167,15 +149,8 @@ public class McpClientManager implements McpClientRuntime, AutoCloseable {
         LOG.info("Connected to MCP server '{}'", config.name());
     }
 
-    /**
-     * MCP protocol version this client claims to support.
-     */
     private static final String CLIENT_PROTOCOL_VERSION = "2025-11-25";
 
-    /**
-     * Sends the {@code initialize} JSON-RPC request, caches the server's capabilities on the {@link
-     * McpConnection}, then fires {@code notifications/initialized} to complete the handshake.
-     */
     private void performInitialize(McpTransport transport, McpConnection connection,
                                    boolean sdkHosted) {
         var mapper = JsonUtils.getMapper();
@@ -207,9 +182,6 @@ public class McpClientManager implements McpClientRuntime, AutoCloseable {
         transport.sendNotification("notifications/initialized", null);
     }
 
-    /**
-     * Registers handlers for server-initiated JSON-RPC <em>requests</em> ({@code roots/list} etc.).
-     */
     private void registerServerRequestHandlers(McpTransport transport, McpServerConfig config) {
         transport.onServerRequest("roots/list", _ -> {
             var mapper = JsonUtils.getMapper();
@@ -239,10 +211,6 @@ public class McpClientManager implements McpClientRuntime, AutoCloseable {
         return active == null || active.isEmpty() ? Set.of() : Set.copyOf(active);
     }
 
-    /**
-     * Registers handlers for server-initiated <em>notifications</em> ({@code
-     * notifications/tools/list_changed} etc).
-     */
     private void registerNotificationHandlers(McpTransport transport, McpServerConfig config) {
         transport.onNotification("notifications/tools/list_changed", _ -> {
             LOG.info("MCP server '{}' announced tools/list_changed", config.name());
@@ -283,10 +251,6 @@ public class McpClientManager implements McpClientRuntime, AutoCloseable {
         // because the capability gate requires the initialize result.
     }
 
-    /**
-     * Registers the {@code notifications/claude/channel} handler for servers that declared the {@code
-     * claude/channel} experimental capability.
-     */
     private void registerChannelNotificationHandler(McpTransport transport, McpServerConfig config) {
         String serverName = config.name();
         transport.onNotification("notifications/claude/channel", params -> {
@@ -339,9 +303,7 @@ public class McpClientManager implements McpClientRuntime, AutoCloseable {
         }
     }
 
-    /**
-     * Returns the connection for the specified server, if it exists and is connected.
-     */
+    /** Returns the connection for the specified server, if it exists and is connected. */
     public Optional<McpConnection> getConnection(String serverId) {
         McpConnection conn = connections.get(serverId);
         if (conn != null && conn.isConnected()) {
@@ -486,9 +448,6 @@ public class McpClientManager implements McpClientRuntime, AutoCloseable {
         return cached == null ? List.of() : cached;
     }
 
-    /**
-     * Returns the cached tool list for a connection, discovering and caching it on first access.
-     */
     private List<McpToolInfo> getToolsForConnection(McpConnection conn) throws McpException {
         List<McpToolInfo> cached = conn.getCachedTools();
         if (cached != null) {
@@ -499,9 +458,7 @@ public class McpClientManager implements McpClientRuntime, AutoCloseable {
         return tools;
     }
 
-    /**
-     * Discovers prompts from a specific MCP server via {@code prompts/list}.
-     */
+    /** Discovers prompts from a specific MCP server via {@code prompts/list}. */
     @Override public List<McpPromptInfo> listPromptsForServer(String serverId) {
         McpConnectionView conn;
         try {
@@ -559,9 +516,7 @@ public class McpClientManager implements McpClientRuntime, AutoCloseable {
         }
     }
 
-    /**
-     * Renders a prompt via {@code prompts/get}.
-     */
+    /** Renders a prompt via {@code prompts/get}. */
     @Override public McpPromptResult getPrompt(String serverId, String promptName,
                                       Map<String, String> arguments) {
         McpConnectionView conn = ensureConnected(serverId);
@@ -609,9 +564,7 @@ public class McpClientManager implements McpClientRuntime, AutoCloseable {
         return callTool(serverId, toolName, args, toolUseId, abortController, null);
     }
 
-    /**
-     * Invokes a tool and forwards server {@code notifications/progress} to the caller.
-     */
+    /** Invokes a tool and forwards server {@code notifications/progress} to the caller. */
     @Override public JsonNode callTool(String serverId, String toolName, JsonNode args,
                              String toolUseId, AbortController abortController,
                              Consumer<JsonNode> progressListener) {
@@ -654,7 +607,6 @@ public class McpClientManager implements McpClientRuntime, AutoCloseable {
             }
         }
     }
-
 
     private JsonNode sendToolCallWithRecovery(String serverId, JsonNode params,
                                               AbortController abortController,
@@ -795,9 +747,7 @@ public class McpClientManager implements McpClientRuntime, AutoCloseable {
         }
     }
 
-    /**
-     * Returns all active server IDs.
-     */
+    /** Returns all active server IDs. */
     @Override public Set<String> getConnectedServerIds() {
         Set<String> ids = new HashSet<>();
         for (var entry : connections.entrySet()) {
@@ -826,9 +776,7 @@ public class McpClientManager implements McpClientRuntime, AutoCloseable {
         return Collections.unmodifiableMap(snapshot);
     }
 
-    /**
-     * Summarizes connection state for {@code /status}'s "MCP servers" row.
-     */
+    /** Summarizes connection state for {@code /status}'s "MCP servers" row. */
     @Override public String connectionSummary() {
         int total = connections.size();
         if (total == 0) return "";
@@ -847,9 +795,7 @@ public class McpClientManager implements McpClientRuntime, AutoCloseable {
 
     // -- internal --
 
-    /**
-     * Creates a started transport and transfers ownership to {@link #connect}.
-     */
+    /** Creates a started transport and transfers ownership to {@link #connect}. */
     McpTransport createTransport(McpServerConfig config) {
         return switch (config.transportType()) {
             case "stdio" -> startTransport(new StdioTransport(config), StdioTransport::start);
@@ -865,10 +811,6 @@ public class McpClientManager implements McpClientRuntime, AutoCloseable {
         };
     }
 
-    /**
-     * Starts a newly-created transport and transfers ownership to the caller only after startup
-     * succeeds.
-     */
     private static <T extends McpTransport> T startTransport(T transport, Consumer<T> starter) {
         try {
             starter.accept(transport);

@@ -31,7 +31,6 @@ import org.junit.jupiter.api.Test;
  */
 class ProjectPanelControllerTest {
 
-    /** Pumped-by-test port. */
     private static final class FakePort implements ProjectCatalogPort {
         List<ProjectEntry> projects = List.of();
         List<ProjectEntry> cached = List.of();
@@ -61,7 +60,6 @@ class ProjectPanelControllerTest {
             List.of(session("s1", path, activity)));
     }
 
-    /** Controller + manually pumped loader/GUI queues (test = single threaded). */
     private static final class Harness {
         final FakePort port = new FakePort();
         final Queue<Runnable> loader = new ArrayDeque<>();

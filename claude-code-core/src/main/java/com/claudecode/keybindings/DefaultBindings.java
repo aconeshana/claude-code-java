@@ -21,17 +21,12 @@ public final class DefaultBindings {
     /** True when running on Windows. */
     public static final boolean IS_WINDOWS = Platform.IS_WINDOWS;
 
-
     public static final String EXPAND_HINT = "(ctrl+o to expand)";
 
-    /**
-     * Platform-specific image paste shortcut.
-     */
+    /** Platform-specific image paste shortcut. */
     public static final String IMAGE_PASTE_KEY = IS_WINDOWS ? "alt+v" : "ctrl+v";
 
-    /**
-     * Platform-specific mode-cycle key.
-     */
+    /** Platform-specific mode-cycle key. */
     public static final String MODE_CYCLE_KEY = IS_WINDOWS ? "meta+m" : "shift+tab";
 
     public static final List<Block> BLOCKS = buildBlocks();

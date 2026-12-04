@@ -19,8 +19,7 @@ import java.util.stream.Collectors;
 public final class MemoryPromptBuilder {
 
     private final MemoryFileScanner scanner;
-    /** cwd → auto-memory dir. Injectable so tests keep writes inside a temp
-     *  base instead of the real {@code ~/.claude/projects}. */
+
     private final Function<Path, Path> autoMemDirResolver;
 
     public MemoryPromptBuilder(MemoryFileScanner scanner) {
@@ -96,13 +95,6 @@ public final class MemoryPromptBuilder {
         return String.join("\n\n", blocks);
     }
 
-    /**
-     * Renders {@code <autoMemDir>/MEMORY.md} as a claudeMd block, or null when
-     * absent/blank/unreadable. Dir resolution is memoized+created by
-     * {@link com.claudecode.core.memdir.AutoMemoryPrompt#ensureAutoMemDir}
-     * (same instance the {@code # Memory} system-prompt section names, so the
-     * write side and this read side always agree on the path).
-     */
     private String renderAutoMemoryIndex(Path cwd) {
         try {
             Path memDir = autoMemDirResolver.apply(cwd);
@@ -119,9 +111,6 @@ public final class MemoryPromptBuilder {
         }
     }
 
-    /**
-     * One file → {@code "Contents of <abs path> (<scope description>):\n\n<content>"}.
-     */
     private static String renderFile(MemoryFileInfo f) {
         String desc = switch (f.type()) {
             case PROJECT -> "(project instructions, checked into the codebase)";

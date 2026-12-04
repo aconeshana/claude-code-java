@@ -144,8 +144,8 @@ an alias such as `/tmp/x` can match `/private/tmp/x` on macOS.
 The CLI can select which user-configurable settings and memory scopes to load:
 
 ~~~bash
-java -jar claude-code-app-*.jar --setting-sources=user,project
-java -jar claude-code-app-*.jar --setting-sources=
+java -jar poco-*.jar --setting-sources=user,project
+java -jar poco-*.jar --setting-sources=
 ~~~
 
 Valid tokens are `user`, `project`, and `local`. Tokens are case-sensitive, and
@@ -209,36 +209,3 @@ Team memory is an optional local subdirectory of the project's auto-memory
 location. When `teamMemoryEnabled` is enabled, the selector can open that folder
 and file write/edit tools reject content that matches the team-memory secret
 guard. The Java implementation does not provide hosted synchronization.
-
-## Implementation map
-
-| Module and class | Responsibility |
-|---|---|
-| `claude-code-services`: `claudemd.MemoryFileScanner` | Discovery, recursive imports, frontmatter and comment processing, deduplication, exclusions, scope gates, and additional-directory gates |
-| `claude-code-services`: `claudemd.MemoryPromptBuilder` | Eager filtering, prompt rendering, auto-memory index loading, and read-state seeding |
-| `claude-code-services`: `claudemd.NestedMemoryAttachmentProvider` | Path-triggered nested instruction attachments |
-| `claude-code-services`: `claudemd.AgentMemory` and `claudemd.AutoMemory` | Persistent agent-memory paths and auto-memory feature/path resolution |
-| `claude-code-runtime`: `memory.MemoryCatalog` | Application port used by the interactive presentation layer |
-| `claude-code-commands`: `impl.context.MemoryCommand` | Slash-command behavior and headless path selection |
-| `claude-code-ui`: `features.memory.MemoryFeature` and `dialog.MemorySelectorDialog` | Inline selector, folder actions, settings toggles, and editor handoff |
-| `claude-code-ui`: `repl.StartupGateController` and `dialog.ClaudeMdExternalIncludesDialog` | Interactive external-import approval flow |
-| `claude-code-core`: `engine.FileStateCache` | Shared read-state data structure used by memory deduplication and compaction recovery |
-
-The CLI composition root wires the services implementations to runtime,
-commands, and UI ports; the UI module does not depend on services production
-implementations.
-
-## Verification
-
-Focused coverage includes `MemoryFileScannerTest`,
-`MemoryFileScannerConfigHomeTest`, `MemoryPromptBuilderTest`,
-`NestedMemoryAttachmentProviderTest`, `WorkspaceSettingsTest`,
-`ClaudeCodeCliTest`, `MemoryCommandInteractiveTest`, `MemoryCommandPathTest`,
-`MemoryFeatureTest`, `MemorySelectorDialogTest`,
-`ClaudeMdExternalIncludesDialogTest`, `StartupGateControllerTest`,
-`AgentMemoryPromptTest`, `AutoMemoryTest`, `SettingsAutoMemoryTest`,
-`RuntimeSettingsTest`, `ExtractMemoriesServiceTest`,
-`AutoDreamEngineImplTest`, `DreamCommandTest`, and `TeamMemGuardToolTest`.
-Changes to discovery, prompt injection, startup approval, agent-memory paths,
-Auto Memory, automatic extraction, team memory, or Auto Dream should update the
-corresponding tests and this document together.

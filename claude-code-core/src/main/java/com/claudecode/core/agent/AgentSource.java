@@ -1,8 +1,6 @@
 package com.claudecode.core.agent;
 
-/**
- * Where an agent definition came from.
- */
+/** Where an agent definition came. */
 public enum AgentSource {
     BUILT_IN, MANAGED, USER, PROJECT, FLAG_SETTINGS, PLUGIN;
 

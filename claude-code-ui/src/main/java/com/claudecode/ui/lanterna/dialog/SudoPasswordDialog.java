@@ -22,9 +22,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Local masked prompt for a password delivered only to a verified system sudo.
- */
+/** Local masked prompt for a password delivered only to a verified system sudo. */
 @Explanation("Adds a local-only masked sudo authentication prompt for interactive shell authorization")
 public final class SudoPasswordDialog extends BasicWindow {
 
@@ -37,20 +35,10 @@ public final class SudoPasswordDialog extends BasicWindow {
     private volatile SudoPasswordInteraction.Result result =
         SudoPasswordInteraction.Result.cancelled();
     private boolean submitted;
-    /**
-     * The dialog this prompt mounted, so another endpoint's answer can close
-     * it. Set before the window goes up and cleared when it comes down.
-     */
+
     private static final AtomicReference<SudoPasswordDialog> OPEN =
         new AtomicReference<>();
-    /**
-     * Raised when another endpoint answers before this dialog is mounted.
-     *
-     * <p>The answer can arrive in the gap between the ask being published and
-     * the GUI thread showing this window — a fast browser on a slow terminal.
-     * Without this the prompt would open for an ask that is already settled,
-     * and the user would type a password nobody reads.
-     */
+
     private static final AtomicBoolean DISMISSED_WHILE_MOUNTING = new AtomicBoolean();
 
     SudoPasswordDialog(SudoPasswordInteraction.Request request) {
@@ -121,10 +109,7 @@ public final class SudoPasswordDialog extends BasicWindow {
 
     private static void clearClosedDialogFrame(WindowBasedTextGUI gui) {
         try {
-            // Lanterna redraws components over its existing back buffer. When the
-            // underlying prompt is shorter than this modal, cells such as
-            // "Password:" can survive window removal. Clear the complete back
-            // buffer first, then rebuild the current window stack immediately.
+
             gui.getScreen().clear();
             gui.updateScreen();
         } catch (IOException e) {

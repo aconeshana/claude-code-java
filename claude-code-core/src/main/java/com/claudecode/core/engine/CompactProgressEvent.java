@@ -1,8 +1,6 @@
 package com.claudecode.core.engine;
 
-/**
- * Progress events emitted by the compact flow (manual /compact and auto-compact).
- */
+/** Progress events emitted by the compact flow (manual /compact and auto-compact). */
 public sealed interface CompactProgressEvent {
 
     /**

@@ -29,21 +29,16 @@ import java.util.regex.Pattern;
  */
 public abstract class SandboxManager {
 
-    /** File-backed {@code --settings} source, installed by the CLI composition root. */
     private static volatile Path flagSettingsPath;
-
 
     public static void setFlagSettingsPath(Path path) {
         flagSettingsPath = path == null ? null : path.toAbsolutePath().normalize();
     }
 
-
     private static final Pattern ENV_ASSIGN =
         Pattern.compile("^([A-Za-z_][A-Za-z0-9_]*)=([A-Za-z0-9_./:-]+)[ \t]+");
 
-
     private static final Pattern HIJACK_VAR = Pattern.compile("^(LD_|DYLD_|PATH$)");
-
 
     private static final List<Pattern> SAFE_WRAPPER_PATTERNS = List.of(
         Pattern.compile("^timeout[ \t]+(?:(?:--(?:foreground|preserve-status|verbose)"
@@ -78,7 +73,6 @@ public abstract class SandboxManager {
         }
         if (dangerouslyDisableSandbox) {
 
-
             // policy permits unsandboxed commands (allowUnsandboxedCommands, which
             // defaults to true). If the policy forbids it, the command stays sandboxed.
             if (cfg.allowUnsandboxedCommands()) {
@@ -107,7 +101,6 @@ public abstract class SandboxManager {
     /** Human-readable reason the backend is unavailable (for reject messages / startup warnings). */
     public abstract String unavailableReason();
 
-
     private static Set<String> currentPlatformNames() {
         return switch (Platform.CURRENT) {
             case DARWIN -> Set.of("darwin", "macos");
@@ -132,16 +125,12 @@ public abstract class SandboxManager {
         return enabled.stream().anyMatch(here::contains);
     }
 
-    /**
-     * Whether the current host is allowed to sandbox under {@code cfg}.
-     */
+    /** Whether the current host is allowed to sandbox under {@code cfg}. */
     public boolean isPlatformSupported(SandboxConfig cfg) {
         return isNativePlatformSupported() && isPlatformInEnabledList(cfg);
     }
 
-    /**
-     * Linux/WSL glob-pattern warnings.
-     */
+    /** Linux/WSL glob-pattern warnings. */
     public List<String> globPatternWarnings(SandboxConfig cfg) {
         if (!Platform.IS_LINUX) return List.of();
         if (cfg == null || !cfg.enabled()) return List.of();
@@ -174,15 +163,11 @@ public abstract class SandboxManager {
         return warnings;
     }
 
-    /** True when {@code path} contains a glob char, ignoring a trailing {@code /**}. */
     private static boolean hasGlobs(String path) {
         String stripped = path.replaceAll("/\\*\\*$", "");
         return stripped.matches(".*[*?\\[\\]].*");
     }
 
-
-
-    /** Bare-repo files an attacker may plant at cwd to make git treat it as a repo. */
     private static final List<String> BARE_GIT_FILES =
         List.of("HEAD", "objects", "refs", "hooks", "config");
 
@@ -190,14 +175,11 @@ public abstract class SandboxManager {
     private static final Path LOCAL_SETTINGS_REL = Path.of(".claude", "settings.local.json");
     private static final Path SKILLS_REL = Path.of(".claude", "skills");
 
-    /**
-     * Built-in writable paths always allowed: the Claude temp dir.
-     */
+    /** Built-in writable paths always allowed: the Claude temp dir. */
     static List<String> builtInAllowWrite() {
         String tmp = TaskOutputPaths.claudeTempDir().toString();
         return List.of(tmp);
     }
-
 
     static List<String> builtInDenyWrite(Path cwd) {
         List<String> paths = new ArrayList<>();
@@ -212,7 +194,6 @@ public abstract class SandboxManager {
         paths.add(policy.toString());
         Path policyParent = policy.getParent();
         if (policyParent != null) {
-
 
             paths.add(policyParent.resolve("managed-settings.d").toString());
         }
@@ -236,7 +217,6 @@ public abstract class SandboxManager {
         }
         return paths;
     }
-
 
     public static Path detectWorktreeMainRepoPath(Path cwd) {
         Path git = cwd.resolve(".git");
@@ -294,9 +274,7 @@ public abstract class SandboxManager {
         }
     }
 
-    /**
-     * Whether {@code command} matches any of {@code excludedCommands}.
-     */
+    /** Whether {@code command} matches any of {@code excludedCommands}. */
     protected boolean isExcluded(String command, List<String> excludedCommands) {
         if (excludedCommands == null || excludedCommands.isEmpty() || command == null) {
             return false;
@@ -330,7 +308,6 @@ public abstract class SandboxManager {
         return false;
     }
 
-    /** Split a compound shell command into individual subcommands. */
     private static List<String> splitSubcommands(String command) {
         List<String> out = new ArrayList<>();
         // Split on &&, ||, ;, |, &, newlines (longest separators first).
@@ -341,7 +318,6 @@ public abstract class SandboxManager {
         return out;
     }
 
-    /** Strip leading hijackable env assignments ({@code LD_/DYLD_/PATH=…}), repeating. */
     private static String stripLeadingEnvVars(String command) {
         String s = command;
         while (true) {
@@ -354,7 +330,6 @@ public abstract class SandboxManager {
         return s.stripLeading();
     }
 
-    /** Strip safe wrapper commands (with flags/args), repeating until stable. */
     private static String stripSafeWrappers(String command) {
         String s = command;
         String prev;
@@ -367,7 +342,6 @@ public abstract class SandboxManager {
         return s.trim();
     }
 
-    /** Whether {@code candidate} matches an excluded-command {@code pattern}. */
     private static boolean matchesPattern(String pattern, String candidate) {
         if (Strings.CS.contains(pattern, "*") || Strings.CS.contains(pattern, "?") || Strings.CS.contains(pattern, "[")) {
             return globMatches(pattern, candidate);
@@ -377,7 +351,6 @@ public abstract class SandboxManager {
         return candidate.equals(pattern) || Strings.CS.startsWith(candidate, pattern + " ");
     }
 
-    /** Glob → regex full match (supports * ? and [..]). */
     private static boolean globMatches(String pattern, String candidate) {
         StringBuilder re = new StringBuilder();
         for (int i = 0; i < pattern.length(); i++) {
@@ -401,16 +374,13 @@ public abstract class SandboxManager {
             && (cfg.network().networkAllowed() || cfg.enableWeakerNetworkIsolation());
     }
 
-    /**
-     * True when a domain proxy is needed — i.e.
-     */
+    /** True when a domain proxy is needed — . */
     protected boolean usesDomainProxy(SandboxConfig cfg) {
         if (cfg == null || cfg.network() == null) return false;
         SandboxConfig.SandboxNetworkConfig net = cfg.network();
         return !net.allowedDomains().isEmpty() || !net.deniedDomains().isEmpty();
     }
 
-    /** Lazily-started domain-allowlist proxy (null when not needed). */
     private SandboxNetworkProxy networkProxy;
 
     /**

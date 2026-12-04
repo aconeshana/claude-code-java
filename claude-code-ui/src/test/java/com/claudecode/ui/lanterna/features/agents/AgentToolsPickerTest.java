@@ -14,9 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static org.junit.jupiter.api.Assertions.*;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Unit tests for {@link AgentToolsPicker}.
- */
+/** Unit tests for {@link AgentToolsPicker}. */
 class AgentToolsPickerTest {
 
     private static final List<String> TOOLS = List.of("Read", "Edit", "Bash", "mcp__github__list_prs");

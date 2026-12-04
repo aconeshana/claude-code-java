@@ -87,9 +87,6 @@ public final class AuthorizeUrlBuilder {
         return new BuiltUrl(sb.toString(), state, pkce);
     }
 
-    /**
-     * Fresh CSRF state token — 24 raw bytes of entropy → 32 base64url characters.
-     */
     private static String randomState() {
         byte[] raw = new byte[24];
         RNG.nextBytes(raw);

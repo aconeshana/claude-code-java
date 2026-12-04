@@ -31,6 +31,26 @@ def step (cfg : LoopConfig) (s : LoopState) (ev : StepEvent) : StepOutcome :=
   | .streamError =>
       .done .streamError
 
+  | .modelFallbackAttempt targetAvailable =>
+      if !s.fallbackActive && targetAvailable then
+        .next { s with
+          stopHookBlockingCount := blockingCount
+          fallbackActive := true
+          lastContinue := some .modelFallback
+        } .modelFallback
+      else
+        .done .streamError
+
+  | .refusalFallbackRetry =>
+      if !s.fallbackActive then
+        .next { s with
+          stopHookBlockingCount := blockingCount
+          fallbackActive := true
+          lastContinue := some .refusalFallback
+        } .refusalFallback
+      else
+        .done .normal
+
   | .reactiveCompactAttempt succeeded =>
       if s.hasAttemptedReactiveCompact then
         .done .streamError

@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest'
+
+const UPSTREAM_MD = import.meta.glob('/UPSTREAM.md', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>
+
+const INDEX_HTML = import.meta.glob('/index.html', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>
+
+const VENDOR_ALL_FILES = import.meta.glob('/vendor/**/*', {
+  query: '?raw',
+  import: 'default',
+})
+
+const SRC_TSX_FILES = import.meta.glob(
+  ['/src/**/*.tsx', '!/src/**/*.test.tsx'],
+  { query: '?raw', import: 'default', eager: true },
+) as Record<string, string>
+
+const SRC_PROD_FILES = import.meta.glob(
+  ['/src/**/*.ts', '/src/**/*.tsx', '!/src/**/*.test.ts', '!/src/**/*.test.tsx', '!/src/api/client.ts'],
+  { query: '?raw', import: 'default', eager: true },
+) as Record<string, string>
+
+const TOKEN_TS = import.meta.glob('/src/api/token.ts', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>
+
+const THEME_TS = import.meta.glob('/src/theme.ts', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>
+
+describe('WebUI static & vendor architecture invariants', () => {
+  it('UPSTREAM.md "## Vendored trees" table documents every vendor/<dir> directory', () => {
+    const vendorDirs = Array.from(
+      new Set(
+        Object.keys(VENDOR_ALL_FILES)
+          .map((p) => {
+            const parts = p.split('/')
+            return parts.length >= 4 ? parts[2] : undefined
+          })
+          .filter((d): d is string => Boolean(d)),
+      ),
+    ).sort()
+
+    const upstreamMd = UPSTREAM_MD['/UPSTREAM.md'] ?? ''
+    const tableStart = upstreamMd.indexOf('## Vendored trees')
+    const nextHeadingOffset = upstreamMd.slice(tableStart + 1).search(/\n##+ /)
+    const tableEnd = nextHeadingOffset >= 0 ? tableStart + 1 + nextHeadingOffset : upstreamMd.length
+    const tableSection = upstreamMd.slice(tableStart, tableEnd)
+
+    const documentedDirs = Array.from(
+      tableSection.matchAll(/^\|\s*`vendor\/([^/`]+)\//gm),
+      (m: RegExpExecArray) => m[1] ?? '',
+    ).filter(Boolean)
+    const uniqueDocumented = Array.from(new Set(documentedDirs)).sort()
+
+    expect(uniqueDocumented).toEqual(vendorDirs)
+  })
+
+  it('app views in src/ never render raw <select> controls (must use @primitives Menu)', () => {
+    const offenders = Object.entries(SRC_TSX_FILES)
+      .filter(([, content]) => /<select[\s>]/.test(content))
+      .map(([path]) => path)
+    expect(offenders).toEqual([])
+  })
+
+  it('token capture in src/api/token.ts never persists tokens into localStorage', () => {
+    const tokenSource = (TOKEN_TS['/src/api/token.ts'] ?? '')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/.*$/gm, '')
+    expect(tokenSource).not.toMatch(/\blocalStorage\b/)
+  })
+
+  it('src/ outside src/api/client.ts does not bypass bearer auth with raw global fetch()', () => {
+    const offenders = Object.entries(SRC_PROD_FILES)
+      .filter(([, raw]) => {
+        const stripped = raw
+          .replace(/\/\*[\s\S]*?\*\//g, '')
+          .replace(/\/\/.*$/gm, '')
+        return /\bfetch\s*\(/.test(stripped)
+      })
+      .map(([path]) => path)
+    expect(offenders).toEqual([])
+  })
+
+  it('theme storage key stays synchronized between index.html inline bootstrap and src/theme.ts', () => {
+    expect(INDEX_HTML['/index.html'] ?? '').toContain('webui-theme')
+    expect(THEME_TS['/src/theme.ts'] ?? '').toContain("'webui-theme'")
+  })
+
+  it('app views in src/ never call blocking browser dialogs (window.alert/confirm/prompt)', () => {
+    const offenders = Object.entries(SRC_PROD_FILES)
+      .filter(([, raw]) => {
+        const stripped = raw
+          .replace(/\/\*[\s\S]*?\*\//g, '')
+          .replace(/\/\/.*$/gm, '')
+        return /\bwindow\.(?:alert|confirm|prompt)\s*\(/.test(stripped)
+      })
+      .map(([path]) => path)
+    expect(offenders).toEqual([])
+  })
+})

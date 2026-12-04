@@ -10,24 +10,9 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
-/**
- * {@link TurnDiffExtractor#extract} remembered per transcript instance.
- *
- * <p>The webui's changed-files cards ask for one turn each, so a page showing
- * a long session fires dozens of summary requests at once, and every one of
- * them used to walk the whole transcript and coerce every tool result again
- * to find its single turn. A transcript read from disk is served as the same
- * immutable list until the file changes, so the extraction is kept per list
- * <em>instance</em>: equal content in a new list is extracted again, which is
- * never wrong, only slower.
- *
- * <p>Concurrent requests for one list share a single extraction. A handful of
- * recent lists are kept, each only weakly, so a transcript nothing else
- * references any more is not kept alive here.
- */
+/** {@link TurnDiffExtractor#extract} remembered per transcript instance. */
 final class TurnDiffMemo {
 
-    /** One per session on screen is plenty; older ones are extracted again. */
     private static final int KEPT = 8;
 
     private final Deque<Entry> entries = new ArrayDeque<>();

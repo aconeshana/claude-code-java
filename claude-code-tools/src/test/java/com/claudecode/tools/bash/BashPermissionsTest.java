@@ -22,20 +22,12 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-
 class BashPermissionsTest {
 
     // Avoid macOS's /home automount symlink: the production containment check
     // intentionally validates symlink targets as well as the lexical path.
     private static final Path CWD = Path.of("/Users/test/project");
 
-    /**
-     * The host-rendered form of a fixture path, mirroring the product's
-     * resolution: rooted POSIX paths anchor to the working directory's drive
-     * root (Node path.win32.resolve semantics — on Windows "/x" is
-     * drive-relative, not the cwd), relative paths resolve against the cwd, and
-     * the host separator is used throughout. On POSIX this is the identity.
-     */
     private static String hostForm(String posixLiteral) {
         Path p = Path.of(posixLiteral);
         Path root = CWD.getRoot();
@@ -94,12 +86,6 @@ class BashPermissionsTest {
     @Test
     void rgGlobFlagValueIsPatternNotPath() {
 
-        // glob PATTERN, not a filesystem path, so the single token that follows it
-        // is the search pattern — never opened as a file. Thus `rg -g '*.go'
-        // //evil/share` must NOT be flagged on //evil/share; the command searches
-        // the cwd and is allowed. With the old single shared flag set (grep+rg
-        // merged), -g was not recognized as flag-with-args, so '*.go' became the
-        // pattern and //evil/share a path → wrongly returned Ask(blocked).
         assertInstanceOf(PermissionDecision.Allow.class,
             BashPermissions.check("rg -g '*.go' //evil/share", ctx()));
     }
@@ -110,11 +96,6 @@ class BashPermissionsTest {
         assertEquals("/", a.blockedPath());
     }
 
-    /**
-     * The dangerous-removal ask has to announce itself as bypass-immune, or
-     * {@code --dangerously-skip-permissions} would silently auto-approve {@code rm -rf /}.
-     * The engine reads this tag, so tagging it here is the load-bearing end of the wiring.
-     */
     @Test
     void dangerousRemovalAskIsTaggedBypassImmune() {
         assertTrue(ask("rm -rf /").isBypassImmune());
@@ -126,16 +107,6 @@ class BashPermissionsTest {
         assertFalse(ask("rm -rf ./build").isBypassImmune());
     }
 
-    /**
-     * The security-critical end-to-end branch: under a launch-capable session the
-     * dangerous-removal ask must survive bypass instead of being folded into Allow.
-     *
-     * <p>Drives the real production chain end to end — {@link BashTool#checkPermissions} (which is
-     * what the tool registry calls) into a {@link PermissionGate} configured the way
-     * {@code CliToolchainAssembler} configures it for {@code --dangerously-skip-permissions}.
-     * Unit-testing {@code BashPermissions} and {@code PermissionEngine} separately would not catch a
-     * regression in the merge between them, which is exactly where the exemption can be dropped.
-     */
     @Test
     void bypassLaunchStillPromptsForDangerousRemovalThroughRealToolChain() {
         BashTool tool = new BashTool();
@@ -176,7 +147,6 @@ class BashPermissionsTest {
         }
     }
 
-    /** A gate configured exactly as the CLI configures a {@code --dangerously-skip-permissions} run. */
     private static PermissionGate launchCapableGate() {
         PermissionGate gate = new PermissionGate(
             ToolPermissionContext.of(CWD), PermissionPaths.EMPTY);

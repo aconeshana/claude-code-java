@@ -43,7 +43,6 @@ public final class ImageStore {
         return imageStoreDir(sessionId).resolve(id + "." + ext);
     }
 
-
     public static String cacheImagePath(PastedContent content, String sessionId) {
         if (!content.isImage()) return null;
         String path = imagePath(sessionId, content.id(),
@@ -54,7 +53,6 @@ public final class ImageStore {
         }
         return path;
     }
-
 
     private static void storeImage(PastedContent content, String sessionId) {
         if (!content.isImage()) return;
@@ -75,9 +73,7 @@ public final class ImageStore {
         }
     }
 
-    /**
-     * Stores an image outside the prompt/request critical path.
-     */
+    /** Stores an image outside the prompt/request critical path. */
     public static void storeImageAsync(
         PastedContent content,
         String sessionId
@@ -115,24 +111,19 @@ public final class ImageStore {
             storeImage(content, sessionId));
     }
 
-    /**
-     * Look up a previously stored path.
-     */
+    /** Look up a previously stored path. */
     public static String getStoredImagePath(int imageId) {
         synchronized (STORED_PATHS) {
             return STORED_PATHS.get(imageId);
         }
     }
 
-    /**
-     * Clear the in-memory image-path cache.
-     */
+    /** Clear the in-memory image-path cache. */
     public static void clearStoredImagePaths() {
         synchronized (STORED_PATHS) {
             STORED_PATHS.clear();
         }
     }
-
 
     public static void cleanupOldImageCaches(String currentSessionId) {
         Path base = claudeConfigHome().resolve(IMAGE_STORE_DIR);

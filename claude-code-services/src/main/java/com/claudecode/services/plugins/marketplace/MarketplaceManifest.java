@@ -5,9 +5,6 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * a curated collection of installable plugins.
- */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record MarketplaceManifest(
     String name,

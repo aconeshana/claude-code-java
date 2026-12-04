@@ -22,14 +22,12 @@ public final class ImageResizer {
 
     private ImageResizer() {}
 
-
     public static final int API_IMAGE_MAX_BASE64_SIZE = 5 * 1024 * 1024;       // 5 MB
     public static final int IMAGE_TARGET_RAW_SIZE      = (API_IMAGE_MAX_BASE64_SIZE * 3) / 4; // 3.75 MB
     public static final int IMAGE_MAX_WIDTH            = 2000;
     public static final int IMAGE_MAX_HEIGHT           = 2000;
 
     public static final int API_IMAGE_WIRE_TARGET_SIZE = 512_000;
-
 
     public static final String IMAGE_PROCESSING_UNAVAILABLE =
         "Unable to resize image — image processing is unavailable and dimensions could not be read "
@@ -40,21 +38,11 @@ public final class ImageResizer {
          * Invariant: {@code mediaType} is always a full MIME string of the
          * form {@code "image/X"} (never the bare extension). Callers can use
          * the value directly in API requests without prepending "image/".
-         * <p>Older code paths in this class used to return bare {@code "png"}
-         * for compression-output branches, while the {@code maybeResize ...
-         * extToMediaType} branch returned {@code "image/png"} — the mismatch
-         * caused {@code QueryLoop} to emit {@code media_type:
-         * "image/image/png"} and the model to silently drop the image. Keep
-         * this invariant; never store a bare extension here.
          */
         public ResizeResult { /* invariant enforced by call sites */ }
     }
     public record PastedDims(Integer originalWidth, Integer originalHeight,
                              Integer displayWidth,  Integer displayHeight) {}
-
-
-
-
 
     public static ResizeResult maybeResizeAndDownsample(byte[] imageBuffer, String ext) {
         if (imageBuffer == null || imageBuffer.length == 0) {
@@ -63,7 +51,6 @@ public final class ImageResizer {
 
         ResizeResult frozenWireResult = frozenWireResizeResult(imageBuffer);
         if (frozenWireResult != null) return frozenWireResult;
-
 
         PastedDims headerDimensions = dimensionsFromSupportedHeader(imageBuffer);
         if (headerDimensions != null
@@ -106,17 +93,10 @@ public final class ImageResizer {
 
         boolean needsDimResize = originalWidth > IMAGE_MAX_WIDTH
                               || originalHeight > IMAGE_MAX_HEIGHT;
-        // mediaType is the full MIME ("image/png" / "image/jpeg" / ...). The
-        // ImageIO API and the previous PNG-vs-JPEG branching expect the bare
-        // extension ("png"). Without this split, every "image/png" matched
-        // the JPEG branch and we round-tripped PNG → JPEG silently.
+
         String fmt = stripImagePrefix(mediaType);   // "png" / "jpeg" / "gif" / "webp"
         boolean isPng = Strings.CI.equals("png", fmt);
 
-        // Case 2: dims OK but too large → compress in place.
-        // needsDimResize is false here, which (having fallen through Case 1,
-        // whose size && dims && guard returned early) implies size > TARGET,
-        // so no explicit size check is needed.
         if (!needsDimResize) {
             if (isPng) {
                 byte[] png = encodePng(img);
@@ -184,9 +164,7 @@ public final class ImageResizer {
             new PastedDims(originalWidth, originalHeight, smallerWidth, smallerHeight));
     }
 
-    /**
-     * Prepare a base64 image block for the API.
-     */
+    /** Prepare a base64 image block for the API. */
     public static ResizeResult maybeResizeForApiBlock(byte[] imageBuffer, String ext) {
         ResizeResult resized = maybeResizeAndDownsample(imageBuffer, ext);
         if (resized.buffer().length <= API_IMAGE_WIRE_TARGET_SIZE) return resized;
@@ -197,11 +175,6 @@ public final class ImageResizer {
         return new ResizeResult(compressed, detected, resized.dimensions());
     }
 
-    /**
-     * Keeps wire regression independent of host ImageIO/libjpeg versions. The
-     * capture harness sets both values for one frozen large-image fixture; a
-     * mismatched input hash, missing path, or malformed fixture is a no-op.
-     */
     @Explanation("Provides deterministic image encoding when an explicit compatibility fixture is configured")
     private static ResizeResult frozenWireResizeResult(byte[] imageBuffer) {
         String expectedSha = System.getenv("CLAUDE_CODE_WIRE_RESIZE_INPUT_SHA256");
@@ -222,7 +195,6 @@ public final class ImageResizer {
             return null;
         }
     }
-
 
     public static ResizeResult maybeResizeForInputBlock(byte[] imageBuffer, String ext) {
         if (imageBuffer == null || imageBuffer.length == 0) {
@@ -283,7 +255,6 @@ public final class ImageResizer {
             + "px limit and image processing failed. "
             + "Please resize the image to reduce its pixel dimensions.";
     }
-
 
     private static PastedDims dimensionsFromSupportedHeader(byte[] bytes) {
         if (bytes.length < 4) return null;
@@ -366,10 +337,6 @@ public final class ImageResizer {
         return Byte.toUnsignedInt(value);
     }
 
-    /**
-     * matches. Metadata is
-     * emitted only when the image was resized or a source path is available.
-     */
     public static String createImageMetadataText(PastedDims dims, String sourcePath) {
         if (dims == null
                 || dims.originalWidth() == null || dims.originalHeight() == null
@@ -395,7 +362,6 @@ public final class ImageResizer {
         return metadata.append(']').toString();
     }
 
-    /** Strips an "image/" prefix if present — yields the ImageIO format name. */
     private static String stripImagePrefix(String mt) {
         if (mt == null) return "png";
         return Strings.CS.startsWith(mt, "image/") ? mt.substring(6) : mt;
@@ -454,11 +420,7 @@ public final class ImageResizer {
         if (img == null) return new byte[0];
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         try {
-            // ImageIO.write returns false when no registered writer matches
-            // the format (e.g. "jpg" instead of "jpeg", or a custom format
-            // for which the JRE lacks a plugin). Without checking the return
-            // value we'd hand callers an empty byte[] and pass it on as a
-            // valid encoded image — see API request log showing data="".
+
             boolean ok = ImageIO.write(img, format, baos);
             if (!ok) return new byte[0];
         } catch (IOException | LinkageError _) {
@@ -467,14 +429,12 @@ public final class ImageResizer {
         return baos.toByteArray();
     }
 
-    /** Media type for an extension — {@code "png" → "image/png"}. */
     private static String extToMediaType(String ext) {
         if (StringUtils.isEmpty(ext)) return "image/png";
         String e = ext.toLowerCase(Locale.ROOT);
         if (Strings.CS.equals("jpg", e)) e = "jpeg";
         return "image/" + e;
     }
-
 
     static String detectMediaType(byte[] bytes, String fallbackExt) {
         if (bytes.length >= 8 && (bytes[0] & 0xFF) == 0x89 && bytes[1] == 0x50

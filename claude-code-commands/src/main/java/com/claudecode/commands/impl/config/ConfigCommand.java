@@ -14,9 +14,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 import org.apache.commons.lang3.Strings;
 
-/**
- * /config — shows or modifies application-level settings.
- */
+/** /config — shows or modifies application-level settings. */
 @SlashCommand(
     name = "config",
     description = "Open config panel",
@@ -24,119 +22,124 @@ import org.apache.commons.lang3.Strings;
 )
 public class ConfigCommand implements AnnotatedCommand {
 
-    /** Type of a setting's value, for {@code /config list} formatting and {@code set} parsing. */
-    private enum Type { BOOLEAN, STRING, ENUM, INTEGER }
-
-    /** Which file backs a setting. */
     private enum Store { GLOBAL_JSON, SETTINGS_JSON }
 
-    /**
-     * One row of the settings table. {@code enumValues} is non-null only for
-     * {@code Type.ENUM}.
-     */
-    private record Setting(
-        String key, Type type, Store store, Object defaultValue,
-        List<String> enumValues, String description
-    ) {}
+    private sealed interface Setting
+            permits BooleanSetting, StringSetting, EnumSetting, IntegerSetting {
+        String key();
+        Store store();
+        String description();
+    }
+
+    private record BooleanSetting(
+        String key, Store store, boolean defaultValue, String description
+    ) implements Setting {}
+
+    private record StringSetting(
+        String key, Store store, String defaultValue, String description
+    ) implements Setting {}
+
+    private record EnumSetting(
+        String key, Store store, String defaultValue, List<String> enumValues, String description
+    ) implements Setting {}
+
+    private record IntegerSetting(
+        String key, Store store, int defaultValue, String description
+    ) implements Setting {}
 
     private static final List<Setting> SETTINGS = List.of(
-
-        new Setting("autoCompactEnabled", Type.BOOLEAN, Store.GLOBAL_JSON, true, null,
+        new BooleanSetting("autoCompactEnabled", Store.GLOBAL_JSON, true,
             "Automatically compact the conversation when approaching the context limit"),
-
-        // rather than disabled while CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK is set.
-        // The gate lives in the panel that offers the row; the setting itself is
-        // always addressable by key, which is what `/config set` needs.
-        new Setting("switchModelsOnFlag", Type.BOOLEAN, Store.SETTINGS_JSON, true, null,
+        // Kept addressable by key for `/config set` even while CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK is set;
+        // the visibility gate lives in the UI panel.
+        new BooleanSetting("switchModelsOnFlag", Store.SETTINGS_JSON, true,
             "Switch models when a message is flagged"),
-        new Setting("spinnerTipsEnabled", Type.BOOLEAN, Store.SETTINGS_JSON, true, null,
+        new BooleanSetting("spinnerTipsEnabled", Store.SETTINGS_JSON, true,
             "Show rotating tips under the spinner while waiting"),
-        new Setting("prefersReducedMotion", Type.BOOLEAN, Store.SETTINGS_JSON, false, null,
+        new BooleanSetting("prefersReducedMotion", Store.SETTINGS_JSON, false,
             "Reduce or disable animations for accessibility"),
-        new Setting("thinkingEnabled", Type.BOOLEAN, Store.SETTINGS_JSON, true, null,
+        new BooleanSetting("thinkingEnabled", Store.SETTINGS_JSON, true,
             "Always-on extended thinking mode"),
-        new Setting("awaySummaryEnabled", Type.BOOLEAN, Store.SETTINGS_JSON, true, null,
+        new BooleanSetting("awaySummaryEnabled", Store.SETTINGS_JSON, true,
             "Show a session recap after returning from an extended idle period"),
-        new Setting("fileCheckpointingEnabled", Type.BOOLEAN, Store.GLOBAL_JSON, true, null,
+        new BooleanSetting("fileCheckpointingEnabled", Store.GLOBAL_JSON, true,
             "Rewind code via checkpoints when using /rewind (takes effect on next session — read once at engine startup, see FileHistorySettings)"),
-        new Setting("enableWorkflows", Type.BOOLEAN, Store.SETTINGS_JSON, true, null,
+        new BooleanSetting("enableWorkflows", Store.SETTINGS_JSON, true,
             "Enable dynamic workflow orchestration"),
-        new Setting("workflowKeywordTriggerEnabled", Type.BOOLEAN, Store.SETTINGS_JSON, true, null,
+        new BooleanSetting("workflowKeywordTriggerEnabled", Store.SETTINGS_JSON, true,
             "Let the ultracode keyword opt a turn into workflow orchestration"),
-        new Setting("verbose", Type.BOOLEAN, Store.GLOBAL_JSON, false, null,
+        new BooleanSetting("verbose", Store.GLOBAL_JSON, false,
             "Verbose output — include full API response metadata"),
-        new Setting("terminalProgressBarEnabled", Type.BOOLEAN, Store.GLOBAL_JSON, true, null,
+        new BooleanSetting("terminalProgressBarEnabled", Store.GLOBAL_JSON, true,
             "Report turn progress via terminal OSC 9;4 progress bar"),
-        new Setting("showTurnDuration", Type.BOOLEAN, Store.GLOBAL_JSON, true, null,
+        new BooleanSetting("showTurnDuration", Store.GLOBAL_JSON, true,
             "Show the turn duration message (e.g. \"Cooked for 1m 6s\")"),
-        new Setting("defaultPermissionMode", Type.ENUM, Store.SETTINGS_JSON, "default",
-
-            // bypassPermissions because it requires a separate acceptance flow.
+        new EnumSetting("defaultPermissionMode", Store.SETTINGS_JSON, "default",
+            // Excludes bypassPermissions because it requires a separate acceptance flow.
             List.of("default", "plan", "acceptEdits", "auto", "dontAsk"),
             "Default permission mode for new sessions"),
-        new Setting("worktreeBaseRef", Type.ENUM, Store.SETTINGS_JSON, "fresh",
+        new EnumSetting("worktreeBaseRef", Store.SETTINGS_JSON, "fresh",
             List.of("fresh", "head"), "Base ref used for new worktrees"),
-        new Setting("useAutoModeDuringPlan", Type.BOOLEAN, Store.SETTINGS_JSON, true, null,
+        new BooleanSetting("useAutoModeDuringPlan", Store.SETTINGS_JSON, true,
             "Use auto-mode semantics while plan mode is active"),
-        new Setting("respectGitignore", Type.BOOLEAN, Store.SETTINGS_JSON, true, null,
+        new BooleanSetting("respectGitignore", Store.SETTINGS_JSON, true,
             "Respect .gitignore in the @-file picker"),
-        new Setting("copyFullResponse", Type.BOOLEAN, Store.GLOBAL_JSON, false, null,
+        new BooleanSetting("copyFullResponse", Store.GLOBAL_JSON, false,
             "Skip the /copy response picker"),
-        new Setting("defaultToAgentsView", Type.BOOLEAN, Store.GLOBAL_JSON, false, null,
+        new BooleanSetting("defaultToAgentsView", Store.GLOBAL_JSON, false,
             "Open the agents view by default"),
-        new Setting("leftArrowOpensAgents", Type.BOOLEAN, Store.GLOBAL_JSON, true, null,
+        new BooleanSetting("leftArrowOpensAgents", Store.GLOBAL_JSON, true,
             "Let left arrow open the agents view from an empty prompt"),
-        new Setting("autoUpdatesChannel", Type.ENUM, Store.SETTINGS_JSON, "disabled",
+        new EnumSetting("autoUpdatesChannel", Store.SETTINGS_JSON, "disabled",
             List.of("disabled", "latest", "stable"), "Release channel for auto-updates"),
-        new Setting("theme", Type.ENUM, Store.GLOBAL_JSON, "dark",
+        new EnumSetting("theme", Store.GLOBAL_JSON, "dark",
             List.of("auto", "dark", "light", "light-daltonized", "dark-daltonized", "light-ansi", "dark-ansi"),
             "UI color theme"),
-        new Setting("preferredNotifChannel", Type.ENUM, Store.GLOBAL_JSON, "auto",
+        new EnumSetting("preferredNotifChannel", Store.GLOBAL_JSON, "auto",
             List.of("auto", "iterm2", "terminal_bell", "iterm2_with_bell", "kitty",
                 "ghostty", "notifications_disabled"),
             "Preferred local notification channel"),
-        // output styles are discovered dynamically by getAllOutputStyles.
-        new Setting("outputStyle", Type.STRING, Store.SETTINGS_JSON, "default", null,
+        // Output styles are discovered dynamically by getAllOutputStyles.
+        new StringSetting("outputStyle", Store.SETTINGS_JSON, "default",
             "Preferred output style"),
-        new Setting("language", Type.STRING, Store.SETTINGS_JSON, "", null,
+        new StringSetting("language", Store.SETTINGS_JSON, "",
             "Preferred response and voice language"),
         // Java-side extension row (no official counterpart; the Lanterna
         // ConfigPanel intentionally keeps the 197 30-row inventory).
-        new Setting("sideQueryModel", Type.STRING, Store.SETTINGS_JSON, "", null,
+        new StringSetting("sideQueryModel", Store.SETTINGS_JSON, "",
             "Model for one-shot side queries (titles, recaps, summaries); empty uses the "
             + "default Haiku helper"),
-        new Setting("editorMode", Type.ENUM, Store.GLOBAL_JSON, "normal",
+        new EnumSetting("editorMode", Store.GLOBAL_JSON, "normal",
             List.of("normal", "vim"),
             "Editor mode"),
-        new Setting("externalEditorContext", Type.BOOLEAN, Store.GLOBAL_JSON, false, null,
+        new BooleanSetting("externalEditorContext", Store.GLOBAL_JSON, false,
             "Include the last response when opening the external editor"),
-        new Setting("prStatusFooterEnabled", Type.BOOLEAN, Store.GLOBAL_JSON, true, null,
+        new BooleanSetting("prStatusFooterEnabled", Store.GLOBAL_JSON, true,
             "Show pull-request status in the footer"),
-        new Setting("autoConnectIde", Type.BOOLEAN, Store.GLOBAL_JSON, false, null,
+        new BooleanSetting("autoConnectIde", Store.GLOBAL_JSON, false,
             "Automatically connect to an IDE from an external terminal"),
-        new Setting("claudeInChromeDefaultEnabled", Type.BOOLEAN, Store.GLOBAL_JSON, false, null,
+        new BooleanSetting("claudeInChromeDefaultEnabled", Store.GLOBAL_JSON, false,
             "Enable Claude in Chrome by default")
     );
 
-    /** Java extensions remain addressable through the command but are not shown in 2.1.197 UI. */
     private static final List<Setting> EXTENSION_SETTINGS = List.of(
-        new Setting("claudeHudEnabled", Type.BOOLEAN, Store.SETTINGS_JSON, true, null,
+        new BooleanSetting("claudeHudEnabled", Store.SETTINGS_JSON, true,
             "Show the native claude-hud status display below the prompt"),
-        new Setting("subagentMaxDepth", Type.INTEGER, Store.SETTINGS_JSON, 2, null,
+        new IntegerSetting("subagentMaxDepth", Store.SETTINGS_JSON, 2,
             "Maximum ordinary sub-agent nesting depth (1-5)"),
-        new Setting("copyOnSelect", Type.BOOLEAN, Store.GLOBAL_JSON, true, null,
+        new BooleanSetting("copyOnSelect", Store.GLOBAL_JSON, true,
             "Auto-copy to clipboard on mouse-up selection"),
-        new Setting("sessionTitleModel", Type.STRING, Store.SETTINGS_JSON, "", null,
+        new StringSetting("sessionTitleModel", Store.SETTINGS_JSON, "",
             "Model for first-prompt terminal session titles; empty uses sideQueryModel"),
-        new Setting("renameModel", Type.STRING, Store.SETTINGS_JSON, "", null,
+        new StringSetting("renameModel", Store.SETTINGS_JSON, "",
             "Model for /rename session-name generation; empty uses sideQueryModel"),
-        new Setting("toolSummaryModel", Type.STRING, Store.SETTINGS_JSON, "", null,
+        new StringSetting("toolSummaryModel", Store.SETTINGS_JSON, "",
             "Model for one-line tool-use summaries; empty uses sideQueryModel"),
-        new Setting("permissionExplainerModel", Type.STRING, Store.SETTINGS_JSON, "", null,
+        new StringSetting("permissionExplainerModel", Store.SETTINGS_JSON, "",
             "Model for the permission-explainer side query; empty uses the main model"),
-        new Setting("hookEvaluatorModel", Type.STRING, Store.SETTINGS_JSON, "", null,
+        new StringSetting("hookEvaluatorModel", Store.SETTINGS_JSON, "",
             "Model for hook stop-condition and prompt-hook evaluators; empty uses the main model"),
-        new Setting("insightsModel", Type.STRING, Store.SETTINGS_JSON, "", null,
+        new StringSetting("insightsModel", Store.SETTINGS_JSON, "",
             "Model for /insights facet analysis; empty uses ANTHROPIC_DEFAULT_OPUS_MODEL then the configured model")
     );
 
@@ -226,11 +229,11 @@ public class ConfigCommand implements AnnotatedCommand {
         StringBuilder sb = new StringBuilder("Available Configuration Keys\n=============================\n\n");
         for (Setting s : SETTINGS) {
             sb.append("  ").append(s.key());
-            switch (s.type()) {
-                case ENUM -> sb.append(" [").append(String.join("|", s.enumValues())).append(']');
-                case BOOLEAN -> sb.append(" [boolean]");
-                case STRING -> sb.append(" [string]");
-                case INTEGER -> sb.append(" [1-5]");
+            switch (s) {
+                case EnumSetting e -> sb.append(" [").append(String.join("|", e.enumValues())).append(']');
+                case BooleanSetting _ -> sb.append(" [boolean]");
+                case StringSetting _ -> sb.append(" [string]");
+                case IntegerSetting _ -> sb.append(" [1-5]");
             }
             sb.append('\n').append("    ").append(s.description()).append('\n');
         }
@@ -252,11 +255,11 @@ public class ConfigCommand implements AnnotatedCommand {
         if (s == null) {
             return CommandResult.of("Unknown config key: " + key + ". Use /config list for available keys.");
         }
-        return switch (s.type()) {
-            case BOOLEAN -> setBoolean(context, s, rawValue);
-            case ENUM    -> setEnum(context, s, rawValue);
-            case STRING  -> setString(context, s, rawValue);
-            case INTEGER -> setInteger(context, s, rawValue);
+        return switch (s) {
+            case BooleanSetting b -> setBoolean(context, b, rawValue);
+            case EnumSetting e    -> setEnum(context, e, rawValue);
+            case StringSetting st -> setString(context, st, rawValue);
+            case IntegerSetting i -> setInteger(context, i, rawValue);
         };
     }
 
@@ -269,7 +272,7 @@ public class ConfigCommand implements AnnotatedCommand {
         return setSetting(context, key, rawValue);
     }
 
-    private CommandResult setBoolean(CommandContext context, Setting s, String rawValue) {
+    private CommandResult setBoolean(CommandContext context, BooleanSetting s, String rawValue) {
         Boolean value = parseBoolean(rawValue);
         if (value == null) {
             return CommandResult.of("Invalid value for " + s.key() + ": expected true/false, got \"" + rawValue + "\"");
@@ -279,10 +282,7 @@ public class ConfigCommand implements AnnotatedCommand {
         return CommandResult.of(s.key() + " = " + value);
     }
 
-    private CommandResult setEnum(CommandContext context, Setting s, String rawValue) {
-        // Whitelist validation up front for every enum — including defaultPermissionMode.
-
-        // by rejecting anything outside enumValues rather than silently coercing to default.
+    private CommandResult setEnum(CommandContext context, EnumSetting s, String rawValue) {
         if (!s.enumValues().contains(rawValue)) {
             return CommandResult.of("Invalid value for " + s.key() + ": expected one of "
                 + String.join(", ", s.enumValues()) + ", got \"" + rawValue + "\"");
@@ -295,12 +295,12 @@ public class ConfigCommand implements AnnotatedCommand {
         return CommandResult.of(s.key() + " = " + rawValue);
     }
 
-    private CommandResult setString(CommandContext context, Setting s, String rawValue) {
+    private CommandResult setString(CommandContext context, StringSetting s, String rawValue) {
         save(context, s.key(), rawValue);
         return CommandResult.of(s.key() + " = " + rawValue);
     }
 
-    private CommandResult setInteger(CommandContext context, Setting s, String rawValue) {
+    private CommandResult setInteger(CommandContext context, IntegerSetting s, String rawValue) {
         final int value;
         try {
             value = Integer.parseInt(rawValue.trim());
@@ -346,13 +346,15 @@ public class ConfigCommand implements AnnotatedCommand {
     private static String currentValueDisplay(
             Setting s, ObjectNode globalSnapshot, ObjectNode settingsSnapshot) {
         return switch (s.store()) {
-            case GLOBAL_JSON -> switch (s.type()) {
-                case BOOLEAN -> String.valueOf(booleanValue(
-                    globalSnapshot.get(storageKey(s)), (boolean) s.defaultValue()));
-                case ENUM, STRING -> stringValue(
-                    globalSnapshot.get(storageKey(s)), (String) s.defaultValue());
-                case INTEGER -> String.valueOf(integerValue(
-                    globalSnapshot.get(storageKey(s)), (int) s.defaultValue()));
+            case GLOBAL_JSON -> switch (s) {
+                case BooleanSetting b -> Boolean.toString(booleanValue(
+                    globalSnapshot.get(storageKey(b)), b.defaultValue()));
+                case EnumSetting e -> stringValue(
+                    globalSnapshot.get(storageKey(e)), e.defaultValue());
+                case StringSetting st -> stringValue(
+                    globalSnapshot.get(storageKey(st)), st.defaultValue());
+                case IntegerSetting i -> Integer.toString(integerValue(
+                    globalSnapshot.get(storageKey(i)), i.defaultValue()));
             };
             case SETTINGS_JSON -> currentSettingsJsonValue(s, globalSnapshot, settingsSnapshot);
         };
@@ -360,31 +362,29 @@ public class ConfigCommand implements AnnotatedCommand {
 
     private static String currentSettingsJsonValue(
             Setting s, ObjectNode globalSnapshot, ObjectNode settingsSnapshot) {
-        return switch (s.key()) {
-            case "thinkingEnabled" -> String.valueOf(booleanValue(
-                settingsSnapshot.get("alwaysThinkingEnabled"), (boolean) s.defaultValue()));
-            case "claudeHudEnabled" -> {
-                JsonNode configured = settingsSnapshot.get(s.key());
-                yield String.valueOf(configured != null && configured.isBoolean()
+        return switch (s) {
+            case BooleanSetting b when Strings.CS.equals("thinkingEnabled", b.key()) ->
+                Boolean.toString(booleanValue(settingsSnapshot.get("alwaysThinkingEnabled"), b.defaultValue()));
+            case BooleanSetting b when Strings.CS.equals("claudeHudEnabled", b.key()) -> {
+                JsonNode configured = settingsSnapshot.get(b.key());
+                yield Boolean.toString(configured != null && configured.isBoolean()
                     ? configured.asBoolean()
-                    : booleanValue(globalSnapshot.get(s.key()), (boolean) s.defaultValue()));
+                    : booleanValue(globalSnapshot.get(b.key()), b.defaultValue()));
             }
-            case "defaultPermissionMode" -> stringValue(
-                nested(settingsSnapshot, "permissions", "defaultMode"),
-                (String) s.defaultValue());
-            case "worktreeBaseRef" -> stringValue(
-                nested(settingsSnapshot, "worktree", "baseRef"),
-                (String) s.defaultValue());
-            case "subagentMaxDepth" -> String.valueOf(validSubagentMaxDepth(
-                settingsSnapshot.get(s.key()), (int) s.defaultValue()));
-            default -> switch (s.type()) {
-                case BOOLEAN -> String.valueOf(booleanValue(
-                    settingsSnapshot.get(s.key()), (boolean) s.defaultValue()));
-                case ENUM, STRING -> stringValue(
-                    settingsSnapshot.get(s.key()), (String) s.defaultValue());
-                case INTEGER -> String.valueOf(integerValue(
-                    settingsSnapshot.get(s.key()), (int) s.defaultValue()));
-            };
+            case EnumSetting e when Strings.CS.equals("defaultPermissionMode", e.key()) ->
+                stringValue(nested(settingsSnapshot, "permissions", "defaultMode"), e.defaultValue());
+            case EnumSetting e when Strings.CS.equals("worktreeBaseRef", e.key()) ->
+                stringValue(nested(settingsSnapshot, "worktree", "baseRef"), e.defaultValue());
+            case IntegerSetting i when Strings.CS.equals("subagentMaxDepth", i.key()) ->
+                Integer.toString(validSubagentMaxDepth(settingsSnapshot.get(i.key()), i.defaultValue()));
+            case BooleanSetting b ->
+                Boolean.toString(booleanValue(settingsSnapshot.get(b.key()), b.defaultValue()));
+            case EnumSetting e ->
+                stringValue(settingsSnapshot.get(e.key()), e.defaultValue());
+            case StringSetting st ->
+                stringValue(settingsSnapshot.get(st.key()), st.defaultValue());
+            case IntegerSetting i ->
+                Integer.toString(integerValue(settingsSnapshot.get(i.key()), i.defaultValue()));
         };
     }
 

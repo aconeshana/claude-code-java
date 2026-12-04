@@ -7,19 +7,7 @@ import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Immutable hand-off from Picocli parsing to CLI startup.
- *
- * <ul>
- *   <li>freezes parsed CLI arguments
- *       before delegating into the application entry point.</li>
- *   <li>carries launch flags through setup and
- *       selects SDK, headless, or interactive execution without rereading
- *       mutable argv state.</li>
- *   <li>derives the structured-input and
- *       non-interactive output modes from the parsed print flags.</li>
- * </ul>
- */
+/** Immutable hand-off from Picocli parsing to CLI startup. */
 record CliLaunchRequest(
         ModelOptions model,
         OutputOptions output,

@@ -49,7 +49,6 @@ class GatewaySessionCancelInteropTest {
         client.connectionPool().evictAll();
     }
 
-    /** An explicit, known session id stops that session. */
     @Test
     @Timeout(20)
     void cancelsTheAddressedSession() throws Exception {
@@ -64,7 +63,6 @@ class GatewaySessionCancelInteropTest {
         assertThat(stops.get()).isEqualTo(1);
     }
 
-    /** A blank id targets the active session, matching the other session endpoints. */
     @Test
     @Timeout(20)
     void blankIdTargetsTheActiveSession() throws Exception {
@@ -78,7 +76,6 @@ class GatewaySessionCancelInteropTest {
         assertThat(stops.get()).isEqualTo(1);
     }
 
-    /** An id no live session answers to is 404, not a silent success. */
     @Test
     @Timeout(20)
     void unknownSessionIsNotFound() throws Exception {

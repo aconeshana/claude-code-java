@@ -26,11 +26,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Supplier;
 
-
 public final class InsightsGenerator {
 
     private static final Logger LOG = LoggerFactory.getLogger(InsightsGenerator.class);
-
 
     private record InsightSection(String name, String prompt, int maxTokens) {}
 
@@ -179,7 +177,6 @@ public final class InsightsGenerator {
         Find something genuinely interesting or amusing from the session summaries.\
         """;
 
-
     private static final String AT_A_GLANCE_PROMPT_PREFIX = """
         You're writing an "At a Glance" summary for a Claude Code usage insights report for Claude Code users. The goal is to help them understand their usage and improve how they can use Claude better, especially as models improve.
 
@@ -209,12 +206,10 @@ public final class InsightsGenerator {
     private final LlmClient llmClient;
     private final Supplier<String> modelSupplier;
 
-
     public InsightsGenerator(LlmClient llmClient, Supplier<String> modelSupplier) {
         this.llmClient = llmClient;
         this.modelSupplier = modelSupplier;
     }
-
 
     public Map<String, JsonNode> generate(AggregatedData data, Map<String, SessionFacets> facets) {
         String fullContext = buildFullContext(data, facets);
@@ -269,13 +264,11 @@ public final class InsightsGenerator {
         return insights;
     }
 
-
     public static String toJson(Map<String, JsonNode> insights) {
         ObjectNode root = JsonUtils.getMapper().createObjectNode();
         insights.forEach(root::set);
         return jsStringify(root);
     }
-
 
     private static List<InsightSection> buildSections() {
         List<InsightSection> sections = new ArrayList<>(List.of(
@@ -292,7 +285,6 @@ public final class InsightsGenerator {
         sections.add(new InsightSection("fun_ending", FUN_ENDING_PROMPT, 8192));
         return sections;
     }
-
 
     @CacheTier(CacheTier.Tier.ONE_SHOT)
     private JsonNode generateSectionInsight(InsightSection section, String dataContext) {
@@ -324,7 +316,6 @@ public final class InsightsGenerator {
             return null;
         }
     }
-
 
     static String buildFullContext(AggregatedData data, Map<String, SessionFacets> facets) {
         StringBuilder facetSummaries = new StringBuilder();
@@ -368,7 +359,6 @@ public final class InsightsGenerator {
             + (userInstructionsText.isEmpty() ? "None captured" : userInstructionsText);
     }
 
-
     static String buildDataContext(AggregatedData data) {
         ObjectNode ctx = JsonUtils.getMapper().createObjectNode();
         ctx.put("sessions", data.totalSessions());
@@ -388,7 +378,6 @@ public final class InsightsGenerator {
         ctx.set("languages", countsNode(data.languages()));
         return jsStringify(ctx);
     }
-
 
     private static ArrayNode topEntries(Map<String, Long> counts, int limit) {
         ArrayNode result = JsonUtils.getMapper().createArrayNode();
@@ -412,7 +401,6 @@ public final class InsightsGenerator {
         return node;
     }
 
-
     private static String joinItems(JsonNode section, String arrayField, String firstField, String secondField) {
         if (section == null) return "";
         JsonNode array = section.get(arrayField);
@@ -435,13 +423,6 @@ public final class InsightsGenerator {
         }
     }
 
-    /**
-     * Jackson pretty printer tuned to emit exactly what
-     * {@code JSON.stringify(value, null, 2)} emits: 2-space indent with LF
-     * newlines for objects <em>and</em> arrays, {@code ": "} field separators
-     * (no space before the colon), and {@code {}}/{@code []} for empty
-     * containers.
-     */
     private static final class JsPrettyPrinter extends DefaultPrettyPrinter {
 
         JsPrettyPrinter() {

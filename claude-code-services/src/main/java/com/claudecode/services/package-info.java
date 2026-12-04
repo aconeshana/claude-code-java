@@ -1,4 +1,2 @@
-/**
- * Service layer: API, MCP, session, compact, etc.
- */
+/** Service layer: API, MCP, session, compact, etc. */
 package com.claudecode.services;

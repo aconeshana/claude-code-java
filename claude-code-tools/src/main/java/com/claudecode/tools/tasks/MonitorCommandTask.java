@@ -23,9 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Live shell-backed Monitor task with stdout-only event delivery.
- */
+/** Live shell-backed Monitor task with stdout-only event delivery. */
 public final class MonitorCommandTask implements MonitorTaskHandle {
 
     private static final Logger LOG = LoggerFactory.getLogger(MonitorCommandTask.class);

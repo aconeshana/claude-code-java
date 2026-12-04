@@ -1,11 +1,6 @@
 /**
- * Busy-Enter delivery preference (mirrors dsh ui-conversation
- * submission-settings.ts's BusyEnterBehavior).
- *
- * The gateway has no route to inject a message into a running turn, so
- * `steer` has no backend hook here — it behaves identically to sending
- * immediately. `queue` is implemented for real: InputBar holds the draft
- * client-side while a turn is running and flushes it once the turn ends.
+ * Busy-Enter delivery preference (`'queue'` parks drafts until turn completion;
+ * `'steer'` submits immediately with `metadata.steer = true`).
  */
 import { create } from 'zustand'
 

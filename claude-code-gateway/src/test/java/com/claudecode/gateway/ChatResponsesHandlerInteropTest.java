@@ -232,7 +232,6 @@ class ChatResponsesHandlerInteropTest {
         return "http://127.0.0.1:" + server.port() + path;
     }
 
-    /** Installs the active session; the scripted turn body runs on submit. */
     private void startServerWithTurn(Consumer<String> turnBody)
             throws IOException {
         server = GatewayServer.builder(
@@ -252,11 +251,6 @@ class ChatResponsesHandlerInteropTest {
         registry.activateLocal(session);
     }
 
-    /**
-     * Waits until any frame contains the expected text. Frames accumulate in
-     * the list (not consumed) so successive assertions can match the same
-     * frame — protocol chunks often carry several fields one assertion each.
-     */
     private static void pollUntil(List<String> events, String expected)
             throws InterruptedException {
         long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();

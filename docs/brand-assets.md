@@ -1,9 +1,10 @@
 # Brand Assets
 
 The web client's icon set lives in `webui/public/`. Vite copies that directory
-verbatim into `dist/webui/`, and the gateway serves it from the classpath under
-the `/webui/` prefix — which is why every `<link rel="icon">` in
-`webui/index.html` carries that prefix rather than a bare root path.
+verbatim into `dist/webui/`, and the gateway serves root icon requests alongside
+`/webui/**` assets — `webui/index.html` uses root-relative paths (`/favicon.ico`,
+`/favicon-16.png`, etc.) so Vite's `base: '/webui/'` rewrites them cleanly once
+in both `vite dev` and production builds without double-prefixing (`/webui/webui/*`).
 
 ## Files
 

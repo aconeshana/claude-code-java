@@ -9,7 +9,6 @@ import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class TaskOutputFormattingTest {
 
     private static final Path OUT = Path.of("/tmp/tasks/abc123.output");

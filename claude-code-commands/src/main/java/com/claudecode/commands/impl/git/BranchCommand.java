@@ -21,9 +21,7 @@ import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Conversation branching.
- */
+/** Conversation branching. */
 @SlashCommand(
     name = "branch",
     description = "Create a branch of the current conversation at this point",
@@ -54,7 +52,6 @@ public class BranchCommand implements AnnotatedCommand {
     public CommandResult execute(CommandContext context, String args) {
         return executeWithAdditionalMessages(context, args, List.of());
     }
-
 
     public CommandResult executeWithAdditionalMessages(CommandContext context, String args,
                                                        List<Message> additionalMessages) {
@@ -116,13 +113,6 @@ public class BranchCommand implements AnnotatedCommand {
             sessions.saveCustomTitle(forkSessionId, effectiveForkTitle);
         } catch (Exception _) { /* best-effort — naming must not block the branch */ }
 
-
-
-        // fire SessionEnd on the outgoing session, switch identity, reset the
-        // displayed cost (a fresh fork has no stored cost record even though
-        // its transcript inherits full history), then fire SessionStart on
-        // the fork and surface its additionalContext as a synthetic
-        // system-reminder message.
         List<Message> messagesToLoad = messages;
         if (context.session().loadMessages() != null) {
             HookDispatcher hooks = context.session().hookDispatcher();
@@ -161,26 +151,13 @@ public class BranchCommand implements AnnotatedCommand {
             sb.append("\nYou are now in the branch.");
             sb.append("\nTo return to the original: /resume ").append(currentSessionId);
         }
-        // When a fork title was computed, surface it via CommandResult.rename so
-        // the dispatcher refreshes InputPanel's prompt-bar banner via
-        // setAgentName — otherwise the badge stays blank until a later
-        // /resume redoes restoreSessionColor. matches /rename's contract; the
-        // title is already persisted to JSONL via saveCustomTitle above, so
-        // /resume continues to read it back identically.
+
         if (StringUtils.isNotBlank(effectiveForkTitle)) {
             return CommandResult.rename(effectiveForkTitle, sb.toString());
         }
         return CommandResult.of(sb.toString());
     }
 
-    /**
-     * Builds the same {@code <system-reminder>} user message shape as
-     * {@code QueryEngine#injectSystemReminder}, for the SessionStart hook's
-     * {@code additionalContext} — {@code BranchCommand} has no direct engine
-     * reference, only {@code CommandSessionState#loadMessages}, so the message is
-     * appended to the list handed to that callback instead of injected
-     * on-engine.
-     */
     private static Message systemReminderMessage(String context, String sessionId) {
         return new UserMessage(
             UUID.randomUUID().toString(),
@@ -197,7 +174,6 @@ public class BranchCommand implements AnnotatedCommand {
             /* sourceToolAssistantUUID */ null
         );
     }
-
 
     static String deriveFirstPrompt(List<Message> messages) {
         UserMessage firstUser = null;
@@ -224,7 +200,6 @@ public class BranchCommand implements AnnotatedCommand {
         return null;
     }
 
-
     private String getUniqueForkName(SessionCommandPort sessions, String baseName) {
         String candidateName = baseName + " (Branch)";
         List<String> existingTitles = sessions.listSessions().stream()
@@ -232,8 +207,6 @@ public class BranchCommand implements AnnotatedCommand {
             .filter(Objects::nonNull)
             .toList();
 
-
-        // {exact:true})) normalizes both sides to lowercase+trim.
         String candidateNormalized = candidateName.toLowerCase(Locale.ROOT).trim();
         boolean collides = existingTitles.stream()
             .anyMatch(t -> candidateNormalized.equals(t.toLowerCase(Locale.ROOT).trim()));

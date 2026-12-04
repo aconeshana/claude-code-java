@@ -7,9 +7,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Presentation-safe catalogue of output styles available for a working directory.
- */
+/** Presentation-safe catalogue of output styles available for a working directory. */
 @FunctionalInterface
 public interface OutputStyleCatalog {
 

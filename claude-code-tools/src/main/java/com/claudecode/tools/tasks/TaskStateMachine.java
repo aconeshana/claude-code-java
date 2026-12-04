@@ -23,17 +23,13 @@ public final class TaskStateMachine {
         TaskStatus.KILLED, Set.of()
     );
 
-    /**
-     * Returns whether transitioning from {@code from} to {@code to} is valid.
-     */
+    /** Returns whether transitioning from {@code from} to {@code to} is valid. */
     public static boolean isValidTransition(TaskStatus from, TaskStatus to) {
         Set<TaskStatus> allowed = VALID_TRANSITIONS.get(from);
         return allowed != null && allowed.contains(to);
     }
 
-    /**
-     * Validates a transition, throwing if invalid.
-     */
+    /** Validates a transition, throwing if invalid. */
     public static void validateTransition(TaskStatus from, TaskStatus to) {
         if (!isValidTransition(from, to)) {
             throw new IllegalStateException(

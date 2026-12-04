@@ -3,9 +3,7 @@ package com.claudecode.permissions;
 import com.claudecode.core.constants.Figures;
 import com.claudecode.core.model.PermissionModeKind;
 
-/**
- * Permission mode controlling the overall permission behavior.
- */
+/** Permission mode controlling the overall permission behavior. */
 public enum PermissionMode {
     /** Default mode — ask user for permission on write operations. */
     DEFAULT(            new Config("Default",            "Default",  "",     ColorKey.TEXT,        "default")),
@@ -20,11 +18,8 @@ public enum PermissionMode {
     /** Auto mode — use classifier to decide. ant-only; external falls back to default. */
     AUTO(               new Config("Auto mode",          "Auto",     "⏵⏵", ColorKey.WARNING,     "auto"));
 
-    /**
-     * Theme color key for the mode label.
-     */
+    /** Theme color key for the mode label. */
     public enum ColorKey { TEXT, PLAN_MODE, PERMISSION, AUTO_ACCEPT, ERROR, WARNING }
-
 
     public record Config(
         String title,
@@ -70,9 +65,7 @@ public enum PermissionMode {
         };
     }
 
-    /**
-     * Parse a permission-mode string.
-     */
+    /** Parse a permission-mode string. */
     public static PermissionMode fromString(String s) {
         if (s == null) return DEFAULT;
         return switch (s) {

@@ -5,9 +5,7 @@ import org.apache.commons.lang3.Strings;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Detects permission rules that can never fire because a broader, tool-wide rule shadows them.
- */
+/** Detects permission rules that can never fire because a broader, tool-wide rule shadows them. */
 public final class UnreachableRuleDetector {
 
     private UnreachableRuleDetector() {}

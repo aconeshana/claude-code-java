@@ -27,9 +27,7 @@ import com.claudecode.tools.AnnotatedTool;
 import com.claudecode.tools.BuiltInTool;
 import com.claudecode.tools.ToolTexts;
 
-/**
- * Tool for finding files matching glob patterns.
- */
+/** Tool for finding files matching glob patterns. */
 @BuiltInTool(
     name = "Glob",
     readOnly = true,
@@ -37,18 +35,14 @@ import com.claudecode.tools.ToolTexts;
 )
 public class GlobTool extends AnnotatedTool<JsonNode, String> {
 
-
     @Override
     public String searchHint() {
         return "find files by name pattern or wildcard";
     }
 
     private static final JsonNode SCHEMA = buildSchema();
-    /**
-     * Default max results when {@code max_results} input is not provided.
-     */
-    private static final int DEFAULT_MAX_RESULTS = 100;
 
+    private static final int DEFAULT_MAX_RESULTS = 100;
 
     private static final Set<String> VCS_DIRS = Set.of(".git", ".svn", ".hg", ".bzr", ".jj", ".sl");
 
@@ -62,19 +56,15 @@ public class GlobTool extends AnnotatedTool<JsonNode, String> {
         return SCHEMA;
     }
 
-
-
     @Override
     public Object toAutoClassifierInput(JsonNode input) {
         return input == null ? "" : input.path("pattern").asText("");
     }
 
-
     @Override
     public SearchReadClassification searchReadClassification(JsonNode input) {
         return new SearchReadClassification(true, false, false);
     }
-
 
     @Override
     public String call(JsonNode input, ToolExecutionContext context) {
@@ -89,12 +79,8 @@ public class GlobTool extends AnnotatedTool<JsonNode, String> {
 
         // derived solely from the CLAUDE_CODE_GLOB_HIDDEN env (, default
 
-        // and includeHidden is true unless the input explicitly sets it false.
         boolean includeHidden = !input.has("include_hidden") || input.get("include_hidden").asBoolean(true);
 
-
-        // which errors and yields a silent "No files found". We return an explicit,
-        // actionable error instead.
         if (StringUtils.isBlank(pattern)) {
             return "Error: pattern is required";
         }
@@ -112,14 +98,6 @@ public class GlobTool extends AnnotatedTool<JsonNode, String> {
             searchPattern = searchPatternForPlatform(base.relativePattern(), platform);
         }
 
-        // NOTE: the java.nio glob matchers are compiled lazily inside fallbackGlob,
-        // NOT here. ripgrep's gitignore-glob syntax is more permissive than java.nio's
-        // (e.g. java.nio requires `**` to be a complete path segment, so `src**/x`
-        // throws PatternSyntaxException while rg still matches). Pre-compiling here would
-        // wrongly reject rg-valid patterns, so the rg path is the authority for glob syntax
-        // and only the Java fallback is gated by java.nio's stricter parser.
-        // Normalized read/deny exclusion globs (relative to searchDir, posix). The rg path
-        // applies them as `--glob !<pattern>`; the Java fallback applies them via denyMatcher.
         List<String> denyGlobs = RipGrepUtil.normalizeIgnorePatterns(
                 context.readDenyIgnorePatterns(), searchDir);
         GlobResult result;
@@ -148,7 +126,6 @@ public class GlobTool extends AnnotatedTool<JsonNode, String> {
         StringBuilder sb = new StringBuilder();
         sb.append(String.join("\n", result.matches()));
 
-
         if (result.truncated()) {
             sb.append("\n\n(Results are truncated. Consider using a more specific path or pattern.)");
         }
@@ -156,10 +133,6 @@ public class GlobTool extends AnnotatedTool<JsonNode, String> {
         return sb.toString();
     }
 
-    /**
-     * Runs {@code rg --files --glob <searchPattern> --sort=modified --no-ignore [--hidden] [--glob
-     * !<deny>]* [--glob !<exclude>]} rooted at {@code searchDir}, returning cwd-relative paths.
-     */
     private static GlobResult runRipgrep(Path searchDir, String searchPattern,
                                          List<FileReadIgnorePattern> denyPatterns, String exclude,
                                          boolean includeHidden, Path cwd, int maxResults)
@@ -201,7 +174,6 @@ public class GlobTool extends AnnotatedTool<JsonNode, String> {
         List<String> lines = RipGrepUtil.run(args, searchDir);
         // rg rooted at searchDir always emits searchDir-relative paths; make them absolute under
 
-        // join(searchDir, p) followed by GlobTool's toRelativePath).
         List<String> matches = new ArrayList<>();
         for (String line : lines) {
             Path abs = Path.of(line);
@@ -217,11 +189,6 @@ public class GlobTool extends AnnotatedTool<JsonNode, String> {
         return new GlobResult(matches, truncated);
     }
 
-    /**
-     * Bridges to {@link #walkFileTreeGlob}, compiling the java.nio glob matchers here (so the
-     * rg path is never gated by java.nio's stricter glob syntax). Returns {@code null} when the
-     * pattern (or exclude) is not valid java.nio glob syntax.
-     */
     private static GlobResult fallbackGlob(Path searchRoot, String searchPattern, String exclude,
                                            boolean includeHidden, Path cwd, int maxResults,
                                            List<String> denyPatterns) {
@@ -233,7 +200,6 @@ public class GlobTool extends AnnotatedTool<JsonNode, String> {
         return walkFileTreeGlob(searchRoot, matcher, excludeMatcher, includeHidden, cwd, maxResults, denyPatterns);
     }
 
-    /** Compiles a java.nio glob; returns {@code null} on syntax error rather than throwing. */
     private static PathMatcher compileGlob(String pattern) {
         try {
             return FileSystems.getDefault().getPathMatcher("glob:" + pattern);
@@ -242,9 +208,6 @@ public class GlobTool extends AnnotatedTool<JsonNode, String> {
         }
     }
 
-    /**
-     * Java fallback used when ripgrep is unavailable, or if an rg run fails.
-     */
     private static GlobResult walkFileTreeGlob(Path searchRoot, PathMatcher matcher,
                                                PathMatcher excludeMatcher, boolean includeHidden,
                                                Path cwd, int maxResults, List<String> denyPatterns) {
@@ -309,13 +272,12 @@ public class GlobTool extends AnnotatedTool<JsonNode, String> {
 
     /**
      * Relativizes {@code file} against {@code cwd}; falls back to the absolute path when {@code file}
-     * is not under {@code cwd} (e.g.
+     * is not under {@code cwd}.
      */
     static String safeRelativize(Path cwd, Path file) {
         // Normalize to absolute so prefix comparisons are exact.
         return PathUtils.toRelativePath(cwd, file);
     }
-
 
     private static BaseDir extractGlobBaseDirectory(String pattern) {
         int idx = -1;
@@ -382,7 +344,6 @@ public class GlobTool extends AnnotatedTool<JsonNode, String> {
         ObjectNode patternProp = properties.putObject("pattern");
         patternProp.put("type", "string");
         patternProp.put("description", "The glob pattern to match files against");
-
 
         // directory other than cwd (call resolves it via PathUtils.expandPath).
         ObjectNode pathProp = properties.putObject("path");

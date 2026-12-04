@@ -1,6 +1,5 @@
 package com.claudecode.commands.impl.session;
 
-
 import com.claudecode.commands.CommandContext;
 import com.claudecode.commands.CommandResult;
 import com.claudecode.core.message.Usage;
@@ -9,7 +8,6 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
 
 class RewindCommandTest {
 

@@ -50,25 +50,16 @@ import com.claudecode.tools.ToolTexts;
 )
 public class GrepTool extends AnnotatedTool<JsonNode, String> {
 
-
     @Override
     public String searchHint() {
         return "search file contents with regex (ripgrep)";
     }
 
-
-
     private static final Logger log = LoggerFactory.getLogger(GrepTool.class);
     private static final JsonNode SCHEMA = buildSchema();
-    /**
-     * Default cap on grep results when {@code head_limit} is unspecified.
-     */
-
 
     private static final int DEFAULT_HEAD_LIMIT = 250;
 
-
-    // VCS_DIRECTORIES_TO_EXCLUDE: .git,.svn,.hg,.bzr,.jj,.sl)
     private static final Set<String> VCS_DIRS = Set.of(".git", ".svn", ".hg", ".bzr", ".jj", ".sl");
 
     @Override
@@ -81,8 +72,6 @@ public class GrepTool extends AnnotatedTool<JsonNode, String> {
         return SCHEMA;
     }
 
-
-
     @Override
     public Object toAutoClassifierInput(JsonNode input) {
         if (input == null) return "";
@@ -91,12 +80,10 @@ public class GrepTool extends AnnotatedTool<JsonNode, String> {
         return org.apache.commons.lang3.StringUtils.isBlank(path) ? pattern : pattern + " in " + path;
     }
 
-
     @Override
     public SearchReadClassification searchReadClassification(JsonNode input) {
         return new SearchReadClassification(true, false, false);
     }
-
 
     @Override
     public String call(JsonNode input, ToolExecutionContext context) {
@@ -161,7 +148,6 @@ public class GrepTool extends AnnotatedTool<JsonNode, String> {
         }
     }
 
-
     private String executeRipgrep(String pattern, String glob, String type,
                                    boolean caseInsensitive, String outputMode,
                                    Integer contextC, Integer before, Integer after,
@@ -186,12 +172,6 @@ public class GrepTool extends AnnotatedTool<JsonNode, String> {
         for (String ex : PluginCacheGlobExclusions.getExclusions(searchBase.toString())) {
             args.add("--glob=" + ex);
         }
-
-        // as `--glob` here: a positional PATH argument (required so rg actually searches the directory
-        // when its stdin is a pipe, as it is under the JVM — otherwise rg reads stdin and returns nothing)
-        // makes rg's leading-slash --glob anchor to the filesystem root, silently failing to exclude
-        // nested files. Instead we honor them by post-filtering the results in {@link #filterDeniedPaths}.
-
 
         if (multiLine) {
             args.add("-U");
@@ -243,14 +223,7 @@ public class GrepTool extends AnnotatedTool<JsonNode, String> {
             args.add("-e");
         }
         args.add(pattern);
-        // Positional PATH = searchRoot so rg reliably searches the directory. Under the JVM rg's
-        // stdin is a closed pipe; without a PATH it reads stdin and returns nothing (verified:
-        // no-PATH content searches yield zero results). The process cwd is the searched directory,
-        // or the searched file's parent directory, because ProcessBuilder requires a directory cwd.
-        // rg may emit paths relative to that base, so rebaseToSearchRoot makes them absolute.
-        // The read/deny mask is NOT injected as a leading-slash --glob: a positional PATH makes rg
-        // anchor such globs to the filesystem root, silently failing to exclude nested files. We
-        // honor it instead by post-filtering the results in {@link #filterDeniedPaths}.
+
         args.add(searchRoot.toString());
 
         try {
@@ -270,7 +243,6 @@ public class GrepTool extends AnnotatedTool<JsonNode, String> {
             }
             String output = String.join("\n", relativized);
 
-
             return formatGrepOutput(output, outputMode, headLimit, offset, cwd);
         } catch (IOException | InterruptedException e) {
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
@@ -278,12 +250,6 @@ public class GrepTool extends AnnotatedTool<JsonNode, String> {
         }
     }
 
-    /**
-     * Java-regex fallback used when ripgrep is unavailable. matches the rg path's
-     * parameter contract (glob/type/case-insensitive/context/head_limit/offset);
-     * {@code type} is unsupported in the fallback (rg --type has no direct
-     * equivalent) and is ignored.
-     */
     private String executeJavaGrep(String pattern, String glob,
                                     boolean caseInsensitive, String outputMode,
                                     Integer contextC, Integer before, Integer after,
@@ -399,11 +365,9 @@ public class GrepTool extends AnnotatedTool<JsonNode, String> {
                 }
             });
 
-
             if (Strings.CS.equals("files_with_matches", outputMode)) {
                 results.sort(Comparator.comparingLong(GrepResult::mtime).reversed());
             }
-
 
             int total = results.size();
             int limit = headLimitOrDefault(headLimit);
@@ -469,7 +433,6 @@ public class GrepTool extends AnnotatedTool<JsonNode, String> {
         }
     }
 
-
     private String formatGrepOutput(String rawOutput, String outputMode,
                                     Integer headLimit, int offset, Path cwd) {
         if (org.apache.commons.lang3.StringUtils.isBlank(rawOutput)) {
@@ -533,7 +496,6 @@ public class GrepTool extends AnnotatedTool<JsonNode, String> {
         return content + "\n\n[Showing results with pagination = " + limitInfo + "]";
     }
 
-    /** mtime (ms) of a file path, resolving relative paths against cwd; 0 on error. */
     private static long mtimeOf(String path, Path cwd) {
         try {
             Path p = Path.of(path);
@@ -543,7 +505,6 @@ public class GrepTool extends AnnotatedTool<JsonNode, String> {
             return 0;
         }
     }
-
 
     private static String formatLimitInfo(Integer appliedLimit, Integer appliedOffset) {
         StringBuilder sb = new StringBuilder();
@@ -555,22 +516,13 @@ public class GrepTool extends AnnotatedTool<JsonNode, String> {
         return sb.toString();
     }
 
-
     private static int headLimitOrDefault(Integer headLimit) {
         if (headLimit == null) return DEFAULT_HEAD_LIMIT;
         return headLimit == 0 ? Integer.MAX_VALUE : headLimit;
     }
 
-    /**
-     * Relativizes {@code file} against {@code cwd}; falls back to the absolute
-     * path when {@code file} is not under {@code cwd} (e.g. an /add-dir root),
-     * instead of throwing like {@link Path#relativize}.
-     */
     private static Path safeRelativize(Path cwd, Path file) {
-        // Normalize to absolute so prefix comparisons are exact. A plain startsWith is wrong:
-        // cwd="/a/foo" would wrongly relativize "/a/foobar". We instead require the result of
-        // relativize to not escape upward (no leading ".."), which only holds for true
-        // descendants. matches GlobTool's safeRelativize.
+
         Path cwdN = cwd.toAbsolutePath().normalize();
         Path fileN = file.toAbsolutePath().normalize();
         if (fileN.startsWith(cwdN)) {
@@ -612,7 +564,6 @@ public class GrepTool extends AnnotatedTool<JsonNode, String> {
         return idx < 0 ? p.toString() : p.toString() + line.substring(idx);
     }
 
-
     private static String relativizePathToCwd(String line, Path cwd) {
         int idx = ripgrepMetadataSeparatorIndex(line);
         String pathText = idx < 0 ? line : line.substring(0, idx);
@@ -649,9 +600,6 @@ public class GrepTool extends AnnotatedTool<JsonNode, String> {
         return value == '\\' || value == '/';
     }
 
-    /**
-     * Post-filters rg output lines against the read/deny permission mask.
-     */
     private static List<String> filterDeniedPaths(List<String> lines, Path searchRoot,
                                                   List<FileReadIgnorePattern> denyPatterns) {
         if (denyPatterns.isEmpty()) {
@@ -673,13 +621,6 @@ public class GrepTool extends AnnotatedTool<JsonNode, String> {
         return out;
     }
 
-    /**
-     * Extracts the file path from an rg output line, skipping a Windows drive-letter colon.
-     * Returns {@code null} for empty lines or lines whose leading segment is not a valid
-     * path, so {@link #filterDeniedPaths} can skip them instead of letting {@link Path#of}
-     * throw — {@link Path#of} returns a Path or raises, it never returns {@code null}, so the
-     * {@code file != null} guard in {@code filterDeniedPaths} is only meaningful because of this.
-     */
     private static Path pathOfLine(String line) {
         int idx = ripgrepMetadataSeparatorIndex(line);
         String pathText = idx < 0 ? line : line.substring(0, idx);
@@ -695,9 +636,6 @@ public class GrepTool extends AnnotatedTool<JsonNode, String> {
         }
     }
 
-    /**
-     * Task 58.1: Grep result record for structured output.
-     */
     private record GrepResult(String relativePath, int lineNumber, String content, long mtime) {}
 
     private static JsonNode buildSchema() {
@@ -705,8 +643,6 @@ public class GrepTool extends AnnotatedTool<JsonNode, String> {
         schema.put("type", "object");
 
         ObjectNode properties = schema.putObject("properties");
-
-
 
         ObjectNode patternProp = properties.putObject("pattern");
         patternProp.put("type", "string");

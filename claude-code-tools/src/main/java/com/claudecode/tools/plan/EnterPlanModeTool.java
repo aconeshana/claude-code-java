@@ -15,9 +15,7 @@ import com.claudecode.tools.BuiltInTool;
 import com.claudecode.tools.InteractiveChannelGate;
 import com.claudecode.tools.ToolTexts;
 
-/**
- * EnterPlanModeTool — switch to plan mode (read-only).
- */
+/** EnterPlanModeTool — switch to plan mode (read-only). */
 @BuiltInTool(
     name = "EnterPlanMode",
     shouldDefer = true,
@@ -25,7 +23,6 @@ import com.claudecode.tools.ToolTexts;
     concurrencySafe = true
 )
 public class EnterPlanModeTool extends AnnotatedTool<JsonNode, String> {
-
 
     @Override
     public String searchHint() {
@@ -63,17 +60,12 @@ public class EnterPlanModeTool extends AnnotatedTool<JsonNode, String> {
         return schema;
     }
 
-    /** established tool uses buildTool's read-only default allow decision. */
     @Override
     public PermissionDecision checkPermissions(JsonNode input, ToolPermissionContext context) {
         return PermissionDecision.allow();
     }
 
-
-
-
     @Override public boolean isEnabled() { return InteractiveChannelGate.terminalInteractionAvailable(); }
-
 
     @Override
     public String call(JsonNode input, ToolExecutionContext context) {
@@ -86,7 +78,6 @@ public class EnterPlanModeTool extends AnnotatedTool<JsonNode, String> {
         }
         return enteredPlanModeMessage();
     }
-
 
     private static String enteredPlanModeMessage() {
         return """
@@ -101,7 +92,6 @@ public class EnterPlanModeTool extends AnnotatedTool<JsonNode, String> {
             6. When ready, use ExitPlanMode to present your plan for approval
             Remember: DO NOT write or edit any files yet. This is a read-only exploration and planning phase.""";
     }
-
 
     @Override
     public ToolResult mapResult(Object rawResult, JsonNode input, ToolExecutionContext context) {

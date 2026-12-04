@@ -41,16 +41,12 @@ public class VertexClient implements LlmClient {
         return config.model();
     }
 
-    /**
-     * Returns the configured project ID.
-     */
+    /** Returns the configured project ID. */
     public String getProjectId() {
         return config.projectId();
     }
 
-    /**
-     * Returns the configured location.
-     */
+    /** Returns the configured location. */
     public String getLocation() {
         return config.location();
     }

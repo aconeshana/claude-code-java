@@ -164,7 +164,6 @@ final class PluginMarketplacesTab {
         return loaded;
     }
 
-
     private void autoAction() {
         if (targetMarketplace == null) {
             return;
@@ -324,7 +323,6 @@ final class PluginMarketplacesTab {
 
     // ── operations ────────────────────────────────────────────────────────────
 
-
     private void applyChanges(boolean stayInDetails) {
         isProcessing = true;
         processError = null;
@@ -410,7 +408,6 @@ final class PluginMarketplacesTab {
             host.refresh();
         });
     }
-
 
     private List<MenuOption> detailsMenuOptions(MarketState marketplace) {
         if (marketplace == null) {

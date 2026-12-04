@@ -36,20 +36,7 @@ import java.time.Instant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Starts lifecycle services after the engine configuration is frozen.
- *
- * <ul>
- *   <li>loads session and installed
- *       plugins into the already-registered tool, hook, and MCP runtimes.</li>
- *   <li>
- *        starts settings and
- *       flag-plugin reload listeners after their consumers exist.</li>
- *   <li>
- *        attaches transcript/file-history state
- *       and runs best-effort file-history cleanup once per launch.</li>
- * </ul>
- */
+/** Starts lifecycle services after the engine configuration is frozen. */
 final class CliSessionLifecycleBootstrap {
 
     private static final Logger log = LoggerFactory.getLogger(CliSessionLifecycleBootstrap.class);

@@ -3,9 +3,7 @@ package com.claudecode.runtime.gateway;
 import com.claudecode.core.annotation.Explanation;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Application boundary for starting the in-process web gateway from the TUI.
- */
+/** Application boundary for starting the in-process web gateway from the TUI. */
 @Explanation("Lets the TUI start the third-endpoint gateway on demand")
 public interface GatewaySupervisorPort {
 

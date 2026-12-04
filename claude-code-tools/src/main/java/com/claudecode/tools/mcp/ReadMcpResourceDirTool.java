@@ -19,9 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * Lists direct children of an MCP directory resource.
- */
+/** Lists direct children of an MCP directory resource. */
 @BuiltInTool(
     name = "ReadMcpResourceDirTool", aliases = {"ReadMcpResourceDir"},
     shouldDefer = true,
@@ -187,7 +185,6 @@ public final class ReadMcpResourceDirTool
         return false;
     }
 
-
     private static String sanitizeUri(String input) {
         String value = stripDisallowedCodePoints(input);
         for (int iteration = 0; iteration < 10; iteration++) {
@@ -197,7 +194,6 @@ public final class ReadMcpResourceDirTool
         }
         return value;
     }
-
 
     private static String sanitizeScalar(String input) {
         String value = input;

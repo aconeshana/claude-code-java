@@ -5,12 +5,9 @@ import org.apache.commons.lang3.Strings;
 
 import java.util.List;
 
-/**
- * Finds the turn the user actually typed and never got an answer to.
- */
+/** Finds the turn the user actually typed and never got an answer to. */
 public final class HumanTurns {
 
-    /** Bodies that are a wrapped machine payload rather than something typed. */
     private static final List<String> MACHINE_TAGS = List.of(
         "local-command-stdout",
         "local-command-stderr",
@@ -19,7 +16,6 @@ public final class HumanTurns {
         "task-notification",
         "tick");
 
-    /** A teammate message is announced by this line before its opening tag. */
     private static final String TEAMMATE_TAG = "teammate-message";
     private static final String TEAMMATE_PREAMBLE =
         "Another Claude session sent a message";
@@ -54,10 +50,6 @@ public final class HumanTurns {
         return null;
     }
 
-    /**
-     * The tail of the conversation from the most recent compact boundary
-     * onwards, boundary row included. The whole list when there is none.
-     */
     private static List<? extends Message> sinceLastCompactBoundary(
             List<? extends Message> messages) {
         for (int i = messages.size() - 1; i >= 0; i--) {
@@ -129,7 +121,6 @@ public final class HumanTurns {
         return true;
     }
 
-    /** The joined text-block body, or the string body, whichever this row has. */
     private static String bodyText(MessageContent content) {
         return MessageConstants.getContentText(content);
     }

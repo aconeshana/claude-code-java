@@ -2,9 +2,7 @@ package com.claudecode.runtime.sessionhost;
 
 import com.claudecode.core.annotation.Explanation;
 
-/**
- * Request to create a new session or resume/attach an existing host session.
- */
+/** Request to create a new session or resume/attach an existing host session. */
 @Explanation("Session Link command shape for local session activation")
 public record SessionOpenRequest(String requestedSessionId, String workDir, String activationId) {
     public SessionOpenRequest(String requestedSessionId, String workDir) {

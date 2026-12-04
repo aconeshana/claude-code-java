@@ -34,7 +34,6 @@ import com.claudecode.ui.lanterna.theme.LanternaTheme;
 public final class CoordinatorTaskPanel extends AbstractComponent<CoordinatorTaskPanel>
         implements CoordinatorPanelView {
 
-
     static final String MAIN_LABEL = "main";
     private static final int AGENT_VIEWPORT = 5;
 
@@ -64,7 +63,7 @@ public final class CoordinatorTaskPanel extends AbstractComponent<CoordinatorTas
     }
 
     private volatile Snapshot snapshot = Snapshot.empty();
-    /** Content row (0-based, top margin excluded) currently under the mouse; -1 = none. */
+
     private volatile int hoveredContentRow = -1;
 
     /** Replace the displayed snapshot. Safe to call from any thread. */
@@ -145,8 +144,8 @@ public final class CoordinatorTaskPanel extends AbstractComponent<CoordinatorTas
                                       String status, String bulletColor) {}
 
     /**
- * Projects the snapshot into content rows (leading margin excluded): the {@code main} leader
- * followed by one row per visible agent, laid out for a terminal {@code columns} wide.
+     * Projects the snapshot into content rows (leading margin excluded): the {@code main} leader
+     * followed by one row per visible agent, laid out for a terminal {@code columns} wide.
      */
     static List<Row> projectRows(Snapshot s, int columns) {
         return projectRows(s, columns, -1);
@@ -236,7 +235,6 @@ public final class CoordinatorTaskPanel extends AbstractComponent<CoordinatorTas
             String prefix = highlighted ? Figures.POINTER + " " : "  ";
             String bullet = viewed ? Figures.BLACK_CIRCLE : Figures.CIRCLE;
 
-
             // subagent's bullet takes its status color (green/red); running is dim.
             String bulletColor = bulletColor(task);
 
@@ -263,7 +261,6 @@ public final class CoordinatorTaskPanel extends AbstractComponent<CoordinatorTas
         }
         return rows;
     }
-
 
     private static Row workflowRow(WorkflowProjection projection, int columns,
                                    boolean selected, int labelWidth, int statusWidth) {
@@ -311,7 +308,6 @@ public final class CoordinatorTaskPanel extends AbstractComponent<CoordinatorTas
         return new WorkflowProjection(run, name, description, status.toString(), bulletColor);
     }
 
-
     private static String alignedRow(String head, String label, String description, String status,
                                      int labelWidth, int statusWidth, int columns) {
         int headWidth = FormatUtils.displayWidth(head);
@@ -345,7 +341,6 @@ public final class CoordinatorTaskPanel extends AbstractComponent<CoordinatorTas
         };
     }
 
-
     static String bulletColor(TaskState task) {
         if (!task.status().isTerminal()) return null;
         return switch (task.status()) {
@@ -354,7 +349,6 @@ public final class CoordinatorTaskPanel extends AbstractComponent<CoordinatorTas
             default -> null;
         };
     }
-
 
     private static long elapsedMillis(TaskState task, Instant now) {
         Instant start = task.startTime();
@@ -381,11 +375,7 @@ public final class CoordinatorTaskPanel extends AbstractComponent<CoordinatorTas
             int rows = 1 + (s.agents().isEmpty() ? 0 : 1 + visibleAgents
                 + (s.agents().size() > AGENT_VIEWPORT ? 1 : 0))
                 + s.workflows().size();
-            // The parent stretches this component to the prompt's full width,
-            // but Lanterna first negotiates from preferred size. Advertising a
-            // single column can leave the ETf workflow row pinned to only its
-            // pointer/circle during a dynamic relayout. Keep a compact natural
-            // width while allowing the vertical FILL layout to expand it.
+
             int naturalWidth = projectRows(s, 80).stream()
                 .mapToInt(row -> FormatUtils.displayWidth(row.text()))
                 .max().orElse(40);
@@ -428,7 +418,6 @@ public final class CoordinatorTaskPanel extends AbstractComponent<CoordinatorTas
             }
             g.disableModifiers(SGR.BOLD);
         }
-
 
         private static TextColor resolveBulletColor(String name) {
             if (name == null) return null;

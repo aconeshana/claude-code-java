@@ -10,7 +10,6 @@ import org.apache.commons.lang3.Strings;
 
 class InputPasteTruncationTest {
 
-    /** Local stand-in so the round-trip test doesn't drag in core's PastedContent. */
     private record Content(int id, String type, String content) implements PastedRefParser.PastedContentLike {}
 
     @Test

@@ -2,9 +2,7 @@ package com.claudecode.runtime.doctor;
 
 import java.util.List;
 
-/**
- * Presentation-neutral diagnostic snapshot for interactive runtime consumers.
- */
+/** Presentation-neutral diagnostic snapshot for interactive runtime consumers. */
 public record DoctorReport(
     RuntimeInfo runtime,
     RipgrepStatus ripgrepStatus,

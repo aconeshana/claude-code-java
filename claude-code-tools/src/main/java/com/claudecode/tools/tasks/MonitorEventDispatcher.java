@@ -10,9 +10,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
-/**
- * Batches and rate-limits Monitor events before they enter the session queue.
- */
+/** Batches and rate-limits Monitor events before they enter the session queue. */
 public final class MonitorEventDispatcher implements AutoCloseable {
 
     private static final int MAX_LINE_CHARS = 500;
@@ -106,9 +104,6 @@ public final class MonitorEventDispatcher implements AutoCloseable {
                     + "to restart this monitor with a more selective filter.]"));
                 suppressed = 0;
 
-                // after six quiet seconds (three refill periods). A merely
-                // successful token refill is not enough to forgive sustained
-                // output pressure.
                 if (lastSuppressedAt >= 0
                         && now - lastSuppressedAt > TOKEN_REFILL_MS * 3) {
                     suppressionStartedAt = -1;

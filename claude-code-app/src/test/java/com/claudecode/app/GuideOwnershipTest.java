@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 class GuideOwnershipTest {
 
     private static final Pattern EXTENDS_TOOL = Pattern.compile(
-        "\\b(?:class|interface|enum|record)\\s+(\\w+)\\b[^{;]*\\bextends\\s+Tool\\b");
+        "\\b(?:class|interface|enum|record)\\s+(\\w+)\\b[^{;]*\\bextends\\s+(?:Tool|AnnotatedTool)\\b");
     private static final Pattern IMPLEMENTS_COMMAND = Pattern.compile(
         "\\b(?:class|interface|enum|record)\\s+(\\w+)\\b[^{;]*\\bimplements\\s+Command\\b");
     private static final Pattern GUIDE_MODULE = Pattern.compile(
@@ -83,9 +83,35 @@ class GuideOwnershipTest {
         Set<String> gradle = modulesIn(root.resolve("settings.gradle.kts"), SETTINGS_MODULE);
         Set<String> agents = moduleMap(root.resolve("AGENTS.md"));
         Set<String> claude = moduleMap(root.resolve("CLAUDE.md"));
-        assertTrue(agents.equals(gradle) && claude.equals(gradle),
-            () -> "module lists drifted:\n  gradle=" + gradle + "\n  AGENTS=" + agents
+        assertTrue(
+            agents.equals(gradle) && claude.equals(gradle),
+            () -> "module lists drifted:\n  gradle=" + gradle
+                + "\n  AGENTS=" + agents
                 + "\n  CLAUDE=" + claude);
+    }
+
+    @Test
+    void webuiTailwindSheetRemainsScopedToVendoredDshContext() throws IOException {
+        Path sheet = repositoryRoot().resolve("webui/vendor/dsh-context/styles/tailwind.css");
+        String css = Files.readString(sheet);
+        assertTrue(Strings.CS.contains(css, "source(none)")
+                && Strings.CS.contains(css, "@source \"../client\""),
+            "webui/vendor/dsh-context/styles/tailwind.css must disable auto-discovery and scope @source to ../client");
+    }
+
+    @Test
+    void claudeGuideRelativeDocLinksResolveOnDisk() throws IOException {
+        Path root = repositoryRoot();
+        String guide = Files.readString(root.resolve("CLAUDE.md"));
+        Matcher matcher = Pattern.compile("\\[[^]]+]\\((docs/[^)#]+)(?:#[^)]+)?\\)").matcher(guide);
+        List<String> missing = new ArrayList<>();
+        while (matcher.find()) {
+            String rel = matcher.group(1);
+            if (!Files.isRegularFile(root.resolve(rel))) {
+                missing.add(rel);
+            }
+        }
+        assertTrue(missing.isEmpty(), () -> "CLAUDE.md contains broken doc links: " + missing);
     }
 
     private static Set<String> productModules(Path root) throws IOException {

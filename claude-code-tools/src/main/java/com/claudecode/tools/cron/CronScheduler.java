@@ -38,9 +38,7 @@ import java.util.function.Supplier;
 import com.claudecode.tools.loop.LoopPromptResolver;
 import com.claudecode.tools.loop.LoopWakeupManager;
 
-/**
- * Background scheduled-task worker shared by the REPL and headless SDK paths.
- */
+/** Background scheduled-task worker shared by the REPL and headless SDK paths. */
 public final class CronScheduler {
 
     private static final long CHECK_INTERVAL_MS = 1_000L;
@@ -365,7 +363,6 @@ public final class CronScheduler {
             CronSchedulerLock.currentProcessStartToken());
     }
 
-
     static boolean shouldProcess(CronStore.CronJob job, boolean owner,
                                  String currentSessionId,
                                  BiPredicate<Long, String> processAlive) {
@@ -382,10 +379,7 @@ public final class CronScheduler {
     }
 
     private void safeCheck() {
-        // A failed enqueue must leave the task untouched for the next tick.
-        // ScheduledExecutorService suppresses future runs when an exception
-        // escapes, so contain it here after checkNow has aborted before the
-        // reschedule/delete phase.
+
         try { checkNow(); } catch (RuntimeException _) { }
     }
 
@@ -407,7 +401,6 @@ public final class CronScheduler {
         onMissed.accept(missed);
         missed.forEach(job -> CronStore.remove(job.id()));
     }
-
 
     static String buildMissedTaskNotification(List<CronStore.CronJob> missed) {
         return buildMissedTaskNotification(missed, CREATED_AT_FORMATTER);
@@ -448,7 +441,6 @@ public final class CronScheduler {
         }
         return message.toString();
     }
-
 
     private static final DateTimeFormatter CREATED_AT_FORMATTER =
         DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)

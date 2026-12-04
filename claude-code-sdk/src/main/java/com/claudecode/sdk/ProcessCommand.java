@@ -13,7 +13,7 @@ import java.util.Map;
 
 /**
  * Deterministic projection of SDK query options to the CLI child process.
-query process option mapping.</li></ul>
+ * query process option mapping.</li></ul>
  */
 public record ProcessCommand(String executable, List<String> arguments, Path cwd,
                              Map<String, String> environment) {

@@ -137,7 +137,6 @@ class SseTransportTest {
         return server;
     }
 
-    /** GET streams an {@code endpoint} event (optionally delayed); POST gets a 404. */
     private HttpHandler sseStream(String endpointData, long delayMillis,
                                   AtomicReference<OutputStream> eventStream,
                                   CountDownLatch release) {
@@ -168,7 +167,6 @@ class SseTransportTest {
         };
     }
 
-    /** Answers a posted JSON-RPC request with a result delivered over the SSE stream. */
     private HttpHandler messagesEndpoint(AtomicReference<OutputStream> eventStream,
                                          AtomicReference<String> postedPath,
                                          CountDownLatch responseSent) {

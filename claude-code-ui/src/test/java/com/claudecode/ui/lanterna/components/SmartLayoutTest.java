@@ -88,10 +88,7 @@ class SmartLayoutTest {
 
     @Test
     void visibleSpinnerKeepsItsPinnedRowDuringToolUse() {
-        // 改动 B: while the spinner is on-screen (kept alive by tool-use mode), it keeps
-        // contributing rows to the bottom pinned zone, so the verb stays visible without
-        // the user scrolling. It must NOT fully collapse (yield ALL its rows back to the
-        // transcript) mid-execution. This drives a REAL SpinnerComponent, not a stub.
+
         SmartLayout layout = new SmartLayout();
         CountingComponent messages = new CountingComponent(10, 3);
         SpinnerComponent spinner = new SpinnerComponent();

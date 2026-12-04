@@ -14,7 +14,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-
 class HtmlReportGeneratorTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -188,9 +187,8 @@ class HtmlReportGeneratorTest {
         assertTrue(Strings.CS.endsWith(html, "</html>"));
 
         // subtitle: toLocaleString + scanned suffix + date range
-        assertTrue(Strings.CS.contains(html, 
+        assertTrue(Strings.CS.contains(html,
             "1,234 messages across 12 sessions (3,500 total) | 2026-01-01 to 2026-07-01"));
-
 
         assertTrue(Strings.CS.contains(html, "At a Glance"));
         assertTrue(Strings.CS.contains(html, "<h2 id=\"section-work\">What You Work On</h2>"));
@@ -222,7 +220,6 @@ class HtmlReportGeneratorTest {
 
         // multi-clauding percent: round(100 * 100 / 1234) = 8
         assertTrue(Strings.CS.contains(html, "color: #7c3aed;\">8%</div>"));
-
 
         assertTrue(Strings.CS.contains(html, "data-text=\"Add to CLAUDE.md\\n\\nUse Java 21\""));
 

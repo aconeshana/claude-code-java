@@ -9,7 +9,6 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
-
 class HookEngineReplaceSettingsTest {
 
     private static HooksSettings settingsFor(String toolName, String command) {
@@ -54,11 +53,6 @@ class HookEngineReplaceSettingsTest {
 
         engine.registry().replaceSettings(settingsFor("Bash", "echo base"));
 
-        // We cannot inspect extraHooks directly (private), but the engine
-        // exposes them through getMatchers via the same execution path in
-        // production; the invariant we lock here is that clearExtraHooks
-        // wasn't called — assert by re-adding and observing no exception,
-        // and by checking currentSettings only reflects the base swap.
         HooksSettings postReplaceBase = engine.registry().currentSettings();
         assertEquals(Optional.of("Bash"),
             postReplaceBase.getMatchers(HookEvent.PRE_TOOL_USE).getFirst().matcher(),

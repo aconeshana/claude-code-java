@@ -33,9 +33,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * Wire-level regression coverage for bundled skill resources.
- */
+/** Wire-level regression coverage for bundled skill resources. */
 class BundledSkills197Test {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();

@@ -17,11 +17,6 @@ import java.util.regex.Pattern;
  * segment files the command assembles per effort level, mirroring the
  * {@code tool-text} resource layout (provenance/version directories keep the
  * 236 extracts separate from any future baseline).
- *
- * <p>Files are read verbatim: no trailing-newline stripping, no indent
- * processing — the blank lines around every section head are part of the
- * frozen wire contract, so the resource bytes are the single source of truth
- * (the file is exactly what goes on the wire).
  */
 final class CodeReviewTemplates {
 

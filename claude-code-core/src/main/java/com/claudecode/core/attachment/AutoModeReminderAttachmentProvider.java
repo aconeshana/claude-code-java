@@ -8,9 +8,7 @@ import com.claudecode.core.model.PermissionModeKind;
 import java.util.List;
 import java.util.function.Supplier;
 
-/**
- * Periodic auto-mode reminder injected into ordinary turns.
- */
+/** Periodic auto-mode reminder injected into ordinary turns. */
 public final class AutoModeReminderAttachmentProvider implements AttachmentProvider {
 
     private static final int TURNS_BETWEEN_ATTACHMENTS = 5;

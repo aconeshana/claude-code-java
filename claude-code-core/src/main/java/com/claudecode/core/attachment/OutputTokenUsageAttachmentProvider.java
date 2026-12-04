@@ -6,9 +6,7 @@ import com.claudecode.core.message.AttachmentPayload;
 import com.claudecode.core.message.OutputTokenUsageAttachment;
 import com.claudecode.core.message.UsageSnapshot;
 
-/**
- * Output-token usage reminder (this turn / session).
- */
+/** Output-token usage reminder (this turn / session). */
 public final class OutputTokenUsageAttachmentProvider implements AttachmentProvider {
 
     @Override

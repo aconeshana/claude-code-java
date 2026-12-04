@@ -10,9 +10,7 @@ import java.nio.file.Path;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Discovers and registers skill-related tools into the tool registry.
- */
+/** Discovers and registers skill-related tools into the tool registry. */
 public class SkillToolProvider {
 
     private static final Logger LOG = LoggerFactory.getLogger(SkillToolProvider.class);
@@ -47,9 +45,6 @@ public class SkillToolProvider {
     public void initialize(Path projectDir, ToolRegistry registry, boolean skillsEnabled) {
         initialize(projectDir, registry, skillsEnabled, true, true);
     }
-
-    
-
 
     public void initialize(Path projectDir, ToolRegistry registry, boolean skillsEnabled,
                            boolean userSourceEnabled, boolean projectSourceEnabled) {
@@ -105,10 +100,8 @@ public class SkillToolProvider {
         // Set shell variables — skills are addressed from the user skills root.
         variableInjector.setSkillDir(userDir);
 
-
         skillLoader.setBundledSkillsBeforePlugins(BundledSkillCatalog.loadBeforePlugins());
         skillLoader.setBundledSkills(BundledSkillCatalog.loadAfterPlugins());
-
 
         registry.register(new SkillTool(skillLoader, variableInjector));
 
@@ -125,9 +118,7 @@ public class SkillToolProvider {
         initialized = true;
     }
 
-    /**
-     * Returns the skill loader for direct access if needed.
-     */
+    /** Returns the skill loader for direct access if needed. */
     public SkillLoader getSkillLoader() {
         return skillLoader;
     }

@@ -18,9 +18,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 
-/**
- * /export — export the current conversation to a plain-text file.
- */
+/** /export — export the current conversation to a plain-text file. */
 @SlashCommand(
     name = "export",
     description = "Export the current conversation to a file or clipboard"
@@ -37,7 +35,6 @@ public class ExportCommand implements AnnotatedCommand {
         // transcript the same as any other (the old Java guard was invented).
         String filename = args != null ? args.trim() : "";
 
-
         String content = renderToPlainText(messages);
 
         // No args + dialog launcher wired → hand off to interactive picker
@@ -49,7 +46,6 @@ public class ExportCommand implements AnnotatedCommand {
             context.presentation().exportDialogLauncher().accept(content);
             return CommandResult.skip();
         }
-
 
         if (filename.isEmpty()) {
             String timestamp = FormatUtils.formatExportTimestamp(Instant.now());
@@ -80,7 +76,6 @@ public class ExportCommand implements AnnotatedCommand {
 
         return CommandResult.of("Conversation exported to: " + path.toAbsolutePath());
     }
-
 
     static String renderToPlainText(List<Message> messages) {
         StringBuilder sb = new StringBuilder();
@@ -135,7 +130,6 @@ public class ExportCommand implements AnnotatedCommand {
         sb.append('\n');
     }
 
-    /** Dim header args — first string field of the tool input, truncated. */
     private static String summarizeToolInput(ToolUseBlock tub) {
         if (tub.input() == null || !tub.input().properties().iterator().hasNext()) return "";
         var field = tub.input().properties().iterator().next();
@@ -144,7 +138,6 @@ public class ExportCommand implements AnnotatedCommand {
         if (value.length() > 80) value = FormatUtils.truncate(value, 80);
         return "(" + value.replace('\n', ' ') + ")";
     }
-
 
     static String extractFirstPrompt(List<Message> messages) {
         UserMessage first = null;
@@ -170,7 +163,6 @@ public class ExportCommand implements AnnotatedCommand {
         if (firstLine.length() > 50) firstLine = FormatUtils.truncate(firstLine, 50);
         return firstLine;
     }
-
 
     static String sanitizeFilename(String text) {
         return text.toLowerCase(Locale.ROOT)

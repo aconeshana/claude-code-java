@@ -77,9 +77,7 @@ public final class PathSafety {
         return containsVulnerableUncPath(path);
     }
 
-    /**
-     * Returns true if the path is a sensitive file/directory that must not be auto-edited.
-     */
+    /** Returns true if the path is a sensitive file/directory that must not be auto-edited. */
     public static boolean isDangerousFilePathToAutoEdit(Path path) {
         String abs = path.toAbsolutePath().normalize().toString();
         if (Strings.CS.startsWith(abs, "\\\\") || Strings.CS.startsWith(abs, "//")) {
@@ -126,9 +124,7 @@ public final class PathSafety {
             || Strings.CS.endsWith(n, sep + ".claude" + sep + "settings.local.json");
     }
 
-    /**
-     * Full safety evaluation for an auto-edit target.
-     */
+    /** Full safety evaluation for an auto-edit target. */
     public static SafetyResult checkPathSafetyForAutoEdit(Path path) {
         // Check the raw path string: Path.normalize collapses a leading "//"
 
@@ -152,7 +148,6 @@ public final class PathSafety {
         }
         return SafetyResult.ok();
     }
-
 
     public static SafetyResult checkPathSafetyForRead(String rawPath, Path parsedPath,
                                                       PermissionPathContext context) {

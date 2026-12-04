@@ -10,9 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Behavior tests for the immutable settings merge used by the layered settings loader.
- */
+/** Behavior tests for the immutable settings merge used by the layered settings loader. */
 class SettingsMergerTest {
 
     @Test

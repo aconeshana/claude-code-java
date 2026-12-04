@@ -11,9 +11,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.*;
 
-/**
- * Installs, enables/disables, and uninstalls plugins from registered marketplaces.
- */
+/** Installs, enables/disables, and uninstalls plugins from registered marketplaces. */
 public final class PluginInstaller {
 
     private final MarketplaceManager marketplaces;
@@ -88,9 +86,7 @@ public final class PluginInstaller {
         }
     }
 
-    /**
-     * Removes only the installation matching scope(+project path).
-     */
+    /** Removes only the installation matching scope(+project path). */
     public UninstallResult uninstall(String pluginId, PluginScope scope,
                                      boolean deleteDataDirectory) {
         String scopedProjectPath = scope == PluginScope.PROJECT || scope == PluginScope.LOCAL
@@ -214,10 +210,6 @@ public final class PluginInstaller {
 
     // ── source materialization ────────────────────────────────────────────────
 
-    /**
-     * Copies/clones the plugin source into {@code stagingDir}. Returns the full
-     * git commit SHA when one is discoverable, else null.
-     */
     private String materializeSource(MarketplacePluginEntry entry, String marketplaceName,
                                      Path stagingDir) {
         return switch (entry.source()) {
@@ -275,9 +267,7 @@ public final class PluginInstaller {
         return result.ok() && !StringUtils.isBlank(result.stdout()) ? result.stdout().trim() : null;
     }
 
-    /**
-     * Rejects relative sources that escape the marketplace root.
-     */
+    /** Rejects relative sources that escape the marketplace root. */
     static Path validatePathWithinBase(Path basePath, String relativePath) {
         Path base = basePath.toAbsolutePath().normalize();
         Path resolved = base.resolve(relativePath).normalize();
@@ -290,9 +280,6 @@ public final class PluginInstaller {
 
     // ── manifest / filesystem helpers ─────────────────────────────────────────
 
-    /**
-     * Reads (or legacy root ).
-     */
     private static Optional<PluginManifest> readPluginManifest(Path pluginDir) {
         Path nested = pluginDir.resolve(".claude-plugin").resolve("plugin.json");
         Path legacy = pluginDir.resolve("plugin.json");
@@ -320,9 +307,6 @@ public final class PluginInstaller {
         return Optional.of(manifest);
     }
 
-    /**
-     * Retains the effective marketplace-entry manifest for runtime-only cache loads.
-     */
     private static void persistEffectiveManifest(Path pluginDir, PluginManifest manifest) {
         Path manifestPath = pluginDir.resolve(".claude-plugin").resolve("plugin.json");
         try {

@@ -34,6 +34,7 @@ import java.util.function.Function;
 
 /**
  * Out-of-process stream-json query transport and control dispatcher.
+ *
  * <ul>
  *   <li>{@code node_modules/@anthropic-ai/claude-agent-sdk/sdk.mjs} —
  *       {@code Query} process transport, control methods, callbacks, and cleanup.</li>

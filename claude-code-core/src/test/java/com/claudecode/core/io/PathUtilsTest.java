@@ -68,12 +68,6 @@ class PathUtilsTest {
         assertEquals("relative/work", PathUtils.expandTilde("relative/work"));
     }
 
-    /**
-     * The permission layer ({@code PathValidation.expandTilde}) accepts the backslash
-     * separator form on Windows and resolves it to the user's home; the tool layer
-     * ({@code PathUtils.expandTilde}, used by FileRead/FileEdit/FileWrite/Grep/Glob)
-     * must resolve the same input to the same file or an approved edit lands elsewhere.
-     */
     @Test
     void expandTildeExpandsBackslashHomeOnWindows() {
         Assumptions.assumeTrue(isWindowsHost());

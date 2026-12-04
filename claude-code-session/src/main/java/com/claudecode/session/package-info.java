@@ -1,4 +1,2 @@
-/**
- * Session management and JSONL persistence.
- */
+/** Session management and JSONL persistence. */
 package com.claudecode.session;

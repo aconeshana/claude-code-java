@@ -41,76 +41,25 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 
-
 /**
  * Projects a run of consecutive read/search, shell, MCP, and thinking messages onto a single
  * collapsed group line plus an optional {@code ⎿} detail row, replacing the per-tool transcript
  * entries the dispatcher would otherwise emit.
- *
- * <ul>
- *   <li>Covers {@code src/components/messages/CollapsedToolUseGroup.tsx} — the collapsed
- *       read/search group: header counts, active/finished verb forms, the blinking bullet, the
- *       {@code ⎿} hint row, and the ctrl+o expansion registration.</li>
- *   <li>Covers the group reducer that walks the transcript and folds adjacent collapsible tool
- *       calls into one projection, including the MCP server-name and query hints.</li>
- *   <li>Covers {@code src/utils/git.ts}'s post-Bash operation detection — the commit/push/merge/PR
- *       badge appended after a Bash tool result.</li>
- *   <li><b>Thinking display is ported from the 2.1.236 bundle, not 197</b> (the rest of this
- *       repository's terminal UI baseline). 197's collapsed group has no thinking branch at all.
- *       From 236: {@code VBp} (the collapsed_read_search reducer) with its {@code YDa} initializer
- *       and {@code nIS} projection supply {@code thoughtForMs} — {@code += min(Δtimestamp, $ui)}
- *       with {@code $ui = 600000} — and {@code latestThinkingSummary}, which every {@code tool_use}
- *       resets; {@code XxS} restricts the source to a non-blank {@code thinking} block at
- *       {@code content[0]}; {@code N3l} emits the {@code Thinking for}/{@code Thought for} header
- *       segment ahead of every count part; {@code DCh} is the one-second live clock; {@code G0h}
- *       holds the summary {@code egw = 3000} ms past its reset; and {@code ngw} clamps the summary
- *       row to {@code tgw = 10} wrapped lines at {@code width - u7i} columns.</li>
- *   <li><b>Shell folding is also 236, not 197.</b> {@code ZxS} admits Bash and PowerShell into the
- *       group, so a turn that thinks while it works renders as one
- *       {@code Thinking for 3m 46s, reading 3 files, running 2 shell commands…} line. {@code VBp}'s
- *       branch chain is if/else-if, so a shell command counts once: {@code bashCount} unless
- *       {@link CollapsedShellCommand} classifies it as pure list, search, or read builtins, in which
- *       case it joins that count instead. The header renders
- *       {@code Z = max(0, bashCount - gitOpBashCount)} so a git commit/push is described by its
- *       badge rather than counted twice. {@code je} capitalizes only the leading segment, whichever
- *       it is, and {@code MCh} appends a dim {@code " · 4s"} once a call has been in flight for two
- *       seconds. All five counts are latched through {@code useRef}/{@code Math.max} so the header
- *       never counts down as results land.</li>
- * </ul>
- *
- * <p>236's {@code isLiveBriefTurn} has no Java counterpart and is treated as constantly false, and
- * its {@code Ps()} fullscreen gate — which also gates the shell segment — is treated as constantly
- * true because this Lanterna TUI is always fullscreen-equivalent.
- *
- * <p>The group row is repainted in place, and its settled form is one row shorter than its
- * in-flight form, so every row below it moves. React reorders a message list and has nothing to
- * fix up; this append-only panel does, so the shift is handed to
- * {@link LanternaMessageDispatcher#shiftAnchorsFrom} to re-anchor the tool cards that were
- * painted while the group was still growing.
  */
 public class MessageCollapser {
 
     private static final Logger log = LoggerFactory.getLogger(MessageCollapser.class);
 
-
-
-
     static final Set<String> READ_SEARCH_TOOLS = Set.of("Read", "Grep", "Glob", "LS");
 
-    /** 236's {@code $ui}: the most a single inter-message gap may contribute to the total. */
     private static final long MAX_THINKING_SPAN_MS = 600_000;
-    /** 236's {@code egw}: how long the {@code ⎿} row keeps a summary a tool call has reset. */
+
     private static final long SUMMARY_HOLD_MS = 3_000;
-    /** 236's {@code tgw}: the summary row's wrapped-line budget. */
+
     private static final int SUMMARY_MAX_LINES = 10;
-    /** 236's {@code DCh} redraws on a {@code Cg(1000)} interval. */
+
     private static final long CLOCK_TICK_MS = 1_000;
 
-    /**
-     * Drives the live "Thinking for 24s" counter. One shared daemon thread for every collapser,
-     * mirroring {@link MessagePanel}'s blink scheduler: the panel serialises its own mutations, so
-     * repainting a group header off the event thread is safe.
-     */
     private static final ScheduledExecutorService THINKING_CLOCK_SCHEDULER =
         Executors.newSingleThreadScheduledExecutor(runnable -> {
             Thread thread = new Thread(runnable, "thinking-clock");
@@ -139,17 +88,10 @@ public class MessageCollapser {
     private int readOperationCount = 0;
     private final Deque<String> unresolvedToolIds = new ArrayDeque<>();
     private final Map<String, String> collapsedToolNamesById = new LinkedHashMap<>();
-    /**
-     * Ids of collapsible tools whose {@code tool_streaming_start} this group swallowed. The stream
-     * emits the single-block assistant envelope on {@code content_block_stop}, i.e. one event
-     * <em>before</em> {@code tool_streaming_done} folds the call, so at envelope time
-     * {@link #collapsedToolNamesById} does not know the id yet. Without this set the envelope paints
-     * a full card next to the group row for every folded call.
-     */
+
     private final Set<String> streamedFoldableToolIds = new LinkedHashSet<>();
     private long collapsedToolSequence;
     private boolean collapsedGroupHasError;
-
 
     private String               latestDisplayHint = null;
     private int                  mcpCallCount      = 0;
@@ -159,63 +101,39 @@ public class MessageCollapser {
     private int                  searchCount       = 0;  // Grep/Glob pattern searches
     private int                  listCount         = 0;  // LS calls (split from readSearchRun for active-form phrasing)
 
-    // ── Shell commands in the group (2.1.236) ────────────────────────────────
-
-    /** 236's {@code bashCount}: Bash/PowerShell calls that were not read/search/list commands. */
     private int bashCount = 0;
-    /** 236's {@code gitOpBashCount}, subtracted from {@code bashCount} — the git badge shows it. */
+
     private int gitOpBashCount = 0;
 
-    /**
-     * 236's {@code Math.max} refs ({@code C}, {@code k}, {@code A}, {@code R}, {@code P}): the
-     * header's counts are latched so a repaint can never show fewer than it did a moment ago, which
-     * is what the reducer's set-based read count would otherwise do when a path repeats.
-     */
     private int latchedReadCount   = 0;
     private int latchedSearchCount = 0;
     private int latchedListCount   = 0;
     private int latchedMcpCount    = 0;
     private int latchedBashCount   = 0;
 
-    /** 236's {@code MCh} anchor: when the group's oldest unresolved tool call started. */
     private long inFlightSinceMs = 0;
-    /** 236's {@code MCh} floor — below two seconds the elapsed suffix renders nothing. */
+
     private static final long ELAPSED_SUFFIX_MIN_MS = 2_000;
 
-    // ── Thinking projection (2.1.236) ────────────────────────────────────────
-
-    /** 236's {@code thoughtForMs}: the group's accumulated, per-gap-clamped thinking time. */
     private long    thoughtForMs           = 0;
-    /** 236's {@code latestThinkingSummary}: live value, reset to absent by any tool call. */
+
     private String  thinkingSummary        = null;
-    /** {@code G0h}'s retained value — the last non-null summary, kept past its reset. */
+
     private String  heldSummary            = null;
     private long    heldSummaryExpiresAtMs = 0;
-    /** Anchor for the live clock's "time since the last thinking block" term. */
+
     private long    lastThinkingAtMs       = 0;
-    /** 236's {@code s}: the previously seen message's timestamp, the Δ baseline. */
+
     private Instant previousMessageAt      = null;
 
     private LongSupplier clock = System::currentTimeMillis;
     private ScheduledFuture<?> thinkingClock;
     private String renderedThinkingDuration = null;
 
-    /**
-     * Serialises the group repaint between the event thread and the clock ticker. The GUI thread
-     * never acquires it, so it can never invert against the panel's own lock.
-     */
     private final Object renderLock = new Object();
 
-    /**
-     * Last non-read-search tool name (Bash/Edit/Write/…) — used by buildActiveGroupPhrase to render
-     * "Running $ <cmd>…" when no read/search/MCP run is active.
-     */
     private String               lastNonReadSearchToolName = null;
 
-    /**
-     * Listener fired whenever counters mutate — wired to SpinnerComponent::setSpinnerTip so the
-     * dialog-above-spinner shows live progress.
-     */
     private Consumer<String> phraseListener;
 
     // Index of the live "⏺ Reading…" indicator line in the panel (-1 = not shown).
@@ -255,7 +173,6 @@ public class MessageCollapser {
 
     /** Test seam for the live thinking clock — production always reads the wall clock. */
     void setClock(LongSupplier clock) { this.clock = clock; }
-
 
     public void setLoading(boolean loading, MessagePanel panel) {
         this.loading = loading;
@@ -337,7 +254,7 @@ public class MessageCollapser {
 
     /**
      * Process one message — either buffer it (if a tool event) or flush
-     * the pending buffer and pass it straight through.
+     * the pending buffer and pass it straight.
      */
     public void dispatch(SDKMessage message, MessagePanel panel) {
         if (verbose || showAll) {
@@ -434,44 +351,16 @@ public class MessageCollapser {
 
     // ── Thinking projection ─────────────────────────────────────────────────
 
-    /**
-     * Whether {@link LanternaMessageDispatcher#dispatch} paints nothing for this message, so
-     * forwarding it is a no-op and flushing the collapsed group for it is pure damage.
-     *
-     * <p>The dispatcher owns the routing table, so
-     * {@link LanternaMessageDispatcher#rendersNothing} is the authority — this method only narrows
-     * it. A hand-copied list here is exactly how {@code StreamRequestStart} came to be missed:
-     * {@code QueryLoop} emits one at the top of every API request, i.e. between every two tool-use
-     * round trips, so treating it as live sealed the group after every folded call and rendered one
-     * singleton row per tool instead of one accumulating row.
-     *
-     * <p>Only mid-stream carriers belong here, which is where this narrows: {@code Result} is
-     * render-inert too, but it arrives at the turn boundary, where sealing the group is the correct
-     * outcome and letting it through to {@link #flushPending} is what produces it. The dispatcher's
-     * {@code default} arm suppresses sentinels and task/notification carriers by omission rather
-     * than by design, so {@code rendersNothing} does not claim them and neither does this.
-     *
-     * <p>{@code RawStreamEvent} is the one collapser-specific addition, and it is not a drift risk:
-     * it is the verbatim SSE frame republished for lossless {@code stream-json} consumers, one per
-     * frame, and the transcript is not among its consumers. It is inert here by its own definition
-     * rather than by the dispatcher's routing, so it is claimed locally.
-     */
     private static boolean isTranscriptInert(SDKMessage message) {
         return message instanceof SDKMessage.RawStreamEvent
             || (LanternaMessageDispatcher.rendersNothing(message)
                 && !(message instanceof SDKMessage.Result));
     }
 
-    /** 236's {@code se}: whether the group has anything thinking-related to show. */
     private boolean hasThinking() {
         return thoughtForMs > 0 || thinkingSummary != null;
     }
 
-    /**
-     * Folds one assistant message's leading thinking block into the group. The block itself is
-     * still handed downstream, which renders nothing for it outside verbose/transcript mode — so
-     * the collapsed header stays the only visible trace, exactly as in 236.
-     */
     private void absorbThinking(SDKMessage.Assistant assistant, Instant previousAt,
             MessagePanel panel) {
         String thinking = leadingThinkingText(assistant);
@@ -529,7 +418,7 @@ public class MessageCollapser {
                 || streamedFoldableToolIds.contains(tool.id()));
     }
 
-    /** 236's {@code XxS}: only {@code content[0]}, and only when the thinking text is non-blank. */    private static String leadingThinkingText(SDKMessage.Assistant assistant) {
+    private static String leadingThinkingText(SDKMessage.Assistant assistant) {
         AssistantMessage envelope = assistant.message();
         if (envelope == null || envelope.message() == null) return null;
         List<ContentBlock> content = envelope.message().content();
@@ -541,20 +430,17 @@ public class MessageCollapser {
         return block.thinking();
     }
 
-    /** 236 resets {@code latestThinkingSummary} on every tool call; {@code G0h} holds it 3s. */
     private void clearThinkingSummary() {
         if (thinkingSummary == null) return;
         thinkingSummary        = null;
         heldSummaryExpiresAtMs = clock.getAsLong() + SUMMARY_HOLD_MS;
     }
 
-    /** The summary the {@code ⎿} row should show, or {@code null} once the 3s hold lapses. */
     private String stickyThinkingSummary() {
         if (heldSummary == null) return null;
         return clock.getAsLong() < heldSummaryExpiresAtMs ? heldSummary : null;
     }
 
-    /** 236's {@code aa(Math.max(1000, ie))}, with the live term {@code DCh} adds while active. */
     private String thinkingDurationText(boolean active) {
         long total = thoughtForMs;
         if (active && lastThinkingAtMs > 0) {
@@ -587,7 +473,6 @@ public class MessageCollapser {
         renderedThinkingDuration = null;
     }
 
-    /** Repaints only when the rendered second actually changed, so idle ticks cost nothing. */
     private void tickThinkingClock(MessagePanel panel) {
         try {
             synchronized (renderLock) {
@@ -694,13 +579,6 @@ public class MessageCollapser {
         emitPhrase();
     }
 
-    /**
-     * Folds one Bash/PowerShell call into the collapsed group, following 236's reducer branch chain
-     * — {@code isBash} before {@code isList} before {@code isSearch} before the read fallback, so a
-     * command that is both a search and a read counts once, as a search. Only the shell-command and
-     * list branches store a hint; a search's hint slot is reserved for a {@code pattern} argument
-     * the shell tools do not have, so the previous hint survives.
-     */
     private void absorbShellCommand(String toolName, String toolUseId, String argsJson,
             SDKMessage.StreamEvent event, MessagePanel panel) {
         String command = extractJsonString(argsJson, "command");
@@ -729,21 +607,6 @@ public class MessageCollapser {
         renderCollapsedGroup(panel, true);
     }
 
-    /**
-     * Runs the git-operation detection for a folded shell result. 236 keeps the git operations out
-     * of the shell-command count — {@code Z = max(0, bashCount - gitOpBashCount)} — because they
-     * render as their own "committed"/"pushed to" segments instead.
-     *
-     * <p>{@code hadGitOp} asks whether <em>this</em> group already has a badge, which is only true
-     * because {@link #flushReadSearchRun} now clears the git fields in the same breath as
-     * {@code gitOpBashCount}. While the fields outlived the group, a second group's commit saw
-     * the first group's badge, skipped the increment, and had its shell command described twice —
-     * once by its badge and once as "Ran 1 shell command".
-     *
-     * <p>Within a single group the guard stays deliberately at-most-once: a second commit in the
-     * same group overwrites {@code gitCommitSha} rather than adding a segment, so the badge still
-     * describes exactly one of the two calls and only that one may be subtracted.
-     */
     private void absorbShellResult(String result) {
         if (lastBashCommand == null) return;
         boolean hadGitOp = buildGitBadge() != null;
@@ -794,10 +657,6 @@ public class MessageCollapser {
         emitPhrase();
     }
 
-    /**
-     * Flush buffered messages to the downstream renderer. If there is an
-     * active read/search run, emit the collapsed summary line first.
-     */
     private void flushPending(MessagePanel panel) {
         flushReadSearchRun(panel);
         if (panel != null) {
@@ -812,17 +671,6 @@ public class MessageCollapser {
         lastBashCommand = null;
     }
 
-    /**
-     * Paints the pending git badge below whatever rows were just flushed, then clears the git
-     * fields whether or not a panel was there to paint on.
-     *
-     * <p>The clear is unconditional on purpose. The alternative — keeping the fields when there is
-     * no panel, hoping for a later paint — has no later paint to wait for: {@link #resetTurn} is the
-     * only caller that passes {@code null}, and it ends the turn. Holding the badge there would leak
-     * a previous turn's "Committed abc1234" onto the next turn's first group, which is worse than
-     * dropping it. The paint now happens at every flush that <em>has</em> a panel, so the only
-     * discarded badge is one that genuinely had nowhere to go.
-     */
     private void paintAndClearGitBadge(MessagePanel panel) {
         if (panel != null) {
             String gitBadge = buildGitBadge();
@@ -841,9 +689,6 @@ public class MessageCollapser {
         gitPrAction     = null;
     }
 
-    /**
-     * Emit the collapsed summary and optional ⤿ hint line when a run ends.
-     */
     private void flushReadSearchRun(MessagePanel panel) {
         if (readSearchRun == 0 && mcpCallCount == 0 && !hasThinking()) return;
         if (panel != null) {
@@ -892,12 +737,7 @@ public class MessageCollapser {
         lastNonReadSearchToolName = null;
         activeRunLineIdx = -1;
         activeRunRowCount = 0;
-        // A folded git Bash call's badge belongs directly under the group row that just sealed, and
-        // this is the last moment that row's panel is in hand. The turn-end path is
-        // setLoading(false, panel) → here, and the only flushPending() that follows it is
-        // resetTurn()'s flushPending(null), so deferring the paint loses it outright. Clearing here
-        // also keeps gitOpBashCount — reset just above — honest: the next group in this turn starts
-        // with no badge set, so its own git op is counted rather than mistaken for this one's.
+
         paintAndClearGitBadge(panel);
         emitPhrase();
     }
@@ -911,8 +751,6 @@ public class MessageCollapser {
             .filter(text -> !org.apache.commons.lang3.StringUtils.isBlank(text))
             .collect(Collectors.joining("\n\n"));
     }
-
-
 
     private int regularReadCount() {
         return readFilePaths.isEmpty() ? readOperationCount : readFilePaths.size();
@@ -933,10 +771,6 @@ public class MessageCollapser {
         clearInFlightAnchorIfSettled();
     }
 
-    /**
-     * 236 anchors the elapsed suffix at the oldest unresolved call, so the clock restarts rather
-     * than accumulating once the group briefly has nothing in flight.
-     */
     private void clearInFlightAnchorIfSettled() {
         if (unresolvedToolIds.isEmpty()) inFlightSinceMs = 0;
     }
@@ -987,10 +821,7 @@ public class MessageCollapser {
                 for (List<MessagePanel.Segment> row : rows) panel.appendMixed(row);
             } else if (activeRunLineIdx < panel.snapshotLineCount()) {
                 panel.replaceLines(activeRunLineIdx, activeRunRowCount, rows);
-                // The group shrinks when it settles (the in-flight form carries an extra
-                // detail row), which pulls every row below it up. Cards painted while the
-                // group was still growing are downstream state, so their anchors have to
-                // follow — otherwise their completion repaint lands on a foreign row.
+
                 if (downstream != null) {
                     downstream.shiftAnchorsFrom(activeRunLineIdx + activeRunRowCount,
                         rows.size() - activeRunRowCount);
@@ -1019,10 +850,7 @@ public class MessageCollapser {
             MessagePanel panel) {
         TextColor color = active ? TextColor.ANSI.DEFAULT : LanternaTheme.welcomeDim();
         List<MessagePanel.Segment> header = new ArrayList<>();
-        // 236's Tse renders this leading dot with isUnresolved hardcoded true whenever the
-        // group is active, which forces dimColor:true and color:undefined — the dot never
-        // reaches the resolved success/error-colored branch in this summary row, so it stays
-        // dim/gray while spinning rather than the assistant's brand accent color.
+
         header.add(new MessagePanel.Segment(active ? Figures.BLACK_CIRCLE + " " : "  ",
             LanternaTheme.welcomeDim()));
 
@@ -1039,9 +867,7 @@ public class MessageCollapser {
         // Each count-part's "first" flag is derived from its index in a runtime-built list, so the
         // leading part is not a compile-time constant.
         record CountPart(String active, String done, int count, String singular, String plural) {}
-        // 236's je() call order in the renderer: search, read, list, mcp, shell commands, then the
-        // memory parts. Only the segments this product has are present; 236's scratchpad, workshop,
-        // frame, REPL, agent, and generic "other tool" parts have no Java counterpart.
+
         latchedSearchCount = Math.max(latchedSearchCount, searchCount);
         latchedReadCount   = Math.max(latchedReadCount, regularReadCount());
         latchedListCount   = Math.max(latchedListCount, listCount);
@@ -1082,7 +908,7 @@ public class MessageCollapser {
             }
         }
         if (shellCount > 0) {
-            // 236's je("bash", …): "running 2 shell commands", the count emphasised, the noun not.
+
             boolean first = parts.isEmpty() && latchedMcpCount == 0 && !thinking;
             if (!first) header.add(new MessagePanel.Segment(", ", color));
             header.add(new MessagePanel.Segment(
@@ -1140,15 +966,10 @@ public class MessageCollapser {
         return rows;
     }
 
-    /** 236's {@code je}: only the leading segment is capitalized, whichever segment that is. */
     private static String capitalizeIf(boolean first, String verb) {
         return first ? StringUtils.capitalize(verb) : verb;
     }
 
-    /**
-     * 236's {@code MCh}: once the group's oldest unresolved call has been running two seconds, the
-     * header gains a dim {@code " · 4s"} suffix that ticks with the thinking clock.
-     */
     private String elapsedSuffix(boolean active) {
         if (!active || inFlightSinceMs == 0) return null;
         long elapsed = clock.getAsLong() - inFlightSinceMs;
@@ -1156,7 +977,6 @@ public class MessageCollapser {
             ? null : " · " + FormatUtils.formatDuration(elapsed);
     }
 
-    /** 236's {@code y - u7i}: the columns left once the {@code ⎿} gutter is subtracted. */
     private static int summaryWidth(MessagePanel panel) {
         var size = panel == null ? null : panel.getSize();
         int columns = size == null || size.getColumns() <= 0 ? 80 : size.getColumns();
@@ -1184,7 +1004,6 @@ public class MessageCollapser {
 
     // ── Static helpers ───────────────────────────────────────────────────────
 
-
     private static final Pattern GIT_CMD_RE =
         Pattern.compile("\\bgit(?:\\s+-[cC]\\s+\\S+|\\s+--\\S+=\\S+)*\\s+(commit|push|cherry-pick|merge(?!-)|rebase)\\b");
     private static final Pattern COMMIT_SHA_RE =
@@ -1203,14 +1022,12 @@ public class MessageCollapser {
         return prev < 0 ? path.substring(slash + 1) : path.substring(prev + 1);
     }
 
-    /** True when the path refers to a Claude-managed memory file/directory. */
     private static boolean isMemoryPath(String path) {
         if (path == null) return false;
         return (Strings.CS.contains(path, "/.claude/") && (Strings.CS.contains(path, "/memory/") || Strings.CS.endsWith(path, "CLAUDE.md")))
             || Strings.CS.endsWith(path, "/CLAUDE.md");
     }
 
-    /** Extracts the MCP server name from a tool name of the form mcp__server__tool. */
     private static String extractMcpServerName(String toolName) {
         // mcp__<server>__<tool>
         int first  = toolName.indexOf("__");
@@ -1219,10 +1036,6 @@ public class MessageCollapser {
         return second < 0 ? toolName.substring(first + 2) : toolName.substring(first + 2, second);
     }
 
-    /**
-     * Detects git operations from a Bash tool command+output pair and stores the result in the git*
-     * fields for inclusion in the next buildReadSearchSummary() call.
-     */
     private void detectAndStoreGitOp(String cmd, String output) {
         if (org.apache.commons.lang3.StringUtils.isBlank(cmd)) return;
         // gh pr commands (check first, before git command check)
@@ -1274,9 +1087,6 @@ public class MessageCollapser {
         return null;
     }
 
-    /**
-     * Builds a one-line git operation badge for display after a Bash tool result.
-     */
     private String buildGitBadge() {
         List<String> parts = new ArrayList<>();
         if (gitCommitSha != null && gitCommitKind != null) {
@@ -1297,11 +1107,6 @@ public class MessageCollapser {
         return parts.isEmpty() ? null : "⏺ " + String.join(", ", parts);
     }
 
-
-    /**
-     * Extracts a string field from a minimal JSON snippet.
-     * Handles simple {@code "key":"value"} patterns without a full JSON parser.
-     */
     private static String extractJsonString(String json, String key) {
         if (org.apache.commons.lang3.StringUtils.isBlank(json)) return null;
         String field = "\"" + key + "\"";

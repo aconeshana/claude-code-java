@@ -14,15 +14,12 @@ import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Loads the immutable text channels for built-in tool definitions.
- */
+/** Loads the immutable text channels for built-in tool definitions. */
 public final class ToolTexts {
 
     private static final String OFFICIAL_197_ROOT = "/tool-text/official/2.1.197/";
     private static final Map<String, Optional<String>> CACHE = new ConcurrentHashMap<>();
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{([A-Z0-9_]+)}}");
-
 
     private static final Set<String> PRESERVE_TRAILING_NEWLINE = Set.of(
         "prompts/Agent.txt",

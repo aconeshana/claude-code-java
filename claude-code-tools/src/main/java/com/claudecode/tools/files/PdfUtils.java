@@ -16,21 +16,7 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-/**
- * PDF validation, page-count, extraction, and page-range helpers.
- *
- * <ul>
- *   <li>Empty/20MB/header validation and
- *       the structured PDF success/error union.</li>
- *   <li>{@code pdfinfo} page-count
- *       probing.</li>
- *   <li>
- *       {@code extractPDFPages} — 100-DPI persisted JPEG extraction plus exact
- *       unavailable/password/corrupt/unknown/zero-output error classification.</li>
- *   <li>Single, closed, and
- *       open-ended page range parsing.</li>
- * </ul>
- */
+/** PDF validation, page-count, extraction, and page-range helpers. */
 final class PdfUtils {
 
     /** Max pages per explicit Read request. */
@@ -87,10 +73,6 @@ final class PdfUtils {
         return DEFAULT_COMMAND_RUNNER;
     }
 
-    /**
-     * matches {@code readPDF}: validates before base64 encoding so an invalid
-     * document block can never poison subsequent requests in the session.
-     */
     static PdfResult<FullPdf> readPdf(Path pdf, String displayPath) {
         try {
             long originalSize = Files.size(pdf);
@@ -115,7 +97,6 @@ final class PdfUtils {
             return failure(PdfErrorReason.UNKNOWN, errorMessage(e));
         }
     }
-
 
     static PageRange parsePageRange(String pages) {
         if (pages == null) return null;
@@ -179,10 +160,6 @@ final class PdfUtils {
         return null;
     }
 
-    /**
-     * matches {@code extractPDFPages}; every failure retains its reason and
-     * exact model-facing text instead of collapsing to an empty image list.
-     */
     static PdfResult<ExtractedPages> extractPages(
             Path pdf, String displayPath, Integer first, Integer last,
             Path toolResultsDir, CommandRunner runner) {

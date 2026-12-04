@@ -23,9 +23,7 @@ import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Discovers direct skills exposed through the MCP skills extension.
- */
+/** Discovers direct skills exposed through the MCP skills extension. */
 public final class McpSkillDiscovery {
 
     static final String EXTENSION = "io.modelcontextprotocol/skills";

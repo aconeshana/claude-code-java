@@ -1,8 +1,6 @@
 package com.claudecode.ui.lanterna.components;
 
-/**
- * Box-drawing glyphs and layout constants for the markdown table renderer.
- */
+/** Box-drawing glyphs and layout constants for the markdown table renderer. */
 public final class TableBorders {
 
     private TableBorders() {}

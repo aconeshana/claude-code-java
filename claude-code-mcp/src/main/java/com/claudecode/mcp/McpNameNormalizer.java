@@ -17,7 +17,6 @@ public final class McpNameNormalizer {
 
     private static final Pattern VALID_SERVER_NAME = Pattern.compile("^[a-zA-Z0-9_-]+$");
 
-
     static boolean isValidServerName(String name) {
         return name != null && VALID_SERVER_NAME.matcher(name).matches();
     }
@@ -67,7 +66,6 @@ public final class McpNameNormalizer {
         }
         return result;
     }
-
 
     static String mcpCommandName(String serverName, String promptOrToolName) {
         return "mcp__" + normalize(serverName) + "__" + normalize(promptOrToolName);

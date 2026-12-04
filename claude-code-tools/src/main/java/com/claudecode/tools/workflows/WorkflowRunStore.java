@@ -19,9 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
-/**
- * Shared live run index backing the Workflow tool and {@code /workflows}.
- */
+/** Shared live run index backing the Workflow tool and {@code /workflows}. */
 public final class WorkflowRunStore {
 
     private static final WorkflowRunStore GLOBAL = new WorkflowRunStore();

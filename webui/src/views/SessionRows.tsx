@@ -2,18 +2,18 @@
  * Session-tree row components, ported from dsh ui-workspace's Rows.tsx by
  * subtraction. Upstream coverage (TS files: ui-workspace/src/client/rows/Rows.tsx):
  * - `ProjectRowItem` — the 34px project header row: folder glyph that swaps to
- *   the expand chevron on hover, active-tinted folder when the group holds the
- *   current session, row action (new session) revealed on hover.
+ * the expand chevron on hover, active-tinted folder when the group holds the
+ * current session, row action (new session) revealed on hover.
  * - `SessionNodeItem` — the 32px session row: 16px status slot, ellipsized
- *   title, trailing relative time that swaps to row actions on hover, and the
- *   "..." row menu (rename/fork/archive/delete — see below) ported from
- *   upstream's `sessionMenuItems`.
+ * title, trailing relative time that swaps to row actions on hover, and the
+ * "..." row menu (rename/fork/archive/delete — see below) ported from
+ * upstream's `sessionMenuItems`.
  * - `sessionStatuses` — the pending-interaction-first status ordering, for the
- *   two kinds this gateway produces (approval, question). `plan-review` and the
- *   subagent counts have no wire equivalent; `running` and `completed` do, via
- *   {@link SessionActivity} — see `sessionStatus` and `showSessionStatus`.
+ * two kinds this gateway produces (approval, question). `plan-review` and the
+ * subagent counts have no wire equivalent; `running` and `completed` do, via
+ * {@link SessionActivity} — see `sessionStatus` and `showSessionStatus`.
  * - `timeLabel`/`displayTitle` helpers (search-result and hover-card variants
- *   dropped — no search, no HoverCard in this port).
+ * dropped — no search, no HoverCard in this port).
  * Dropped by subtraction (no backend surface): workspace rename/delete menus,
  * drag-and-drop reorder wiring, HoverCard previews, schedule indicator,
  * subagent statuses, the visually-hidden status labels.
@@ -50,26 +50,7 @@ export function timeLabel(updatedAt: number, now: number, t: RowTranslate): stri
   return unit === 'now' ? t('time.now') : t(`time.${unit}`, { n })
 }
 
-/**
- * Session status presentation, reduced from upstream's `sessionStatuses`.
- *
- * The precedence is upstream's, in upstream's order: a pending interaction
- * outranks everything (a session waiting on the user is the one state you must
- * not have to hunt for), then a turn in flight, then an unacknowledged
- * completion, then idle.
- *
- * The `completed` green dot is NOT "this session finished a task" — it is
- * upstream's `completionUnread`, a "ran to completion while you were looking
- * elsewhere, come see it" reminder that the act of opening the session clears.
- * That is why it comes from {@link SessionActivity} rather than from a catalog
- * field: only a client watching the stream can see the transition that creates
- * it, and only the client knows whether the user has since looked.
- *
- * `active` (the TUI's current session) deliberately does NOT map to a status:
- * being the TUI's session says nothing about whether a turn is running. TUI
- * ownership is already surfaced via the dedicated `TUI` badge rather than a
- * dot tint.
- */
+/** Session status presentation, reduced from upstream's `sessionStatuses`. */
 export function sessionStatus(
   activity: SessionActivity | undefined,
   pending?: PendingInteraction,

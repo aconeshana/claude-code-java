@@ -13,9 +13,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import com.claudecode.ui.lanterna.features.settings.UiSettings;
 
-/**
- * Drives the ordered interactive startup security gates independently from the REPL view root.
- */
+/** Drives the ordered interactive startup security gates independently from the REPL view root. */
 final class StartupGateController {
 
     interface View {

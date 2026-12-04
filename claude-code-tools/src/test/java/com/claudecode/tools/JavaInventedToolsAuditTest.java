@@ -13,7 +13,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class JavaInventedToolsAuditTest {
 
-
     @Test
     void workflowToolIsNoLongerMarkedAsJavaInvented() throws IOException {
         Path root = Path.of(System.getProperty("user.dir"),

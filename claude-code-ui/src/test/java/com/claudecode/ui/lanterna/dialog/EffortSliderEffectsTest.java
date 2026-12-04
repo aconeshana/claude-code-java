@@ -5,9 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Pins the {@code /effort} slider animation maths to the 2.1.236 bundle's formulae.
- */
+/** Pins the {@code /effort} slider animation maths to the 2.1.236 bundle's formulae. */
 class EffortSliderEffectsTest {
 
     @Test

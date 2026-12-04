@@ -16,19 +16,12 @@ import org.apache.commons.lang3.Strings;
  * and continuation indent, append-or-replace-in-place of the pending {@code Waiting…} row,
  * and the fixed rows for interrupted, classifier-denied, rejected-plan and generic error
  * results.
- *
- * <ul>
- *   <li>{@code src/components/FallbackToolUseRejectedMessage.tsx} — the
- *       {@code Interrupted · What should Claude do instead?} row.</li>
- *   <li>{@code src/components/FallbackToolUseErrorMessage.tsx} — generic errors visibly
- *       carry an {@code Error:} prefix unless already prefixed.</li>
- *   <li>{@code src/components/messages/UserToolResultMessage.tsx} — classifier denial
- *       and plan-rejection ({@code PLAN_REJECTION_PREFIX}) branches.</li>
- * </ul>
  */
 final class ToolResultLines {
 
-    /** Two-cell row gutter ({@code ⏺ } on macOS, {@code ● } elsewhere) for tool, system and user rows. */
+    /**
+ * Two-cell row gutter ({@code ⏺ } on macOS, {@code ● } elsewhere) for tool, system and user rows.
+ */
     static final String BLACK_CIRCLE = Figures.BLACK_CIRCLE + " ";
     static final String INDENT_PREFIX = Figures.RESULT_PREFIX;
     static final String INDENT_CONT = Figures.RESULT_INDENT;

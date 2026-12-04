@@ -24,10 +24,8 @@ import java.util.List;
 import org.apache.commons.lang3.Strings;
 import org.junit.jupiter.api.Test;
 
-
 class ThinkingVisibility197Test {
 
-    /** The 197 thinking gutter: a two-column dim+italic glyph on the first body row. */
     private static final String GUTTER = "∴ ";
 
     @Test
@@ -156,7 +154,6 @@ class ThinkingVisibility197Test {
         assertEquals("salvaged-1:0", TranscriptWindow.findLastThinkingBlockId(currentTurn));
     }
 
-    /** Rows carrying rendered content, i.e. everything but structural blank rows. */
     private static List<MessagePanel.StyledLine> bodyRows(MessagePanel panel) {
         return panel.displayRowsForTest(120).stream()
             .filter(row -> !StringUtils.isBlank(row.text()))

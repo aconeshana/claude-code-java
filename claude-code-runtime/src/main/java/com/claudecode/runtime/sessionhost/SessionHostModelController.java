@@ -2,9 +2,7 @@ package com.claudecode.runtime.sessionhost;
 
 import com.claudecode.core.annotation.Explanation;
 
-/**
- * Reads and changes the live model owned by one application session.
- */
+/** Reads and changes the live model owned by one application session. */
 @Explanation("Session-scoped model control for semantic remote endpoints")
 public interface SessionHostModelController {
 

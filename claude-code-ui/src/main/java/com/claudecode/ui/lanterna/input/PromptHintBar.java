@@ -11,31 +11,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * The prompt's hint row (main + suffix labels) and the status line above it.
- *
- * <p>The hint row shows exactly one thing at a time, chosen by a fixed
- * priority: an active temporary notification → paste in progress → history
- * search status → message-actions overlay → selected workflow row → teammate
- * navigation → the leader's permission-mode chip. Callers never write the
- * labels directly; they supply a {@link Context} and let {@link #render} pick.
- *
- * <p>The status line keeps a persistent custom/native HUD and a transient
- * progress/view text; transient text is shown only while no persistent HUD is
- * visible and never destroys it.
- *
- * <ul>
- *   <li>{@code src/components/PromptInput/PromptInputFooterLeftSide.tsx} — the
- *       {@code modePart} permission chip and {@code ? for shortcuts} /
- *       {@code (shift+tab to cycle)} hints.</li>
- *   <li>{@code src/components/PromptInput/Notifications.tsx} — timed
- *       notifications ({@code Esc again to clear}, teammate mode changes) that
- *       temporarily replace the hint.</li>
- *   <li>{@code src/components/PromptInput/HistorySearchInput.tsx} — the
- *       {@code search prompts: } / {@code no matching prompt: } status.</li>
- *   <li>{@code src/components/StatusLine.tsx} — the custom status-line HUD.</li>
- * </ul>
- */
+/** The prompt's hint row (main + suffix labels) and the status line above it. */
 final class PromptHintBar {
 
     /** Prompt state the hint depends on but does not own. */
@@ -56,11 +32,11 @@ final class PromptHintBar {
 
     private ScheduledFuture<?> temporaryTimer;
     private String historySearchStatus;
-    /** Persistent custom/native HUD state; transient progress must never destroy it. */
+
     private String persistentStatusText;
     private int persistentStatusPadding;
     private boolean persistentStatusVisible;
-    /** Short-lived progress/view text, used only while no persistent HUD is visible. */
+
     private String transientStatusText;
     private int transientStatusPadding;
 
@@ -212,7 +188,6 @@ final class PromptHintBar {
         renderLeaderHint(ctx);
     }
 
-    /** Leader-only hint banner (permission-mode chip + shift+tab hint). */
     private void renderLeaderHint(Context ctx) {
         PermissionMode mode = PermissionMode.fromString(ctx.permissionMode());
         String mainText;

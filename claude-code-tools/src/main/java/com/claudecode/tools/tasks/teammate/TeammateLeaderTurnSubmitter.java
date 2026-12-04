@@ -1,8 +1,6 @@
 package com.claudecode.tools.tasks.teammate;
 
-/**
- * Submits a teammate→leader message as a new leader turn.
- */
+/** Submits a teammate→leader message as a new leader turn. */
 public interface TeammateLeaderTurnSubmitter {
 
     /**

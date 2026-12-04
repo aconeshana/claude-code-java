@@ -14,20 +14,11 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Tests for the render-package indicator renderers and the HighlightedThinkingRenderer.
- *
- * <p>MessagePanel is tested in headless mode — we call append* methods and read back
- * the lines via reflection, without involving the Lanterna display thread.
- */
+/** Tests for the render-package indicator renderers and the HighlightedThinkingRenderer. */
 class IndicatorRenderersTest {
 
     // ── Helpers ────────────────────────────────────────────────────────────────
 
-    /**
-     * Reads the internal {@code lines} list from a {@link MessagePanel} via
-     * reflection so tests can assert on what was appended without a display.
-     */
     @SuppressWarnings("unchecked")
     private static List<MessagePanel.StyledLine> linesOf(MessagePanel panel) throws Exception {
         Field f = MessagePanel.class.getDeclaredField("lines");

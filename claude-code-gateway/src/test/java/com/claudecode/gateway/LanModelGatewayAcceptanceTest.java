@@ -68,17 +68,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * End-to-end acceptance tests for the single-port LAN Model Gateway:
- * <ul>
- *   <li>Smart LAN / Bonjour / Tailscale address classification & Clash Fake-IP TUN filtering</li>
- *   <li>Live listener hot-rebinding ({@code 127.0.0.1} ↔ {@code 0.0.0.0}) on the same port</li>
- *   <li>Strict plane isolation (a {@code sk-poco-...} key or forwarded LAN peer can never touch
- *       {@code /api/*} or drive the host's local {@code SessionHost} tools)</li>
- *   <li>Stateless {@code 4 × 4} unary & incremental SSE proxy across Anthropic, Chat, Responses, and Gemini</li>
- *   <li>Multi-header key extraction, per-key model allowlists, Claude tier stand-in, and loop guard</li>
- * </ul>
- */
+/** End-to-end acceptance tests for the single-port LAN Model Gateway: */
 class LanModelGatewayAcceptanceTest {
 
     private static final String ADMIN_TOKEN = "a".repeat(48);
@@ -446,21 +436,6 @@ class LanModelGatewayAcceptanceTest {
         }
     }
 
-    /**
-     * Deterministic CI replay of real wire SSE streams recorded live from {@code glm-5.3}
-     * ({@code Chat}, {@code Responses}, and {@code Anthropic Messages} endpoints) and
-     * {@code anthropic.claude-haiku-5-5} ({@code Anthropic Messages} with 1128-byte cryptographic
-     * {@code signature_delta} and strict {@code thinking.type="adaptive"} enforcement), plus
-     * {@code yetone/magpie}'s strict {@link MockGeminiServer}:
-     * <ul>
-     *   <li>{@code 4 × 5 = 20} real {@link CustomModelRoutingClient} HTTP+SSE chains across
-     *       4 downstream JCC protocols × 5 recorded/validated upstream targets</li>
-     *   <li>Multi-turn Function Call + multimodal {@link ToolResultBlock} ({@code ImageBlock} PNG)</li>
-     *   <li>All 4 thinking effort levels ({@code low}, {@code medium}, {@code high}, {@code max})
-     *       plus {@code adaptive} thinking & OpenAI {@code xhigh -> max} normalization</li>
-     *   <li>Direct first-turn user {@link ImageBlock} vision across all upstream protocols</li>
-     * </ul>
-     */
     @Test
     @Timeout(30)
     void fullFourByFiveRecordedWireMatrixCoversGlm53HaikuAndMagpieGeminiAcrossToolsEffortsAndVision()

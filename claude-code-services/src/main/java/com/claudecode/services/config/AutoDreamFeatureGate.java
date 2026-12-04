@@ -11,7 +11,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.file.Files;
 import java.util.Map;
 
-
 public final class AutoDreamFeatureGate {
 
     private static final String FEATURE = "tengu_onyx_plover";
@@ -27,7 +26,6 @@ public final class AutoDreamFeatureGate {
         JsonNode global = readGlobalConfig();
         return evaluate(SubprocessEnvironment.snapshot(), global, explicitSetting);
     }
-
 
     public static Schedule schedule() {
         return schedule(readGlobalConfig());
@@ -80,7 +78,6 @@ public final class AutoDreamFeatureGate {
         double parsed = value.asDouble();
         return Double.isFinite(parsed) && parsed > 0 ? parsed : fallback;
     }
-
 
     private static boolean growthBookDisabled(Map<String, String> env) {
         return Strings.CS.equals("test", env.get("NODE_ENV"))

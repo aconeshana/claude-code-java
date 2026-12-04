@@ -24,15 +24,6 @@ import org.apache.commons.lang3.Strings;
  * optional external tag (task id, agent name) and the argument preview, in the dim
  * queued/in-progress form and the resolved success/error form. Also derives the
  * "primary input" a tool card is indexed by for message actions.
- *
- * <ul>
- *   <li>{@code src/components/messages/AssistantToolUseMessage.tsx} — dot colour by
- *       state, tool display name, argument summary in parentheses.</li>
- *   <li>{@code src/tools/AgentTool/UI.tsx} — agent headers are painted on the
- *       sub-agent's colour with inverse bold text.</li>
- *   <li>{@code src/utils/toolSummary.ts} — first-string-value input summary with a
- *       100-char cap; Write shows the display path instead.</li>
- * </ul>
  */
 final class ToolHeaderRenderer {
 
@@ -128,16 +119,12 @@ final class ToolHeaderRenderer {
                 Set.of(SGR.BOLD));
     }
 
-    /**
-     * Extracts a concise display summary from a raw JSON string.
-     * Looks for the first short string value as the primary argument.
-     */
     private static final int SUMMARY_MAX_LEN = 100;
 
     record PrimaryInput(String label, String value) {}
 
     private static final Map<String, String[]> PRIMARY_INPUT_FIELD = Map.ofEntries(
-        //          tool            label      field
+
         Map.entry("Read",          new String[]{"path",    "file_path"}),
         Map.entry("FileRead",      new String[]{"path",    "file_path"}),
         Map.entry("Edit",          new String[]{"path",    "file_path"}),

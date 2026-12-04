@@ -85,7 +85,6 @@ public final class NestedMemoryAttachmentProvider implements AttachmentProvider 
             return;
         }
 
-
         if (ctx.fileStateCache().get(f.path().toString()) != null) {
             return;
         }
@@ -119,7 +118,6 @@ public final class NestedMemoryAttachmentProvider implements AttachmentProvider 
         }
     }
 
-    /** dirs between CWD and targetDir (CWD → target order), only those under CWD. */
     private static List<Path> nestedDirs(Path cwd, Path targetDir) {
         List<Path> dirs = new ArrayList<>();
         for (Path dir = targetDir; dir != null && !dir.equals(cwd); dir = dir.getParent()) {
@@ -131,7 +129,6 @@ public final class NestedMemoryAttachmentProvider implements AttachmentProvider 
         return dirs;
     }
 
-    /** dirs from filesystem root to CWD (root → cwd order). */
     private static List<Path> cwdLevelDirs(Path cwd) {
         List<Path> dirs = new ArrayList<>();
         for (Path dir = cwd; dir != null; dir = dir.getParent()) {

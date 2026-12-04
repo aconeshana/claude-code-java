@@ -42,8 +42,6 @@ class ThemesTest {
         assertThrows(IllegalArgumentException.class, () -> RgbColor.parse("rgb(1,2)"));
     }
 
-
-
     @Test
     void darkTheme_claude_isBrandOrange() {
         assertEquals(new RgbColor(215, 119, 87), Themes.DARK.claude());

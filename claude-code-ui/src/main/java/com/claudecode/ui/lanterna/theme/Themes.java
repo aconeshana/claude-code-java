@@ -3,7 +3,6 @@ package com.claudecode.ui.lanterna.theme;
 import java.util.Locale;
 import java.util.Map;
 
-
 public final class Themes {
 
     private Themes() {}
@@ -14,10 +13,6 @@ public final class Themes {
     public static final String LIGHT_DALTONIZED_NAME = "light-daltonized";
     public static final String DARK_ANSI_NAME        = "dark-ansi";
     public static final String LIGHT_ANSI_NAME       = "light-ansi";
-
-    
-
-
 
     public static final Theme DARK = new Theme(
         // Core UI
@@ -99,10 +94,6 @@ public final class Themes {
         RgbColor.parse("rgb(230,180,210)")   // rainbow_violet_shimmer
     );
 
-    
-
-
-
     public static final Theme LIGHT = new Theme(
         // Core UI
         RgbColor.parse("rgb(135,0,255)"),    // autoAccept — Electric violet
@@ -177,12 +168,6 @@ public final class Themes {
         RgbColor.parse("rgb(195,180,230)"),
         RgbColor.parse("rgb(230,180,210)")
     );
-
-
-
-
-
-
 
     public static final Theme DARK_DALTONIZED = new Theme(
         RgbColor.parse("rgb(175,135,255)"),  // autoAccept
@@ -336,7 +321,6 @@ public final class Themes {
         RgbColor.parse("rgb(230,180,210)")
     );
 
-
     public static final Theme LIGHT_ANSI = new Theme(
         AnsiPalette.resolve("ansi:magenta"),       // autoAccept
         AnsiPalette.resolve("ansi:magenta"),       // bashBorder
@@ -412,7 +396,6 @@ public final class Themes {
         AnsiPalette.resolve("ansi:blueBright"),
         AnsiPalette.resolve("ansi:magentaBright")
     );
-
 
     public static final Theme DARK_ANSI = new Theme(
         AnsiPalette.resolve("ansi:magentaBright"), // autoAccept

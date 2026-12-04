@@ -20,9 +20,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-/**
- * Session-scoped completion goal backed by a Stop prompt hook.
- */
+/** Session-scoped completion goal backed by a Stop prompt hook. */
 @SlashCommand(
     name = "goal",
     description = "Set a goal Claude checks before stopping"

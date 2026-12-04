@@ -39,11 +39,6 @@ public class ResumeCommand implements AnnotatedCommand {
             return resumeById(context, trimmed);
         }
 
-
-
-
-
-
         return CommandResult.of(
             "The interactive session picker requires the REPL. Use /resume <session-id>.");
     }
@@ -57,9 +52,6 @@ public class ResumeCommand implements AnnotatedCommand {
         }
         Optional<SessionCommandPort.LocatedSession> match = findExactId(sessionsPort, trimmed);
         ResumeRequest.Entrypoint entrypoint = ResumeRequest.Entrypoint.SLASH_COMMAND_SESSION_ID;
-
-
-        // — /resume <title-set-via-/rename>. Gated by isCustomTitleEnabled
 
         if (match.isEmpty() && isCustomTitleEnabled()) {
             List<SessionCommandPort.LocatedSession> titleMatches =
@@ -102,10 +94,7 @@ public class ResumeCommand implements AnnotatedCommand {
             // the same recovery pass that relinks preserved segments.
             List<Message> messages = MessagesDeserializer.deserialize(raw);
             context.session().loadMessages().accept(messages);
-            // Repoint the engine's write-target identity at the resumed
-            // session too, or every message sent afterward silently keeps
-            // landing in the OLD session's JSONL file — see
-            // CommandSessionState#sessionIdSwitcher.
+
             if (context.session().sessionIdSwitcher() != null) {
                 context.session().sessionIdSwitcher().accept(selected.id());
             }
@@ -119,11 +108,9 @@ public class ResumeCommand implements AnnotatedCommand {
         }
     }
 
-
     static boolean isCustomTitleEnabled() {
         return true;
     }
-
 
     private Optional<SessionCommandPort.LocatedSession> findExactId(
             SessionCommandPort sessions, String query) {

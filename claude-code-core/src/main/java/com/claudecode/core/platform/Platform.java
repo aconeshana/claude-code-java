@@ -13,9 +13,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * JVM OS platform detection — centralizes all {@code System.getProperty("os.name")} checks.
- */
+/** JVM OS platform detection — centralizes all {@code System.getProperty("os.name")} checks. */
 public enum Platform {
     DARWIN, WIN32, LINUX, OTHER;
 
@@ -29,9 +27,7 @@ public enum Platform {
     public static final boolean IS_WINDOWS = CURRENT == WIN32;
     public static final boolean IS_LINUX   = CURRENT == LINUX;
 
-    /**
-     * Whether the current host is running under Windows Subsystem for Linux.
-     */
+    /** Whether the current host is running under Windows Subsystem for Linux. */
     public static final boolean IS_WSL = detectWsl() > 0;
 
     /**
@@ -69,11 +65,6 @@ public enum Platform {
         return OTHER;
     }
 
-    /**
-     * Detect WSL and its version by inspecting the kernel release string.
-     * WSL1: {@code 4.4.0-Microsoft}; WSL2: {@code 5.x.x-microsoft-standard-WSL2}
-     * (or newer {@code ...-WSL2}). Returns 0 when not WSL.
-     */
     private static int detectWsl() {
         if (CURRENT != LINUX) return 0;
         Path release = Path.of("/proc/sys/kernel/osrelease");
@@ -113,7 +104,6 @@ public enum Platform {
         }
         return new LinuxDistroInfo(id, version, kernel);
     }
-
 
     public static boolean isDocker() {
         return CURRENT == LINUX && Files.isRegularFile(Path.of("/.dockerenv"));

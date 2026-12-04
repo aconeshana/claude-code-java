@@ -10,22 +10,6 @@ import org.apache.commons.lang3.Strings;
  * Mid-input slash-command completion: a {@code /command} typed after other text completes as dim
  * ghost text after the caret, and Tab splices the full command into place without touching the
  * text on either side. Column-zero commands use the dropdown instead.
- *
- * <p>Pure functions over the prompt text and caret, so the token rules can be pinned without a
- * live text box.
- *
- * <ul>
- *   <li>2.1.236 bundle {@code kms(input, cursorOffset)} — {@link #locate}: the {@code /} must
- *       follow whitespace or one of {@code 。、？！}, the caret may not pass the end of the command
- *       name, and a leading {@code /add-dir}, {@code /cd}, {@code /resume}, {@code /plugin},
- *       {@code /plugins} or {@code /marketplace} ({@code jIE}) disables it because their
- *       arguments are paths and identifiers.</li>
- *   <li>2.1.236 bundle {@code xDc(commands, partialCommand, …)} — {@link #complete}: the first
- *       ranked command whose name extends the typed prefix case-insensitively, skipping an exact
- *       match that leaves nothing to add.</li>
- *   <li>2.1.236 bundle prompt-input ghost accept ({@code yt}) — {@link #accept}: re-locates the
- *       token and replaces it with {@code /fullCommand } before the untouched tail.</li>
- * </ul>
  */
 public final class InlineCommandCompletion {
 
@@ -41,16 +25,11 @@ public final class InlineCommandCompletion {
     /** The prompt after accepting a ghost, with the caret just past the inserted space. */
     public record Accepted(String text, int caret) {}
 
-    /**
-     * JavaScript's {@code \s} includes U+3000, which Java's {@code \s} does not; the CJK sentence
-     * marks are the ones 2.1.236 lists explicitly.
-     */
     private static final Pattern TOKEN_BEFORE_CARET =
         Pattern.compile("[\\s\\u3000\\u3002\\u3001\\uFF1F\\uFF01]/([a-zA-Z0-9._:-]*)$");
 
     private static final Pattern COMMAND_NAME_HEAD = Pattern.compile("^[a-zA-Z0-9._:-]*");
 
-    /** 2.1.236's {@code jIE}: leading commands whose arguments must not complete as commands. */
     private static final Set<String> ARGUMENT_COMMANDS =
         Set.of("add-dir", "cd", "resume", "plugin", "plugins", "marketplace");
 

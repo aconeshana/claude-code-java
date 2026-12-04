@@ -7,9 +7,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * A Haiku-generated one-line summary of a just-completed tool batch.
- */
+/** A Haiku-generated one-line summary of a just-completed tool batch. */
 public record ToolUseSummaryMessage(
     @JsonProperty("uuid") String uuid,
     @JsonProperty("summary") String summary,

@@ -15,18 +15,6 @@ import com.googlecode.lanterna.input.KeyStroke;
  * {@code -- INSERT --} label and terminal cursor shape in sync, and routes the
  * few keys vim must not own (arrows in INSERT, history, chips) back to the
  * editor.
- *
- * <p>The buffer is re-synced from the text box before every key because
- * readline shortcuts, paste chips and mouse clicks move the caret without
- * going through vim.
- *
- * <ul>
- *   <li>{@code src/hooks/useTextInput.ts} / {@code src/vim/*} — vim mode
- *       integration in the prompt: INSERT/NORMAL routing, Escape to NORMAL,
- *       Enter submitting from INSERT, arrows staying native in INSERT.</li>
- *   <li>{@code src/components/PromptInput/PromptInput.tsx} — the
- *       {@code -- INSERT --} indicator and DECSCUSR cursor-shape sync.</li>
- * </ul>
  */
 final class PromptVimAdapter {
 
@@ -46,7 +34,9 @@ final class PromptVimAdapter {
         boolean chipDelete();
         /** Mode re-detection + query-changed notification after vim mutated the text. */
         void textEdited();
-        /** Enter in INSERT: clear the prompt and submit {@code text} (mode prefix applied by the panel). */
+        /**
+ * Enter in INSERT: clear the prompt and submit {@code text} (mode prefix applied by the panel).
+ */
         void submit(String text);
         /** Escape in NORMAL: cancel the in-flight request. */
         void cancel();
@@ -57,11 +47,7 @@ final class PromptVimAdapter {
     private final VimStateMachine vim = new VimStateMachine();
     private final Label label = new Label("");
     private boolean enabled;
-    /**
-     * True while a key is being forwarded to the underlying text box, so the
-     * text box's own override sends it straight to Lanterna instead of
-     * re-entering vim on the same key.
-     */
+
     private boolean forwarding;
 
     PromptVimAdapter(Host host) {
@@ -163,11 +149,6 @@ final class PromptVimAdapter {
         return Result.HANDLED;
     }
 
-    /**
-     * Keys that stay native in INSERT: arrows, history, and chip-aware
-     * Backspace/Delete (vim would otherwise eat one character of an
-     * {@code [Image #N]} token and leave garbage in the buffer).
-     */
     private Result handleInsertNativeKey(KeyStroke key) {
         boolean plain = !key.isCtrlDown() && !key.isAltDown();
         return switch (key.getKeyType()) {
@@ -198,7 +179,6 @@ final class PromptVimAdapter {
         }
     }
 
-    /** Pushes vim's buffer and cursor into the text box so the caret stays aligned. */
     private void mirrorBufferToEditor() {
         host.setTextRaw(vim.getBuffer());
         host.moveCaretTo(vim.getCursor());

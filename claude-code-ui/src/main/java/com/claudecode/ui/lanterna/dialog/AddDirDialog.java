@@ -401,7 +401,6 @@ public final class AddDirDialog extends Panel implements InlineOverlay {
         if (cb != null) cb.accept(path, remember);
     }
 
-    /** Esc / Ctrl+C/D / "No" — cancel, carrying the confirmed path if the dialog got that far. */
     private void cancel() {
         resolve(confirmedPath, null);
     }
@@ -423,8 +422,6 @@ public final class AddDirDialog extends Panel implements InlineOverlay {
             pendingSuggestionTask = null;
         }
     }
-
-
 
     private static List<DirSuggestion> computeSuggestions(String rawInput) {
         if (StringUtils.isEmpty(rawInput)) return List.of();

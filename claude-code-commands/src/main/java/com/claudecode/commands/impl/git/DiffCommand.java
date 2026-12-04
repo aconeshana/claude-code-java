@@ -7,10 +7,7 @@ import com.claudecode.commands.CommandResult;
 import com.claudecode.commands.diff.DiffData;
 import com.claudecode.commands.diff.GitDiffCollector;
 
-
-/**
- * {@code /diff} — view uncommitted changes and per-turn diffs.
- */
+/** {@code /diff} — view uncommitted changes and per-turn diffs. */
 @SlashCommand(
     name = "diff",
     description = "View uncommitted changes and per-turn diffs"

@@ -1,8 +1,6 @@
 package com.claudecode.ui.vim;
 
-/**
- * Vim text objects (inner/around).
- */
+/** Vim text objects (inner/around). */
 public record VimTextObject(Scope scope, Target target) {
 
     public enum Scope {

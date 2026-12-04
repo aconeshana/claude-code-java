@@ -55,12 +55,6 @@ class SessionHostModelOptionsTest {
             .map(SessionHostModelOption::name).toList());
     }
 
-    /**
-     * The regression this guards: with built-ins gated off, a seated built-in
-     * model must not reappear through the current-model fallback row — that is
-     * how the official families leaked back beside a custom catalogue and
-     * rendered the same model twice.
-     */
     @Test
     void nonFirstPartyProjectionOmitsABuiltInCurrentModel() {
         CustomModelConfig custom = new CustomModelConfig(
@@ -89,11 +83,6 @@ class SessionHostModelOptionsTest {
             SessionHostModelOptions.currentSelection("opusplan", "claude-opus-5"));
     }
 
-    /**
-     * {@code "default"} is no longer a listed choice, but a Session Link client
-     * that round-trips an older {@code current} still sends it and must not be
-     * rejected.
-     */
     @Test
     void isSelectableAcceptsTheLegacyDefaultInput() {
         List<SessionHostModelOption> options = SessionHostModelOptions.build(

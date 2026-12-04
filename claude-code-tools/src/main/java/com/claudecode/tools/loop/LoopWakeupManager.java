@@ -15,7 +15,6 @@ import java.util.function.LongSupplier;
 import com.claudecode.tools.cron.CronStore;
 import com.claudecode.tools.cron.CronJitterConfig;
 
-
 public final class LoopWakeupManager {
 
     public static final int MIN_DELAY_SECONDS = 60;

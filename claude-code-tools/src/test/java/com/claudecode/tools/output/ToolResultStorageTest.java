@@ -23,7 +23,6 @@ import org.apache.commons.lang3.Strings;
 import com.claudecode.tools.Tool;
 import com.claudecode.tools.ToolBuilder;
 
-
 class ToolResultStorageTest {
 
     @Test

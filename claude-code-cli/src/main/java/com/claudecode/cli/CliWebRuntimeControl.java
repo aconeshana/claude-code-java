@@ -18,6 +18,7 @@ import java.util.logging.Logger;
 
 /**
  * Host runtime control for {@code claude web}:
+ *
  * <ul>
  *   <li><b>Keepalive mode</b>: holds a macOS {@code /usr/bin/caffeinate -i -w <pid>}
  *       idle-sleep assertion bound to the JVM PID (zero orphan processes on exit),

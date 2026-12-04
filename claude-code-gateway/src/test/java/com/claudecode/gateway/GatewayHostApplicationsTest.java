@@ -12,15 +12,7 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * The host-application query behind the delivery card's split button.
- *
- * <p>The macOS cases assert against the real Launch Services, because the whole
- * point of the query is that it asks the desktop rather than deriving an answer
- * from the extension: a stubbed answer would prove only that the parser can read
- * a fixture. They assert shape and invariants — not which applications a given
- * machine happens to have — so they hold on any Mac.
- */
+/** The host-application query behind the delivery card's split button. */
 class GatewayHostApplicationsTest {
 
     @Test
@@ -44,10 +36,7 @@ class GatewayHostApplicationsTest {
 
         assertThat(applications).as("plain text always has handlers").isNotEmpty();
         assertThat(applications).allSatisfy(app -> {
-            // The id must be a path, because `open -a` takes a bundle path —
-            // that is what keeps an explicit choice from re-resolving the
-            // association. Whether the path ends in `.app` is Apple's convention
-            // (an in-progress install directory does not), so it is not asserted.
+
             assertThat(app.id()).as("an id is the bundle path `open -a` takes").startsWith("/");
             assertThat(app.name()).isNotBlank();
         });

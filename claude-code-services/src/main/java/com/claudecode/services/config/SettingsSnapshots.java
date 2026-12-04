@@ -20,9 +20,7 @@ import org.slf4j.LoggerFactory;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Detached effective-settings snapshots for SDK and integration consumers.
- */
+/** Detached effective-settings snapshots for SDK and integration consumers. */
 public final class SettingsSnapshots {
 
     private static final Logger LOG = LoggerFactory.getLogger(SettingsSnapshots.class);

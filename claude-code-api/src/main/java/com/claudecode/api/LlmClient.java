@@ -9,9 +9,7 @@ import java.util.List;
  */
 public interface LlmClient {
 
-    /**
-     * Creates a streaming message, returning an iterator of stream events.
-     */
+    /** Creates a streaming message, returning an iterator of stream events. */
     Iterator<StreamEvent> createMessageStream(CreateMessageRequest request);
 
     /**
@@ -32,9 +30,7 @@ public interface LlmClient {
         return createMessageStream(request);
     }
 
-    /**
-     * Creates a non-streaming message (blocks until complete).
-     */
+    /** Creates a non-streaming message (blocks until complete). */
     ApiMessage createMessage(CreateMessageRequest request);
 
     /**
@@ -45,9 +41,6 @@ public interface LlmClient {
      * overload — plain {@link #createMessage(CreateMessageRequest)} may
      * block for the adapter's default idle timeout, which is measured in
      * minutes for the streaming main loop.
-     *
-     * <p>Default implementation ignores the timeout so pre-existing
-     * adapters keep compiling; concrete adapters should override.
      */
     default ApiMessage createMessage(CreateMessageRequest request, long timeoutMillis) {
         return createMessage(request);
@@ -77,8 +70,6 @@ public interface LlmClient {
         throw new UnsupportedOperationException("token fallback is not supported by this provider");
     }
 
-    /**
-     * Returns the current model name.
-     */
+    /** Returns the current model name. */
     String getModel();
 }

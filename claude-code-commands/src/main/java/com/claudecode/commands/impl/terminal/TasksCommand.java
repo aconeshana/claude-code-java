@@ -10,9 +10,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * {@code /tasks} (alias {@code /bashes}) — list and manage background tasks.
- */
+/** {@code /tasks} (alias {@code /bashes}) — list and manage background tasks. */
 @SlashCommand(
     name = "tasks",
     description = "List and manage background tasks",

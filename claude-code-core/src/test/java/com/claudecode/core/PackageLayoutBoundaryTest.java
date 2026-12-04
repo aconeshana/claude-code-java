@@ -16,9 +16,7 @@ import java.util.ArrayList;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
-/**
- * Guards the repository-wide package layout after decomposing the former catch-all packages.
- */
+/** Guards the repository-wide package layout after decomposing the former catch-all packages. */
 class PackageLayoutBoundaryTest {
 
     private static final Pattern LEGACY_DECLARATION_OR_IMPORT = Pattern.compile(

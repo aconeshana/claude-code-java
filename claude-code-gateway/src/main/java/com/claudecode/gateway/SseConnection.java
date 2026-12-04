@@ -10,26 +10,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 
-/**
- * Single-writer, bounded outbound lane for one gateway SSE connection.
- *
- * <p>The session event hub invokes observers synchronously under its own lock;
- * an SSE socket write must therefore never run inline on the event thread or
- * one slow browser tab freezes the whole turn pipeline and the TUI. This class
- * applies the same lane shape as
- * {@code SessionLinkOutboundWriter}: producers only {@link #offer}, a dedicated
- * writer thread drains, and a full queue disconnects the lagging client.
- *
- * <p>The queue carries a sentinel-free idle wait: {@link #waitIdle} parks the
- * writer with a deadline so a heartbeat frame is emitted whenever the stream
- * has been quiet for the keep-alive interval. Write failures close the lane
- * and surface through {@code onClose} — for SSE, a failed write means the
- * client is gone.
- *
- * <p>{@link #close()} drops the lane at once; {@link #finish()} ends it
- * gracefully — frames already queued reach the client, then the response body
- * is closed so the HTTP connection returns to the client's keep-alive pool.
- */
+/** Single-writer, bounded outbound lane for one gateway SSE connection. */
 public final class SseConnection implements AutoCloseable {
 
     private static final byte[] CLOSE = new byte[0];
@@ -130,12 +111,6 @@ public final class SseConnection implements AutoCloseable {
         }
     }
 
-    /**
-     * Waits for the next frame, emitting a keep-alive heartbeat when the
-     * keep-alive interval passes without traffic. Returns the {@link #CLOSE}
-     * marker itself (queued by {@link #finish()}, or on interruption) so the
-     * write loop can end; {@code null} only when the lane closed meanwhile.
-     */
     private byte[] awaitFrame() throws IOException {
         byte[] frame = queue.poll();
         if (frame != null) return frame;

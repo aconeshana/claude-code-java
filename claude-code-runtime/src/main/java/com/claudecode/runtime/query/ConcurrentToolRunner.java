@@ -2,6 +2,7 @@ package com.claudecode.runtime.query;
 
 import com.claudecode.core.engine.AbortController;
 import com.claudecode.core.engine.HookDispatcher;
+import com.claudecode.core.engine.SessionCostState;
 import com.claudecode.core.engine.ToolExecutor;
 import com.claudecode.core.message.ContentBlock;
 import com.claudecode.core.message.Message;
@@ -33,19 +34,7 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Concurrent implementation of {@link ToolRunner}.
- *
- * <p>TS coverage (paths relative to the claude-code repo root):
- * <ul>
- *   <li>{@code services/tools/StreamingToolExecutor.ts} — concurrent batch
- *       orchestration and result ordering; {@code getAbortReason}'s
- *       {@code reason === 'interrupt'} steer split (only CANCEL-declared tools
- *       cancelled, BLOCK tools keep running with real results); the started/
- *       completed transitions feeding {@code updateInterruptibleState} (via
- *       {@link InterruptibleToolTracker}).</li>
- * </ul>
- */
+/** Concurrent implementation of {@link ToolRunner}. */
 final class ConcurrentToolRunner implements ToolRunner {
 
     private static final Logger log = LoggerFactory.getLogger(ConcurrentToolRunner.class);
@@ -127,26 +116,10 @@ final class ConcurrentToolRunner implements ToolRunner {
                     continue;
                 }
 
-
-                // StreamingToolExecutor (the active production path), which only
-                // yields a tool's results once every earlier tool in the batch
-                // has been yielded. This keeps the streamed transcript order
-                // faithful to production. A Bash error still aborts in-flight
-                // siblings promptly (not just queued ones) via siblingAbort, so
-                // cascading failures stop quickly. This is the production
-
-                // emits in completion order and is the disabled fallback).
                 AbortController siblingAbort = new AbortController();
                 List<Future<ToolExecution.ToolStep>> futures =
                     new ArrayList<>(batch.size());
-                // A genuine engine-level (user) interrupt aborts the batch and
-                // cancels every future, including the running tool — the whole
-                // turn is being torn down. A mid-turn steer (reason="interrupt")
-                // only cancels CANCEL-declared futures: BLOCK tools run to
-                // completion and keep their real results, so the steer defers to
-                // them. A self-cascade (Bash error below) does NOT take this
-                // path: it skips the offending tool's own future so its real
-                // error survives.
+
                 engine.getAbortController().onAbort(() -> {
                     boolean steerOnly = Strings.CS.equals("interrupt",
                         engine.getAbortController().getReason());
@@ -163,6 +136,7 @@ final class ConcurrentToolRunner implements ToolRunner {
                     }
                 });
 
+                SessionCostState boundCostState = SessionCostState.currentOrNull();
                 int idx = 0;
                 for (ToolUseBlock tub : batch) {
                     final int myIdx = idx++;
@@ -171,7 +145,8 @@ final class ConcurrentToolRunner implements ToolRunner {
                     futures.add(pool.submit(() -> {
                         ToolExecution.ToolStep step;
                         try {
-                            step = ToolExecution.execute(tub, engine, siblingAbort, emit, sourceAssistantUuid);
+                            step = SessionCostState.callWith(boundCostState,
+                                () -> ToolExecution.execute(tub, engine, siblingAbort, emit, sourceAssistantUuid));
                         } catch (Throwable _) {
                             Thread.currentThread().interrupt();
                             step = cancelledToolStep(tub,
@@ -193,11 +168,6 @@ final class ConcurrentToolRunner implements ToolRunner {
                     }));
                 }
 
-                // Emit + append in ORIGINAL tool order (block on each future in
-                // turn, so a slower earlier tool gates later ones — same as
-                // StreamingToolExecutor.getCompletedResults). Progress messages
-                // still stream inline as each tool runs (handled inside
-                // ToolExecution via emit), matching ST's immediate progress.
                 for (int i = 0; i < batch.size(); i++) {
                     ToolExecution.ToolStep ts;
                     try {
@@ -318,10 +288,6 @@ final class ConcurrentToolRunner implements ToolRunner {
         return null;
     }
 
-    /**
-     * Placeholder for a tool whose executor thread was interrupted or threw outside the tool's own
-     * error path — keeps the tool_use paired in history.
-     */
     private static ToolExecution.ToolStep cancelledToolStep(
         ToolUseBlock tub, String message, String sourceAssistantUuid) {
         UserMessage cancelMsg = new UserMessage(
@@ -333,21 +299,11 @@ final class ConcurrentToolRunner implements ToolRunner {
         return new ToolExecution.ToolStep(tub, cancelMsg, null, false, null, false, null, null, null);
     }
 
-    /**
-     * Picks the cancellation message for a tool that did not produce a real
-     * result: a sibling-error cascade (siblingAbort aborted but the engine
-     * itself was not aborted) gets {@link MessageConstants#siblingErrorMessage};
-     * an engine-level abort (user interrupt / reject) gets the reject-style
-     * {@link MessageConstants#CANCEL_MESSAGE}.
-     */
     private static String cancelMessageFor(
         ToolUseBlock tub, DefaultQuerySession engine, AbortController siblingAbort
     ) {
         // Sibling error wins over a plain engine abort, but only when the sibling
 
-        // hasErrored before the engine-aborted branch). An engine abort
-        // propagates into the sibling controller with its own reason, so it must
-        // NOT be mistaken for a sibling cascade.
         if (siblingAbort != null && siblingAbort.isAborted()
                 && MessageConstants.SIBLING_ERROR_REASON.equals(siblingAbort.getReason())) {
             return MessageConstants.siblingErrorMessage(tub.name());
@@ -355,12 +311,6 @@ final class ConcurrentToolRunner implements ToolRunner {
         return MessageConstants.abortMessage(engine.getAbortController().getReason());
     }
 
-    /**
-     * The tool's steer classification via the executor port; classification
-     * failures degrade to BLOCK so an unsteerable turn only queues (the runner's
-     * twin of {@code StreamingToolExecutor.getToolInterruptBehavior}'s
-     * {@code catch \{ return 'block' \}}).
-     */
     private static InterruptBehavior interruptBehaviorOf(DefaultQuerySession engine, ToolUseBlock tub) {
         try {
             return engine.getConfig().toolExecutor().interruptBehavior(tub.name());
@@ -369,9 +319,6 @@ final class ConcurrentToolRunner implements ToolRunner {
         }
     }
 
-    /**
-     * Groups consecutive concurrency-safe tool-use blocks into one batch.
-     */
     private static List<List<ToolUseBlock>> partition(
         List<ContentBlock> blocks, ToolExecutor executor
     ) {        List<List<ToolUseBlock>> batches = new ArrayList<>();

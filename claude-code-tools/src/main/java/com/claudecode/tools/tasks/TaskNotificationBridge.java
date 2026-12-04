@@ -9,9 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/**
- * Bridges background-task terminal transitions into the session message queue.
- */
+/** Bridges background-task terminal transitions into the session message queue. */
 public final class TaskNotificationBridge {
 
     private final MessageQueueManager queue;
@@ -48,16 +46,7 @@ public final class TaskNotificationBridge {
             task.endTime().ifPresent(end -> patch.put("end_time", end.toEpochMilli()));
             queue.enqueueSdkEvent(new SDKMessage.TaskUpdated(task.id(), patch));
         }
-        // Route the notification to the owning agent: a sub-agent's task
-        // carries its agentId, so only that agent's engine loop drains it.
-        // The task id rides along so a notification still sitting in the queue at
-        // turn end counts as pending background work (PendingBackgroundWork).
-        // Priority is fixed NEXT: the 197 and 236 binaries enqueue every terminal
-        // task notification (bash, monitor, agent, workflow) at "next" — the
-        // decompiled TS tree's feature('MONITOR_TOOL') ? 'next' : 'later' matches
-        // neither shipped binary. NEXT also lets a mid-turn completion ride the
-        // current turn's queued-command drain (ceiling NEXT), as query.ts's
-        // snapshot does.
+
         queue.enqueuePendingNotification(new QueuedCommand(
             xml, null, "task-notification", QueuePriority.NEXT,
             true, null, false, false, null, null, task.agentId().orElse(null),

@@ -18,33 +18,6 @@ import java.util.concurrent.atomic.AtomicReference;
  * Moves a running session from one project root to another so a session belonging to a
  * different directory can be resumed in place instead of being handed back to the user as a
  * {@code cd … && claude --resume …} command.
- *
- * <p>The JVM cannot change the OS working directory, and nothing here tries to: every
- * subprocess in this codebase is launched with an explicit {@code ProcessBuilder.directory},
- * so behaviour is decided entirely by three in-process values — {@code user.dir},
- * {@link QuerySession}'s configured working directory, and {@link CwdState}'s original cwd.
- * This class repoints all three, then rebuilds the startup singletons that captured the old
- * root: the transcript recorder, the permission root, the git-status snapshot, and the
- * settings watcher.
- *
- * <p>Two different notions of "current directory" are deliberately kept apart. The
- * <em>shell cwd</em> follows a Bash {@code cd}; the <em>project identity</em>
- * ({@link CwdState#getOriginalCwd()}) does not, and it is what selects the transcript
- * directory, the settings tiers, the project {@code CLAUDE.md} scope, and the permission
- * root. A project switch moves both.
- *
- * <p>The work is split to match the two-phase resume: {@link #prepare} runs on a virtual
- * thread and may block or fail, {@link #apply} runs on the UI event loop and only commits.
- * Anything computed in the first phase and not consumed by the second is discarded, so an
- * aborted resume leaves the outgoing project untouched.
- *
- * <p>Covers no original TypeScript counterpart: the released product refuses cross-directory
- * resumes outright, printing the {@code cd} hint instead, so this is a Java-side extension of
- * that flow rather than a port of it.
- *
- * <p>Known limitations, all of which need connection-level teardown and are deferred:
- * project-scoped MCP servers keep the outgoing project's connections, LSP roots are not
- * restarted, and plugin/skill discovery is not rescanned.
  */
 final class CliProjectSwitch {
 
@@ -55,7 +28,6 @@ final class CliProjectSwitch {
     private final PermissionGate permissionGate;
     private final SettingsReloadOrchestrator settingsReload;
 
-    /** Target-project git status computed by {@link #prepare}, awaiting commit or discard. */
     private final AtomicReference<PendingGitStatus> pendingGitStatus = new AtomicReference<>();
 
     private record PendingGitStatus(String cwd, String snapshot) {}
@@ -105,15 +77,6 @@ final class CliProjectSwitch {
      * Event-loop half: flips the three cwd values and repoints the singletons that hold a
      * root. The git subprocesses already ran in {@link #prepare}; what remains is field
      * assignments, object swaps, and the settings re-read.
-     *
-     * <p>That re-read stays synchronous on purpose. Until it completes the gate is still
-     * enforcing the outgoing project's allow rules, and deferring it would leave a window in
-     * which one project's grants apply to another's files. Local stats and a few small JSON
-     * files are a cheaper price than that window.
-     *
-     * <p>Ordering matters. The transcript recorder is retargeted before the caller writes any
-     * restored message, and the permission root is rebound before the settings reload replaces
-     * the disk-sourced rules that resolve against it.
      */
     void apply(String targetCwd) {
         Path target = normalize(targetCwd);

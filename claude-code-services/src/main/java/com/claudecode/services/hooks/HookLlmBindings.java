@@ -13,13 +13,6 @@ import org.apache.commons.lang3.StringUtils;
  * {@code type:"agent"} hooks. Shared by reference between a parent dispatcher
  * and its child agent dispatchers so a later {@code /model} change reaches all
  * of them.
- *
- * <ul>
- *   <li>{@code src/utils/hooks/apiQueryHookHelper.ts} — the shared side-query
- *       entry point used by prompt and agent hooks.</li>
- *   <li>{@code src/utils/hooks/execPromptHook.ts} — evaluator model selection
- *       with the released fallback chain.</li>
- * </ul>
  */
 public final class HookLlmBindings {
 

@@ -22,9 +22,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * Atomic, owner-readable persistence for user-defined model endpoints.
- */
+/** Atomic, owner-readable persistence for user-defined model endpoints. */
 @Explanation("Separate model.json persistence for user-defined endpoints")
 public final class CustomModelJsonStore implements CustomModelCatalog {
     private static final int FORMAT_VERSION = 1;

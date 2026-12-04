@@ -38,9 +38,7 @@ import com.claudecode.ui.lanterna.repl.InteractiveSessionPort;
 import org.apache.commons.lang3.Strings;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 
-/**
- * Owns transcript-mode and teammate-transcript presentation state.
- */
+/** Owns transcript-mode and teammate-transcript presentation state. */
 public final class TranscriptController {
 
     private final MultiWindowTextGUI gui;
@@ -56,7 +54,7 @@ public final class TranscriptController {
     private String activeTeammateTaskId;
     private Function<String, Path> agentTranscriptResolver;
     private final Map<String, List<UserMessage>> localAgentPendingInput = new ConcurrentHashMap<>();
-    /** In-memory projection consumed by Up; never reread an agent JSONL from the input thread. */
+
     private volatile String visibleHistoryTaskId;
     private volatile List<PromptHistory.Entry> visiblePromptHistory = List.of();
     private boolean transcriptMode;
@@ -72,9 +70,9 @@ public final class TranscriptController {
     private ScheduledFuture<?> localAgentWatchFuture;
     private Path activeLocalAgentTranscript;
     private long activeLocalAgentStamp = -1L;
-    /** Which viewed agent still needs its one disk read; see {@link AgentTranscriptLatch}. */
+
     private final AgentTranscriptLatch transcriptLatch = new AgentTranscriptLatch();
-    /** Task whose {@link LocalAgentTask} currently holds this controller's rebuild listener. */
+
     private String activeLocalAgentTaskId;
 
     public TranscriptController(MultiWindowTextGUI gui, Screen screen,
@@ -142,7 +140,6 @@ public final class TranscriptController {
         rebuildVisibleTranscript();
     }
 
-
     public void appendLocalAgentUserMessage(String taskId, String text) {
         localAgentPendingInput.compute(taskId, (_, messages) -> {
             List<UserMessage> next = new ArrayList<>(messages == null ? List.of() : messages);
@@ -151,7 +148,6 @@ public final class TranscriptController {
         });
         if (taskId.equals(ViewedTeammateHolder.instance().viewingTaskId())) requestRebuild();
     }
-
 
     public List<PromptHistory.Entry> viewedPromptHistory() {
         String taskId = ViewedTeammateHolder.instance().viewingTaskId();
@@ -240,15 +236,6 @@ public final class TranscriptController {
         }
     }
 
-    /**
-     * Watches an agent's transcript file for appends the in-memory mirror cannot carry.
-     *
-     * <p>The mirror is fed by a progress callback filtered to tool-bearing content, so a plain-text
-     * answer lands on disk without reaching the handle. This watcher covers that gap: when the file
-     * has grown but the mirror is silent, the new tail is read back and merged into the mirror.
-     * While the mirror is still growing the poll is a no-op, which is the common case for a running
-     * agent and what keeps a repaint from re-parsing the whole JSONL.
-     */
     private void startLocalAgentWatcher(Path transcript) {
         if (transcript == null) return;
         activeLocalAgentTranscript = transcript;
@@ -263,11 +250,6 @@ public final class TranscriptController {
         }, 250L, 250L, TimeUnit.MILLISECONDS);
     }
 
-    /**
-     * Re-reads the viewed agent's transcript and folds any new rows into its handle, returning true
-     * when the mirror absorbed them (so the caller can skip a redundant rebuild). Returns false when
-     * there is no live handle, leaving the caller to render straight from disk.
-     */
     private boolean reloadMirrorTail() {
         String taskId = ViewedTeammateHolder.instance().viewingTaskId();
         if (taskId == null) return false;
@@ -306,16 +288,6 @@ public final class TranscriptController {
         }
     }
 
-    /**
-     * Renders a backgrounded/foreground local agent, preferring the handle's in-memory mirror over
-     * a fresh JSONL parse. The released client renders a viewed agent from an in-memory transcript
-     * and only touches disk to seed it once; doing a full read + parse on every repaint is what
-     * made switching main/sub feel slow on large agent transcripts.
-     *
-     * <p>The mirror is not complete on its own: the progress callback that feeds it is filtered to
-     * tool-bearing content, so a plain-text answer never reaches it. The first render of a view
-     * therefore always seeds from disk, and later repaints reuse that seed plus live appends.
-     */
     private void renderLocalAgent(String taskId) {
         Path transcript = agentTranscriptResolver == null ? null : agentTranscriptResolver.apply(taskId);
         if (transcript == null) {
@@ -337,11 +309,6 @@ public final class TranscriptController {
         }
     }
 
-    /**
-     * Resolves the rows to render for a local agent: the in-memory mirror once the handle exists
-     * and has been seeded, otherwise a disk read that both seeds the mirror and supplies this
-     * frame. Only the first render of a view reads the transcript file.
-     */
     private List<Message> localAgentMessages(String taskId, Path transcript) {
         Optional<LocalAgentTask> handle = taskRegistry.getAgentHandle(taskId);
         if (handle.isEmpty()) {
@@ -384,9 +351,7 @@ public final class TranscriptController {
         };
     }
 
-    /**
-     * Reads a sub-agent's own transcript.
-     */
+    /** Reads a sub-agent's own transcript. */
     static List<Message> loadAgentTranscript(
             Path transcript,
             String agentId,

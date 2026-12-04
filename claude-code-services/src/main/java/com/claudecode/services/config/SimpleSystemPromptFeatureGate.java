@@ -12,7 +12,6 @@ import java.util.Map;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-
 public final class SimpleSystemPromptFeatureGate {
 
     private static final String FEATURE = "tengu_velvet_cascade";

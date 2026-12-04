@@ -29,13 +29,6 @@ import static org.junit.jupiter.api.Assertions.*;
  * apply-side plumbing without spinning up the OS file watcher — we call
  * {@code reload(source)} directly and verify the permission gate + hook
  * engine end up in the expected state.
- *
- * <p>Uses a temp home directory (via {@code user.home} system property
- * override) so tests don't touch the real.
- * The property is restored in {@code @AfterEach} on other test classes if
- * needed; here we set it in {@code @BeforeEach} and let the JVM's original
- * value be restored implicitly at process exit (test-only side effect,
- * safe for the surefire fork).
  */
 class SettingsReloadOrchestratorTest {
 
@@ -191,9 +184,6 @@ class SettingsReloadOrchestratorTest {
         // Step 2: user (or an editor mid-save) writes malformed JSON.
         Files.writeString(fakeHome.resolve(".claude/settings.json"), "{ this is broken");
 
-
-        // empty, so the previously loaded rules/hooks are removed while the
-        // rest of the settings snapshot is still applied.
         assertDoesNotThrow(() -> orchestrator.reload(RuleSource.USER_SETTINGS));
 
         assertEquals(0, gate.currentContext().rules().size(),

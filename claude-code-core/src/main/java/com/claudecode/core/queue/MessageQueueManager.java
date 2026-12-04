@@ -10,42 +10,19 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Predicate;
 
-/**
- * Thread-safe priority command queue for injecting messages between query turns.
- *
- * <ul>
- *   <li>module-level queue functions
- *       ({@code enqueue}, {@code dequeue}, {@code peek}, {@code hasCommandsInQueue}, etc.)</li>
- *   <li>bounded, session-scoped SDK event
- *       side queue drained by non-interactive output independently of commands,
- *       including the per-main-message sequence boundary needed to preserve
- *       synchronous drain-before-output ordering.</li>
- * </ul>
- *
- * <p>Priority order: {@code NOW > NEXT > LATER}. Within the same priority,
- * commands are dequeued FIFO.
- *
- * <p>The queue is a singleton per-session: {@link QueryEngine} holds one instance
- * and shares it with {@code McpClientManager} via a setter. Non-MCP callers
- * (e.g. task-notification injection from hooks) also use the same instance.
- */
+/** Thread-safe priority command queue for injecting messages between query turns. */
 public final class MessageQueueManager {
 
     private static final int MAX_SDK_EVENT_QUEUE_SIZE = 1000;
 
-    /** Module-level backing store — same lifecycle as the owning session. */
     private final List<QueuedCommand> queue = new CopyOnWriteArrayList<>();
 
-    /** SDK-only lifecycle events; never injected into the model conversation. */
     private final ConcurrentLinkedQueue<SequencedSdkEvent> sdkEvents = new ConcurrentLinkedQueue<>();
 
-    /** Monotonic boundary for drain-before-current-message ordering. */
     private long sdkEventSequence;
 
-    /** Background agents whose final assistant is visible but terminal patch is pending. */
     private final Set<String> pendingTerminalAssistantTaskIds = new HashSet<>();
 
-    /** Change listeners notified on every mutating operation. */
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 
     // ── Write operations ──────────────────────────────────────────────────
@@ -57,7 +34,6 @@ public final class MessageQueueManager {
      */
     public void enqueue(QueuedCommand cmd) {
 
-
         QueuePriority effective = cmd.priority() != null ? cmd.priority() : QueuePriority.NEXT;
         queue.add(new QueuedCommand(cmd.text(), cmd.pastedContents(), cmd.mode(), effective,
             cmd.isMeta(), cmd.originKind(), cmd.skipSlashCommands(), cmd.bridgeOrigin(),
@@ -66,9 +42,7 @@ public final class MessageQueueManager {
         notifyListeners();
     }
 
-
     public void enqueuePendingNotification(QueuedCommand cmd) {
-
 
         QueuePriority effective = cmd.priority() != null ? cmd.priority() : QueuePriority.LATER;
         queue.add(new QueuedCommand(cmd.text(), null, cmd.mode(), effective,
@@ -79,9 +53,7 @@ public final class MessageQueueManager {
         notifyListeners();
     }
 
-    /**
-     * Adds an SDK-only lifecycle event.
-     */
+    /** Adds an SDK-only lifecycle event. */
     public synchronized void enqueueSdkEvent(SDKMessage event) {
         if (event == null) return;
         while (sdkEvents.size() >= MAX_SDK_EVENT_QUEUE_SIZE) {
@@ -132,9 +104,7 @@ public final class MessageQueueManager {
     /** Returns the current queue length. */
     public int size() { return queue.size(); }
 
-    /**
-     * Immutable snapshot of everything still queued, in insertion order.
-     */
+    /** Immutable snapshot of everything still queued, in insertion order. */
     public List<QueuedCommand> snapshot() { return List.copyOf(queue); }
 
     /**
@@ -153,7 +123,6 @@ public final class MessageQueueManager {
             QueuedCommand c = snap.get(i);
             if (filter != null && !filter.test(c)) continue;
 
-
             QueuePriority cp = c.priority() != null ? c.priority() : QueuePriority.NEXT;
             if (cp.order < bestOrder) {
                 bestIdx = i;
@@ -170,16 +139,13 @@ public final class MessageQueueManager {
     /** {@link #dequeue(Predicate)} with no filter. */
     public QueuedCommand dequeue() { return dequeue(null); }
 
-    /**
-     * Returns the highest-priority command without removing it, or {@code null}.
-     */
+    /** Returns the highest-priority command without removing it, or {@code null}. */
     public synchronized QueuedCommand peek(Predicate<QueuedCommand> filter) {
         if (queue.isEmpty()) return null;
         QueuedCommand best = null;
         int bestOrder = Integer.MAX_VALUE;
         for (QueuedCommand c : queue) {
             if (filter != null && !filter.test(c)) continue;
-
 
             QueuePriority cp = c.priority() != null ? c.priority() : QueuePriority.NEXT;
             if (best == null || cp.order < bestOrder) {
@@ -219,9 +185,7 @@ public final class MessageQueueManager {
         return drainSdkEventsThrough(Long.MAX_VALUE);
     }
 
-    /**
-     * Atomically drains only events that existed at or before {@code sequence}.
-     */
+    /** Atomically drains only events that existed at or before {@code sequence}. */
     public synchronized List<SDKMessage> drainSdkEventsThrough(long sequence) {
         if (sdkEvents.isEmpty()) return List.of();
         List<SDKMessage> drained = new ArrayList<>();
@@ -233,18 +197,14 @@ public final class MessageQueueManager {
         return List.copyOf(drained);
     }
 
-    /**
-     * Clears all commands. Used by ESC cancellation to discard queued items.
-     */
+    /** Clears all commands. Used by ESC cancellation to discard queued items. */
     public synchronized void clear() {
         if (queue.isEmpty()) return;
         queue.clear();
         notifyListeners();
     }
 
-    /**
-     * Resets to empty without notifying listeners. Test-cleanup only.
-     */
+    /** Resets to empty without notifying listeners. Test-cleanup only. */
     public void reset() {
         queue.clear();
         sdkEvents.clear();

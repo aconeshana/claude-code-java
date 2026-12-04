@@ -12,18 +12,13 @@ import com.claudecode.commands.CommandResult;
 
 import java.util.List;
 
-/**
- * Switches the active color theme.
- */
+/** Switches the active color theme. */
 @SlashCommand(
     name = "theme",
     description = "Change the theme"
 )
 public class ThemeCommand implements AnnotatedCommand {
 
-    /**
-     * matches {@code THEME_SETTINGS} in 1:1.
-     */
     private static final List<String> THEMES = List.of(
         "auto",
         "dark",
@@ -38,10 +33,6 @@ public class ThemeCommand implements AnnotatedCommand {
 
     @Override
     public CommandResult execute(CommandContext context, String args) {
-
-
-
-
 
         if (context.presentation().themeDialogLauncher() != null) {
             String current = context.application().settings().preferences().theme();
@@ -79,7 +70,6 @@ public class ThemeCommand implements AnnotatedCommand {
         return setTheme(context, name);
     }
 
-    /** Persists {@code theme} + live-applies via {@code configLiveSetters}. */
     private CommandResult setTheme(CommandContext context, String name) {
         context.application().settings().preferences().saveTheme(name);
         if (context.session().configLiveSetters() != null && context.session().configLiveSetters().themeSetter() != null) {

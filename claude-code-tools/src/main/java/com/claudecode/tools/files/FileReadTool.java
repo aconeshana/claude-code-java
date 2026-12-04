@@ -55,9 +55,7 @@ import com.claudecode.tools.ToolUseTag;
 import com.claudecode.tools.tasks.TaskOutputPaths;
 import com.claudecode.tools.ValidationResult;
 
-/**
- * Tool for reading file contents.
- */
+/** Tool for reading file contents. */
 @BuiltInTool(
     name = "Read",
     strict = true,
@@ -74,7 +72,6 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
         this.modelSupplier = modelSupplier != null ? modelSupplier : () -> null;
     }
 
-
     @Override
     public String searchHint() {
         return "read files, images, PDFs, notebooks";
@@ -90,19 +87,12 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
         return taskId == null ? Optional.empty() : Optional.of(ToolUseTag.dim(taskId));
     }
 
-
-
-    /**
-     * Maximum output tokens for a text/notebook read.
-     */
+    /** Maximum output tokens for a text/notebook read. */
     public static final int DEFAULT_MAX_OUTPUT_TOKENS = 25000;
 
-    /**
-     * Maximum file size in bytes (256 KB = 0.25 MB).
-     */
+    /** Maximum file size in bytes (256 KB = 0.25 MB). */
     public static final long MAX_FILE_SIZE = 256 * 1024;
 
-    /** Effective max-output-token cap for this tool instance. */
     private final int maxOutputTokens;
     private final DynamicSkillDiscovery dynamicSkillDiscovery;
     private final BiFunction<String, String, Path> toolResultsDirResolver;
@@ -151,9 +141,6 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
         return new SessionManager(cwd).getToolResultsDir(sessionId);
     }
 
-    /**
-     * Effective max-output-token cap.
-     */
     private static int getDefaultMaxOutputTokens() {
         String env = SubprocessEnvironment.get("CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS");
         if (StringUtils.isNotBlank(env)) {
@@ -171,10 +158,8 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
 
     private static final JsonNode SCHEMA = buildSchema();
 
-
     // BLOCKED_DEVICE_PATHS + isBlockedDevicePath (lines 98-128). Safe devices
 
-    // Java's !isRegularFile gate already handles it — do NOT over-block it).
     private static final Set<String> BLOCKED_DEVICE_FILES = Set.of(
         "/dev/zero", "/dev/random", "/dev/urandom", "/dev/full",
         "/dev/stdin", "/dev/tty", "/dev/console",
@@ -193,7 +178,6 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
     private static final Set<String> NOTEBOOK_EXTENSIONS = Set.of(".ipynb");
 
     // Binary file extensions that cannot be meaningfully read as text. implemented
-
 
     // explicit `!isPDFExtension && !IMAGE_EXTENSIONS` exclusion is redundant
     // here given that dispatch order).
@@ -230,19 +214,11 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
         return description;
     }
 
-    
-
     @Override
     public JsonNode inputSchema() {
         return SCHEMA;
     }
 
-    /**
-     * matches  for the pure PDF page-range
-     * checks. Keeping these in the semantic gate is observable: the registry
-     * wraps them in {@code <tool_use_error>} while persisting the unwrapped
-     * {@code Error: ...} payload.
-     */
     @Override
     public ValidationResult validateInput(JsonNode input, ToolExecutionContext context) {
         if (input == null || !input.has("pages")) return ValidationResult.valid();
@@ -252,12 +228,6 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
         return error == null ? ValidationResult.valid() : ValidationResult.invalid(error);
     }
 
-    /**
-     * Treats a blank optional string like an omitted JSON property. Some GPT
-     * function-call implementations materialize every optional string as
-     * {@code ""}; preserving that value would turn a harmless text-file Read
-     * into a PDF page-range validation error.
-     */
     @Explanation("Blank OpenAI-compatible Read.pages means omitted")
     private static String normalizeOptionalPages(String pages) {
         return StringUtils.isBlank(pages) ? null : pages;
@@ -280,22 +250,15 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
         return null;
     }
 
-
-
     @Override
     public Object toAutoClassifierInput(JsonNode input) {
         return input == null ? "" : input.path("file_path").asText("");
     }
 
-
     @Override
     public SearchReadClassification searchReadClassification(JsonNode input) {
         return new SearchReadClassification(false, true, false);
     }
-
-
-
-
 
     static final int DEFAULT_LINE_LIMIT = 2000;
 
@@ -319,11 +282,6 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
             return "Error: " + FileUtils.fileNotFoundMessage(path, cwd);
         }
 
-
-
-        // of erroring with "not a regular file". BLOCKED_DEVICE_FILES (e.g.
-        // /dev/zero) is still rejected above, since /dev/null is intentionally
-        // omitted from that blocklist.
         if (!Files.isRegularFile(path) && !isSafeEmptyDevice(path)) {
             return "Error: not a regular file: " + filePath;
         }
@@ -361,7 +319,6 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
                 return readPdfFile(filePath, size, pages, path, context);
             }
 
-
             // reads; images/PDFs bypass it. Placed AFTER the image/PDF branches
             // so those formats proceed to their own (larger) size handling.
 
@@ -380,8 +337,6 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
             // Task 57.4: Read deduplication check — only when the requested
             // range (offset/limit) matches the previously-read range. matches
 
-            // offset/limit + mtime), so a re-read of a DIFFERENT range is never
-            // collapsed into [file_unchanged].
             int effectiveOffset = offset > 0 ? offset : 1;
             Integer effectiveLimit = limit > 0 ? limit : null;
             long observedMtime = FileUtils.modificationTimeMillis(path);
@@ -413,7 +368,6 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
                 path, lineOffset, lineLimit, context.abortController());
             String windowContent = read.content();
 
-
             // numbering, no cyber-risk reminder (the falsy-content else-branch).
             // Register the read so a follow-up Write/Edit is still permitted.
             if (read.totalBytes() == 0) {
@@ -424,8 +378,6 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
                 return textOutput(filePath, "", 1, 0,
                     "<system-reminder>Warning: the file exists but the contents are empty.</system-reminder>");
             }
-
-
 
             // NOT a hard error. Reading from a 1-indexed line beyond the last
             // line yields an empty window. (Empty file already returned above.)
@@ -441,8 +393,6 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
                 }
             }
 
-
-
             // actually shown — so a bounded offset/limit read is not rejected
             // for an otherwise-huge file. Exceeding the cap returns a tool error
 
@@ -450,7 +400,6 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
             if (tokenError != null) {
                 return ToolResult.error(tokenError);
             }
-
 
             String content = FileTextUtils.addLineNumbers(windowContent, effectiveOffset);
 
@@ -493,10 +442,6 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
         return new StructuredToolOutput(rendered, data);
     }
 
-    /**
-     * Task 57.1: Read image file and return it as a base64 {@code image} content block in the
-     * tool_result.
-     */
     private ToolResult readImageFile(Path path, String filePath) throws IOException {
         byte[] data = Files.readAllBytes(path);
         if (data.length == 0) {
@@ -567,9 +512,6 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
         return ToolResult.error(message).withToolUseResult("Error: " + message);
     }
 
-    /**
-     * Task 57.2: Produce the Read tool's result for a PDF.
-     */
     private ToolResult readPdfFile(String filePath, long size, String pages, Path path,
                                    ToolExecutionContext context) {
         // Direct Tool#call tests bypass ToolRegistry's semantic gate. Keep a
@@ -600,7 +542,6 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
             !isPDFSupported(context) || size > PdfUtils.PDF_EXTRACT_SIZE_THRESHOLD;
         if (shouldExtractPages) {
 
-            // and telemetry. It deliberately ignores both success and failure.
             PdfUtils.extractPages(path, filePath, null, null,
                 toolResultsDir(context), pdfCommandRunner);
         }
@@ -634,9 +575,6 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
             + pageCount + "\").";
     }
 
-    /**
-     * Sends the entire PDF as a base64 {@code document} block.
-     */
     private ToolResult readPdfFullDocument(PdfUtils.FullPdf pdf) {
         String filePath = pdf.filePath();
         long size = pdf.originalSize();
@@ -667,11 +605,6 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
         return new ToolResult(content, false, null, output, null, List.of(docMessage));
     }
 
-    /**
-     * Rasterizes PDF pages [{@code range.first}, {@code range.last}] (or all pages when {@code range}
-     * is {@code null}) to JPEGs via poppler and sends them as {@code image} blocks in a supplemental
-     * {@code isMeta:true} user message.
-     */
     private ToolResult readPdfPages(String filePath, long size, PageRange range, Path path,
                                     ToolExecutionContext context) {
         PdfUtils.PdfResult<PdfUtils.ExtractedPages> extractResult = PdfUtils.extractPages(
@@ -729,17 +662,12 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
         return toolResultsDirResolver.apply(cwd, sessionId);
     }
 
-
     private boolean isPDFSupported(ToolExecutionContext context) {
         String model = context != null ? context.currentModel() : null;
         if (model == null) return true;
         return !Strings.CI.contains(model, "claude-3-haiku");
     }
 
-
-    /**
-     * Task 57.3: Read Jupyter notebook and render cells.
-     */
     private Object readNotebookFile(Path path, String filePath, String absolutePath,
                                      int offset, int limit, ToolExecutionContext context) throws IOException {
         String content = Files.readString(path, StandardCharsets.UTF_8);
@@ -753,8 +681,6 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
         if (!notebook.has("cells")) {
             return "Error: not a valid Jupyter notebook (missing 'cells' field)";
         }
-
-
 
         // registration so an oversized notebook is not treated as "read".
         String notebookTokenError = checkMaxTokens(content, "ipynb");
@@ -791,9 +717,6 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
         return result.toString();
     }
 
-    /**
-     * Path-based device-file block check (Task 57.4).
-     */
     private static boolean isBlockedDevicePath(String absolutePath) {
         if (BLOCKED_DEVICE_FILES.contains(absolutePath)) {
             return true;
@@ -804,15 +727,10 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
             || Strings.CS.endsWith(absolutePath, "/fd/2"));
     }
 
-
     private static boolean isSafeEmptyDevice(Path path) {
         return Strings.CS.equals(path.toAbsolutePath().normalize().toString(), "/dev/null");
     }
 
-    /**
-     * Returns the file extension including the leading dot (lower-cased) for the binary-file guard
-     * message (e.g.
-     */
     private static String extWithDot(Path path) {
         String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
         int dot = name.lastIndexOf('.');
@@ -822,17 +740,11 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
         return name.substring(dot);
     }
 
-    /**
-     * True when {@code path}'s extension is in the binary-extension set (Task 57.4 / fix #11).
-     */
     private static boolean hasBinaryExtension(Path path) {
         String ext = extWithDot(path);
         return !ext.isEmpty() && BINARY_EXTENSIONS.contains(ext);
     }
 
-    /**
-     * Returns the file extension (without the dot, lower-cased) for token-estimation tuning.
-     */
     private static String extOf(String filePath) {
         int dot = filePath.lastIndexOf('.');
         if (dot < 0 || dot == filePath.length() - 1) {
@@ -840,7 +752,6 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
         }
         return filePath.substring(dot + 1).toLowerCase(Locale.ROOT);
     }
-
 
     private static int estimateTokens(String content, String ext) {
         if (StringUtils.isEmpty(content)) {
@@ -852,7 +763,6 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
         };
         return (int) Math.round((double) content.length() / bytesPerToken);
     }
-
 
     private String checkMaxTokens(String content, String ext) {
         int estimate = estimateTokens(content, ext);
@@ -869,10 +779,6 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
         return null;
     }
 
-    /**
-     * Returns the raw (un-numbered) windowed content that {@link #applyOffsetLimit} will display, for
-     * the token gate.
-     */
     // ---- Image detection helpers ----
 
     private boolean isImageFile(Path path) {
@@ -929,9 +835,7 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
         return null;
     }
 
-    /**
-     * Checks if a file appears to be binary by scanning for null bytes in the first 8KB.
-     */
+    /** Checks if a file appears to be binary by scanning for null bytes in the first 8KB. */
     static boolean isBinaryFile(Path path) {
         try (var input = Files.newInputStream(path)) {
             byte[] bytes = input.readNBytes(8192);
@@ -951,7 +855,6 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
         schema.put("type", "object");
 
         ObjectNode properties = schema.putObject("properties");
-
 
         ObjectNode filePathProp = properties.putObject("file_path");
         filePathProp.put("description", "The absolute path to the file to read");
@@ -981,7 +884,6 @@ public class FileReadTool extends AnnotatedTool<JsonNode, Object> {
 
         ArrayNode required = schema.putArray("required");
         required.add("file_path");
-
 
         schema.put("additionalProperties", false);
 

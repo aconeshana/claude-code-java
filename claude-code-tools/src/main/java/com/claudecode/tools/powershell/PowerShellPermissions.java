@@ -49,7 +49,6 @@ public final class PowerShellPermissions {
             }
         }
 
-
         // read-only command. The isolated checker never evaluates the command;
         // parser absence/failure/timeout is deliberately fail-safe ASK.
         PowerShellParser.ParseResult parsed = PowerShellParser.parse(command);
@@ -59,7 +58,6 @@ public final class PowerShellPermissions {
                 : parsed.detail();
             return new PermissionDecision.Ask(null, null, detail, null, null);
         }
-
 
         // lexical guard remains an additional conservative check for constructs
         // whose AST details are not yet projected into this port.
@@ -117,7 +115,6 @@ public final class PowerShellPermissions {
         a.put("sls", "select-string");
     }
 
-    /** PowerShell executable extensions stripped from bare command names. */
     private static final Pattern PATHEXT = Pattern.compile("\\.(exe|cmd|bat|com)$");
 
     static String resolveToCanonical(String name) {
@@ -346,7 +343,6 @@ public final class PowerShellPermissions {
             List.of("-name", "-description", "-scope", "-as"), List.of(), 0, false));
     }
 
-    /** Read-only cmdlets that auto-allow (no path-operation concern). */
     private static final Set<String> READ_CMDLETS = new HashSet<>(Arrays.asList(
         "get-content", "get-childitem", "get-item", "get-itemproperty",
         "get-itempropertyvalue", "get-filehash", "get-acl", "format-hex", "test-path",
@@ -523,7 +519,6 @@ public final class PowerShellPermissions {
         return new ExtractResult(paths, config.operationType(), hasUnvalidatable, config.optionalWrite());
     }
 
-    /** Returns the bound value for a {@code -Param value} / {@code -Param:value}. */
     private static String extractParamValue(String arg, int colonIdx, int i, List<String> args) {
         if (colonIdx > 0) {
             String raw = arg.substring(colonIdx + 1);
@@ -536,7 +531,6 @@ public final class PowerShellPermissions {
         return null;
     }
 
-    /** PowerShell prefix matching: {@code -Lit} matches {@code -LiteralPath}. */
     private static boolean matchesParam(String paramLower, List<String> paramList) {
         for (String p : paramList) {
             if (Strings.CS.equals(p, paramLower) || (paramLower.length() > 1 && Strings.CS.startsWith(p, paramLower))) {
@@ -553,15 +547,6 @@ public final class PowerShellPermissions {
             || Strings.CS.contains(raw, "$");
     }
 
-    /**
-     * Validates a single extracted path with PowerShell-specific guards layered
-     * on top of the shell-agnostic {@link PathValidation} primitives.
-     */
-    /**
-     * Redirect operators ride along in the token stream (the segment splitter
-     * keeps them) — a token made purely of digits and {@code > & |} is syntax,
-     * not a path; validateSegmentRedirects handles its target.
-     */
     private static final Pattern REDIRECT_OPERATOR_RE = Pattern.compile("[\\d>&|]+");
 
     private static PermissionDecision validatePowerShellPath(String path, String cwdStr, String opType) {
@@ -668,9 +653,7 @@ public final class PowerShellPermissions {
         return true;
     }
 
-    /**
-     * Public read-only classification used by {@code PowerShellTool.isConcurrencySafe}.
-     */
+    /** Public read-only classification used by {@code PowerShellTool.isConcurrencySafe}. */
     public static boolean isReadOnlyCommand(String command) {
         if (StringUtils.isBlank(command)) {
             return false;
@@ -681,11 +664,6 @@ public final class PowerShellPermissions {
         return isReadOnlyPowerShellCommand(command);
     }
 
-    /**
-     * Conservative guard rejecting commands the text heuristic cannot safely clear as read-only:
-     * scriptblocks ({@code {}}), splatting/array/hash literals ({@code @(...) / @{...}}), and
-     * obviously-mutating cmdlets ({@code Invoke-Expression}/{@code iex}, {@code Start-Process}).
-     */
     private static boolean hasSyncSecurityConcerns(String command) {
         if (PowerShellSecurity.concern(command) != null) {
             return true;
@@ -702,7 +680,6 @@ public final class PowerShellPermissions {
         return containsWord(command, "start-process");
     }
 
-    /** Quote-aware whole-word test (so {@code iex} doesn't match {@code detailed}). */
     private static boolean containsWord(String command, String word) {
         Pattern p = Pattern.compile("(^|[^a-zA-Z])" + Pattern.quote(word) + "([^a-zA-Z]|$)");
         return p.matcher(command.toLowerCase(Locale.ROOT)).find();
@@ -712,7 +689,6 @@ public final class PowerShellPermissions {
 
     // ─────────────────────────────────────────────────────────────────────
 
-    /** Splits a command into statements on unquoted {@code ;} and newlines. */
     private static List<String> splitStatements(String command) {
         List<String> statements = new ArrayList<>();
         StringBuilder cur = new StringBuilder();
@@ -745,7 +721,6 @@ public final class PowerShellPermissions {
         return statements;
     }
 
-    /** Splits a statement into pipeline segments on unquoted {@code |}. */
     private static List<List<String>> splitPipeline(String statement) {
         List<List<String>> segments = new ArrayList<>();
         List<String> current = new ArrayList<>();
@@ -766,7 +741,6 @@ public final class PowerShellPermissions {
         return segments;
     }
 
-    /** Quote-aware whitespace tokenizer (keeps quoted strings as one token). */
     private static List<String> tokenizeArgs(String statement) {
         List<String> tokens = new ArrayList<>();
         StringBuilder tok = new StringBuilder();
@@ -799,7 +773,6 @@ public final class PowerShellPermissions {
         return tokens;
     }
 
-    /** Returns the first command/cmdlet name in a statement, or {@code null}. */
     private static String firstCmdletOf(String statement) {
         return firstCmdletOfTokens(tokenizeArgs(statement));
     }

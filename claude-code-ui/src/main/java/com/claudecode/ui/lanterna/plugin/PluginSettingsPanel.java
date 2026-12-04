@@ -34,7 +34,6 @@ public final class PluginSettingsPanel extends Panel implements InlineOverlay, P
 
     enum Tab { DISCOVER, INSTALLED, MARKETPLACES, ERRORS }
 
-
     static final List<String> HELP_LINES = List.of(
         "Plugin Command Usage:",
         "",
@@ -112,9 +111,7 @@ public final class PluginSettingsPanel extends Panel implements InlineOverlay, P
         keybindings.setStore(store);
     }
 
-    /**
-     * Activates the panel on the view {@code route} selects.
-     */
+    /** Activates the panel on the view {@code route} selects. */
     public synchronized void show(PluginRoute route,
                            BiConsumer<String, TextColor> changeRecorder,
                            Runnable onClose) {
@@ -382,7 +379,6 @@ public final class PluginSettingsPanel extends Panel implements InlineOverlay, P
         };
     }
 
-
     private void switchTab(int delta) {
         Tab[] tabs = Tab.values();
         selectedTab = tabs[InlineOverlay.cycleIndex(selectedTab.ordinal(), delta, tabs.length)];
@@ -410,12 +406,6 @@ public final class PluginSettingsPanel extends Panel implements InlineOverlay, P
         };
     }
 
-    /**
-     * Tab labels keep the two concepts distinct: this panel is a combined entry point that both
-     * discovers/installs <em>plugins</em> and manages the <em>marketplaces</em> they come from.
-     * Labelling the plugin tabs with the bare word "Discover"/"Installed" made the panel read as
-     * if marketplaces were a kind of plugin.
-     */
     private String tabLabel(Tab tab) {
         return switch (tab) {
             case DISCOVER -> "Discover Plugins";

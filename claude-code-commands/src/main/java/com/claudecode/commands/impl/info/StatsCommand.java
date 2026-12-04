@@ -11,9 +11,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-/**
- * /stats — cross-session usage statistics and activity.
- */
+/** /stats — cross-session usage statistics and activity. */
 @SlashCommand(
     name = "stats",
     description = "Show your Claude Code usage statistics and activity"

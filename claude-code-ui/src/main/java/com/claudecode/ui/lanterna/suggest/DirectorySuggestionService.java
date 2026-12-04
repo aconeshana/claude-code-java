@@ -17,7 +17,6 @@ import org.apache.commons.lang3.Strings;
  */
 public final class DirectorySuggestionService {
 
-
     private static final int MAX_RESULTS = 10;
     private static final int MAX_CACHE_ENTRIES = 500;
     private static final int MAX_SCANNED_ENTRIES = 100;
@@ -110,7 +109,6 @@ public final class DirectorySuggestionService {
         }
         return snapshot;
     }
-
 
     public void clearCache() {
         synchronized (pathCache) {

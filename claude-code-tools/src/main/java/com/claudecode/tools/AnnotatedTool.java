@@ -1,8 +1,6 @@
 package com.claudecode.tools;
 
-/**
- * Tool whose immutable class-level definition is declared with {@link BuiltInTool}.
- */
+/** Tool whose immutable class-level definition is declared with {@link BuiltInTool}. */
 public abstract class AnnotatedTool<I, O> extends Tool<I, O> {
 
     @Override

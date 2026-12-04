@@ -35,7 +35,6 @@ final class CliSessionCommandAdapter implements SessionCommandPort {
     private final SessionForkService forks;
     private volatile Target target;
 
-    /** Project-scoped collaborators, swapped as a unit so they can never disagree. */
     private record Target(String cwd, SessionManager manager, SessionSearch search) {}
 
     CliSessionCommandAdapter(Supplier<String> cwd) {

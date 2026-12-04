@@ -26,12 +26,7 @@ class StandardStreamBoundaryTest {
         "claude-code-cli/src/main/java/com/claudecode/cli/CliOutput.java",
         "claude-code-ui/src/main/java/com/claudecode/ui/lanterna/repl/TuiOutputGuard.java"
     );
-    /**
-     * One seam, not a roster of callers. Inherited stdio reaches whatever the host pointed its own
-     * descriptors at, which for a guarded TUI is a log file rather than the screen, so every
-     * interactive handoff goes through {@code ControllingTerminal} and that class alone may fall
-     * back to inheritance.
-     */
+
     private static final Set<String> ALLOWED_INTERACTIVE_CHILDREN = Set.of(
         "claude-code-core/src/main/java/com/claudecode/core/process/ControllingTerminal.java"
     );
@@ -39,10 +34,7 @@ class StandardStreamBoundaryTest {
         "claude-code-cli/src/main/java/com/claudecode/cli/CliOutput.java",
         "claude-code-cli/src/main/java/com/claudecode/cli/CliSessionAssembler.java",
         "claude-code-cli/src/main/java/com/claudecode/cli/ClaudeCodeCli.java",
-        // `claude web` is its own entry point: it runs no session of its own and
-        // prints the gateway URL to the terminal that started it. Its subcommands
-        // are the same entry point reached one argument later — they exist to
-        // report on that gateway, so their output is their entire result.
+
         "claude-code-cli/src/main/java/com/claudecode/cli/WebCliCommand.java",
         "claude-code-cli/src/main/java/com/claudecode/cli/WebCliStopCommand.java",
         "claude-code-cli/src/main/java/com/claudecode/cli/WebCliStatusCommand.java"

@@ -27,31 +27,7 @@ import java.util.concurrent.TimeoutException;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * {@code POST /api/sudo/respond}: answers one pending sudo password ask.
- *
- * <p>Counterpart of {@link GatewayPermissionsHandler} for a different kind of
- * prompt. The web client sees {@code sudo.asked} on the mirror stream and
- * posts back either {@code {"behavior":"submit","password":"…"}} or
- * {@code {"behavior":"cancel"}}; the ask is completed the same way the TUI
- * dialog completes it, and {@code FIRST_RESPONDER} makes whichever side
- * answers first the one that wins.
- *
- * <h2>How the password is handled</h2>
- *
- * <p>The password is a secret in transit for exactly the width of this call:
- * it is read from the request body, moved into a {@code char[]}, handed to a
- * one-shot {@code Provided}, and wiped by the sudo run when the answer is
- * accepted — or by this handler when it is refused, since nobody else holds
- * it then. It is never logged (the gateway's request log
- * records paths, not bodies), never echoed in the response, and never placed
- * on the mirror stream — that stream carries only the resolved outcome.
- *
- * <p>Delivery is to this process's own coordinator when it happens to own the
- * ask, and otherwise over the owning TUI's Session Link, exactly as a
- * permission answer travels. A browser answering a session the gateway does
- * not own cannot happen: the ask only reached it through that link.
- */
+/** {@code POST /api/sudo/respond}: answers one pending sudo password ask. */
 @Explanation("Web-side responder for the sudo password interaction")
 final class GatewaySudoRespondHandler {
 
@@ -136,13 +112,6 @@ final class GatewaySudoRespondHandler {
         respondResponded(exchange);
     }
 
-    /**
-     * Hands the answer to the process that owns the session, or empty when
-     * this gateway owns it and the local coordinator should take it.
-     *
-     * <p>The password goes on the wire only here, over the worker's Unix
-     * socket — never over TCP.
-     */
     private Optional<CompletableFuture<SessionLinkFrame>> forward(
             String requestId, String sessionId, String behavior, char[] password) {
         if (remoteWorkers == null) return Optional.empty();
@@ -185,11 +154,6 @@ final class GatewaySudoRespondHandler {
         respondJson(exchange, 200, response);
     }
 
-    /**
-     * The ask is gone: answered by the terminal, or expired. Same outcome for
-     * the client either way — its card is stale and the resolved frame has
-     * already cleared it.
-     */
     private static void respondAlreadyAnswered(HttpExchange exchange) throws IOException {
         respondJson(exchange, 409, errorBody("already_responded",
             "the ask is no longer pending; it was answered by another observer"));

@@ -15,9 +15,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * CommandRegistry projection of one user-invocable skill.
- */
+/** CommandRegistry projection of one user-invocable skill. */
 final class CliSkillPromptCommand implements Command {
 
     private final Skill skill;

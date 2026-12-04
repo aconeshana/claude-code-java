@@ -71,9 +71,7 @@ public final class ContextUsageAnalyzer {
         Long count(String model, List<RequestMessage> messages, List<ToolDef> tools);
     }
 
-    /**
-     * Data sources, all injected so tests can run the analyzer hermetically.
-     */
+    /** Data sources, all injected so tests can run the analyzer hermetically. */
     public record Sources(
         Supplier<List<ToolDef>> toolDefinitions,
         Supplier<String> baseSystemPrompt,
@@ -139,11 +137,6 @@ public final class ContextUsageAnalyzer {
     private final Sources sources;
     private final TokenEstimator estimator = TokenEstimator.getInstance();
 
-    /**
-     * Latched by {@link #countExactOrEstimate} whenever any figure in the
-     * current run came from the local estimator instead of the API counter.
-     * Reset at the top of {@link #analyze}.
-     */
     private final AtomicBoolean anyEstimated = new AtomicBoolean();
 
     public ContextUsageAnalyzer(Sources sources) {
@@ -182,11 +175,6 @@ public final class ContextUsageAnalyzer {
         long builtInToolTokens = countToolsOrEstimate(eagerBuiltIns, model, false)
             + countToolsOrEstimate(deferredBuiltIns, model, false);
 
-        // MCP tools are billed at what the wire actually carries. The registry
-        // tags each definition with its effective defer state: when the
-        // tool-search gate is off (non-Anthropic protocol, or a third-party
-        // proxy), nothing is withheld and the full MCP schema is a real cost.
-        // Only the deferred subset is free, and only when it stays deferred.
         List<ToolDef> eagerMcpTools = mcpTools.stream().filter(t -> !t.deferLoading()).toList();
         long mcpToolTokens = countToolsOrEstimate(eagerMcpTools, model, true);
         if (mcpTools.isEmpty() && sources.tokenCounter() != null) {
@@ -195,10 +183,7 @@ public final class ContextUsageAnalyzer {
             // contributes zero MCP tokens.
             countExact(model, List.of(), List.of());
         }
-        // Per-tool split of the group total. Rough share is derived from the
-        // serialized definition, so deferred tools inherit a proportional slice
-        // of the group's measured cost rather than the misleading hard zero the
-        // subtract-overhead path used to produce.
+
         long roughTotal = mcpTools.stream().mapToLong(this::estimateToolDef).sum();
         for (ToolDef def : mcpTools) {
             long tokens;
@@ -223,7 +208,6 @@ public final class ContextUsageAnalyzer {
                 memoryTypeDisplay(file), tokens));
         }
 
-
         long agentTokens = 0;
         List<AgentEntry> agentDetails = new ArrayList<>();
         for (AgentDefinition agent : agentsSafe()) {
@@ -234,7 +218,6 @@ public final class ContextUsageAnalyzer {
             agentTokens += tokens;
             agentDetails.add(new AgentEntry(agent.agentType(), agentSourceDisplay(agent.source()), tokens));
         }
-
 
         // the Skill tool prompt, including the leading dash and colon.
         long skillTokens = 0;
@@ -249,7 +232,6 @@ public final class ContextUsageAnalyzer {
         SkillInfo skillInfo = skillTokens > 0
             ? new SkillInfo(skillDetails.size(), skillTokens, List.copyOf(skillDetails))
             : null;
-
 
         ToolDef skillTool = builtInTools.stream()
             .filter(t -> Strings.CS.equals("Skill", t.name())).findFirst().orElse(null);
@@ -267,12 +249,10 @@ public final class ContextUsageAnalyzer {
         MessageBreakdown breakdown = buildMessageBreakdown(
             compacted, model, apiUsage != null);
 
-
         List<Category> cats = new ArrayList<>();
         addCategory(cats, "System prompt", systemPromptTokens, ContextColor.PROMPT_BORDER);
         // Skills are shown as their own category; the SkillTool schema tokens
 
-        // systemToolsTokens = builtInToolTokens - skillFrontmatterTokens).
         addCategory(cats, "System tools", builtInToolTokens - skillTokens, ContextColor.INACTIVE);
         addCategory(cats, "MCP tools", mcpToolTokens, ContextColor.CYAN);
         addCategory(cats, "Custom agents", agentTokens, ContextColor.PERMISSION);
@@ -301,8 +281,6 @@ public final class ContextUsageAnalyzer {
         long freeTokens = Math.max(0, contextWindow - actualUsage - reservedTokens);
         cats.add(new Category(ContextData.FREE_SPACE, freeTokens, ContextColor.PROMPT_BORDER));
 
-
-        // pre-microcompact view).
         long totalTokens = apiUsage != null
             ? TokenEstimator.contextInputTokens(apiUsage,
                 reportingModelOrFallback(apiSnapshot, model))
@@ -331,9 +309,7 @@ public final class ContextUsageAnalyzer {
 
     // ── helpers ──────────────────────────────────────────────────────────────
 
-    /**
-     * Context-window size for {@code model}.
-     */
+    /** Context-window size for {@code model}. */
     public static long contextWindowFor(String model) {
         return ModelContextWindows.defaultContextWindow(model);
     }
@@ -483,23 +459,11 @@ public final class ContextUsageAnalyzer {
         boolean wasEstimated = anyEstimated.get();
         long counted = countExactOrEstimate(model, List.of(), tools,
             () -> tools.stream().mapToLong(this::estimateToolDef).sum());
-        // The 500-token overhead is real only for the API's count_tokens, which
-        // measures a whole request envelope. A local estimate already covers
-        // just the definitions, so subtracting from it would drop small tool
-        // groups to a misleading zero.
+
         boolean measured = !wasEstimated && !anyEstimated.get();
         return subtractOverhead && measured ? Math.max(0, counted - 500) : counted;
     }
 
-    /**
-     * Exact count with a local-estimate fallback. A measurement failure — an
-     * unknown model, a transport error, an outage on the count_tokens endpoint —
-     * must never render as "this costs nothing": the {@code /context} grid would
-     * then show an empty window while the wire actually carries a full tool
-     * catalogue. Falling back to the local estimator keeps the numbers
-     * approximate instead of absent.
-     */
-    /** Exact count with no fallback; a failure yields 0. For probe calls whose result is discarded. */
     private long countExact(String model, List<RequestMessage> messages, List<ToolDef> tools) {
         try {
             Long value = sources.tokenCounter().count(model, messages, tools);
@@ -552,7 +516,6 @@ public final class ContextUsageAnalyzer {
         }
         return out;
     }
-
 
     public static Usage lastApiUsage(List<Message> messages) {
         TokenEstimator.UsageSnapshot snapshot = lastApiUsageSnapshot(messages);

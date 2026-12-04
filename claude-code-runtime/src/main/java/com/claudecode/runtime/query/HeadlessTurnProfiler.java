@@ -1,8 +1,6 @@
 package com.claudecode.runtime.query;
 
-/**
- * Turn-scoped latency profiler used by non-interactive sessions.
- */
+/** Turn-scoped latency profiler used by non-interactive sessions. */
 public interface HeadlessTurnProfiler {
 
     HeadlessTurnProfiler NOOP = new HeadlessTurnProfiler() {

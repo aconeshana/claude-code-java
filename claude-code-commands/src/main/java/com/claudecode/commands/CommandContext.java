@@ -31,7 +31,6 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
 
-
 public record CommandContext(
     CommandSessionState session,
     CommandApplicationPorts application,

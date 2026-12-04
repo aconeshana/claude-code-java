@@ -1,15 +1,12 @@
 package com.claudecode.mcp;
 
-/**
- * Which configuration file an MCP server was loaded from.
- */
+/** Which configuration file an MCP server was loaded. */
 public enum McpServerScope {
     PROJECT,
     LOCAL,
     USER,
     ENTERPRISE,
     DYNAMIC;
-
 
     public String label() {
         return switch (this) {

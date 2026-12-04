@@ -68,7 +68,6 @@ import com.claudecode.tools.tasks.TaskType;
 import com.claudecode.tools.tasks.teammate.TeammateContext;
 import com.claudecode.tools.tasks.teammate.TeammateContextHolder;
 
-
 class DefaultSubAgentFactoryTest {
 
     private static DefaultSubAgentFactory wired(DefaultSubAgentFactory factory) {

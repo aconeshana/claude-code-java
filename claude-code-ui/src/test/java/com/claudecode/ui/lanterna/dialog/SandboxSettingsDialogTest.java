@@ -20,7 +20,6 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class SandboxSettingsDialogTest {
 
     private static final KeyStroke LEFT = new KeyStroke(KeyType.ARROW_LEFT);

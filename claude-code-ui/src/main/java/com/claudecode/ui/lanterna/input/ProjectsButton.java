@@ -10,10 +10,6 @@ import com.googlecode.lanterna.gui2.Label;
  * <p>Three visual states: keyboard-selected or mouse-hovered (REVERSE),
  * drawer-open (accent), idle (dim). Selection and activation are driven by
  * {@link PromptFooter}; this class only owns the state and its projection.
- *
- * <ul>
- *   <li>Java-side extension with no 2.1.197 counterpart.</li>
- * </ul>
  */
 final class ProjectsButton {
 
@@ -36,7 +32,9 @@ final class ProjectsButton {
 
     boolean isActive() { return active; }
 
-    /** @return true when the drawer-open state actually changed */
+    /**
+ *  @return true when the drawer-open state actually changed
+ */
     boolean setActive(boolean active) {
         if (this.active == active) return false;
         this.active = active;

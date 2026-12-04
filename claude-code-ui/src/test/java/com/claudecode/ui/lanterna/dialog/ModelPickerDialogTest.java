@@ -38,21 +38,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * State-machine tests for {@link ModelPickerDialog}, driven directly (no real
  * GUI thread) — same pattern as {@code ThemePickerDialogTest}.
- *
- * <p>Every test uses the package-private {@code show(..., envLookup)} overload
- * with an empty lookup ({@code key -> null}) so results never depend on
- * {@code ANTHROPIC_DEFAULT_*_MODEL} actually being set on the machine running
- * the suite — with the empty lookup, options come from the bundled catalogue:
- * {@code [0]=Default, [1]=fable, [2]=opus, [3]=sonnet, [4]=haiku}; their concrete IDs
- * are resolved by the centralized model catalogue. Every bundled family supports
- * effort as of the 5.5 catalogue, so effort-toggle tests use Sonnet and the
- * non-effort case pins a family to a pre-effort generation through the env seam.
  */
 class ModelPickerDialogTest {
 
     private static KeyStroke k(KeyType t) { return new KeyStroke(t); }
 
-    /** Deterministic show — empty env, independent of the real process environment. */
     private static void show(ModelPickerDialog d, String currentModel, String currentEffort,
                              Consumer<ModelPickResult> onResult) {
         d.show(currentModel, currentEffort, onResult, _ -> null);
@@ -244,10 +234,7 @@ class ModelPickerDialogTest {
 
     @Test
     void effortToggle_onNonEffortModel_isNoOp() {
-        // Every bundled family now supports effort (Haiku 5.5 gained it with the
-        // 5.5 catalogue bump), so the non-effort case is reached by pinning a
-        // family to a pre-effort generation through the same env seam the family
-        // table itself uses.
+
         AtomicReference<ModelPickerDialog.ModelPickResult> result = new AtomicReference<>();
         ModelPickerDialog d = new ModelPickerDialog();
         d.show("sonnet", null, result::set,
@@ -431,7 +418,6 @@ class ModelPickerDialogTest {
             key -> Strings.CS.equals("ANTHROPIC_DEFAULT_OPUS_MODEL", key) ? "anthropic.claude-opus-4-8" : null);
         // idx 2 = Opus, now carrying the env override value — currentModel matches it,
 
-        // duplicate-row behavior — see ModelPickerDialog's class Javadoc).
         d.handleKey(k(KeyType.ENTER), new AtomicBoolean(true));
         assertEquals("opus", result.get().model());
         // Dedup: only 5 rows (no appended duplicate), so height stays at 12.
@@ -466,7 +452,6 @@ class ModelPickerDialogTest {
         ModelPickerDialog d = new ModelPickerDialog();
         d.setModelAllowed("sonnet"::equals);
         show(d, "claude-opus-4-8", null, result::set);
-
 
         // session that predates a narrower policy remains representable.
         assertEquals(10, d.calculatePreferredSize().getRows());

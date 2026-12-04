@@ -1,6 +1,5 @@
 package com.claudecode.commands.impl.info;
 
-
 import com.claudecode.commands.CommandContext;
 import com.claudecode.commands.CommandResult;
 import com.claudecode.core.message.Usage;

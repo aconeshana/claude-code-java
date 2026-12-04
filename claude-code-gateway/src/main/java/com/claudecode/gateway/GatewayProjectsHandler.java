@@ -207,12 +207,6 @@ final class GatewayProjectsHandler {
             List<String> deletedSessionIds,
             List<String> failedSessionIds) {}
 
-    /**
-     * Deletes every session belonging to {@code path} (across all pages, not just
-     * the sidebar's visible page), closes any open headless handles for those
-     * sessions, and removes the project from the web registry in one consistent
-     * server-side operation.
-     */
     private DeleteOutcome deleteProjectUnified(String path) {
         String canonicalTarget = canonicalize(path);
         Set<String> targetSessionIds = new LinkedHashSet<>();

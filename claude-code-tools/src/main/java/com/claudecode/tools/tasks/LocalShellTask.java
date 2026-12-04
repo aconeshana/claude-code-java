@@ -44,7 +44,6 @@ public class LocalShellTask {
 
     private static final Logger log = LoggerFactory.getLogger(LocalShellTask.class);
 
-    /** Shared timer pool; cancelled futures are removed immediately from its queue. */
     private static final ScheduledThreadPoolExecutor TASK_TIMERS = createTaskTimerPool();
 
     private final TaskState taskState;
@@ -54,16 +53,14 @@ public class LocalShellTask {
     private final AtomicBoolean killed = new AtomicBoolean(false);
     private volatile Process process;
 
-    /** Native sandbox backend used to wrap the command (NoopSandboxBackend by default). */
     private final SandboxManager sandboxManager;
-    /** Resolved sandbox decision for this command (unsandboxed by default). */
+
     private final SandboxDecision sandboxDecision;
-    /** Resolved sandbox config snapshot (disabled by default). */
+
     private final SandboxConfig sandboxConfig;
 
-    /** Working directory the command runs in (set in {@link #start}). */
     private Path cwd;
-    /** Bare-repo files present before the command, for post-command scrub. */
+
     private Set<Path> bareGitBefore = Set.of();
 
     // ── Stall watchdog (interactive-prompt-blocked notification) ─────────
@@ -73,7 +70,6 @@ public class LocalShellTask {
     private static final long STALL_CHECK_INTERVAL_MS = 5_000;
     private static final long STALL_THRESHOLD_MS = 45_000;
     private static final int STALL_TAIL_BYTES = 1_024;
-
 
     private static final long PROGRESS_TICK_INTERVAL_MS = 1_000;
 
@@ -85,23 +81,12 @@ public class LocalShellTask {
     private volatile long stallLastGrowth;
     private final Object progressEmissionLock = new Object();
 
-    /**
-     * Progress sink for live output updates.
-     */
     private final ProgressSink progressSink;
 
-    /** Epoch the task started, for the progress {@code elapsedSeconds} field. */
-    private long startEpoch;
-
+    private long startNanos;
 
     private long lastTotalLines = 0;
 
-    /**
-     * Optional pre-built argv. When non-null it bypasses {@link #resolveCommandLine}
-     * (which would otherwise wrap the command in {@code bash -c}); used by
-     * {@code PowerShellTool}, whose background command must exec the PowerShell
-     * interpreter directly (optionally sandbox-wrapped) rather than via bash.
-     */
     private final List<String> explicitArgv;
 
     private static ScheduledThreadPoolExecutor createTaskTimerPool() {
@@ -110,11 +95,6 @@ public class LocalShellTask {
         executor.setRemoveOnCancelPolicy(true);
         return executor;
     }
-
-
-
-
-
 
     private static final List<Pattern> PROMPT_PATTERNS = List.of(
         Pattern.compile("\\(y/n\\)", Pattern.CASE_INSENSITIVE),
@@ -126,7 +106,6 @@ public class LocalShellTask {
         Pattern.compile("Continue\\?", Pattern.CASE_INSENSITIVE),
         Pattern.compile("Overwrite\\?", Pattern.CASE_INSENSITIVE));
 
-
     static boolean looksLikePrompt(String tail) {
         if (org.apache.commons.lang3.StringUtils.isBlank(tail)) return false;
         String t = tail.stripTrailing();
@@ -135,7 +114,9 @@ public class LocalShellTask {
         return PROMPT_PATTERNS.stream().anyMatch(p -> p.matcher(lastLine).find());
     }
 
-    /** Uses the canonical session-scoped {@link TaskOutputPaths#outputPath(String)} location (unsandboxed). */
+    /**
+ * Uses the canonical session-scoped {@link TaskOutputPaths#outputPath(String)} location (unsandboxed).
+ */
     public LocalShellTask(TaskState taskState, String command, TaskStore taskStore) {
         this(taskState, command, taskStore, TaskOutputPaths.outputPath(taskState.id()),
             new NoopSandboxBackend(), SandboxDecision.unsandboxed(), SandboxConfig.disabled(),
@@ -221,7 +202,7 @@ public class LocalShellTask {
     public void start(String workingDirectory) throws IOException {
         Path cwd = workingDirectory != null ? Path.of(workingDirectory) : Path.of(".");
         this.cwd = cwd;
-        this.startEpoch = System.currentTimeMillis();
+        this.startNanos = System.nanoTime();
         // Snapshot bare-repo files so we can scrub any planted during the
         // (sandboxed) command — prevents a later unsandboxed git escape.
         this.bareGitBefore = sandboxDecision.isSandboxed()
@@ -258,15 +239,11 @@ public class LocalShellTask {
         taskStore.updateStatus(getTaskId(), TaskStatus.RUNNING);
         log.info("Started background shell task {} with command: {}", getTaskId(), command);
 
-
         startProgressTicker();
         Thread.ofVirtual().name("bg-shell-" + getTaskId()).start(() -> runAndAwait(outputPath));
         startStallWatchdog();
     }
 
-    /**
-     * Polls the output file for an interactive-prompt stall.
-     */
     private void startStallWatchdog() {
         if (taskState.type() == TaskType.MONITOR_MCP) return;
         if (TaskRegistry.global() == null || TaskRegistry.global().messageQueue() == null) return;
@@ -349,11 +326,9 @@ public class LocalShellTask {
             true, null, false, false, null, null, taskState.agentId().orElse(null)));
     }
 
-    /** Reads the last {@code maxBytes} of a file as UTF-8. */
     private static String tailBytes(Path path, int maxBytes) throws IOException {
         return FileUtils.tailFile(path, maxBytes).content();
     }
-
 
     private void emitProgress(boolean complete) {
         long totalBytes = 0;
@@ -377,7 +352,7 @@ public class LocalShellTask {
                 totalLines = Math.max(lastTotalLines, Math.round(ratio * lineCount));
             }
             lastTotalLines = totalLines;
-            long elapsedSec = (System.currentTimeMillis() - startEpoch) / 1000;
+            long elapsedSec = Math.max(0L, (System.nanoTime() - startNanos) / 1_000_000_000L);
             String summary = String.format(
                 "bash · %d lines · %d bytes · %ds", totalLines, totalBytes, elapsedSec);
             progressSink.accept(ProgressUpdate.of(
@@ -401,7 +376,6 @@ public class LocalShellTask {
             emitProgress(true);
         }
     }
-
 
     private void startProgressTicker() {
         if (taskState.type() == TaskType.MONITOR_MCP) return;
@@ -464,10 +438,6 @@ public class LocalShellTask {
 
         stopScheduledTasks();
 
-
-        // isIncomplete=false), so the sink clears/replaces the live indicator.
-        // Skip when killed — the KILLED transition owns the terminal
-        // notification and we must not override it with a completed tick.
         if (!killed.get()) {
             emitFinalProgress();
         }
@@ -484,22 +454,14 @@ public class LocalShellTask {
             return;
         }
         TaskStatus finalStatus = exitCode == 0 ? TaskStatus.COMPLETED : TaskStatus.FAILED;
-        // Persist exit code BEFORE the terminal transition — the completion
-        // listener (TaskNotificationBridge) fires on updateStatus and builds
-        // the task-notification XML, which appends "(exit code N)". Must be
-        // visible first.
+
         taskStore.updateExitCode(getTaskId(), exitCode);
-        // updateStatus is compute-atomic: if kill() wins the race between the
-        // killed.get() check and here, this returns the KILLED state silently
-        // instead of throwing — no try/catch needed, and KILLED can never be
-        // overwritten by COMPLETED.
+
         taskStore.updateStatus(getTaskId(), finalStatus);
         log.info("Background shell task {} finished with exit code {}", getTaskId(), exitCode);
     }
 
-    /**
-     * Kills the running task.
-     */
+    /** Kills the running task. */
     public boolean kill() {
         var current = taskStore.get(getTaskId());
         if (current.isEmpty() || current.get().status() != TaskStatus.RUNNING) {
@@ -526,7 +488,6 @@ public class LocalShellTask {
         return true;
     }
 
-    /** Terminates the full process tree off the caller's thread (see {@link #kill()}). */
     private static void destroyProcess(Process p) {
         ProcessTreeTerminator.terminate(p, Duration.ofSeconds(3));
     }

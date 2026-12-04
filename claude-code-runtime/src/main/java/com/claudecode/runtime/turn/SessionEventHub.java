@@ -9,9 +9,7 @@ import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Cascading semantic output sink for one host session.
- */
+/** Cascading semantic output sink for one host session. */
 @Explanation("Cascades one semantic session stream to local and remote sinks")
 public final class SessionEventHub implements SessionSink {
 
@@ -131,13 +129,6 @@ public final class SessionEventHub implements SessionSink {
         }
     }
 
-    /**
-     * Runs one callback against {@link #primary}, isolating its failure the same way
-     * {@link #notifyObserver} isolates an observer's: a broken render sink must not
-     * abort the turn's message loop (it would silently detach every remaining message
-     * this turn — for the primary *and* every observer, since {@link #publishAndRecord}
-     * runs after this call) nor propagate out of the hub uncaught.
-     */
     private void notifyPrimary(Consumer<SessionSink> callback) {
         try {
             callback.accept(primary);
@@ -146,10 +137,7 @@ public final class SessionEventHub implements SessionSink {
                 failure);
             report(failure);
         } catch (StackOverflowError | LinkageError | AssertionError failure) {
-            // A native-image build reports a missing reflection or resource
-            // registration as a LinkageError, which `catch (RuntimeException)` misses.
-            // It is only reportable through the log: observerFailure takes a
-            // RuntimeException and wrapping would misrepresent the cause's type.
+
             log.error("Session primary sink failed with a non-Exception error; turn continues",
                 failure);
         }

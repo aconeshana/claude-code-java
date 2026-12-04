@@ -12,6 +12,7 @@ import com.claudecode.runtime.interaction.InteractionCoordinator;
 import com.claudecode.runtime.query.QuerySession;
 import com.claudecode.runtime.sessionhost.SessionHostInfo;
 import com.claudecode.runtime.sessionhost.SessionHostSession;
+import com.claudecode.runtime.tasks.TaskBoardPort;
 import com.claudecode.runtime.webworker.HeadlessSessionLink;
 import com.claudecode.runtime.webworker.WebWorkerDirectory;
 import com.claudecode.runtime.webworker.WebWorkerRegistration;
@@ -53,14 +54,9 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
     private final GatewayLanProxyPort lanProxyPort;
     private final CliPluginRuntimeView pluginRuntime;
     private final CustomModelCatalog modelCatalog;
-    private final com.claudecode.runtime.tasks.TaskBoardPort taskBoard;
+    private final TaskBoardPort taskBoard;
     private final ConcurrentMap<String, Entry> sessions = new ConcurrentHashMap<>();
 
-    /**
-     * Total transcript size kept parsed for the messages port. A webui page
-     * load reads one session's transcript dozens of times (messages, context
-     * timeline, one changed-files card per turn); a few long sessions fit.
-     */
     private static final long TRANSCRIPT_CACHE_BYTES = 256L * 1024 * 1024;
 
     private final TranscriptMessageCache transcripts =
@@ -111,7 +107,7 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
             GatewayLanProxyPort lanProxyPort,
             CliPluginRuntimeView pluginRuntime,
             CustomModelCatalog modelCatalog,
-            com.claudecode.runtime.tasks.TaskBoardPort taskBoard) {
+            TaskBoardPort taskBoard) {
         this.factory = factory;
         this.defaultProjectPath = defaultProjectPath;
         this.lanProxyPort = lanProxyPort != null
@@ -121,7 +117,7 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
         this.taskBoard = taskBoard;
     }
 
-    com.claudecode.runtime.tasks.TaskBoardPort taskBoard() {
+    TaskBoardPort taskBoard() {
         return taskBoard;
     }
 
@@ -149,37 +145,10 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
         return Optional.of(livingHost(entry));
     }
 
-    /**
-     * Whether this process, rather than some other TUI, is the one that runs
-     * this entry's turns.
-     *
-     * <p>{@code open} also mints an entry when a client hands it a session id
-     * belonging to a TUI elsewhere: the handle exists so the client can address
-     * that session, but its conversation stays in the owning process. The
-     * gateway's submission path asks {@link #find} first and only forwards to
-     * the owning TUI over Session Link when it answers empty, so reporting such
-     * an entry here routed every later submission into this process's own
-     * engine — a second, forked branch of the same conversation.
-     *
-     * <p>The two cases cannot be told apart by "does the engine hold messages":
-     * a resumed session also holds them. Ownership is therefore decided once, in
-     * {@code open}, from which directory's transcript the id resolves to.
-     */
     private boolean ownsHistory(Entry entry) {
         return entry.locallyOwned();
     }
 
-    /**
-     * The entry's host record with its message count re-read from the live engine.
-     *
-     * <p>{@link SessionHostInfo} is an immutable snapshot taken when the session was
-     * assembled — at that instant a resumed session has no messages yet and a new one
-     * never will. Returning the frozen record makes every catalog row for an open
-     * headless session report {@code message_count: 0} forever, even though the
-     * snapshot endpoint serves the real conversation. The engine, unlike the record,
-     * stays current, so the count is projected from it per read. The other fields are
-     * still whatever assembly saw; only the count is a live fact.
-     */
     private static SessionHostSession livingHost(Entry entry) {
         SessionHostSession host = entry.host();
         SessionHostInfo frozen = host.info();
@@ -193,7 +162,9 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
             host.permissions(), host.cancels(), host.rewinds());
     }
 
-    /** The project directory an open headless session works in, or empty when none is open under that id. */
+    /**
+ * The project directory an open headless session works in, or empty when none is open under that id.
+ */
     Optional<String> projectPathOf(String sessionId) {
         Entry entry = sessionId == null ? null : sessions.get(sessionId);
         return entry == null ? Optional.empty() : Optional.of(entry.assembled().projectPath());
@@ -218,14 +189,7 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
                 return new Opened(existing.host(), existing.assembled().projectPath(), false);
             }
         }
-        // An existing session id may have a transcript under another project
-        // directory (e.g. a cross-project historical session after a daemon
-        // restart). Resolve its authoritative on-disk owner first so an omitted
-        // or mismatched project_path never forks a duplicate same-UUID session
-        // in another workspace. TUI-owned sessions are intercepted upstream by
-        // GatewaySessionsHandler (M1) and handed off by
-        // RemoteWorkerPool.onSessionClaimed (M5), so any session reaching open()
-        // here is legitimately owned by this Web daemon's headless pool (M2/M3/M4).
+
         String owner = owningWorkDir(sessionId);
         String projectPath;
         if (owner != null) {
@@ -269,20 +233,6 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
         return new Opened(assembled.host(), projectPath, resumed);
     }
 
-    /**
-     * Publishes one open session as an IM-attachable target, or returns null
-     * when it could not be — or should not be — published.
-     *
-     * <p>Without this a session opened from the Web UI can never be selected in
-     * the CC Connector target list: that list is built from {@code web-workers}
-     * registrations, and only a TUI process used to write them. A headless
-     * session needs its own link endpoint to be in it; see
-     * {@link HeadlessSessionLink}.
-     *
-     * <p>A factory built without an interaction coordinator yields sessions
-     * whose permission asks have no presenter, so they are deliberately left
-     * unpublished: offering IM a target that cannot ask would stall its turns.
-     */
     private HeadlessSessionLink publishForCollaboration(
             String sessionId, CliHeadlessSessionFactory.Assembled assembled) {
         Optional<InteractionCoordinator> interactions = factory.interactions();
@@ -303,16 +253,6 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
         }
     }
 
-    /**
-     * The working directory of a project that holds this session's transcript,
-     * or null when no persisted transcript exists for {@code sessionId}.
-     *
-     * <p>Checks the default project directory (when it is a real project, not
-     * the default-workspace sentinel), then active {@code web-workers}, and
-     * finally scans all project directories under {@code ~/.claude/projects}
-     * so historical cross-project sessions survive daemon restarts without
-     * falling back to an unrelated directory.
-     */
     private String owningWorkDir(String sessionId) {
         if (sessionId.isEmpty()) return null;
         if (isRealProjectPath(defaultProjectPath) && transcriptUnder(sessionId, defaultProjectPath)) {
@@ -323,13 +263,10 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
             .map(WebWorkerRegistration::workDir)
             .filter(workDir -> workDir != null && transcriptUnder(sessionId, workDir))
             .findFirst();
-        if (fromWorker.isPresent()) {
-            return fromWorker.get();
-        }
-        return new SessionManager(ClaudePaths.currentClaudeHome(), null)
+        return fromWorker.orElseGet(() -> new SessionManager(ClaudePaths.currentClaudeHome(), null)
             .findSessionWorkDir(sessionId)
             .filter(CliHeadlessGatewaySessions::isExistingDirectory)
-            .orElse(null);
+            .orElse(null));
     }
 
     private static boolean isRealProjectPath(String path) {
@@ -345,7 +282,6 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
         }
     }
 
-    /** Whether {@code workDir} holds a readable transcript for {@code sessionId}. */
     private static boolean transcriptUnder(String sessionId, String workDir) {
         if (!isRealProjectPath(workDir)) return false;
         try {
@@ -356,7 +292,6 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
         }
     }
 
-    /** Single-pass transcript restore snapshot, cached by (path, mtime, size) for fast reopen. */
     private SessionStorage.RestoreSnapshot loadRestoreSnapshot(String sessionId, String projectPath) {
         try {
             Path file = new SessionManager(ClaudePaths.currentClaudeHome(), projectPath)
@@ -457,11 +392,7 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
                     if (entry != null) {
                         List<Message> live =
                             entry.assembled().engine().conversation().getMessages();
-                        // An entry can exist for a session this process merely
-                        // opened a handle on — a TUI elsewhere hosts it, so the
-                        // local engine never received its history. Answering
-                        // with that empty conversation hid the real transcript
-                        // behind a 200; fall through to disk instead.
+
                         if (!live.isEmpty()) return Optional.of(live);
                     }
                 }

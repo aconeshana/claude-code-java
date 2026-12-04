@@ -1,21 +1,7 @@
 import type { MirrorFrame } from './types'
 import { currentToken } from './token'
 
-/**
- * Mirror stream subscription (/api/events).
- *
- * The browser's EventSource owns reconnection and replays the gateway's
- * journal ring automatically: it resends Last-Event-ID on reconnect, the
- * gateway replays every journal frame after that cursor, and the frame-id
- * dedupe in the conversation reducer makes the overlap a no-op.
- *
- * The live stream slices (output.text.delta / output.thinking.delta) are
- * transient and carry no `id:` line, so EventSource reports the PREVIOUS
- * journaled frame's id as their lastEventId. They are forwarded with id 0
- * instead — the reducer's "not journaled" id — or the dedupe would drop
- * every one of them as a replay of that frame. `sessions.changed` (a TUI
- * process started or exited) is unjournaled for the same reason.
- */
+/** Mirror stream subscription (/api/events). */
 
 const TRANSIENT_EVENTS: ReadonlySet<string> = new Set([
   'output.text.delta', 'output.thinking.delta', 'sessions.changed', 'cc_connect.changed',

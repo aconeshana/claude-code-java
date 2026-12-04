@@ -16,7 +16,6 @@ import org.slf4j.LoggerFactory;
  * Row actions for the left-docked project drawer: resume, delete, and preview a session entry.
  * Disk I/O runs on virtual threads; every UI mutation hops back through {@code guiInvoker}.
  *
- * <p>TS coverage (paths relative to the claude-code repo root):
  * <ul>
  *   <li>{@code components/ProjectPanel/} — session drawer row actions (resume / delete /
  *       preview) wired from the drawer into the resume flow.</li>

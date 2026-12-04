@@ -1,16 +1,12 @@
 package com.claudecode.runtime.query;
 
-
 import org.apache.commons.lang3.Strings;
 import com.claudecode.core.process.SubprocessEnvironment;
 
-/**
- * Immutable query-level configuration snapshot, taken once at query entry.
- */
+/** Immutable query-level configuration snapshot, taken once at query entry. */
 record QueryConfig(
     String sessionId,
     Gates gates) {
-
 
     public record Gates(
         boolean streamingToolExecution,

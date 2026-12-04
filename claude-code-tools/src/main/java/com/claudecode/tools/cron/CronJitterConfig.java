@@ -3,7 +3,6 @@ package com.claudecode.tools.cron;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 
-
 public record CronJitterConfig(
     double recurringFrac,
     long recurringCapMs,
@@ -35,10 +34,6 @@ public record CronJitterConfig(
         recurringMaxAgeMs = Math.max(0L, recurringMaxAgeMs);
         cacheLeadMs = Math.max(0L, cacheLeadMs);
     }
-
-    
-
-
 
     public static CronJitterConfig from(JsonNode raw) {
         if (raw == null || !raw.isObject()) return DEFAULT;
@@ -79,7 +74,6 @@ public record CronJitterConfig(
         return new CronJitterConfig(frac, cap, max, floor, mod, age, lead);
     }
 
-    /** Tiny dependency-free Jackson node factory for defaulted fields. */
     private static final class JsonNodeFactoryHolder {
         private static JsonNode longNode(long value) {
             return JsonNodeFactory.instance.numberNode(value);

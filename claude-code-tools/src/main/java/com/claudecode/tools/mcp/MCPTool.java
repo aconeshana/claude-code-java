@@ -35,9 +35,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 
-/**
- * Proxy tool that exposes an MCP server tool as a built-in tool.
- */
+/** Proxy tool that exposes an MCP server tool as a built-in tool. */
 public class MCPTool extends Tool<JsonNode, ToolResult> {
 
     private static final int MAX_MCP_DESCRIPTION_LENGTH = 2048;
@@ -118,11 +116,8 @@ public class MCPTool extends Tool<JsonNode, ToolResult> {
     @Override
     public SearchReadClassification searchReadClassification(JsonNode input) {
 
-        // for unknown names. Never infer this from verbs: create/update/delete
-        // tools are often read-adjacent but still mutate external state.
         return McpToolCollapseClassifier.classify(toolInfo.name());
     }
-
 
     @Override
     public Object toAutoClassifierInput(JsonNode input) {
@@ -150,7 +145,6 @@ public class MCPTool extends Tool<JsonNode, ToolResult> {
         }
         return "[object Object]";
     }
-
 
     @Override
     public PermissionDecision checkPermissions(JsonNode input, ToolPermissionContext context) {
@@ -277,10 +271,6 @@ public class MCPTool extends Tool<JsonNode, ToolResult> {
             result, processed.modelData());
     }
 
-    /**
-     * matches {@code processMCPResult}: estimate output size, truncate when the large-output feature is
-     * disabled, and otherwise save text/JSON to the session tool-results directory.
-     */
     private record ProcessedContent(List<ContentBlock> blocks, Object modelData) {}
 
     private ProcessedContent processLargeBlocks(List<ContentBlock> blocks,
@@ -305,11 +295,7 @@ public class MCPTool extends Tool<JsonNode, ToolResult> {
         }
         String content = sdkPayload.toPrettyString();
         String persisted = persistLargeOutput(content, "JSON array", context);
-        // processMCPResult returns the persisted instruction string for a
-        // large content-array result. Keep the same value on both the model
-        // channel and the transcript/toolUseResult channel; retaining the
-        // pre-persistence array here would make the UI claim the full result
-        // was available even though the model received a file pointer.
+
         return new ProcessedContent(List.of(new TextBlock(persisted)), persisted);
     }
 
@@ -680,9 +666,7 @@ public class MCPTool extends Tool<JsonNode, ToolResult> {
         return toolInfo.annotations().path("readOnlyHint").asBoolean(false);
     }
 
-    /**
-     * Returns the underlying MCP tool info.
-     */
+    /** Returns the underlying MCP tool info. */
     public McpToolInfo getToolInfo() {
         return toolInfo;
     }

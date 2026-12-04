@@ -5,7 +5,7 @@ import java.util.Optional;
 
 /**
  * Consumer-owned boundary for reading one workspace file's content — the
- * transport the webui file-preview tab loads through.
+ * transport the webui file-preview tab loads.
  *
  * <p>The gateway holds no filesystem access of its own. The CLI composition
  * root resolves the path against the session's workspace and answers here.
@@ -41,15 +41,6 @@ public interface GatewayWorkspaceFilePort {
      * Opens or reveals a file in the local desktop host's default application or
      * file manager.
      *
-     * <p>No workspace containment applies here, deliberately. Handing a path to
-     * the desktop is not the same act as reading it into a remote client: the
-     * file is consumed by the user's own applications on the user's own machine,
-     * granting the caller no capability it did not already have. Upstream draws
-     * the same line — its `fs-local` backend maps host paths straight through,
-     * and only a `fs-sandbox` backend refuses them. A tool that wrote an absolute
-     * path outside the workspace (a scratch file under `/tmp`) therefore stays
-     * openable, which is why a delivered-file row offers the action at all.
-     *
      * @param sessionId the session to resolve a relative path against, or
      *     {@code null} for the active one
      * @param path      an absolute path, or one relative to the session workspace
@@ -62,10 +53,6 @@ public interface GatewayWorkspaceFilePort {
 
     /**
      * Opens {@code path} through one explicitly chosen application, or reveals it.
-     *
-     * <p>The identifier is one {@link #hostApplications} returned for the same
-     * path. A host that cannot honour an explicit choice may fall back to its own
-     * association resolution.
      *
      * @param sessionId   the session to resolve a relative path against, or
      *     {@code null} for the active one
@@ -105,11 +92,6 @@ public interface GatewayWorkspaceFilePort {
     /**
      * The desktop applications that may open {@code path} on this host, in the
      * order the OS prefers them.
-     *
-     * <p>This backs the delivery card's split button: the primary half needs a
-     * named target, and the menu half lists the alternatives. A host that cannot
-     * enumerate associations answers an empty list, which the control renders as
-     * a plain "reveal in file manager" action rather than hiding itself.
      *
      * @param sessionId the session to resolve, or {@code null} for the active one
      * @param path      workspace-relative or absolute path inside the workspace

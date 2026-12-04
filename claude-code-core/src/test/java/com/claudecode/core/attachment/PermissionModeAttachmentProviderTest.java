@@ -18,18 +18,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 
-/**
- * Permission-mode reminder cadence tests.
- *
- * <ul>
- *   <li> —
- *       {@code getPlanModeAttachments}/{@code getAutoModeAttachments}, including
- *       the five-human-turn throttle and full/sparse reminder cycle.</li>
- *   <li>—
- *       sub-agent plan reminders begin on the post-tool attachment pass, not
- *       on the initial authored prompt.</li>
- * </ul>
- */
+/** Permission-mode reminder cadence tests. */
 class PermissionModeAttachmentProviderTest {
 
     @Test

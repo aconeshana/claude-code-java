@@ -11,16 +11,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * CP-4 Serialization compatibility property-based tests.
- * <p>
- * Validates: Requirements CP-4 (消息序列化兼容性)
- * <p>
- * Properties verified:
- * - Serialization roundtrip preserves all fields for all Message subtypes
- * - Serialization roundtrip preserves all fields for all ContentBlock subtypes
- * - All Message subtypes can be serialized/deserialized via the polymorphic interface
- */
+/** CP-4 Serialization compatibility property-based tests. */
 class MessageSerializationProperties {
 
     private static final ObjectMapper MAPPER = JsonUtils.getMapper();
@@ -227,11 +218,6 @@ class MessageSerializationProperties {
 
     // ========== Properties ==========
 
-    /**
-     * CP-4: Serialization roundtrip preserves all fields for all ContentBlock subtypes.
-     * <p>
-     * Validates: Requirements CP-4
-     */
     @Property(tries = 200)
     void contentBlockRoundtripPreservesAllFields(@ForAll("contentBlocks") ContentBlock original) throws Exception {
         String json = MAPPER.writeValueAsString(original);
@@ -295,11 +281,6 @@ class MessageSerializationProperties {
         }
     }
 
-    /**
-     * CP-4: Serialization roundtrip preserves all fields for all Message subtypes.
-     * <p>
-     * Validates: Requirements CP-4
-     */
     @Property(tries = 200)
     void messageRoundtripPreservesAllFields(@ForAll("allMessages") Message original) throws Exception {
         String json = MAPPER.writeValueAsString(original);
@@ -311,11 +292,6 @@ class MessageSerializationProperties {
         assertEquals(original.type(), deserialized.type());
     }
 
-    /**
-     * CP-4: All Message subtypes produce valid JSON with a "type" discriminator field.
-     * <p>
-     * Validates: Requirements CP-4
-     */
     @Property(tries = 200)
     void allMessageSubtypesHaveTypeDiscriminator(@ForAll("allMessages") Message original) throws Exception {
         String json = MAPPER.writeValueAsString(original);
@@ -325,11 +301,6 @@ class MessageSerializationProperties {
         assertEquals(original.type(), tree.get("type").asText());
     }
 
-    /**
-     * CP-4: All ContentBlock subtypes produce valid JSON with a "type" discriminator field.
-     * <p>
-     * Validates: Requirements CP-4
-     */
     @Property(tries = 200)
     void allContentBlockSubtypesHaveTypeDiscriminator(@ForAll("contentBlocks") ContentBlock original) throws Exception {
         String json = MAPPER.writeValueAsString(original);

@@ -16,7 +16,6 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class ChangedFilesProviderTest {
 
     private static AttachmentContext ctxWith(FileStateCache cache) {

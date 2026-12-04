@@ -10,12 +10,9 @@ import com.claudecode.core.message.RefusalFallbackDecision.Host;
 import com.claudecode.core.message.RefusalFallbackDecision.Suppression;
 import org.junit.jupiter.api.Test;
 
-/**
- * The refusal dialog is the exception, not the rule.
- */
+/** The refusal dialog is the exception, not the rule. */
 class RefusalFallbackDecisionTest {
 
-    /** An interactive main-thread host that offers a dialog and declared the kind. */
     private static Host.Builder interactiveHost() {
         return new Host.Builder()
             .mainThread(true)
@@ -49,11 +46,6 @@ class RefusalFallbackDecisionTest {
             RefusalFallbackDecision.suppression(host)));
     }
 
-    /**
-     * The setting is consulted <em>before</em> the consumer's declared dialog
-     * kinds. Swapping the two would turn the default session's automatic retry
-     * into a cancelled turn for every consumer that never declared the kind.
-     */
     @Test
     void theSettingOutranksAConsumerThatNeverDeclaredTheDialogKind() {
         Host host = interactiveHost()
@@ -66,7 +58,6 @@ class RefusalFallbackDecisionTest {
             RefusalFallbackDecision.suppression(host)));
     }
 
-    /** The only suppression state that declines the fallback instead of taking it. */
     @Test
     void aConsumerMissingTheDialogKindIsTheSoleDecliningState() {
         Host host = interactiveHost().consumerLacksDialogCapability(true).build();
@@ -82,11 +73,6 @@ class RefusalFallbackDecisionTest {
         assertNull(RefusalFallbackDecision.suppression(interactiveHost().build()));
     }
 
-    /**
-     * With no suppression the call site still seeds the choice with
-     * {@code retry_fallback} before awaiting the dialog, so a dialog that never
-     * answers degrades to the automatic retry rather than to a cancelled turn.
-     */
     @Test
     void theSeedChoiceBeforeTheDialogAnswersIsTheAutomaticRetry() {
         assertEquals(Choice.RETRY_FALLBACK, RefusalFallbackDecision.choiceWithoutDialog(null));

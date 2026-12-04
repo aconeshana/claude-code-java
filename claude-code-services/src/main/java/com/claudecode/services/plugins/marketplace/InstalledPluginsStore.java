@@ -1,6 +1,5 @@
 package com.claudecode.services.plugins.marketplace;
 
-
 import com.claudecode.core.serialization.JsonUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,9 +8,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/**
- * Reads/writes (V2 format only).
- */
+/** Reads/writes (V2 format only). */
 public final class InstalledPluginsStore {
 
     private static final Logger LOG = LoggerFactory.getLogger(InstalledPluginsStore.class);

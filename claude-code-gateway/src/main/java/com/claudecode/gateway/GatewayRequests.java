@@ -16,11 +16,6 @@ import static com.claudecode.gateway.GatewayResponses.respondJson;
 /**
  * Request-side counterparts of {@link GatewayResponses}: the small reads every
  * JSON handler performs on its decoded body.
- *
- * <p>These used to be copied verbatim into each handler. They are deliberately
- * lenient — a missing field, a wrong type, and an explicit JSON {@code null}
- * all read as {@code null} rather than raising — because the gateway answers a
- * malformed request with a protocol error body, not a stack trace.
  */
 final class GatewayRequests {
 

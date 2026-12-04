@@ -3,9 +3,7 @@ package com.claudecode.tools.tasks;
 import org.apache.commons.lang3.StringUtils;
 import java.security.SecureRandom;
 
-/**
- * Generates unique task IDs with type prefix + random alphanumeric suffix.
- */
+/** Generates unique task IDs with type prefix + random alphanumeric suffix. */
 public final class TaskIdGenerator {
 
     private static final String ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
@@ -14,13 +12,10 @@ public final class TaskIdGenerator {
 
     private TaskIdGenerator() {}
 
-    /**
-     * Generates a task ID like "b3k9x2m1" for LOCAL_BASH.
-     */
+    /** Generates a task ID like "b3k9x2m1" for LOCAL_BASH. */
     public static String generate(TaskType type) {
         return generate(type.prefix());
     }
-
 
     public static String generate(String prefix) {
         if (StringUtils.isBlank(prefix)
@@ -36,9 +31,7 @@ public final class TaskIdGenerator {
         return sb.toString();
     }
 
-    /**
-     * Extracts the task type from a task ID by its prefix.
-     */
+    /** Extracts the task type from a task ID by its prefix. */
     public static TaskType extractType(String taskId) {
         if (StringUtils.isEmpty(taskId)) {
             throw new IllegalArgumentException("Task ID cannot be null or empty");

@@ -15,26 +15,11 @@ import com.claudecode.tools.files.FileReadTool;
 import com.claudecode.tools.files.FileWriteTool;
 import com.claudecode.tools.files.GlobTool;
 import com.claudecode.tools.files.GrepTool;
-/**
- * CP-2: Tool execution determinism property-based tests.
- *
- * **Validates: Requirements AC-2.1, AC-2.2, AC-2.5 (CP-2)**
- *
- * Properties verified:
- * - Given same tool name and input, result is semantically equivalent
- * - Tool input schema validation rejects invalid inputs
- * - BashTool search/read command detection is consistent
- */
+/** CP-2: Tool execution determinism property-based tests. */
 class ToolExecutionDeterminismProperties {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    /**
-     * Property: Given the same tool name and input, executing via ToolRegistry
-     * produces semantically equivalent results across multiple invocations.
-     *
-     * **Validates: Requirements AC-2.1 (CP-2)**
-     */
     @Property(tries = 50)
     void sameToolAndInputProduceEquivalentResults(
             @ForAll("registeredToolNames") String toolName,
@@ -55,13 +40,6 @@ class ToolExecutionDeterminismProperties {
                 "Content size differs for tool=" + toolName;
     }
 
-    /**
-     * Property: Tool input schema validation rejects inputs missing required fields.
-     * All tools have a schema with required fields; inputs missing those fields
-     * should produce error results.
-     *
-     * **Validates: Requirements AC-2.2 (CP-2)**
-     */
     @Property(tries = 50)
     void emptyInputProducesErrorForAllTools(
             @ForAll("registeredToolNames") String toolName) {
@@ -77,13 +55,6 @@ class ToolExecutionDeterminismProperties {
                 "Empty input should produce error for tool=" + toolName;
     }
 
-    /**
-     * Property: BashTool search/read command detection is consistent —
-     * calling isSearchOrReadCommand multiple times with the same input
-     * always returns the same result.
-     *
-     * **Validates: Requirements AC-2.5, AC-4.5 (CP-2)**
-     */
     @Property(tries = 200)
     void bashSearchReadDetectionIsConsistent(
             @ForAll("shellCommands") String command) {
@@ -96,12 +67,6 @@ class ToolExecutionDeterminismProperties {
                 "isSearchOrReadCommand is not consistent for: " + command;
     }
 
-    /**
-     * Property: BashTool permission check is consistent —
-     * same command always produces the same permission decision.
-     *
-     * **Validates: Requirements AC-2.3 (CP-2)**
-     */
     @Property(tries = 200)
     void bashPermissionCheckIsConsistent(
             @ForAll("shellCommands") String command) {
@@ -109,18 +74,9 @@ class ToolExecutionDeterminismProperties {
         PermissionDecision d1 = BashPermissions.check(command);
         PermissionDecision d2 = BashPermissions.check(command);
 
-        // PermissionDecision variants are empty records, so.equals is
-        // structural equality by type — equivalent to the old enum's
-        // reference equality (==), which no longer applies now that each
-        // call constructs a fresh instance instead of returning a singleton.
         assert d1.equals(d2) : "Permission decision is not consistent for: " + command;
     }
 
-    /**
-     * Property: Read-only tools always report isReadOnly() == true.
-     *
-     * **Validates: Requirements AC-2.5 (CP-2)**
-     */
     @Property(tries = 10)
     void readOnlyToolsAreConsistentlyReadOnly(
             @ForAll("readOnlyToolNames") String toolName) {

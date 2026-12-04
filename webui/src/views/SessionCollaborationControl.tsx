@@ -6,16 +6,6 @@ import css from './SessionCollaborationControl.module.css'
 /**
  * The conversation header's IM-collaboration control: a switch that binds *this*
  * session to the configured IM channel and back.
- *
- * <p>The target is the session the header belongs to, so the control never asks
- * which process to attach — it finds the target the snapshot reports for this
- * session id and toggles it. That is the whole reason it lives here rather than
- * in Settings, where the same action required picking a session out of a list.
- *
- * <p>Nothing renders when this session is not an online target (the server
- * publishes one only for sessions IM can actually reach) or before
- * collaboration is configured, since a switch that cannot be turned on is
- * noise in the header.
  */
 export function SessionCollaborationControl({ sessionId }: { readonly sessionId: string | null }): ReactNode {
   const target = useCcConnect((state) => state.snapshot?.targets.find(

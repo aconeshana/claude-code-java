@@ -1,8 +1,6 @@
 package com.claudecode.ui.lanterna.input;
 
-/**
- * Pure permission-mode transition used by the prompt's Shift+Tab gesture.
- */
+/** Pure permission-mode transition used by the prompt's Shift+Tab gesture. */
 final class PermissionModeCycle {
 
     private PermissionModeCycle() {}

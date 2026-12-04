@@ -43,34 +43,6 @@ import org.apache.commons.lang3.Strings;
  * selected by {@link ToolVisualContractRegistry#resultMode} (search counts, task output,
  * skills, worktrees, LSP, MCP, web, plan mode, cron) and the generic fallback that folds
  * plain text output, rejections, interruptions and classifier denials.
- *
- * <p>The renderer never touches dispatcher state directly: the {@link Host} completes the
- * tool card and tells it where the body goes ({@link Placement}), while the shared
- * {@link PendingToolLedger} supplies the recorded invocation for tools whose result alone
- * is ambiguous.
- *
- * <ul>
- *   <li>{@code src/components/messages/UserToolResultMessage.tsx} — result routing:
- *       rejection, interruption, classifier denial, then the tool's own result
- *       component, then the generic fallback.</li>
- *   <li>{@code src/tools/GrepTool/UI.tsx}, {@code GlobTool/UI.tsx} — {@code Found N files}
- *       summaries per {@code output_mode}.</li>
- *   <li>{@code src/tools/TaskOutputTool/UI.tsx}, {@code TaskStopTool/UI.tsx},
- *       {@code SkillTool/UI.tsx}, {@code AskUserQuestionTool/UI.tsx},
- *       {@code SendMessageTool/UI.tsx}, {@code EnterWorktreeTool/UI.tsx},
- *       {@code ExitWorktreeTool/UI.tsx}, {@code LSPTool/UI.tsx}, {@code WebFetchTool/UI.tsx},
- *       {@code WebSearchTool/UI.tsx}, {@code EnterPlanModeTool/UI.tsx},
- *       {@code ExitPlanModeTool/UI.tsx}, {@code CronCreateTool/UI.tsx},
- *       {@code CronDeleteTool/UI.tsx}, {@code CronListTool/UI.tsx} — the corresponding
- *       {@code renderToolResultMessage} bodies.</li>
- *   <li>{@code src/tools/MCPTool/UI.tsx} — MCP result blocks, the large-response warning,
- *       the Slack {@code message_link} shortcut and key/value rendering of small JSON
- *       objects.</li>
- *   <li>{@code src/components/messages/ExitPlanModeRejected.tsx} — rejected plan bodies
- *       and the remembered/persisted plan fallback.</li>
- *   <li>{@code src/tools/FileReadTool/UI.tsx} — only the dispatch to it; the row itself is
- *       {@link ReadResultRenderer}.</li>
- * </ul>
  */
 final class ToolResultRenderer {
 
@@ -168,7 +140,6 @@ final class ToolResultRenderer {
             return JsonUtils.getMapper().createObjectNode();
         }
     }
-
 
     boolean renderRegistered(Object payload, ToolResultBlock result,
                                                MessagePanel panel) {

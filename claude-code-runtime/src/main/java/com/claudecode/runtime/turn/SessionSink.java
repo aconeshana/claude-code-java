@@ -2,9 +2,7 @@ package com.claudecode.runtime.turn;
 
 import com.claudecode.core.message.SDKMessage;
 
-/**
- * The output port a front-end implements to render one session's turn stream.
- */
+/** The output port a front-end implements to render one session's turn stream. */
 public interface SessionSink {
 
     /** A turn is starting for {@code input}; echo it. Synchronous, on the submitting thread. */

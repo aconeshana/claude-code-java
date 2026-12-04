@@ -7,9 +7,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Unit tests for {@link AgentGenerator}.
- */
+/** Unit tests for {@link AgentGenerator}. */
 class AgentGeneratorTest {
 
     @Test

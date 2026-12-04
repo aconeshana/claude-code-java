@@ -12,23 +12,17 @@ public class SinkKillswitch {
         this.sink = sink;
     }
 
-    /**
-     * Triggers the killswitch, deactivating the sink.
-     */
+    /** Triggers the killswitch, deactivating the sink. */
     public void trigger() {
         sink.deactivate();
     }
 
-    /**
-     * Resets the killswitch, reactivating the sink.
-     */
+    /** Resets the killswitch, reactivating the sink. */
     public void reset() {
         sink.activate();
     }
 
-    /**
-     * Returns whether the sink is currently killed.
-     */
+    /** Returns whether the sink is currently killed. */
     public boolean isTriggered() {
         return !sink.isActive();
     }

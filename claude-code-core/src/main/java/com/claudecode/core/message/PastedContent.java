@@ -67,11 +67,6 @@ public record PastedContent(
     public boolean isImage() { return Strings.CS.equals("image", type); }
     public boolean isText()  { return Strings.CS.equals("text", type); }
 
-
-
-
-
-
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ImageDimensions(
         @JsonProperty("originalWidth")  Integer originalWidth,

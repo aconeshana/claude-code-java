@@ -17,7 +17,6 @@ public final class BackgroundTaskPill {
 
     private BackgroundTaskPill() {}
 
-
     static String labelFor(List<TaskState> tasks) {
         return labelFor(tasks, _ -> false);
     }
@@ -52,8 +51,6 @@ public final class BackgroundTaskPill {
             }
             if (first == TaskType.DREAM) return "dreaming";
 
-            // remote-agent) have no Java subsystem yet — fall through to the
-            // generic mixed label rather than being silently mislabeled.
         }
         return n + " background " + (n == 1 ? "task" : "tasks");
     }

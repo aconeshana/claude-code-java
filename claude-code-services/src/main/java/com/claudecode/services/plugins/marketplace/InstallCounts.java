@@ -31,7 +31,6 @@ import org.apache.commons.lang3.Strings;
  */
 public final class InstallCounts {
 
-
     static final String INSTALL_COUNTS_URL =
         "https://raw.githubusercontent.com/anthropics/claude-plugins-official"
             + "/refs/heads/stats/stats/plugin-installs.json";
@@ -62,9 +61,7 @@ public final class InstallCounts {
 
     private record CountEntry(String plugin, long uniqueInstalls) {}
 
-    /**
-     * Plugin install counts keyed by plugin ID ({@code name@marketplace}), in popularity order.
-     */
+    /** Plugin install counts keyed by plugin ID ({@code name@marketplace}), in popularity order. */
     public Map<String, Long> get() {
         Map<String, Long> cached = loadCache();
         if (cached != null) {
@@ -82,7 +79,6 @@ public final class InstallCounts {
             return null;
         }
     }
-
 
     public static String formatInstallCount(long count) {
         if (count < 1_000) {
@@ -102,7 +98,6 @@ public final class InstallCounts {
     }
 
     // ── cache ─────────────────────────────────────────────────────────────────
-
 
     private Map<String, Long> loadCache() {
         String content;
@@ -148,7 +143,6 @@ public final class InstallCounts {
         return map;
     }
 
-
     private static Instant parseInstant(String text) {
         try {
             return Instant.parse(text);
@@ -161,7 +155,6 @@ public final class InstallCounts {
         }
     }
 
-
     private void saveCache(List<CountEntry> counts) {
         try {
             FileUtils.atomicReplace(cachePath, tempPath -> {
@@ -173,7 +166,6 @@ public final class InstallCounts {
         }
     }
 
-    /** Emits the shared, two-space-indented JSON cache format. */
     private String serializeCache(List<CountEntry> counts) {
         StringBuilder sb = new StringBuilder();
         sb.append("{\n  \"version\": ").append(CACHE_VERSION)
@@ -191,7 +183,6 @@ public final class InstallCounts {
     }
 
     // ── fetch ─────────────────────────────────────────────────────────────────
-
 
     private List<CountEntry> fetch() throws IOException, InterruptedException {
         Request request = new Request.Builder()

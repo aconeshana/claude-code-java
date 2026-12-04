@@ -84,9 +84,7 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Runs a single non-interactive CLI turn after the session has been assembled.
- */
+/** Runs a single non-interactive CLI turn after the session has been assembled. */
 final class CliHeadlessSessionRunner {
 
     private static final Logger log = LoggerFactory.getLogger(CliHeadlessSessionRunner.class);
@@ -156,7 +154,6 @@ final class CliHeadlessSessionRunner {
         }
     }
 
-
     private record HeadlessCommands(
             CommandRegistry registry,
             CommandContext context,
@@ -175,16 +172,6 @@ final class CliHeadlessSessionRunner {
         };
     }
 
-    /**
-     * Builds the {@code /insights} pipeline supplier for a headless run, or a
-     * supplier yielding {@code null} when the run has no LLM client (offline or
-     * credential-less) — {@code /insights} is then unavailable rather than
-     * failing at invocation time.
-     *
-     * <p>The model is re-resolved on every call, so a runtime override or
-     * {@code ANTHROPIC_DEFAULT_OPUS_MODEL} wins over the session's configured
-     * model without a restart.
-     */
     private static Supplier<InsightsPort> insightsPipelineSupplier(
             Request request, CommandRegistry registry) {
         LlmClient client = request.llmClient();
@@ -306,10 +293,7 @@ final class CliHeadlessSessionRunner {
 
         Supplier<InsightsPort> insightsPipelineSupplier =
             insightsPipelineSupplier(request, registry);
-        // Unlike CliInteractiveSessionRunner's post-compact metadata repair, this
-        // one flushes and awaits the transcript sink first: a headless process
-        // may exit immediately after the turn, so a last-prompt still sitting in
-        // the sink's write cache would be lost with the process.
+
         Runnable reAppendMetadata = () -> {
             String sid = request.engine().conversation().getSessionId();
             if (StringUtils.isBlank(sid)) return;
@@ -397,7 +381,6 @@ final class CliHeadlessSessionRunner {
         return new HeadlessCommands(registry, context, localCommandSdkPrelude);
     }
 
-
     static void syncWorkflowCommands(CommandRegistry registry, Path cwd,
                                      CliPluginRuntimeView pluginRuntime) {
         syncWorkflowCommands(registry, cwd, pluginRuntime, new WorkflowCommandSync());
@@ -458,7 +441,6 @@ final class CliHeadlessSessionRunner {
         sessionTitles.maybeGenerate(request.prompt());
         String restoredSessionMode = restoredSessionMode(request);
 
-        // after last-prompt; it is intentionally not part of the recovery preamble.
         recordPromptPreamble(transcript, engine.conversation().getSessionId(), request.prompt(),
             request.recoveryTranscript());
         long startedAt = System.currentTimeMillis();

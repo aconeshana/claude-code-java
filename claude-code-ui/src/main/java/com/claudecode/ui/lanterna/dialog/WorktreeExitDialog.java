@@ -97,15 +97,11 @@ public final class WorktreeExitDialog extends Panel implements InlineOverlay {
         this.active = true;
         invalidate();
 
-
         Thread.ofVirtual().name("worktree-exit-probe").start(this::loadChanges);
     }
 
     @Override public boolean isActive() { return active; }
 
-    /**
-     * Background probe: {@code git status --porcelain} + {@code git rev-list} to size the changeset.
-     */
     private void loadChanges() {
         try {
             this.sessionTitle = StringUtils.trimToNull(readSessionTitle());

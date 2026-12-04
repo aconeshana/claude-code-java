@@ -6,9 +6,7 @@ import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
-/**
- * Engine-lifecycle hook for periodic background progress summarization of a running sub-agent.
- */
+/** Engine-lifecycle hook for periodic background progress summarization of a running sub-agent. */
 public interface SubAgentProgressSummarizer {
 
     /**

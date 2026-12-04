@@ -35,7 +35,6 @@ public final class SlashCommandParser {
         // Strip the leading '/'
         String withoutSlash = trimmed.substring(1);
 
-
         String[] words = withoutSlash.split(" ");
 
         // Bare "/" — first token is empty string
@@ -60,7 +59,6 @@ public final class SlashCommandParser {
         return Optional.of(new ParsedSlashCommand(commandName, args, isMcp));
     }
 
-    /** Join tokens from {@code startIndex} (inclusive) with a single space. */
     private static String buildArgs(String[] words, int startIndex) {
         if (startIndex >= words.length) {
             return "";
@@ -74,7 +72,6 @@ public final class SlashCommandParser {
         }
         return sb.toString();
     }
-
 
     public static boolean looksLikeCommand(String commandName) {
         if (StringUtils.isEmpty(commandName)) return false;

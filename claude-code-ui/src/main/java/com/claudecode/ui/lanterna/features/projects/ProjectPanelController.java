@@ -16,12 +16,6 @@ import org.slf4j.LoggerFactory;
  * threads in production — and results marshal back through the GUI invoker. A
  * generation counter drops loads that finish after the drawer was closed or
  * reopened, so a slow disk can never resurrect a dismissed drawer.
- *
- * <p>An open is two-staged: the cached listing paints first (no stat pass, no
- * transcript reads), then the revalidated one refreshes in place. On a warm
- * index the drawer is populated on the first frame and the user never sees the
- * loading hint; on a cold one the first stage is empty and the second behaves
- * exactly like a plain load. A Java-side extension with no 197 counterpart.
  */
 public final class ProjectPanelController {
     private static final Logger log = LoggerFactory.getLogger(ProjectPanelController.class);
@@ -109,7 +103,6 @@ public final class ProjectPanelController {
             hostActions.onClose(), this::savePreferences);
     }
 
-    /** Preference writes are small atomic file replaces, still kept off the GUI thread. */
     private void savePreferences(List<String> pinned, Map<String, Boolean> collapsed) {
         loader.accept(() -> {
             try {

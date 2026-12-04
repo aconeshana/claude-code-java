@@ -70,10 +70,6 @@ public class SmartLayout implements LayoutManager {
             }
         }
 
-        // messagePanel always fills ALL remaining space above the pinned zone.
-        // This keeps the input / status bar anchored to the bottom of the terminal
-        // regardless of how few content lines are present (no gap between content
-        // and input when the conversation is short).
         Component messagePanel = components.getFirst();
         int msgH = Math.max(1, height - pinnedH);
 

@@ -10,9 +10,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Bidirectional (RTL/LTR) text reordering for terminals that don't perform bidi themselves.
- */
+/** Bidirectional (RTL/LTR) text reordering for terminals that don't perform bidi themselves. */
 public final class BidiReorderer {
 
     private static final char ESC = 0x1B;
@@ -126,7 +124,6 @@ public final class BidiReorderer {
         return res.toString();
     }
 
-    /** Return the index just past the end of the ANSI escape sequence at {@code start} (ESC). */
     private static int ansiSequenceEnd(String s, int start) {
         if (start + 1 >= s.length()) {
             return start + 1;
@@ -160,8 +157,6 @@ public final class BidiReorderer {
         // Other escape (e.g. ESC ( B) — consume ESC + next char conservatively.
         return Math.min(start + 2, s.length());
     }
-
-
 
     private static boolean isWsl() {
         if (System.getenv("WSL_DISTRO_NAME") != null) {

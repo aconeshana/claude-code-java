@@ -23,7 +23,6 @@ class CliProjectSwitchTest {
     @TempDir
     Path projects;
 
-    /** Collaborators are all optional: {@code prepare} touches none of them. */
     private static CliProjectSwitch validatorOnly() {
         return new CliProjectSwitch(null, null, null, null);
     }

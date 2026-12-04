@@ -5,9 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 import java.util.List;
 
-/**
- * One plugin entry inside a marketplace manifest ('s {@code plugins[]}).
- */
+/** One plugin entry inside a marketplace manifest ('s {@code plugins[]}). */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record MarketplacePluginEntry(
     String name,
@@ -78,7 +76,6 @@ public record MarketplacePluginEntry(
                 channels, mcpServers, lspServers, homepage, repository);
         }
     }
-
 
     public boolean strictOrDefault() {
         return strict == null || strict;

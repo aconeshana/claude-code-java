@@ -7,7 +7,6 @@ import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import java.util.List;
 import java.util.Map;
 
-
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record AggregatedData(
@@ -58,7 +57,6 @@ public record AggregatedData(
     public Builder toBuilder() {
         return new Builder(this);
     }
-
 
     public AggregatedData withTotalSessionsScanned(long scanned) {
         return toBuilder().totalSessionsScanned(scanned).build();

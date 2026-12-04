@@ -20,7 +20,6 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class GrepToolTest {
 
     private final ObjectMapper mapper = new ObjectMapper();
@@ -135,7 +134,6 @@ class GrepToolTest {
     void pathParameter_missingDirectoryOutsideCwd_doesNotFalsePositiveOnCwd(@TempDir Path cwd, @TempDir Path other) throws IOException {
         Files.writeString(cwd.resolve("in-cwd.txt"), "hello from cwd\n", StandardCharsets.UTF_8);
 
-        // from `other`, not silently fall back to matching cwd's file.
         Files.writeString(other.resolve("unrelated.txt"), "nothing interesting here\n", StandardCharsets.UTF_8);
 
         GrepTool tool = new GrepTool();
@@ -145,20 +143,11 @@ class GrepToolTest {
 
         String result = tool.call(input, ctx(cwd));
 
-
-
         // found". The key invariant is that cwd's file is NOT returned (no false-positive on cwd).
         assertEquals("No files found", result);
         assertFalse(Strings.CS.contains(result, "hello from cwd"), "path outside cwd must not fall back to cwd");
     }
 
-    /**
-     * The read/deny mask must actually exclude denied files from Grep results. ripgrep anchors a
-     * leading-slash --glob to the filesystem root whenever a positional PATH is present, so
-     * GrepTool cannot inject the mask as a --glob; instead it searches with PATH=searchRoot
-     * (reliable under the JVM) and post-filters denied paths in Java. Regression for the
-     * GrepTool mask fix.
-     */
     @Test
     void readDenyMask_excludesDeniedFile(@TempDir Path cwd) throws IOException {
         Assumptions.assumeTrue(RipGrepUtil.isAvailable());
@@ -180,12 +169,6 @@ class GrepToolTest {
         assertFalse(Strings.CS.contains(result, "secret.txt"), "denied file must NOT appear: " + result);
     }
 
-    /**
-     * Fix A regression: when ripgrep is unavailable and GrepTool falls back to the Java regex
-     * walker, the read/deny exclusion mask must STILL be applied (a denied file must not be
-     * leaked). This exercises the denyMatchers wiring inside executeJavaGrep, which the rg-path
-     * readDenyMask_excludesDeniedFile test above does not cover.
-     */
     @Test
     void readDenyMask_excludedInJavaFallbackWhenRgUnavailable(@TempDir Path cwd) throws Exception {
         forceRipgrepUnavailable();
@@ -211,7 +194,6 @@ class GrepToolTest {
         }
     }
 
-    /** Forces {@link RipGrepUtil#isAvailable} to return false so {@code call} uses the Java fallback. */
     private static void forceRipgrepUnavailable() throws Exception {
         var field = RipGrepUtil.class.getDeclaredField("availableCache");
         field.setAccessible(true);

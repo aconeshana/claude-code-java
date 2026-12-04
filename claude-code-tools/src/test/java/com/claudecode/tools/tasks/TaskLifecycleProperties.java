@@ -22,9 +22,6 @@ class TaskLifecycleProperties {
         return Arbitraries.strings().alpha().ofMinLength(1).ofMaxLength(50);
     }
 
-    /**
-     * Property: Generated task IDs always start with the correct type prefix.
-     */
     @Property(tries = 100)
     void generatedIdAlwaysHasCorrectPrefix(@ForAll("taskTypes") TaskType type) {
         String id = TaskIdGenerator.generate(type);
@@ -32,27 +29,18 @@ class TaskLifecycleProperties {
             "ID " + id + " should start with prefix " + type.prefix());
     }
 
-    /**
-     * Property: Generated task IDs are always the expected length (1 prefix + 8 random).
-     */
     @Property(tries = 100)
     void generatedIdAlwaysHasCorrectLength(@ForAll("taskTypes") TaskType type) {
         String id = TaskIdGenerator.generate(type);
         assertEquals(9, id.length());
     }
 
-    /**
-     * Property: Task type can always be extracted from a generated ID.
-     */
     @Property(tries = 100)
     void typeCanBeExtractedFromGeneratedId(@ForAll("taskTypes") TaskType type) {
         String id = TaskIdGenerator.generate(type);
         assertEquals(type, TaskIdGenerator.extractType(id));
     }
 
-    /**
-     * Property: New tasks always start in PENDING status.
-     */
     @Property(tries = 50)
     void newTasksAlwaysStartPending(
             @ForAll("taskTypes") TaskType type,
@@ -62,9 +50,6 @@ class TaskLifecycleProperties {
         assertTrue(task.endTime().isEmpty());
     }
 
-    /**
-     * Property: Terminal states have no valid outgoing transitions.
-     */
     @Property(tries = 50)
     void terminalStatesHaveNoOutgoingTransitions(
             @ForAll("taskTypes") TaskType type) {
@@ -76,9 +61,6 @@ class TaskLifecycleProperties {
         }
     }
 
-    /**
-     * Property: Completing a task always sets an end time.
-     */
     @Property(tries = 50)
     void completingTaskSetsEndTime(
             @ForAll("taskTypes") TaskType type,
@@ -89,11 +71,6 @@ class TaskLifecycleProperties {
         assertTrue(completed.endTime().isPresent());
     }
 
-    /**
-     * Property: Task IDs within a store are always unique.
-     * (In-memory store — the previous {@code new TaskStore} here silently
-     * wrote task files into the developer's real ~/.claude/tasks on every run.)
-     */
     @Property(tries = 20)
     void taskStoreIdsAreUnique(@ForAll("taskTypes") TaskType type) {
         TaskStore store = TaskStore.inMemory();

@@ -23,7 +23,6 @@ class ReproGoalSpaceTest {
         return panel;
     }
 
-    /** Minimal InputActions stub with empty implementations of the abstract members. */
     private static final InputActions NOOP_ACTIONS = new InputActions() {
         @Override public void submit(String text) {}
         @Override public void cancel() {}

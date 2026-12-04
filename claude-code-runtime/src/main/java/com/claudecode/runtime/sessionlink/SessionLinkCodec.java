@@ -10,9 +10,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.util.Set;
 
-/**
- * Bounded, strict JSON codec for one Session Link frame.
- */
+/** Bounded, strict JSON codec for one Session Link frame. */
 @Explanation("Strict local Session Link v1 wire codec")
 public final class SessionLinkCodec {
 

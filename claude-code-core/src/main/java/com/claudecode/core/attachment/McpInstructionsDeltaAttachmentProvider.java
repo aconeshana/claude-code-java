@@ -66,7 +66,6 @@ public final class McpInstructionsDeltaAttachmentProvider implements AttachmentP
         return List.of(new McpInstructionsDeltaAttachment(addedNames, addedBlocks, removedNames));
     }
 
-
     private static String renderBlock(String name, String instructions) {
         return "## " + name + "\n" + (instructions == null ? "" : instructions);
     }

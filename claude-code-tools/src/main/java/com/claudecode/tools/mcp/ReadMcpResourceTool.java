@@ -15,9 +15,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-/**
- * Tool that reads a specific resource from an MCP server.
- */
+/** Tool that reads a specific resource from an MCP server. */
 @BuiltInTool(
     name = "ReadMcpResourceTool",
     shouldDefer = true,
@@ -148,8 +146,6 @@ public class ReadMcpResourceTool extends AnnotatedTool<JsonNode, StructuredToolO
         if (value != null) target.set(field, value);
     }
 
-
-
     @Override
     public Object toAutoClassifierInput(JsonNode input) {
         if (input == null) return "";
@@ -160,7 +156,5 @@ public class ReadMcpResourceTool extends AnnotatedTool<JsonNode, StructuredToolO
     public PermissionDecision checkPermissions(JsonNode input, ToolPermissionContext permCtx) {
         return PermissionDecision.allow();
     }
-
-
 
 }

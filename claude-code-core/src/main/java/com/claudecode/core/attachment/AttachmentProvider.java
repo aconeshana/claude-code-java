@@ -4,11 +4,8 @@ import java.util.List;
 
 import com.claudecode.core.message.AttachmentPayload;
 
-/**
- * One dynamically-attached block contributed to the request each turn.
- */
+/** One dynamically-attached block contributed to the request each turn. */
 public interface AttachmentProvider {
-
 
     String name();
 

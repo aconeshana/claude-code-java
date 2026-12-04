@@ -1,29 +1,5 @@
 import type { LocaleDict, LocaleId } from '../types'
 
-// Copy lifted from upstream `ui-subagent`'s own dictionary
-// (packages/client/ui-subagent/src/client/locales.ts at the pinned dsh
-// commit). Upstream ships eight locales; this project's shell is zh/en only
-// (see `stats.ts`), so the other six are cut — recorded as a deviation in
-// `webui/UPSTREAM.md`.
-//
-// Two groups of keys live here, from the two halves of upstream's package:
-//
-//   - The **catalog** keys (`section.*`, `progress.*`, `count.*`, `tree.aria`,
-//     `mode.*`, `activity.*`, `branch.*`, `loading.*`, `load.error`, `retry`,
-//     `open.sidebar*`, `catalog.migrationRequired`, `duration.months*`,
-//     `duration.years*`, `duration.exactDays`) belong to the header
-//     descendant-count catalog — `vendor/ui-subagent/SubagentCatalogMenu.tsx`.
-//   - The **row** keys (`title.*`, `progress.label/empty`, `status.*`,
-//     `metrics.*`, `prompt.label`, `transcript.*`, `duration.seconds…daysHours`,
-//     `duration.exactTitle`, `tokens.*`) belong to the in-transcript
-//     `SubagentRow`, which has no upstream counterpart (upstream's catalog row
-//     is a child-session row, not a tool-call row). Its duration and token
-//     formatters are upstream's own pure functions; the surrounding copy is
-//     this project's, written to match upstream's register.
-//
-// Upstream keys deliberately **not** carried over: the read-only composer copy
-// (`readonly.*`) — this product has no child conversation to host a composer
-// in (see the `@`/continuation deviations in `webui/UPSTREAM.md`).
 export const SUBAGENT_NS = 'subagent'
 
 export const subagentZh = {

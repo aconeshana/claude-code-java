@@ -10,19 +10,7 @@ import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Pure text projection for commands shown in the prompt-area queue preview.
- *
- * <p>TS coverage:
- * <ul>
- *   <li>{@code components/PromptInput/PromptInputQueuedCommands.tsx} — each value renders as a
- *       user message, so command-metadata text (a resurrected slash-command breadcrumb) shows as
- *       its {@code /name args} echo and a resurrected {@code <bash-input>} as its {@code !}
- *       command, a resurrected local-command output as its {@code ⎿} rows and a resurrected
- *       interruption as the {@code InterruptedByUser} row (authoritative logic from the 2.1.236
- *       bundle)</li>
- * </ul>
- */
+/** Pure text projection for commands shown in the prompt-area queue preview. */
 final class QueuedPromptPreviewFormatter {
 
     private QueuedPromptPreviewFormatter() {}
@@ -52,10 +40,6 @@ final class QueuedPromptPreviewFormatter {
         return List.copyOf(lines);
     }
 
-    /**
-     * UserMessageRenderer's echo of command metadata ({@code /name args}) and of a resurrected
-     * {@code <bash-input>} ({@code !command}); any other text is returned as is.
-     */
     private static String commandEcho(String text) {
         String bash = XmlTagUtils.extractTag(text, XmlConstants.BASH_INPUT_TAG).orElse(null);
         if (bash != null && Strings.CS.startsWith(text, "<" + XmlConstants.BASH_INPUT_TAG + ">")) {
@@ -71,10 +55,6 @@ final class QueuedPromptPreviewFormatter {
         return "/" + name + (StringUtils.isNotBlank(args) ? " " + args : "");
     }
 
-    /**
-     * UserMessageRenderer's {@code ⎿} rows for a resurrected local-command output or
-     * interruption; empty for any other text.
-     */
     private static List<String> responseRows(String text) {
         if (MessageConstants.INTERRUPT_MESSAGE.equals(text)
                 || MessageConstants.INTERRUPT_MESSAGE_FOR_TOOL_USE.equals(text)) {

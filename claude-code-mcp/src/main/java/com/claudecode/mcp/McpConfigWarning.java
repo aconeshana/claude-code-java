@@ -1,6 +1,5 @@
 package com.claudecode.mcp;
 
-
 public record McpConfigWarning(
     McpServerScope scope,
     Severity severity,

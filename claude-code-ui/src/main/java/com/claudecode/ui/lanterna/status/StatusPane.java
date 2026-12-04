@@ -1,6 +1,5 @@
 package com.claudecode.ui.lanterna.status;
 
-
 import com.claudecode.commands.StatusProperty;
 import com.googlecode.lanterna.SGR;
 import com.googlecode.lanterna.TerminalSize;
@@ -12,9 +11,7 @@ import java.util.List;
 import com.claudecode.ui.lanterna.features.settings.SettingsTabContainer;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 
-/**
- * Read-only "Status" tab body for {@link SettingsTabContainer}.
- */
+/** Read-only "Status" tab body for {@link SettingsTabContainer}. */
 public final class StatusPane extends AbstractComponent<StatusPane> {
 
     private static final int LEFT_PAD = 2;

@@ -15,9 +15,7 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import javax.imageio.ImageIO;
 
-/**
- * Shared command execution and PNG-file decoding for clipboard backends.
- */
+/** Shared command execution and PNG-file decoding for clipboard backends. */
 final class ClipboardImageProcesses {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(5);

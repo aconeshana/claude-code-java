@@ -1,6 +1,5 @@
 package com.claudecode.tools.files;
 
-
 import java.util.Locale;
 
 import org.apache.commons.lang3.StringUtils;
@@ -42,20 +41,14 @@ public final class RipGrepUtil {
 
     private static final Logger log = LoggerFactory.getLogger(RipGrepUtil.class);
 
-
     private static final long MAX_BUFFER_SIZE = 20_000_000; // 20MB; large monorepos can have 200k+ files
 
-    /**
-     * Falsy values for {@link #envTruthy(String, boolean)}.
-     */
     private static final Set<String> FALSY = Set.of("false", "0", "no", "off", "f");
-
 
     public enum RipgrepMode {
         SYSTEM,
         BUILTIN
     }
-
 
     public record RipgrepStatus(
         boolean working,
@@ -64,7 +57,6 @@ public final class RipGrepUtil {
     ) {}
 
     private RipGrepUtil() {}
-
 
     static String ripgrepCommand() {
         String cached = resolvedCommand.get();
@@ -83,10 +75,7 @@ public final class RipGrepUtil {
             // through to the bundled binary.
             if (ExecutableFinder.find("rg").isPresent()) return "rg";
         }
-        // Default (and the only other mode besides explicit opt-out): the builtin vendored binary.
-        // Aligned with the original — do NOT fall back to system rg if it is missing;
-        // findBundledRipgrep returns the would-be path so the spawn fails with ENOENT (a
-        // critical error), exactly as the original does.
+
         String bundled = findBundledRipgrep();
         if (bundled != null) {
             return bundled;
@@ -97,15 +86,11 @@ public final class RipGrepUtil {
         return "rg";
     }
 
-    /**
-     * True only when {@code name} is set to a falsy value (0/false/no/off); unset/empty is false.
-     */
     private static boolean envDefinedFalsy(String name) {
         String v = SubprocessEnvironment.get(name);
         if (StringUtils.isBlank(v)) return false;
         return Set.of("0", "false", "no", "off").contains(v.trim().toLowerCase(Locale.ROOT));
     }
-
 
     private static String findBundledRipgrep() {
         String arch = Platform.OS_ARCH.toLowerCase(Locale.ROOT);
@@ -145,9 +130,6 @@ public final class RipGrepUtil {
         return out.toAbsolutePath().toString();
     }
 
-    /**
-     * Ad-hoc codesign + quarantine removal for the extracted builtin binary (macOS only).
-     */
     private static void codesignAdHoc(Path p) {
         if (!codesignIsLinkerSigned(p)) {
             return;
@@ -161,7 +143,6 @@ public final class RipGrepUtil {
         }
     }
 
-    /** True when {@code codesign -vv -d} reports the binary as "linker-signed" (needs re-signing). */
     private static boolean codesignIsLinkerSigned(Path p) {
         try {
             Process proc = new ProcessBuilder("codesign", "-vv", "-d", p.toString())
@@ -191,10 +172,6 @@ public final class RipGrepUtil {
         return ClaudePaths.CACHE_DIR.resolve("ripgrep");
     }
 
-    /**
-     * Returns true when a usable {@code rg} binary is on {@code PATH}.
-     * Public so {@code DoctorDiagnosticsCollector} can surface a "Search" diagnostic.
-     */
     private static final AtomicReference<Boolean> availableCache = new AtomicReference<>();
 
     public static boolean isAvailable() {
@@ -205,9 +182,7 @@ public final class RipGrepUtil {
         return availableCache.get();
     }
 
-    /**
-     * Returns the active mode and cached/probed availability for Doctor diagnostics.
-     */
+    /** Returns the active mode and cached/probed availability for Doctor diagnostics. */
     public static RipgrepStatus status() {
         String command = ripgrepCommand();
         RipgrepMode mode = Strings.CS.equals("rg", command) ? RipgrepMode.SYSTEM : RipgrepMode.BUILTIN;
@@ -283,9 +258,7 @@ public final class RipGrepUtil {
         }
     }
 
-    /**
-     * Truthiness of an environment variable.
-     */
+    /** Truthiness of an environment variable. */
     static boolean envTruthy(String name, boolean dflt) {
         String v = SubprocessEnvironment.get(name);
         if (StringUtils.isBlank(v)) return dflt;
@@ -310,12 +283,7 @@ public final class RipGrepUtil {
             full.set(0, ripgrepCommand());
         }
         ProcessBuilder pb = new ProcessBuilder(full);
-        // Resolve the child's cwd to its real (symlink-resolved) path. ripgrep, when launched
-        // with no positional PATH argument, anchors its search to the process cwd — and on macOS
-        // a symlinked cwd (e.g. /var/folders → /private/var/folders, as JUnit @TempDir or a
-        // user's symlinked project dir produces) is NOT searched unless the link is resolved
-        // first. Resolving here keeps the no-PATH invocation (required so leading-slash
-        // read/deny --globs anchor correctly) working for symlinked directories too.
+
         Path realCwd;
         try {
             realCwd = cwd.toRealPath();
@@ -342,7 +310,6 @@ public final class RipGrepUtil {
         boolean completed = process.waitFor(timeoutMs, TimeUnit.MILLISECONDS);
         if (!completed) {
 
-            // child.kill('SIGTERM') + 5s SIGKILL escalation.)
             process.destroy();
             boolean killed = process.waitFor(5, TimeUnit.SECONDS);
             if (!killed) process.destroyForcibly();
@@ -388,12 +355,9 @@ public final class RipGrepUtil {
             return partial;
         }
 
-        // regex / permission errors) — only a timeout-with-no-output is a failure (handled above).
-        // Match that: return empty instead of throwing, so callers report "No matches found".
         log.debug("[RIPGREP] exited {} with no output, returning empty (TS resolve []): {}", exit, errMsg);
         return List.of();
     }
-
 
     public static List<Path> listMarkdownFiles(Path dir) throws IOException, InterruptedException {
         if (!envTruthy("CLAUDE_CODE_USE_NATIVE_FILE_SEARCH", false) && isAvailable()) {
@@ -422,14 +386,10 @@ public final class RipGrepUtil {
         return listMarkdownFilesNative(dir);
     }
 
-    /**
-     * Whether {@code p} is a regular {@code.md} file.
-     */
     private static boolean acceptMarkdown(Path p) {
         return Files.isRegularFile(p) && Strings.CS.endsWith(p.getFileName().toString(), ".md");
     }
 
-    /** Native Java recursive {@code *.md} discovery, equivalent to the rg fallback above. */
     private static List<Path> listMarkdownFilesNative(Path dir) throws IOException {
         List<Path> result = new ArrayList<>();
         if (!Files.isDirectory(dir)) return result;
@@ -443,7 +403,6 @@ public final class RipGrepUtil {
         return result;
     }
 
-    /** Reads {@code in} to EOF, appending decoded text to {@code out} until {@code MAX_BUFFER_SIZE}. */
     private static void drain(InputStream in, StringBuilder out, AtomicBoolean capped) {
         byte[] buf = new byte[8192];
         int total = 0;
@@ -460,7 +419,6 @@ public final class RipGrepUtil {
             log.debug("[RIPGREP] drain error: {}", e.toString());
         }
     }
-
 
     private static List<String> parseLines(StringBuilder sb, boolean capped) {
         String s = sb.toString();
@@ -479,15 +437,10 @@ public final class RipGrepUtil {
         return parseLines(sb, capped).size();
     }
 
-    /**
-     * Checks whether an rg error is EAGAIN (resource temporarily unavailable) — happens in
-     * resource-constrained environments (Docker, CI) when ripgrep tries to spawn too many threads.
-     */
     private static boolean isEagainError(String stderr) {
         return Strings.CS.contains(stderr, "os error 11") || Strings.CS.contains(stderr, "Resource temporarily unavailable");
     }
 
-    /** rg timeout in ms: {@code CLAUDE_CODE_GLOB_TIMEOUT_SECONDS} env, else 20s (60s on WSL). */
     private static long resolveTimeoutMs() {
         String secs = SubprocessEnvironment.get("CLAUDE_CODE_GLOB_TIMEOUT_SECONDS");
         if (StringUtils.isNotBlank(secs)) {
@@ -500,7 +453,6 @@ public final class RipGrepUtil {
         }
         return isWsl() ? 60_000L : 20_000L;
     }
-
 
     private static boolean isWsl() {
         if (System.getenv("WSL_DISTRO_NAME") != null) return true;
@@ -519,12 +471,7 @@ public final class RipGrepUtil {
      */
     public static List<String> normalizeIgnorePatterns(List<FileReadIgnorePattern> patterns, Path searchDir) {
         List<String> result = new ArrayList<>();
-        // Normalize to posix separators so the comparisons in normalizePatternToPath
-        // (which build posix full patterns via joinPosix/prependDirSep) are separator-
-        // consistent on Windows, where Path.toString uses backslashes. On Unix this is
-        // a no-op. Without this, a deny rule rooted under a nested dir inside searchDir
-        // could be wrongly dropped (fullPattern.startsWith(rootPath + "/") mismatched on
-        // '\' vs '/'), silently disabling the Read-deny mask.
+
         String rootPath = toPosix(searchDir.toString());
         for (FileReadIgnorePattern p : patterns) {
             if (p.rootPath() == null) {
@@ -536,7 +483,6 @@ public final class RipGrepUtil {
         }
         return result;
     }
-
 
     static String normalizePatternToPath(String patternRoot, String pattern, String rootPath) {
         String fullPattern = joinPosix(patternRoot, pattern);

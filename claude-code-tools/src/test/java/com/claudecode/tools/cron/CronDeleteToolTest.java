@@ -14,7 +14,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.claudecode.tools.ToolTexts;
 import com.claudecode.tools.ValidationResult;
 
-
 class CronDeleteToolTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();

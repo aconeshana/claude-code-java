@@ -16,9 +16,6 @@ import org.junit.jupiter.api.Test;
  * Guards the headless boundary: the runtime turn package must not import Lanterna,
  * UI adapters, or service implementations. It scans the package's own sources so
  * the invariant remains available in offline builds.
- *
- * <p>This is what keeps the future physical split to a {@code runtime} module a pure
- * "move the package" operation: nothing here transitively drags in a UI type.
  */
 class TurnEnginePackageBoundaryTest {
 

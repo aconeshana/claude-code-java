@@ -168,17 +168,6 @@ public final class SessionLinkClient implements AutoCloseable {
         }
     }
 
-    /**
-     * Hands one event frame to the listener without letting a listener failure
-     * end this connection.
-     *
-     * <p>The listener runs on the reader thread, and a failure there escapes the
-     * read loop into its {@code finally}, closing the client: a single bad frame
-     * would then break every later request on a link that is still physically
-     * open — the host keeps writing, the client never reads again. An event is
-     * advisory to the client's projection, not part of the request/response
-     * protocol, so one it cannot apply is dropped instead of costing the link.
-     */
     private void consume(SessionLinkFrame frame) {
         try {
             listener.accept(frame);

@@ -21,9 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Tests for {@link CompactService} — microcompact, autocompact, and full compaction.
- */
+/** Tests for {@link CompactService} — microcompact, autocompact, and full compaction. */
 class CompactServiceTest {
 
     private CompactService service;
@@ -407,10 +405,7 @@ class CompactServiceTest {
 
         @Test
         void autoCompactWithoutSummarizerPassesThrough() {
-            // Auto-compact fires unattended — a missing summarizer must not
-            // kill the engine; messages pass through unchanged behind a
-            // passthrough boundary (pre-existing 2-arg behavior, preserved
-            // after the auto path moved to the 3-arg overload).
+
             CompactService svc = new CompactService(TokenEstimator.getInstance(), null, true);
             UserMessage u1 = simpleUserMessage("u1", "Hello");
 
@@ -553,7 +548,6 @@ class CompactServiceTest {
             UserMessage u1 = simpleUserMessage("u1", "Hello");
 
             CompactionResult result = svc.compactConversation(List.of(u1), false, null);
-
 
             // executePostCompactHooks as compact_summary.
             assertEquals(SummaryFixtures.asModelSummary("the raw summary"), result.summaryText(),

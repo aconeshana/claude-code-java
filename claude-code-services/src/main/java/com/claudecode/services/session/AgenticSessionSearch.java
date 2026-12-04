@@ -91,7 +91,6 @@ public final class AgenticSessionSearch {
         this(new SideQuery(client), smallFastModel, sessionStorage, sessionDir);
     }
 
-
     public List<SessionInfo> search(String query, List<SessionInfo> sessions) {
         if (StringUtils.isBlank(query) || sessions.isEmpty()) return List.of();
         String queryLower = query.toLowerCase(Locale.ROOT);

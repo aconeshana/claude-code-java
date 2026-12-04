@@ -12,7 +12,6 @@ import com.claudecode.core.serialization.JsonUtils;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-
 class HookEngineWorktreeHookTest {
 
     private static boolean shellAvailable() {

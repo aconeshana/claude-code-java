@@ -30,7 +30,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class QueryLoopRetractionTest {
 
-    /** Streams {@code events}, then throws {@code failure} instead of the next event. */
     private static Iterator<StreamingClient.StreamingEvent> failingAfter(
             List<StreamingClient.StreamingEvent> events, RuntimeException failure) {
         Iterator<StreamingClient.StreamingEvent> delegate = events.iterator();

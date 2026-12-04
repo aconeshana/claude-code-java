@@ -7,6 +7,7 @@ import java.util.Objects;
 
 /**
  * Lossless SDK control request envelope.
+ *
  * <ul>
  *   <li>{@code SDKControlRequest} union.</li>
  *   <li>{@code SDKControlRequestSchema} wire shape.</li>

@@ -8,9 +8,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * Presentation-side parsing and heatmap date projection for neutral stats DTOs.
- */
+/** Presentation-side parsing and heatmap date projection for neutral stats DTOs. */
 public final class StatsDateDisplay {
     private static final DateTimeFormatter UTC_DATE =
         DateTimeFormatter.ISO_LOCAL_DATE.withZone(ZoneOffset.UTC);

@@ -203,12 +203,6 @@ class OpenAiChatClientWireTest {
         }
     }
 
-    /**
-     * vLLM-style servers repeat {@code {"id":null,"function":{"name":null,"arguments":"…"}}} on every
-     * continuation chunk. {@code NullNode.asText()} is the string {@code "null"}, so treating the
-     * present-but-null key as a value used to overwrite the real name and reach the tool router as
-     * {@code No such tool available: null}.
-     */
     @Test
     void keepsTheToolNameWhenContinuationChunksRepeatExplicitNulls() throws Exception {
         try (MockWebServer server = new MockWebServer()) {
@@ -260,7 +254,6 @@ class OpenAiChatClientWireTest {
         }
     }
 
-    /** The non-streaming arm shares the {@code NullNode.asText()} hazard. */
     @Test
     void dropsExplicitNullContentInsteadOfEmittingTheStringNull() throws Exception {
         try (MockWebServer server = new MockWebServer()) {
@@ -289,12 +282,6 @@ class OpenAiChatClientWireTest {
         }
     }
 
-    /**
-     * A second parallel tool call carrying an explicit {@code "index": null} must open its own
-     * slot. {@code NullNode.asInt()} is 0, so it used to land in slot 0, replace the first call's
-     * id and name, and concatenate its arguments onto the first call's accumulator — losing one
-     * tool call and leaving the survivor with unparseable arguments.
-     */
     @Test
     void appendsANewSlotWhenAParallelToolCallCarriesAnExplicitNullIndex() throws Exception {
         try (MockWebServer server = new MockWebServer()) {
@@ -341,12 +328,6 @@ class OpenAiChatClientWireTest {
         }
     }
 
-    /**
-     * A tool call the model asked for is never silently dropped — a missing name or function
-     * object fails with a named diagnostic, the way {@code requireJsonArguments} rejects
-     * unparseable arguments. Above all, the literal string {@code "null"} must never become a
-     * tool name and reach the router as {@code No such tool available: null}.
-     */
     @Test
     void rejectsNonStreamingToolCallsWithAnExplicitNullNameOrMissingFunction() throws Exception {
         try (MockWebServer server = new MockWebServer()) {
@@ -378,8 +359,6 @@ class OpenAiChatClientWireTest {
                     """).build());
             server.start();
 
-            // An absent function object used to NPE inside createMessage, which the generic
-            // catch turned into the opaque "Request failed: null".
             ApiException failure = assertThrows(ApiException.class, () -> chatClient(server)
                 .createMessage(CreateMessageRequest.builder()
                     .model("chat-test").stream(false).build()));
@@ -388,11 +367,6 @@ class OpenAiChatClientWireTest {
         }
     }
 
-    /**
-     * An explicit {@code "arguments": null} is the server spelling out a no-argument call. It must
-     * become {@code {}}, not the string {@code "null"} — which {@code requireJsonArguments} would
-     * happily parse into a JSON null node and hand to the tool as its input.
-     */
     @Test
     void treatsAnExplicitNullArgumentsFieldAsAnEmptyObject() throws Exception {
         try (MockWebServer server = new MockWebServer()) {
@@ -418,10 +392,6 @@ class OpenAiChatClientWireTest {
         }
     }
 
-    /**
-     * The switch that maps finish reasons passes unrecognized values through, so an explicit
-     * {@code "finish_reason": null} would otherwise make the stop reason the string "null".
-     */
     @Test
     void keepsTheDefaultStopReasonWhenFinishReasonIsExplicitlyNull() throws Exception {
         try (MockWebServer server = new MockWebServer()) {

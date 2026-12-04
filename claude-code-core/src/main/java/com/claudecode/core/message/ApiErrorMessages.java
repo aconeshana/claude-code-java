@@ -6,11 +6,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * API error message text + classification for the too-large / PDF content-size recovery path.
- */
+/** API error message text + classification for the too-large / PDF content-size recovery path. */
 public final class ApiErrorMessages {
-
 
     public enum TooLargeKind {
         PDF_TOO_LARGE,
@@ -53,7 +50,6 @@ public final class ApiErrorMessages {
         };
     }
 
-
     public static Map<String, Set<String>> errorToBlockTypes() {
         Map<String, Set<String>> map = new HashMap<>();
         register(map, TooLargeKind.PDF_TOO_LARGE, Set.of("document"));
@@ -69,7 +65,6 @@ public final class ApiErrorMessages {
         map.put(tooLargeMessage(kind, false), types);
     }
 
-
     public static TooLargeKind classify(String errorText) {
         if (errorText == null) return null;
         if (Strings.CS.contains(errorText, "The PDF specified is password protected")) {
@@ -82,8 +77,6 @@ public final class ApiErrorMessages {
             return TooLargeKind.PDF_TOO_LARGE;
         }
 
-        // from the API). A generic "image"/"too large" substring would over-match normal
-        // errors, so only the precise phrase is used here.
         if (Strings.CS.contains(errorText, "image exceeds") && Strings.CS.contains(errorText, "maximum")) {
             return TooLargeKind.IMAGE_TOO_LARGE;
         }
@@ -102,7 +95,6 @@ public final class ApiErrorMessages {
         }
         return null;
     }
-
 
     @Explanation("Recognizes generic OpenAI/vLLM-style 'maximum context length' gateway wording "
         + "as PROMPT_TOO_LONG, for third-party models configured via model.json")

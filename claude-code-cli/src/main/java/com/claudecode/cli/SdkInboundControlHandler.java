@@ -27,9 +27,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Handles controller-to-CLI {@code control_request} messages in SDK stream-json mode.
- */
+/** Handles controller-to-CLI {@code control_request} messages in SDK stream-json mode. */
 final class SdkInboundControlHandler {
 
     enum Action { CONTINUE, END_SESSION }
@@ -774,9 +772,7 @@ final class SdkInboundControlHandler {
         StdoutMessageWriter.writeControlMessage(replay, out);
     }
 
-    /**
-     * Persists control-generated breadcrumbs at the next SDK turn boundary.
-     */
+    /** Persists control-generated breadcrumbs at the next SDK turn boundary. */
     void flushPendingTranscriptBreadcrumbs() {
         List<UserMessage> pending;
         synchronized (pendingTranscriptBreadcrumbs) {

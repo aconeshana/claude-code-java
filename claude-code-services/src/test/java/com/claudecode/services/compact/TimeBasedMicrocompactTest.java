@@ -21,7 +21,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class TimeBasedMicrocompactTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -45,7 +44,6 @@ class TimeBasedMicrocompactTest {
             false, false, null, MessageOrigin.TOOL_RESULT, null, NOW, null, null);
     }
 
-    /** 3 tool rounds, last assistant message stamped {@code gap} before NOW. */
     private List<Message> conversation(Duration gap) {
         List<Message> messages = new ArrayList<>();
         messages.add(assistantWithToolUses(NOW.minus(gap).minusSeconds(120), "tu-1", "tu-2"));

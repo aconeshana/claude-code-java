@@ -10,7 +10,7 @@ import java.util.function.Consumer;
 
 /**
  * Bounded transcript-match batching for custom SDK session stores.
-{@code SessionStore} match persistence.</li></ul>
+ * {@code SessionStore} match persistence.</li></ul>
  */
 final class SessionMirrorBuffer {
     private static final int MAX_BATCH_ENTRIES = 32;

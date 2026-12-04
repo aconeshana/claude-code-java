@@ -1,6 +1,5 @@
 package com.claudecode.commands.impl.info;
 
-
 import org.apache.commons.lang3.Strings;
 
 import com.claudecode.commands.CommandContext;

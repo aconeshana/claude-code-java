@@ -14,9 +14,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Model-visible wait gate for MCP servers whose startup is still pending.
- */
+/** Model-visible wait gate for MCP servers whose startup is still pending. */
 @BuiltInTool(
     name = WaitForMcpServersTool.NAME,
     readOnly = true,
@@ -110,9 +108,6 @@ public final class WaitForMcpServersTool extends AnnotatedTool<JsonNode, ToolRes
     public PermissionDecision checkPermissions(JsonNode input, ToolPermissionContext permCtx) {
         return PermissionDecision.allow();
     }
-
-
-
 
     @Override
     public boolean isEnabled() {

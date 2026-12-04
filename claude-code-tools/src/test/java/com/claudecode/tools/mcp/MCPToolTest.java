@@ -34,9 +34,7 @@ import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Tests for {@link MCPTool}.
- */
+/** Tests for {@link MCPTool}. */
 class MCPToolTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();

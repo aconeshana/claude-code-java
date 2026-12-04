@@ -32,19 +32,6 @@ import org.junit.jupiter.api.Timeout;
 /**
  * The session row menu's mutating routes over loopback HTTP, covering the two
  * properties their status codes carry.
- *
- * <p><b>Async routes stay answerable.</b> These four run off the exchange
- * thread, which puts them outside the synchronous guard wrapping
- * {@code route()}. A failure there must still reach the wire as a 500 body:
- * {@code com.sun.net.httpserver} answers a throwing handler by closing the
- * socket unwritten, which a browser reports as {@code ERR_EMPTY_RESPONSE} and
- * {@code fetch()} rejects as a bare {@code TypeError} — indistinguishable from
- * a stopped gateway, so none of the webui's per-request error rendering runs.
- *
- * <p><b>Not-found and failed are different answers.</b> A write that fails on
- * a session that provably exists is a 500 naming the failure, never the 404
- * that tells a client the row is gone; an id nothing answers to is a 404, and
- * deleting an already-deleted session is idempotent rather than an error.
  */
 class GatewaySessionActionsInteropTest {
 
@@ -71,10 +58,7 @@ class GatewaySessionActionsInteropTest {
             }
         });
     private final OkHttpClient client = new OkHttpClient.Builder()
-        // No transparent retry: a route that drops the connection instead of
-        // answering must surface as a failed call here, the way it does in a
-        // browser. With retries on, OkHttp can replay the request and hide
-        // exactly the dead-connection regression these tests exist to catch.
+
         .retryOnConnectionFailure(false)
         .readTimeout(Duration.ofSeconds(30)).build();
     private GatewayServer server;
@@ -86,19 +70,6 @@ class GatewaySessionActionsInteropTest {
         client.connectionPool().evictAll();
     }
 
-    /**
-     * The regression for the close discipline: the async route bodies once ran
-     * inside {@code try (exchange)}, whose implicit finally closed the exchange
-     * before the catch that writes the 500 — so the fallback targeted a dead
-     * socket and the client got nothing at all. The assertion that matters is
-     * not the status alone but that a body came back with it.
-     *
-     * <p>Driven through the listing route, because that is where a plain
-     * {@code RuntimeException} actually reaches the route's fallback: the four
-     * action handlers catch {@code RuntimeException} themselves and map it to a
-     * status, so for those the escaping-throwable case is the {@code Error}
-     * below.
-     */
     @Test
     @Timeout(20)
     void anAsyncHandlerThrowingAnExceptionStillWritesA500Body() throws Exception {
@@ -119,13 +90,6 @@ class GatewaySessionActionsInteropTest {
         }
     }
 
-    /**
-     * Rename, fork, archive and delete all share the one fallback, and all four
-     * used to catch {@code RuntimeException} and nothing else. An {@code Error}
-     * is what that gap let through, and it is the failure the guard was written
-     * for: in a native image a handler reaching an unregistered reflective type
-     * throws {@code MissingReflectionRegistrationError}.
-     */
     @Test
     @Timeout(20)
     void anAsyncHandlerThrowingAnErrorStillProducesAResponseOnEveryAction() throws Exception {
@@ -153,13 +117,6 @@ class GatewaySessionActionsInteropTest {
         }
     }
 
-    /**
-     * A disk-full transcript append arrives as an unchecked I/O wrapper — a
-     * {@code RuntimeException} like any other, which is why the handler cannot
-     * infer not-found from the exception type. Answering 404 here would tell
-     * the user their conversation is gone when it is intact and merely
-     * unwritable.
-     */
     @Test
     @Timeout(20)
     void aWriteFailureOnAnExistingSessionIsA500NotA404() throws Exception {
@@ -194,7 +151,6 @@ class GatewaySessionActionsInteropTest {
         }
     }
 
-    /** An id nothing answers to keeps the documented 404 across all four routes. */
     @Test
     @Timeout(20)
     void anUnknownSessionIsA404OnEveryAction() throws Exception {
@@ -222,12 +178,6 @@ class GatewaySessionActionsInteropTest {
         }
     }
 
-    /**
-     * Two webui tabs on the same listing race: the loser clicks Delete on a row
-     * the winner already removed. The port answers {@code false} for an absent
-     * session, and that must surface as the 404 the client renders as an
-     * already-gone row — not the 500 that raises an error banner.
-     */
     @Test
     @Timeout(20)
     void deletingAnAbsentSessionIs404NotAnErrorBanner() throws Exception {
@@ -246,7 +196,6 @@ class GatewaySessionActionsInteropTest {
         }
     }
 
-    /** The happy paths still answer 200 with their documented bodies. */
     @Test
     @Timeout(20)
     void successfulActionsAnswerTheirDocumentedBodies() throws Exception {
@@ -270,7 +219,6 @@ class GatewaySessionActionsInteropTest {
         }
     }
 
-    /** A malformed id reaches the handler as an argument failure: 400, not 404 or 500. */
     @Test
     @Timeout(20)
     void anInvalidSessionIdIsA400OnEveryAction() throws Exception {
@@ -295,15 +243,6 @@ class GatewaySessionActionsInteropTest {
 
     // ------------------------------------------------------------- fixtures
 
-    /**
-     * A port double that answers, or throws whatever the test planted.
-     *
-     * <p>{@code failure} throws from inside the port call. The three action
-     * handlers catch {@code RuntimeException} themselves and map it to a
-     * status, so only an {@code Error} planted here escapes to the route's own
-     * fallback — which is exactly the gap this suite covers, since the async
-     * routes used to catch {@code RuntimeException} and nothing else.
-     */
     private static final class FakeActions implements GatewaySessionActionsPort {
         Throwable failure;
         boolean deleted = true;

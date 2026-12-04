@@ -81,7 +81,6 @@ public class ToolUseSummaryGenerator implements ToolBatchSummarizer {
         }, EXECUTOR);
     }
 
-
     private static String truncateJson(Object value) {
         try {
             String str = JsonUtils.toJson(value);

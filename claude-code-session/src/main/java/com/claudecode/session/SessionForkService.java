@@ -18,9 +18,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Raw-JSONL conversation fork service.
- */
+/** Raw-JSONL conversation fork service. */
 public final class SessionForkService {
 
     private static final Set<String> TRANSCRIPT_TYPES = Set.of(

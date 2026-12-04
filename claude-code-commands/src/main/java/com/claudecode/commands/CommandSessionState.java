@@ -18,7 +18,6 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
 
-
 public record CommandSessionState(
     String fallbackModel,
     Supplier<String> modelSupplier,

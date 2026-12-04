@@ -20,14 +20,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
-
 public final class PluginCacheGlobExclusions {
 
     private static final Logger log = LoggerFactory.getLogger(PluginCacheGlobExclusions.class);
 
     private static final String ORPHANED_AT_FILENAME = ".orphaned_at";
 
-    /** Session-scoped cache. Frozen once computed; cleared explicitly on /reload-plugins. */
     private static final AtomicReference<List<String>> cached = new AtomicReference<>(null);
 
     private PluginCacheGlobExclusions() {}
@@ -105,10 +103,6 @@ public final class PluginCacheGlobExclusions {
         return ClaudePaths.CLAUDE_HOME.resolve(getPluginsDirectoryName()).resolve("cache");
     }
 
-    /**
-     * Directory name under config home: {@code cowork_plugins} when cowork is enabled, else {@code
-     * plugins}.
-     */
     private static String getPluginsDirectoryName() {
 
         // plumbed into this static helper, so we honor the env-var override, which is the
@@ -120,9 +114,7 @@ public final class PluginCacheGlobExclusions {
         return RipGrepUtil.envTruthy("CLAUDE_CODE_USE_COWORK_PLUGINS", false);
     }
 
-    /**
-     * Whether two paths overlap (one is an ancestor of the other).
-     */
+    /** Whether two paths overlap (one is an ancestor of the other). */
     static boolean pathsOverlap(Path a, Path b) {
         Path na = normalizeForCompare(a);
         Path nb = normalizeForCompare(b);

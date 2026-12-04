@@ -77,7 +77,6 @@ public final class PathUtils {
         return rest != null ? "~" + rest : path;
     }
 
-    /** Implements {@code path.posix.extname} semantics consistently on every host platform. */
     private static String posixExtname(String name) {
         int startDot = -1;
         int startPart = 0;
@@ -116,7 +115,6 @@ public final class PathUtils {
         }
         return name.substring(startDot, end);
     }
-
 
     public static Path expandPath(String path, String cwd) {
         String trimmed = path == null ? "" : path.trim();

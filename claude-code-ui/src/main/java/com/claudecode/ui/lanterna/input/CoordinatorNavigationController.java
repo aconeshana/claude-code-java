@@ -32,9 +32,8 @@ public final class CoordinatorNavigationController {
     private final Supplier<Instant> clock;
     private TaskRegistry registry;
 
-    /** -1 = background pill, 0 = {@code main}, 1..n = local agents. */
     private int coordinatorIndex;
-    /** Whether the unified tasks footer currently owns keyboard focus. */
+
     private boolean tasksSelected;
     private boolean backgroundPillAvailable;
     private String selectedTaskId;
@@ -164,7 +163,6 @@ public final class CoordinatorNavigationController {
         openSelected(host);
     }
 
-
     public void enterView(String taskId, Host host) {
         // retain: block eviction while viewed by clearing the deadline.
         registry.store().setEvictAfter(taskId, null);
@@ -192,7 +190,6 @@ public final class CoordinatorNavigationController {
         return false;
     }
 
-
     public void dismissSelected(Host host) {
         List<TaskState> agents = panelAgents();
         int index = Math.max(0, Math.min(coordinatorIndex, agents.size()));
@@ -216,9 +213,7 @@ public final class CoordinatorNavigationController {
             && selectedTaskId.equals(view.viewingTaskId());
     }
 
-    /**
-     * Returns to {@code main}.
-     */
+    /** Returns to {@code main}. */
     public void exitToMain(Host host) {
         String prevId = view.viewingTaskId();
         if (view.isViewingLocalAgent()) {

@@ -169,12 +169,6 @@ class CallModelAdapterTest {
             result.compactionUsage());
     }
 
-    /**
-     * The loop's fallback handling keys on {@link FallbackTriggeredError}, so the
-     * adapter has to hand the error through unchanged. Rewrapping it into a type
-     * the loop does not catch would let a mid-stream fallback escape as an
-     * ordinary query failure instead of retrying on the fallback model.
-     */
     @Test
     void aMidStreamFallbackReachesTheLoopAsTheErrorItCatches() {
         boolean[] notified = {false};

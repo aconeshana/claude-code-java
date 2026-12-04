@@ -153,13 +153,7 @@ class PreviewBoxTest {
 
     @Test
     void aFencedCodeBlockKeepsTheHighlightersColours() {
-        // The highlighter short-circuits on Ansi.isColorSupported(), which is
-        // resolved once per JVM from TERM/COLORTERM/NO_COLOR/System.console().
-        // A CI runner has none of those, so the whole syntax pipeline is off and
-        // this box legitimately renders one colour. The claim under test — that a
-        // fenced block reaches the highlighter and keeps its colours — is only
-        // observable where color is supported at all; asserting it unconditionally
-        // tests the runner's environment, not the product.
+
         Assumptions.assumeTrue(Ansi.isColorSupported(),
             "no color capability in this JVM: TERM=" + System.getenv("TERM")
                 + " NO_COLOR=" + System.getenv("NO_COLOR"));

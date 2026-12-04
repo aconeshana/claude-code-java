@@ -19,9 +19,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 
-/**
- * (agentId routing) integration tests for {@link QueryHelpers#drainQueuedCommands}.
- */
+/** (agentId routing) integration tests for {@link QueryHelpers#drainQueuedCommands}. */
 class QueryHelpersAgentRoutingTest {
 
     private static final StreamingClient NOOP_CLIENT = new StreamingClient() {
@@ -31,7 +29,6 @@ class QueryHelpersAgentRoutingTest {
         @Override public String getModel() { return "test-model"; }
     };
 
-    /** A real DefaultQuerySession carrying a given agentId + shared queue. */
     private static final class TestEngine extends DefaultQuerySession {
         TestEngine(String agentId, MessageQueueManager queue) {
             super(QuerySessionSpec.builder()

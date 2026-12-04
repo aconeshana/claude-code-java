@@ -21,13 +21,6 @@ import com.sun.net.httpserver.HttpExchange;
  * {@code GET/POST /api/session/permission-mode}: one session's live
  * permission-mode selection, feeding the webui composer's permission-mode
  * chip — the remote counterpart of the TUI Shift+Tab cycle.
- *
- * <p>The addressed session arrives as {@code ?session_id=} (GET) or a
- * {@code session_id} body field (POST); a blank id keeps the legacy
- * target — the active TUI session. Both halves ride
- * {@link GatewayPermissionModePort}, which the CLI composition root
- * implements against the same {@code PermissionGate} the TUI Shift+Tab
- * cycle and the SDK control-request path enforce.
  */
 final class GatewayPermissionModeHandler {
 
@@ -90,11 +83,6 @@ final class GatewayPermissionModeHandler {
         return remoteWorkers != null && remoteWorkers.owns(sessionId);
     }
 
-    /**
-     * One forwarded selection. The worker answers with the state it now
-     * reports, so the caller sees the same projection a local selection
-     * returns rather than an optimistic echo.
-     */
     private void selectRemote(HttpExchange exchange, String sessionId, String mode)
             throws IOException {
         SessionHostPermissionState state;
@@ -138,7 +126,6 @@ final class GatewayPermissionModeHandler {
         return response;
     }
 
-    /** The remote projection, or null when this session is not remote-owned here. */
     private Optional<SessionHostPermissionState> remoteState(String sessionId) {
         if (sessionId == null || !isRemote(sessionId)) return null;
         return remoteWorkers.permissionMode(sessionId);

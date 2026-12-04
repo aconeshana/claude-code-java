@@ -4,9 +4,7 @@ import com.claudecode.core.engine.PermissionAskCallback;
 import com.claudecode.core.engine.PermissionAskContext;
 import com.claudecode.tools.tasks.InProcessTeammateTask;
 
-/**
- * Resolves a teammate's permission / plan ask on behalf of the leader.
- */
+/** Resolves a teammate's permission / plan ask on behalf of the leader. */
 public interface TeammateLeaderPermissionResolver {
 
     /** Resolve a teammate's permission ask (tool requiring ASK-level approval). */

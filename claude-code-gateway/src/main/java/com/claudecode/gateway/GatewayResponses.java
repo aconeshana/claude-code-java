@@ -19,7 +19,6 @@ import com.sun.net.httpserver.HttpExchange;
  */
 final class GatewayResponses {
 
-    /** The one message every unauthenticated route returns, verbatim. */
     private static final String AUTH_MESSAGE =
         "Provide the launch token as Authorization: Bearer or ?token=";
 

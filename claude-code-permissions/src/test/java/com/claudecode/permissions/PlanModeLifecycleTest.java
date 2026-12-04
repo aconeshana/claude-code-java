@@ -50,11 +50,6 @@ class PlanModeLifecycleTest {
         assertFalse(gate.isPlanAutoModeActive());
     }
 
-    /**
-     * Entering plan mode from bypassPermissions must immediately revoke bypass auto-allow so
-     * mutating tools (Write, Edit, NotebookEdit, Bash) are denied during planning, while
-     * finishPlanMode still restores bypassPermissions when exiting plan mode.
-     */
     @Test
     void enteringPlanFromBypassRevokesBypassAndDeniesMutatingToolsUntilPlanEnds() {
         PermissionGate gate = new PermissionGate();
@@ -128,12 +123,6 @@ class PlanModeLifecycleTest {
                 .decision());
     }
 
-    /**
-     * Dangerous removal is the deliberate exception: it stays bypass-immune so {@code rm -rf /}
-     * still reaches the user even under {@code --dangerously-skip-permissions}. 2.1.197 matches
-     * the {@code "Dangerous rm operation"} reason prefix; 2.1.236 models it as the
-     * {@code dangerousRemoval} circuit breaker with {@code bypassImmune:true}.
-     */
     @Test
     void bypassModeDoesNotSwallowTheDangerousRemovalAsk() {
         PermissionGate gate = new PermissionGate();
@@ -161,10 +150,6 @@ class PlanModeLifecycleTest {
                 .decision());
     }
 
-    /**
-     * Guards the wiring, not the rule: the flag has to survive every context wither, or the
-     * engine silently loses it again and plan mode reverts to prompting.
-     */
     @Test
     void bypassAvailabilitySurvivesContextWithers() {
         PermissionGate gate = new PermissionGate();

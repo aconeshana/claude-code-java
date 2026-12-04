@@ -22,36 +22,6 @@ import { runningVerb } from './runningVerb'
  * behavior is the simplified v1: stick to the bottom while the reader is
  * within the follow threshold of the end, surfacing a back-to-bottom control
  * once they scroll away from it.
- *
- * The turn-process fold (dsh's TurnProcessNodeView seat plan): each closed
- * turn with a final answer gets one summary control right after its opening
- * user row, and its process rows (thinking/tool/intermediate messages) hide
- * with `hidden="until-found"` while collapsed — still mounted, so browser
- * find can reveal them (a `beforematch` on a member expands the group,
- * upstream's reveal rule) and stateful tool renderers keep their state. The
- * answer row carries `data-turn-process-answer` for the vendored 8px
- * follow-gap. Both the control and every row stay direct children of
- * `.column` — the vendored sibling-gap rules key on that.
- *
- * While a turn runs, the vendored RunningStatus (dsh's shimmer row with its
- * live elapsed clock, minus the whale icon) is the column's last flow row. It
- * is worded with the TUI spinner's verbs (`/api/spinner-verbs`), picked the
- * way the spinner picks them — see runningVerb. Its clock origin is the
- * conversation's turnStartedAt, which the snapshot seeds from running_since,
- * so a page opened mid-turn resumes the same clock. Each row
- * names its `data-chat-flow-kind`: the status draws its divider only when the
- * row above it is output rather than the user's prompt.
- *
- * The block the model is streaming (the conversation's `streaming` draft,
- * built from the mirror's transient delta frames) renders in place through
- * the same MessageItem as a settled block, open — so text appears as the
- * TUI prints it rather than all at once when the block settles. See
- * withStreamingDraft for where the draft sits. Every slice repaints, as
- * upstream does: MarkdownText is memoized with a streaming cache, so settled
- * rows skip and the open block re-parses only its tail. (A deferred draft
- * would let back-to-back urgent delta updates keep interrupting its
- * transition render, freezing the text until the block settles — the very
- * bug this fixes.)
  */
 export function ChatView(
   { conversation, sessionId }: {
@@ -156,18 +126,6 @@ export function ChatView(
   )
   const stepGroupingEnabled = transcriptMode === 'compact'
 
-  // Turn numbers that produced files, so the tail anchor knows whether to
-  // mount the changed-files card. Upstream mounts its card at the
-  // `conversation.chat.turnTail` seat with a whole-turn scope; this project's
-  // tail anchor is the one row that renders it, so the membership is collected
-  // here and looked up by the anchor's own turn number.
-  //
-  // Only membership is derived, not the counts: the card draws `+N -M` and the
-  // file list from the client's own `/api/changes.summary` (the vendored
-  // `ChangesSummaryStore`), which is authoritative — the transcript's tool-call
-  // stream is a projection of the same turn and can disagree with it (a path
-  // written outside the workspace, a file the turn reverted). Deriving the card
-  // from this set would render a second, conflicting answer.
   const turnsWithDeliverables = useMemo(() => {
     const byTurn = new Map<number, readonly (readonly ToolCallState[])[]>()
     for (const message of messages) {

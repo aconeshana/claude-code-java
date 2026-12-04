@@ -11,17 +11,6 @@ import org.apache.commons.lang3.Strings;
  * Matches an Edit {@code old_string} against file text that spells non-ASCII characters as
  * {@code \}{@code uXXXX} escapes (or the reverse), and carries the file's spelling over to
  * {@code new_string}.
- *
- * <ul>
- *   <li>2.1.236 bundle {@code L1t} (2.1.197 {@code cMe}) — the escape-decoding and
- *       escape-encoding fallbacks after the exact and curly-quote lookups.</li>
- *   <li>2.1.236 bundle {@code kOa} / {@code $Hp} — decode {@code \}{@code uXXXX} outside
- *       doubled backslashes; build the case-insensitive-hex pattern for a non-ASCII string.</li>
- *   <li>2.1.236 bundle {@code UHp} — rewrite {@code new_string} in the matched spelling, using
- *       the file's hex case when the replacement introduces characters the file never spelled.</li>
- *   <li>2.1.236 bundle {@code BHp} — the predicate that adds the "also tried swapping" note to
- *       the not-found error.</li>
- * </ul>
  */
 final class EditEscapeMatching {
 
@@ -114,7 +103,6 @@ final class EditEscapeMatching {
                 : String.valueOf((char) Integer.parseInt(match.group(2), 16))));
     }
 
-    /** Pattern source matching {@code text} with every non-ASCII char written as {@code \}{@code uXXXX}. */
     private static String escapedForm(String text) {
         StringBuilder regex = new StringBuilder();
         for (char ch : text.toCharArray()) {

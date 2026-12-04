@@ -8,9 +8,7 @@ import com.claudecode.core.model.ModelNames;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * The line a user sees when the model's own safeguards ended the turn.
- */
+/** The line a user sees when the model's own safeguards ended the turn. */
 public final class RefusalErrorMessage {
 
     /** Where the announcement and this error line both send the user to read more. */
@@ -24,18 +22,12 @@ public final class RefusalErrorMessage {
         "These measures let us bring you Mythos-level capabilities sooner, and we're working "
             + "to refine them.";
 
-    /** The prefix every API-level error line shares. */
     private static final String API_ERROR = "API Error";
 
     private static final String USAGE_POLICY_URL = "https://www.anthropic.com/legal/aup";
 
-    /** Where a cybersecurity refusal can be appealed when the explanation names no form. */
     private static final String DEFAULT_EXEMPTION_FORM = "https://claude.com/form/cyber-use-case";
 
-    /**
-     * The explanation is cut to this many characters, and an exemption link longer than this is
-     * discarded.
-     */
     private static final int MAX_TEXT_LENGTH = 400;
 
     private static final Pattern EXEMPTION_FORM =
@@ -48,9 +40,7 @@ public final class RefusalErrorMessage {
     private RefusalErrorMessage() {
     }
 
-    /**
-     * The whole error line, request id included.
-     */
+    /** The whole error line, request id included. */
     public static String text(StopDetails stopDetails, String requestId, String model,
                               boolean fallbackTargetExists, boolean nonInteractive,
                               boolean firstPartyLikeProvider) {
@@ -80,11 +70,6 @@ public final class RefusalErrorMessage {
         return StringUtils.isEmpty(requestId) ? body : body + "\nRequest ID: " + requestId;
     }
 
-    /**
-     * The branch for a model that has a fallback target. It never shows the
-     * explanation — the user is about to be offered another model, so the server's
-     * reasoning is noise.
-     */
     private static String fallbackAvailableLine(String name, String category, String learnMore) {
         String reassurance = RefusalCategory.usesBroadSafeguardCopy(category)
             ? "They may flag safe, normal content as well. " + SAFEGUARD_REFINEMENT_NOTICE
@@ -94,11 +79,6 @@ public final class RefusalErrorMessage {
             + " Claude Code can't respond to this request with " + name + ".\n" + learnMore;
     }
 
-    /**
-     * The server's explanation, capped and punctuated so it reads as a sentence
-     * inside the surrounding line. Empty when there is nothing to say; otherwise
-     * it opens with the space that separates it from the usage policy sentence.
-     */
     private static String explanationClause(String explanation) {
         String trimmed = explanation == null ? null : StringUtils.stripEnd(explanation, null);
         if (StringUtils.isEmpty(trimmed)) return "";
@@ -108,11 +88,6 @@ public final class RefusalErrorMessage {
         return " " + capped + (SENTENCE_END.matcher(capped).find() ? "" : ".");
     }
 
-    /**
-     * The appeal form the explanation names, with the punctuation that ended the
-     * sentence peeled back off the url. An implausibly long match is discarded in
-     * favour of the generic form rather than pasted into the message.
-     */
     private static String exemptionForm(String explanation) {
         if (explanation == null) return DEFAULT_EXEMPTION_FORM;
         Matcher matcher = EXEMPTION_FORM.matcher(explanation);

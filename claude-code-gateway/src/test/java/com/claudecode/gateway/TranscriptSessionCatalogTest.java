@@ -3,6 +3,8 @@ package com.claudecode.gateway;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.claudecode.session.FileProjectIndexStore;
+import com.claudecode.session.ProjectCatalog;
+import com.claudecode.session.SessionManager;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -11,6 +13,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,12 +23,6 @@ import org.junit.jupiter.api.Test;
  * The listing for a gateway that serves no catalog of its own — the standalone
  * {@code claude web} process — answered from the configuration home's
  * transcripts.
- *
- * <p>Without it the listing held live sessions only, so two things a webui
- * client had just done were invisible in the very next listing: a fork (a
- * transcript on disk with no owning process) never appeared, and a rename or an
- * archive — both of which only append a row to a transcript — left no trace
- * because nothing read that transcript.
  */
 class TranscriptSessionCatalogTest {
 
@@ -117,9 +114,9 @@ class TranscriptSessionCatalogTest {
     @Test
     void servesCachedSnapshotWithinTtlAndRevalidatesImmediatelyAfterInvalidate() throws IOException {
         writeTranscript(sourceId, "-work");
-        var clock = new java.util.concurrent.atomic.AtomicLong(1_000_000_000L);
-        var projectCatalog = new com.claudecode.session.ProjectCatalog(
-            new com.claudecode.session.SessionManager(home, null),
+        var clock = new AtomicLong(1_000_000_000L);
+        var projectCatalog = new ProjectCatalog(
+            new SessionManager(home, null),
             new FileProjectIndexStore(home.resolve("cache").resolve("project-index.json")),
             null,
             Runnable::run);
@@ -141,7 +138,6 @@ class TranscriptSessionCatalogTest {
 
     // ------------------------------------------------------------- fixtures
 
-    /** Distinct ids in listing order, flattened across projects. */
     private static List<String> ids(List<GatewaySessionCatalogPort.ProjectEntry> projects) {
         return projects.stream()
             .flatMap(project -> project.sessions().stream())
@@ -173,7 +169,6 @@ class TranscriptSessionCatalogTest {
         return transcript;
     }
 
-    /** Same-thread persistence: the catalog otherwise flushes on a virtual thread. */
     private TranscriptSessionCatalog catalog() {
         return new TranscriptSessionCatalog(home,
             new FileProjectIndexStore(home.resolve("cache").resolve("project-index.json")),

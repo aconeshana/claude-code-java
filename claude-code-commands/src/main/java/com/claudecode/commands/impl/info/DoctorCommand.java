@@ -19,9 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-/**
- * {@code /doctor} — diagnose and verify the Claude Code installation and settings.
- */
+/** {@code /doctor} — diagnose and verify the Claude Code installation and settings. */
 @SlashCommand(
     name = "doctor",
     description = "Diagnose and verify your Claude Code installation and settings"
@@ -121,7 +119,6 @@ public class DoctorCommand implements AnnotatedCommand {
             sb.append("\n");
         }
 
-
         if (!report.agentParseErrors().isEmpty()) {
             sb.append("Agent Parse Errors:\n");
             sb.append("  Failed to parse ").append(report.agentParseErrors().size())
@@ -131,7 +128,6 @@ public class DoctorCommand implements AnnotatedCommand {
             }
             sb.append("\n");
         }
-
 
         // ("N plugin error(s) detected:" + per-error "source [plugin]: message" rows).
         if (!report.pluginErrors().isEmpty()) {

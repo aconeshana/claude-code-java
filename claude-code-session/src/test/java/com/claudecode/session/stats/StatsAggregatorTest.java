@@ -199,8 +199,6 @@ class StatsAggregatorTest {
         assertEquals(1, stats.sessionStats().size(), "old session filtered out by fromDate");
         assertEquals("recent", stats.sessionStats().getFirst().sessionId());
 
-        // but the OLD file gets mtime-skipped only when its mtime is old; here the
-        // file was just written (today's mtime) so it IS read and speculation counts.
         assertEquals(1234, stats.totalSpeculationTimeSavedMs());
     }
 

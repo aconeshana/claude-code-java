@@ -133,9 +133,7 @@ final class PluginInstalledTab {
         this.host = host;
     }
 
-    /**
-     * Opens/reopens the tab.
-     */
+    /** Opens/reopens the tab. */
     void open(String targetPlugin, String targetMarketplace, String action) {
         this.targetPlugin = targetPlugin;
         this.targetMarketplace = targetMarketplace;
@@ -205,7 +203,7 @@ final class PluginInstalledTab {
         for (PluginMarketplacePort.InstalledPlugin status : services.plugins().installedPlugins()) {
             if (failedPluginIds.contains(status.pluginId())) continue;
             String name = PluginMarketplacePort.pluginName(status.pluginId());
-            String marketplace = PluginMarketplacePort.pluginMarketplace(status.pluginId());
+            String marketplace = PluginMarketplacePort.marketplaceOf(status.pluginId());
 
             boolean enabled = status.enabled() != Boolean.FALSE;
             List<PluginMarketplacePort.Installation> installations = status.installations().isEmpty()
@@ -237,7 +235,7 @@ final class PluginInstalledTab {
             .map(flagged -> {
                 String pluginId = flagged.pluginId();
                 String name = PluginMarketplacePort.pluginName(pluginId);
-                String marketplace = PluginMarketplacePort.pluginMarketplace(pluginId);
+                String marketplace = PluginMarketplacePort.marketplaceOf(pluginId);
                 return new FlaggedItem(pluginId, name,
                     marketplace == null ? "unknown" : marketplace,
                     "Removed from marketplace", flagged.flaggedAt());
@@ -251,7 +249,7 @@ final class PluginInstalledTab {
             .map(failed -> {
                 String pluginId = failed.pluginId();
                 String name = PluginMarketplacePort.pluginName(pluginId);
-                String marketplace = PluginMarketplacePort.pluginMarketplace(pluginId);
+                String marketplace = PluginMarketplacePort.marketplaceOf(pluginId);
                 String description = failed.errors().isEmpty() ? "Failed to load"
                     : failed.errors().getFirst().message();
                 return new FailedItem(pluginId, name,
@@ -271,7 +269,6 @@ final class PluginInstalledTab {
             .toList();
     }
 
-
     private static int scopeOrder(Scope scope) {
         return switch (scope) {
             case PROJECT -> 0;
@@ -280,7 +277,6 @@ final class PluginInstalledTab {
             case MANAGED -> 4;
         };
     }
-
 
     static String scopeLabel(Scope scope) {
         return switch (scope) {
@@ -291,13 +287,12 @@ final class PluginInstalledTab {
         };
     }
 
-
     private void autoNavigate() {
         if (targetPlugin == null) {
             return;
         }
         String parsedName = PluginMarketplacePort.pluginName(targetPlugin);
-        String parsedMarketplace = PluginMarketplacePort.pluginMarketplace(targetPlugin);
+        String parsedMarketplace = PluginMarketplacePort.marketplaceOf(targetPlugin);
         String wantedMarketplace = targetMarketplace != null ? targetMarketplace : parsedMarketplace;
         InstalledItem found = items.stream()
             .filter(i -> i.name().equals(parsedName))
@@ -450,7 +445,6 @@ final class PluginInstalledTab {
             }
         }
     }
-
 
     private void toggleSelected() {
         List<ListItem> filtered = filteredItems();
@@ -1140,7 +1134,6 @@ final class PluginInstalledTab {
         mode = Mode.OPTIONS;
     }
 
-
     private void openConfigurationSteps(InstalledItem item, List<ConfigurationStep> steps) {
         configurationSteps = List.copyOf(steps);
         configurationStepIndex = 0;
@@ -1334,7 +1327,6 @@ final class PluginInstalledTab {
             .toList();
     }
 
-
     private List<StyledText.Line> searchBoxLines() {
         TextColor border = isSearchMode ? LanternaTheme.suggestion() : LanternaTheme.ghostText();
         return List.of(
@@ -1344,7 +1336,6 @@ final class PluginInstalledTab {
             line(LanternaDraw.borderedSearchBoxBottom(SEARCH_BOX_WIDTH), border));
     }
 
-    /** UnifiedInstalledCell's plugin arm: pointer + name + badge + marketplace + status. */
     private StyledText.Line buildCell(InstalledItem item, boolean selected) {
         String pending = pendingToggles.get(item.pluginId());
         String statusIcon;

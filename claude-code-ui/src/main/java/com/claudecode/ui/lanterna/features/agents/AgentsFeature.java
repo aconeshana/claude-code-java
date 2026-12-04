@@ -19,9 +19,7 @@ import com.claudecode.ui.lanterna.overlay.InlineOverlay;
 import com.claudecode.ui.lanterna.repl.ReplCommandUiBridge;
 import com.claudecode.ui.lanterna.repl.ReplTranscriptSink;
 
-/**
- * Agent-management feature owning the agents panel and its accumulated transcript output.
- */
+/** Agent-management feature owning the agents panel and its accumulated transcript output. */
 public final class AgentsFeature implements ReplCommandUiBridge.Agents, ReplFeature {
 
     private record ChangeLine(String text, TextColor color) {}

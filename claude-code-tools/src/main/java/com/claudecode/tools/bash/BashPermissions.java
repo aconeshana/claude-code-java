@@ -20,16 +20,12 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
-/**
- * Permission checks for BashTool commands.
- */
+/** Permission checks for BashTool commands. */
 public final class BashPermissions {
 
     private BashPermissions() {}
 
-    /**
-     * Checks permissions for a bash command (legacy shape, no working directory context).
-     */
+    /** Checks permissions for a bash command (legacy shape, no working directory context). */
     public static PermissionDecision check(String command) {
         return check(command, null);
     }
@@ -67,9 +63,6 @@ public final class BashPermissions {
             return security;
         }
 
-
-        // before the read-only fast-path so a read command targeting a UNC path
-
         if (permCtx != null) {
             PermissionDecision constrained = checkPathConstraints(command, permCtx);
             if (constrained != null) {
@@ -82,8 +75,6 @@ public final class BashPermissions {
             return PermissionDecision.allow();
         }
 
-
-        // in acceptEdits only after their paths passed the containment gate.
         if (permCtx != null
                 && permCtx.mode() == PermissionMode.ACCEPT_EDITS
                 && isSingleAcceptEditsCommand(command)) {
@@ -98,7 +89,6 @@ public final class BashPermissions {
 
     // ─────────────────────────────────────────────────────────────────────
 
-    /** Commands whose arguments are filesystem paths and get validated. */
     private static final Set<String> SUPPORTED_PATH_COMMANDS = Set.of(
         "cd", "ls", "find", "mkdir", "touch", "rm", "rmdir", "mv", "cp",
         "cat", "head", "tail", "sort", "uniq", "wc", "cut", "paste", "column",
@@ -107,7 +97,6 @@ public final class BashPermissions {
         "jq", "git"
     );
 
-    /** File-operation type per path command (read/create/write). */
     private static final Map<String, String> COMMAND_OPERATION_TYPE = Map.ofEntries(
         Map.entry("cd", "read"),
         Map.entry("ls", "read"),
@@ -146,14 +135,11 @@ public final class BashPermissions {
         Map.entry("md5sum", "read")
     );
 
-
     private static final Set<String> ACCEPT_EDITS_ALLOWED_COMMANDS = Set.of(
         "mkdir", "touch", "rm", "rmdir", "mv", "cp", "sed"
     );
 
-
     private static final Set<String> FLAG_RESTRICTED_COMMANDS = Set.of("mv", "cp");
-
 
     private static final Set<String> PATTERN_FLAGS_WITH_ARGS = Set.of(
         "-e", "--regexp", "-f", "--file", "--exclude", "--include",
@@ -161,23 +147,18 @@ public final class BashPermissions {
         "--after-context", "-B", "--before-context", "-C", "--context"
     );
 
-
     private static final Set<String> RG_PATTERN_FLAGS_WITH_ARGS = Set.of(
         "-e", "--regexp", "-f", "--file", "-t", "--type", "-T", "--type-not",
         "-g", "--glob", "-m", "--max-count", "--max-depth", "-r", "--replace",
         "-A", "--after-context", "-B", "--before-context", "-C", "--context"
     );
 
-    /** Jq filter-then-files flags that consume a following argument. */
     private static final Set<String> JQ_FLAGS_WITH_ARGS = Set.of(
         "-e", "--expression", "-f", "--from-file", "--arg", "--argjson",
         "--slurpfile", "--rawfile", "--args", "--jsonargs", "-L",
         "--library-path", "--indent", "--tab"
     );
 
-    /**
-     * Per-command path extractors.
-     */
     private static final Map<String, Function<List<String>, List<String>>> PATH_EXTRACTORS =
         Map.ofEntries(
             // cd: whole arg is one path (or home when empty)
@@ -240,12 +221,6 @@ public final class BashPermissions {
         return paths.isEmpty() ? List.of(".") : paths;
     }
 
-    /**
-     * SECURITY: extract positional (non-flag) arguments, correctly handling the
-     * POSIX {@code --} end-of-options delimiter. Without this, attack payloads
-     * like  are dropped by a naive
-     * {@code !startsWith("-")} filter and validation silently skips them.
-     */
     private static List<String> filterOutFlags(List<String> args) {
         List<String> result = new ArrayList<>();
         boolean afterDoubleDash = false;
@@ -402,7 +377,6 @@ public final class BashPermissions {
         return List.of();
     }
 
-    /** find pathFlags that consume a following path argument. */
     private static final Set<String> FIND_PATH_FLAGS = Set.of(
         "-newer", "-anewer", "-cnewer", "-mnewer", "-samefile",
         "-path", "-wholename", "-ilname", "-lname", "-ipath", "-iwholename"
@@ -449,7 +423,6 @@ public final class BashPermissions {
 
     // ─────────────────────────────────────────────────────────────────────
 
-    /** Matches process-substitution syntax {@code >(...)} / {@code <(...)}. */
     private static final Pattern PROCESS_SUBSTITUTION = Pattern.compile("[<>]\\s*\\(");
 
     private static PermissionDecision checkPathConstraints(
@@ -489,9 +462,7 @@ public final class BashPermissions {
             allTokens, cwdStr, compoundCommandHasCd, permCtx);
     }
 
-    /**
-     * Returns explicit regular-file operands read by shell commands such as grep/rg/cat.
-     */
+    /** Returns explicit regular-file operands read by shell commands such as grep/rg/cat. */
     static List<Path> extractReadableFilePaths(String command, Path cwd) {
         List<Path> paths = new ArrayList<>();
         for (List<ShellQuoteParse.Token> segment : splitSegments(ShellQuoteParse.parse(command))) {
@@ -512,7 +483,6 @@ public final class BashPermissions {
         return List.copyOf(paths);
     }
 
-    /** Splits a token stream into statement segments on shell separators. */
     private static List<List<ShellQuoteParse.Token>> splitSegments(List<ShellQuoteParse.Token> tokens) {
         List<List<ShellQuoteParse.Token>> segments = new ArrayList<>();
         List<ShellQuoteParse.Token> current = new ArrayList<>();
@@ -532,7 +502,6 @@ public final class BashPermissions {
         return segments;
     }
 
-    /** Extracts the argv (positional words + glob patterns) from a segment. */
     private static List<String> argvFromTokens(List<ShellQuoteParse.Token> seg) {
         List<String> argv = new ArrayList<>();
         for (ShellQuoteParse.Token t : seg) {
@@ -582,7 +551,6 @@ public final class BashPermissions {
             return PermissionDecision.ask();
         }
 
-
         PermissionDecision pathDecision = null;
         for (String p : paths) {
             PathValidation.PathValidationResult r = PathValidation.validatePath(p, cwdStr, isRead);
@@ -609,16 +577,13 @@ public final class BashPermissions {
         return pathDecision;
     }
 
-
     private static PermissionDecision checkDangerousRemovalPaths(
         List<String> paths, String cwdStr) {
         for (String path : paths) {
             String clean = PathValidation.expandTilde(stripQuotes(path));
             String absolute = isAbsolute(clean) ? clean : resolve(clean, cwdStr);
             if (PathValidation.isDangerousRemovalPath(absolute)) {
-                // Tagged bypass-immune so `rm -rf /` still reaches the user under
-                // --dangerously-skip-permissions (2.1.197 "Dangerous rm operation" prefix match,
-                // 2.1.236 dangerousRemoval circuit breaker).
+
                 return new PermissionDecision.Ask(
                     absolute, null, null, null, null, List.of(),
                     PermissionDecision.Ask.AskBreaker.DANGEROUS_REMOVAL);
@@ -627,9 +592,6 @@ public final class BashPermissions {
         return null;
     }
 
-    /**
-     * Validates output-redirection targets across the whole token stream.
-     */
     private static PermissionDecision validateSegmentRedirects(
         List<ShellQuoteParse.Token> tokens, String cwdStr,
         boolean compoundCommandHasCd, ToolPermissionContext permCtx) {
@@ -685,9 +647,6 @@ public final class BashPermissions {
         return null;
     }
 
-    /**
-     * matches {@code createPathChecker}'s.
-     */
     private static PermissionDecision.Ask pathAsk(
             String blockedPath, String cwdStr, String operationType) {
         List<PermissionUpdate> suggestions = new ArrayList<>();
@@ -709,9 +668,6 @@ public final class BashPermissions {
             blockedPath, null, null, null, null, suggestions);
     }
 
-    /**
-     * Output redirection has the narrower.
-     */
     private static PermissionDecision.Ask redirectPathAsk(
             String blockedPath, String cwdStr) {
         String directory = directoryForPath(blockedPath, cwdStr);
@@ -722,7 +678,6 @@ public final class BashPermissions {
         return new PermissionDecision.Ask(
             blockedPath, null, null, null, null, suggestions);
     }
-
 
     private static String directoryForPath(String pathText, String cwdStr) {
         if (StringUtils.isBlank(pathText)) return null;
@@ -743,7 +698,6 @@ public final class BashPermissions {
         }
     }
 
-
     private static PermissionUpdate readRuleSuggestion(String directory) {
         if (StringUtils.isBlank(directory) ||Strings.CS.equals( "/", directory)) {
             return null;
@@ -757,7 +711,6 @@ public final class BashPermissions {
             PermissionUpdate.Behavior.ALLOW,
             PermissionUpdate.Destination.SESSION);
     }
-
 
     private static boolean isPathAllowedForOperation(
         String resolvedPath, ToolPermissionContext permCtx, boolean readOnly) {
@@ -779,7 +732,6 @@ public final class BashPermissions {
         return !argv.isEmpty() && ACCEPT_EDITS_ALLOWED_COMMANDS.contains(argv.getFirst());
     }
 
-    /** Returns the path-like value of a redirect target token (word or glob), else null. */
     private static String targetValue(ShellQuoteParse.Token tok) {
         if (tok instanceof ShellQuoteParse.Word(String value)) {
             return value;
@@ -932,24 +884,12 @@ public final class BashPermissions {
     // Tokenizer (quote-aware, splits on unquoted ; && || |)
     // ─────────────────────────────────────────────────────────────────────
 
-    /**
-     * Quote-aware tokenizer: splits the command into segments delimited by the
-     * unquoted operators {@code ; && || |}, and within each segment into tokens
-     * split on unquoted whitespace with surrounding quotes stripped. Operators
-     * themselves are dropped. Redirect operators ({@code >}, {@code >>}) are
-     * retained as ordinary tokens so callers can detect redirection targets.
-     */
     // ─────────────────────────────────────────────────────────────────────
 
     // ─────────────────────────────────────────────────────────────────────
 
     private static boolean isAbsolute(String p) {
-        // A rooted path (/x or \x) counts as absolute here: the shell driving
-        // these commands is bash, where a leading separator always addresses a
-        // root — on Windows Path.of("/x") is only drive-relative, and Path.of
-        // throws outright for characters Windows forbids (globs, quotes), which
-        // must degrade to the caller's validation flow instead of crashing the
-        // permission check.
+
         try {
             return Strings.CS.startsWith(p, "/") || Strings.CS.startsWith(p, "\\")
                 || Path.of(p).isAbsolute();

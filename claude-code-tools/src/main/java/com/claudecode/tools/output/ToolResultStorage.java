@@ -59,10 +59,6 @@ public final class ToolResultStorage {
 
         List<ContentBlock> blocks = result.content();
 
-        // never sees a bare function-result boundary. This applies before the
-        // persistence/context checks because it is a wire-shape safeguard, not
-        // a filesystem operation. isEffectivelyEmpty tolerates a null list, so
-        // reaching the persistence guard below proves blocks != null.
         if (isEffectivelyEmpty(blocks)) {
             String toolName = tool == null ? "Tool" : tool.name();
             return withContent(result,
@@ -112,7 +108,6 @@ public final class ToolResultStorage {
             return result;
         }
     }
-
 
     static long effectiveThreshold(int declared, String toolName, int ceiling) {
         JsonNode features = null;

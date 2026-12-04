@@ -8,9 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 
-/**
- * Projects the shared session transcript DAG into one insights log per leaf.
- */
+/** Projects the shared session transcript DAG into one insights log per leaf. */
 public final class TranscriptLogLoader {
 
     private TranscriptLogLoader() {}

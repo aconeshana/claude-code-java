@@ -8,21 +8,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * {@link ReplTranscriptSink} over the live {@link MessagePanel}.
- *
- * <p>{@link #system} may be called from any thread and hops to the GUI thread; {@link #line}
- * and {@link #breadcrumb} are GUI-thread writes, matching how the extracted
- * {@code LanternaReplScreen.appendLine} / breadcrumb echo behaved.
- *
- * <p>TS coverage (paths relative to the claude-code repo root):
- * <ul>
- *   <li>{@code components/messages/SystemTextMessage.tsx} — dim inline system notification
- *       rows.</li>
- *   <li>{@code components/messages/UserPromptMessage.tsx} — the {@code " ❯ /cmd"} echo chip
- *       shown when a slash command dialog closes.</li>
- * </ul>
- */
+/** {@link ReplTranscriptSink} over the live {@link MessagePanel}. */
 final class MessagePanelTranscriptSink implements ReplTranscriptSink {
 
     private final MessagePanel messagePanel;

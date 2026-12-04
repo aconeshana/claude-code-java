@@ -21,7 +21,6 @@ public class SuggestionPanel extends AbstractComponent<SuggestionPanel> {
 
     public enum Layout { COMMAND, UNIFIED, PATH }
 
-
     public record Suggestion(String primary, String description, String icon, Layout layout) {
         public Suggestion {
             primary = primary == null ? "" : primary;
@@ -48,13 +47,12 @@ public class SuggestionPanel extends AbstractComponent<SuggestionPanel> {
     /** Maximum simultaneously rendered rows; the full result set remains navigable. */
     public static final int MAX_VISIBLE = 15;
 
-    /** Guards the immutable suggestion snapshot and selection state during paint/input races. */
     private final Object stateLock = new Object();
     private List<Suggestion> suggestions = List.of();
     private int selectedIndex;
     private int lastTermWidth = 80;
     private int lastCommandColumnWidth = -1;
-    /** Dim one-row notice shown instead of rows, e.g. {@code No commands match "/zzz"}; null when absent. */
+
     private String emptyMessage;
     private Consumer<Suggestion> onAccept;
 
@@ -227,21 +225,15 @@ public class SuggestionPanel extends AbstractComponent<SuggestionPanel> {
         return rows;
     }
 
-    /**
-     * Keeps the selected result near the middle of the viewport while allowing navigation across the
-     * complete suggestion list.
-     */
     private int visibleStartIndex() {
         if (suggestions.size() <= MAX_VISIBLE) return 0;
         int centered = selectedIndex - MAX_VISIBLE / 2;
         return Math.max(0, Math.min(centered, suggestions.size() - MAX_VISIBLE));
     }
 
-    /** Path suggestions have no command-name column and consume the full row. */
     private static String renderPathRow(Suggestion suggestion) {
         return "  " + suggestion.primary();
     }
-
 
     private String renderCommandRow(Suggestion suggestion, int width) {
         int maxNameWidth = Math.max(1, (int) Math.floor(width * 0.4));
@@ -262,7 +254,6 @@ public class SuggestionPanel extends AbstractComponent<SuggestionPanel> {
         return "  " + primary + description;
     }
 
-    /** Unified file/resource rows retain their real icon, after the same two-column inset. */
     private static String renderUnifiedRow(Suggestion suggestion, int width) {
         String primary = suggestion.primary();
         String separator = suggestion.description().isEmpty() ? "" : " – ";

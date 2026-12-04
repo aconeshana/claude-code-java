@@ -12,14 +12,6 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * Regression test pinning down Lanterna's Ctrl+letter decoding semantics that
  * {@link InputPanel} relies on for its readline shortcut dispatch.
- * <p>
- * <b>The bug this guards against:</b> InputPanel originally matched Ctrl+O
- * with {@code case ''} (the raw ASCII control byte). In practice
- * Lanterna's {@link CtrlAndCharacterPattern} rewrites a raw 0x0F into
- * {@code KeyStroke(character='o', ctrlDown=true)} before the application
- * ever sees it — the raw-byte case never matched, Ctrl+O fell through to
- * default, and the letter "o" was inserted into the text box instead of
- * toggling transcript mode. Same hazard applies to every Ctrl+A..Z binding.
  */
 class KeyStrokeCtrlDecodingTest {
 

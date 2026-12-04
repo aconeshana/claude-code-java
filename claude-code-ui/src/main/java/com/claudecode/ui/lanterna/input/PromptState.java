@@ -12,34 +12,17 @@ import java.util.function.BooleanSupplier;
  * the REPL-owned flags (loading, transcript, message-actions overlay) that gate key routing,
  * and the draft-only undo history. Both {@link InputPanel} (view refresh) and
  * {@link PromptTextBox} (key routing) read it; neither reaches into the other for it.
- *
- * <ul>
- *   <li>{@code src/components/PromptInput/PromptInput.tsx} — the {@code input} / {@code mode}
- *       props and {@code isLoading} flag the key handlers and footer both consult.</li>
- *   <li>{@code src/components/PromptInput/inputModes.ts} — {@code getModeFromInput} /
- *       {@code getValueFromInput}: a leading {@code !} selects bash mode; a recalled history
- *       entry keeps its mode after the prefix is stripped from the visible text.</li>
- *   <li>{@code src/hooks/useInputBuffer.ts} — the 50-entry, 1 s debounced undo buffer behind
- *       {@code chat:undo}, with recording suppressed for programmatic edits.</li>
- * </ul>
  */
 final class PromptState {
 
     private Mode mode = Mode.NORMAL;
-    /**
-     * Mode carried by a history entry whose prefix was stripped from the visible text. It
-     * survives until submit, reset, or the user typing a new prefix at position 0.
-     */
+
     private Mode modeOverride;
-    /**
-     * Last value delivered by Lanterna's text-change listener. Keeping this immutable
-     * snapshot avoids rebuilding the whole multi-line value several times for every key
-     * (undo, mode detection, chip pruning, typeahead, highlights and ghost text all read it).
-     */
+
     private String text = "";
-    /** Whether a query is in flight — set by LanternaReplScreen. */
+
     private volatile boolean loading;
-    /** Whether transcript mode is active; Ctrl+E then fires transcriptShowAll instead of end. */
+
     private volatile boolean transcriptMode;
     private boolean messageActionsActive;
     private String messageActionsHint = "";
@@ -47,9 +30,8 @@ final class PromptState {
     private BooleanSupplier leftArrowOpensAgents =
         () -> UiSettings.readGlobalBoolean("leftArrowOpensAgents", true);
 
-    /** Draft-only undo history; never rewinds QuerySession conversation state. */
     private final DraftUndoBuffer draftUndo = new DraftUndoBuffer(50);
-    /** Monotonic suppression token observed by key dispatches to skip undo recording. */
+
     private long undoSuppressionGeneration;
 
     // ── Mode ────────────────────────────────────────────────────────────────
@@ -112,7 +94,9 @@ final class PromptState {
 
     boolean isLoading() { return loading; }
 
-    /** @return {@code true} when the flag actually changed */
+    /**
+ *  @return {@code true} when the flag actually changed
+ */
     boolean setLoading(boolean value) {
         boolean changed = loading != value;
         loading = value;

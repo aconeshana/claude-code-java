@@ -25,10 +25,6 @@ import java.util.Map;
  * else's format). Follows the {@code StatsCacheStore} persistence pattern:
  * version-gated tolerant load, null-normalization, and
  * {@link FileUtils#atomicReplace} saves with {@code force(true)}.
- *
- * <p>No 197 counterpart — released 2.1.197 keeps no project index; this cache
- * exists so the project panel can open from a fingerprint-validated snapshot
- * instead of re-reading every transcript's head/tail.
  */
 public final class FileProjectIndexStore implements ProjectIndexStore {
 
@@ -64,7 +60,6 @@ public final class FileProjectIndexStore implements ProjectIndexStore {
         }
     }
 
-    /** Nulls from older/foreign caches → empty collections. */
     private static ProjectIndexSnapshot normalize(ProjectIndexSnapshot s) {
         List<ProjectIndexSnapshot.CachedDir> dirs = s.dirs() == null
             ? List.of()

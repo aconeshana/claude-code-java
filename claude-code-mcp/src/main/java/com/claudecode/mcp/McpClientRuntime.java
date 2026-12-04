@@ -9,9 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 
-/**
- * Non-owning operations view of an MCP client manager.
- */
+/** Non-owning operations view of an MCP client manager. */
 public interface McpClientRuntime {
 
     void setSdkMessageExchange(SdkControlTransport.MessageExchange exchange);

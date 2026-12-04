@@ -25,20 +25,14 @@ public final class GracefulShutdown {
 
     private static final Logger log = LoggerFactory.getLogger(GracefulShutdown.class);
 
-    /** Single-shot guard — subsequent shutdown calls are no-ops. */
     private static final AtomicBoolean IN_PROGRESS = new AtomicBoolean(false);
 
-    /**
-     * Failsafe headroom on top of the SessionEnd hook budget.
-     */
     private static final long FAILSAFE_HEADROOM_MS = 3_500;
     private static final long FAILSAFE_MIN_MS      = 5_000;
 
     private GracefulShutdown() {}
 
-    /**
-     * Whether a shutdown sequence has already started.
-     */
+    /** Whether a shutdown sequence has already started. */
     public static boolean isShuttingDown() {
         return IN_PROGRESS.get();
     }
@@ -79,14 +73,6 @@ public final class GracefulShutdown {
         }
     }
 
-    /**
-     * Print the resume hint to the shell after the REPL exits. Suppressed when:
-     * <ul>
-     *   <li>{@code out} is null (non-interactive / test contexts),</li>
-     *   <li>no sessionId available (subcommands like {@code claude mcp add}),</li>
-     *   <li>the session file was never written (empty session).</li>
-     * </ul>
-     */
     private static void printResumeHint(Request req) {
         if (req.resumeHintSink == null) return;
         if (StringUtils.isBlank(req.sessionId)) return;
@@ -115,12 +101,6 @@ public final class GracefulShutdown {
         return "claude " + worktreeFlag + "--resume " + resumeArg;
     }
 
-    /**
-     * Fire {@code SessionEnd} hooks with the supplied reason. Delegates to the
-     * dispatcher's {@link HookDispatcher#dispatchSessionEnd(String)} which
-     * already runs each hook on a virtual thread and caps them at the
-     * SessionEnd timeout ({@code getSessionEndHookTimeoutSeconds}, default 1.5s).
-     */
     private static void fireSessionEndHooks(Request req) {
         if (req.hookDispatcher == null) return;
         try {
@@ -130,12 +110,6 @@ public final class GracefulShutdown {
         }
     }
 
-    /**
-     * Failsafe: guarantees the process exits if a hook (or something else)
-     * hangs. Budget = {@code max(5s, hookTimeoutMs + 3.5s)}. On fire we call
-     * {@link Runtime#halt(int)} — {@code System.exit} would run shutdown hooks
-     * again and might deadlock on the same hang.
-     */
     private static FailsafeTimer armFailsafe(Request req) {
         long hookMs = req.sessionEndHookTimeoutMs > 0
             ? req.sessionEndHookTimeoutMs
@@ -160,11 +134,6 @@ public final class GracefulShutdown {
         }
     }
 
-    /**
-     * Owns both halves of the failsafe: cancelling the delayed halt and stopping
-     * its executor. Using the raw executor's {@code close} would perform an
-     * orderly shutdown and could wait for the delayed halt to execute.
-     */
     private record FailsafeTimer(ScheduledThreadPoolExecutor executor,
                                  ScheduledFuture<?> task) implements AutoCloseable {
         @Override

@@ -33,22 +33,18 @@ import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Manages session lifecycle: creation, directory resolution, and listing.
- */
+/** Manages session lifecycle: creation, directory resolution, and listing. */
 public class SessionManager {
 
     private static final Logger log = LoggerFactory.getLogger(SessionManager.class);
 
-    /**
-     * Maximum length of the sanitized path component before a hash suffix is appended.
-     */
+    /** Maximum length of the sanitized path component before a hash suffix is appended. */
     static final int MAX_SANITIZED_LENGTH = 200;
 
     private final Path projectDir;
-    /** Original project/worktree path used to derive {@link #projectDir}. */
+
     private final String projectPath;
-    /** {@code ~/.claude/projects} — the root holding every project's transcripts. */
+
     private final Path projectsRoot;
 
     /**
@@ -89,7 +85,6 @@ public class SessionManager {
         if (Files.isDirectory(exact) || sanitized.length() <= MAX_SANITIZED_LENGTH) return exact;
         return compatible.stream().skip(1).filter(Files::isDirectory).findFirst().orElse(exact);
     }
-
 
     private static List<Path> findCompatibleProjectDirs(Path projectsRoot, String sanitized) {
         Path exact = projectsRoot.resolve(sanitized);
@@ -222,16 +217,12 @@ public class SessionManager {
         return Path.of(Normalizer.normalize(normalized.toString(), Normalizer.Form.NFC));
     }
 
-    /**
-     * Returns the current session's persisted large-tool-result directory.
-     */
+    /** Returns the current session's persisted large-tool-result directory. */
     public Path getToolResultsDir(String sessionId) {
         return projectDir.resolve(sessionId).resolve("tool-results");
     }
 
-    /**
-     * Permanently deletes a stored conversation and its session-owned sidecar directory.
-     */
+    /** Permanently deletes a stored conversation and its session-owned sidecar directory. */
     @Explanation("Confirmed permanent deletion from the Java /resume picker")
     public boolean deleteSessionPermanently(String sessionId) {
         if (!UuidUtils.isValid(sessionId)) {
@@ -263,9 +254,7 @@ public class SessionManager {
         }
     }
 
-    /**
-     * Returns the sidechain transcript file path for a sub-agent invocation.
-     */
+    /** Returns the sidechain transcript file path for a sub-agent invocation. */
     public Path getAgentTranscriptPath(String parentSessionId, String agentId) {
         return projectDir.resolve(parentSessionId).resolve("subagents")
             .resolve("agent-" + agentId + ".jsonl");
@@ -382,19 +371,16 @@ public class SessionManager {
         return Optional.empty();
     }
 
-
     public Path getWorkflowTranscriptDir(String sessionId, String runId) {
         return projectDir.resolve(sessionId).resolve("subagents")
             .resolve("workflows").resolve(runId);
     }
-
 
     public Path getWorkflowRunPath(String sessionId, String runId) {
         return projectDir.resolve(sessionId).resolve("workflows").resolve(runId + ".json");
     }
 
     // ── JSONL metadata tail scanning ─────────────────────────────────────────
-
 
     private static final int META_TAIL_BYTES = 64 * 1024;
 
@@ -555,7 +541,6 @@ public class SessionManager {
         storage.appendCustomEntry(file, entry);
     }
 
-    /** Builds a {@code parent-session} entry — see {@link #appendParentSession}. */
     private static ObjectNode parentSessionEntry(
             String parentSessionId, String relation, String sessionId) {
         ObjectNode node = JsonUtils.getMapper().createObjectNode();
@@ -566,9 +551,7 @@ public class SessionManager {
         return node;
     }
 
-    /**
-     * Returns the project directory ({@code ~/.claude/projects/<sanitized-cwd>}).
-     */
+    /** Returns the project directory ({@code ~/.claude/projects/<sanitized-cwd>}). */
     public Path getProjectDir() {
         return projectDir;
     }
@@ -627,33 +610,12 @@ public class SessionManager {
         }
     }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     public List<SessionInfo> listSessions() {
         return listSessions(Integer.MAX_VALUE);
     }
 
     /**
      * Lists sessions, parsing at most {@code limit} entries.
-     * <p>
-     * Uses two-phase loading for performance — Preserves compatibility with {@code onLoadMore} pagination:
-     * <ol>
-     *   <li>no content reads</li>
-     *   <li>Phase 2 (expensive): parse head/tail of the top-{@code limit} newest files</li>
-     * </ol>
-     * This lets the caller load an initial batch quickly and request more lazily.
      *
      * @param limit maximum number of visible sessions to return
      * @return sorted list of up to {@code limit} session info records
@@ -663,16 +625,6 @@ public class SessionManager {
         return SessionCatalog.forProject(this, _ -> false).loadMore(limit).stream()
             .map(SessionCatalog.Entry::info).toList();
     }
-
-
-
-
-
-
-
-
-
-
 
     public List<SessionInfo> listAllProjectsSessions(int limit) {
         if (limit <= 0) return List.of();
@@ -716,9 +668,7 @@ public class SessionManager {
         return unescapeJsonString(text.substring(start, end));
     }
 
-    /**
-     * Extracts the FIRST occurrence of a JSON string field from text.
-     */
+    /** Extracts the FIRST occurrence of a JSON string field from text. */
     static String jsonStringField(String text, String fieldName) {
         String key = "\"" + fieldName + "\":\"";
         int pos = text.indexOf(key);
@@ -733,9 +683,7 @@ public class SessionManager {
         return unescapeJsonString(text.substring(start, end));
     }
 
-    /**
-     * Extracts the first user-visible prompt from the head of a JSONL file.
-     */
+    /** Extracts the first user-visible prompt from the head of a JSONL file. */
     static String extractFirstPromptFromHead(String head) {
         String firstCommandFallback = null;
         for (String line : head.split("\n")) {
@@ -746,7 +694,6 @@ public class SessionManager {
                 if (node == null || !Strings.CS.equals("user", node.path("type").asText())) continue;
                 if (node.path("isMeta").asBoolean(false)) continue;
                 if (Strings.CS.equals("hook", node.path("subtype").asText())) continue;
-
 
                 // legacy top-level content plus Java-native message.text/blocks.
                 JsonNode message = node.get("message");
@@ -815,7 +762,6 @@ public class SessionManager {
         return null;
     }
 
-    /** Finds the end index of a JSON string starting at {@code start} (after the opening quote). */
     private static int findJsonStringEnd(String text, int start) {
         for (int i = start; i < text.length(); i++) {
             char c = text.charAt(i);
@@ -825,7 +771,6 @@ public class SessionManager {
         return -1;
     }
 
-    /** Unescapes JSON string escape sequences. */
     private static String unescapeJsonString(String s) {
         if (!Strings.CS.contains(s, "\\")) return s;
         return s.replace("\\\"", "\"")
@@ -835,11 +780,7 @@ public class SessionManager {
                 .replace("\\\\", "\\");
     }
 
-
-
-    /**
-     * Sanitizes a path string for use as a directory name.
-     */
+    /** Sanitizes a path string for use as a directory name. */
     public static String sanitizePath(String name) {
         String sanitized = name.replaceAll("[^a-zA-Z0-9]", "-");
         if (sanitized.length() <= MAX_SANITIZED_LENGTH) {

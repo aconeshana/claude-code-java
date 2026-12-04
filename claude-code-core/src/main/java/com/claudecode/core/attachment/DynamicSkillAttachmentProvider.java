@@ -10,9 +10,7 @@ import java.util.Set;
 import com.claudecode.core.message.AttachmentPayload;
 import com.claudecode.core.message.DynamicSkillAttachment;
 
-/**
- * Detects skills newly dropped into trigger directories.
- */
+/** Detects skills newly dropped into trigger directories. */
 public final class DynamicSkillAttachmentProvider implements AttachmentProvider {
 
     @Override

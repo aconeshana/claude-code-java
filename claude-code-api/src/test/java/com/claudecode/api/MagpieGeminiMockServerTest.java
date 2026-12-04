@@ -37,7 +37,6 @@ import org.junit.jupiter.api.Test;
  */
 class MagpieGeminiMockServerTest {
 
-    /** Ported from {@code gemini_api_test.go:TestGeminiBase}, {@code TestGeminiAsked} & {@code gemini_bare_host_test.go}. */
     @Test
     void bareHostRelayPrefixAndPastedActionUrlsNormalizeCleanly() throws Exception {
         assertThat(GeminiClient.normalizeBasePrefix("generativelanguage.googleapis.com"))
@@ -84,7 +83,6 @@ class MagpieGeminiMockServerTest {
         }
     }
 
-    /** Ported from {@code gemini_level_test.go:TestGeminiLaterGenerationsToldALevel} & {@code TestGeminiGeneration} (#2083). */
     @Test
     void geminiGenerationAndThinkingLevelVsBudgetMatchGoogleRules() throws Exception {
         assertThat(GeminiClient.geminiGeneration("gemini-4-argon")).isEqualTo(4);
@@ -136,7 +134,6 @@ class MagpieGeminiMockServerTest {
         }
     }
 
-    /** Ported from {@code gemini_bool_schema_test.go} & {@code gemini_first_turn_test.go}. */
     @Test
     void booleanSchemasXKeywordsAndModelFirstHistoryPassStrictGoogleValidator() throws Exception {
         try (MockGeminiServer mock = MockGeminiServer.start()) {
@@ -195,7 +192,6 @@ class MagpieGeminiMockServerTest {
         }
     }
 
-    /** Ported from {@code gemini_tools_test.go:TestParseGeminiAllowedFunctionNames}. */
     @Test
     void parseGeminiAllowedFunctionNamesFiltersToolsAcrossAllTargetProtocols() throws Exception {
         record Case(String mode, List<String> allowed, List<String> expectedTools, String expectedChoiceType, String expectedToolName) {}
@@ -255,7 +251,6 @@ class MagpieGeminiMockServerTest {
         }
     }
 
-    /** Ported from {@code gemini_function_parts_test.go:TestGeminiFunctionResponseImage} & {@code TestGeminiFunctionResponseFile} (#1038). */
     @Test
     void multimodalFunctionResponseInCamelAndSnakeCasePreservesImagesAndTrailingFiles() throws Exception {
         String jpegData = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8U";
@@ -313,7 +308,6 @@ class MagpieGeminiMockServerTest {
         }
     }
 
-    /** Ported from {@code opencode_gemini_test.go:35} & {@code gemini_image_test.go:TestGeminiImageModelReturnsItsImage} (#620). */
     @Test
     void trailingSignatureChunkAndDraftThoughtImageFilterWorkInUnaryAndStreaming() throws Exception {
         try (MockGeminiServer mock = MockGeminiServer.start()) {

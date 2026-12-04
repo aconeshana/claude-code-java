@@ -1,6 +1,5 @@
 package com.claudecode.services.insights;
 
-
 import java.util.Locale;
 
 import org.apache.commons.lang3.Strings;
@@ -34,7 +33,6 @@ import java.util.regex.Pattern;
  */
 public final class SessionMetaExtractor {
 
-
     private static final Map<String, String> EXTENSION_TO_LANGUAGE = Map.ofEntries(
         Map.entry(".ts", "TypeScript"),
         Map.entry(".tsx", "TypeScript"),
@@ -54,12 +52,10 @@ public final class SessionMetaExtractor {
         Map.entry(".html", "HTML")
     );
 
-
     private static final String AGENT_TOOL_NAME = "Agent";
     private static final String LEGACY_AGENT_TOOL_NAME = "Task";
 
     private static final String INTERRUPT_MARKER = "[Request interrupted by user";
-
 
     private static final Pattern SKIP_FIRST_PROMPT_PATTERN =
         Pattern.compile("^(?:\\s*<[a-z][\\w-]*[\\s>]|\\[Request interrupted by user[^\\]]*\\])");
@@ -68,11 +64,9 @@ public final class SessionMetaExtractor {
 
     // ── public surface ───────────────────────────────────────────────────────
 
-
     public static boolean hasValidDates(SessionLog log) {
         return createdInstant(log) != null && modifiedInstant(log) != null;
     }
-
 
     public static SessionMeta toSessionMeta(SessionLog log) {
         ToolStats stats = extractToolStats(log);
@@ -129,7 +123,6 @@ public final class SessionMetaExtractor {
             .build();
     }
 
-
     public static List<SessionMeta> deduplicateBranches(List<SessionMeta> metas) {
         Map<String, SessionMeta> bestBySession = new LinkedHashMap<>();
         for (SessionMeta meta : metas) {
@@ -143,8 +136,6 @@ public final class SessionMetaExtractor {
         }
         return List.copyOf(bestBySession.values());
     }
-
-
 
     private record ToolStats(
         Map<String, Long> toolCounts,
@@ -274,8 +265,6 @@ public final class SessionMetaExtractor {
                 if (isHumanMessage(content)) {
                     if (msgTimestamp != null) {
 
-
-                        // NaN; a List<Integer> cannot, and NaN hours are noise).
                         Instant instant = StatsDates.parseFlexible(msgTimestamp);
                         if (instant != null) {
                             messageHours.add(
@@ -339,7 +328,6 @@ public final class SessionMetaExtractor {
             linesAdded, linesRemoved, filesModified, messageHours, userMessageTimestamps);
     }
 
-
     private static String categorizeToolError(JsonNode resultContent) {
         if (resultContent == null || !resultContent.isTextual()) return "Other";
         String lower = resultContent.asText().toLowerCase(Locale.ROOT);
@@ -358,9 +346,6 @@ public final class SessionMetaExtractor {
         return "Other";
     }
 
-
-
-
     static String extractFirstPrompt(List<JsonNode> messages) {
         return extractFirstPrompt(messages, _ -> false);
     }
@@ -377,7 +362,6 @@ public final class SessionMetaExtractor {
         }
         return result;
     }
-
 
     private static String firstMeaningfulUserText(
             List<JsonNode> messages, Predicate<String> builtInCommandPredicate) {
@@ -427,7 +411,6 @@ public final class SessionMetaExtractor {
 
     // ── small helpers ────────────────────────────────────────────────────────
 
-
     static String getLanguageFromPath(String filePath) {
         int slash = Math.max(filePath.lastIndexOf('/'), filePath.lastIndexOf('\\'));
         String name = slash >= 0 ? filePath.substring(slash + 1) : filePath;
@@ -435,7 +418,6 @@ public final class SessionMetaExtractor {
         if (dot <= 0) return null; // no extension, or dotfile like ".bashrc"
         return EXTENSION_TO_LANGUAGE.get(name.substring(dot).toLowerCase(Locale.ROOT));
     }
-
 
     private static boolean isHumanMessage(JsonNode content) {
         if (content.isTextual()) {
@@ -451,12 +433,10 @@ public final class SessionMetaExtractor {
         return false;
     }
 
-
     private static Instant createdInstant(SessionLog log) {
         if (log.messages().isEmpty()) return null;
         return StatsDates.parseFlexible(log.messages().getFirst().path("timestamp").asText(null));
     }
-
 
     private static Instant modifiedInstant(SessionLog log) {
         List<JsonNode> messages = log.messages();
@@ -475,7 +455,6 @@ public final class SessionMetaExtractor {
         }
         return null;
     }
-
 
     private static String projectPath(SessionLog log) {
         if (log.projectPath() != null) return log.projectPath();

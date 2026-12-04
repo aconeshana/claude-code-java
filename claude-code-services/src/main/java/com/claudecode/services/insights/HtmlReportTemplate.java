@@ -1,9 +1,6 @@
 package com.claudecode.services.insights;
 
-
-/**
- * Verbatim HTML / CSS / JS template fragments for the {@code /insights} HTML report.
- */
+/** Verbatim HTML / CSS / JS template fragments for the {@code /insights} HTML report. */
 final class HtmlReportTemplate {
 
     private HtmlReportTemplate() {}
@@ -156,7 +153,6 @@ final class HtmlReportTemplate {
       ${items}
     </div>
 """ + "    ";
-
 
     // output; the browser-side copy handlers paste it verbatim.
     static final String CLAUDE_MD_ITEM = """

@@ -14,7 +14,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class InsightsAggregatorTest {
 
-    /** Compact builder over the 27-component {@link SessionMeta} record. */
     private static final class MetaBuilder {
         String sessionId = "session-1";
         String projectPath = "/tmp/proj";

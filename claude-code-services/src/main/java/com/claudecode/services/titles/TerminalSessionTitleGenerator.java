@@ -3,6 +3,7 @@ package com.claudecode.services.titles;
 import org.apache.commons.lang3.Strings;
 import com.claudecode.api.AnthropicSdkClient;
 import com.claudecode.api.CreateMessageRequest;
+import com.claudecode.core.annotation.CacheTier;
 import com.claudecode.api.Delta;
 import com.claudecode.api.LlmClient;
 import com.claudecode.api.StreamEvent;
@@ -25,9 +26,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
-/**
- * Generates the one-shot sentence-case terminal tab title from the first real user prompt.
- */
+/** Generates the one-shot sentence-case terminal tab title from the first real user prompt. */
 public final class TerminalSessionTitleGenerator {
 
     private static final Logger log = LoggerFactory.getLogger(TerminalSessionTitleGenerator.class);
@@ -67,7 +66,7 @@ public final class TerminalSessionTitleGenerator {
 
     /**
      * Creates a generator whose helper model is resolved against the active main
-     * model. 197 {@code Vv()} / 236 {@code vO()}: {@code ANTHROPIC_SMALL_FAST_MODEL}
+     * model. 197 {@code Vv()} /: {@code ANTHROPIC_SMALL_FAST_MODEL}
      * and {@code ANTHROPIC_DEFAULT_HAIKU_MODEL} win first, but with neither override
      * set (and no subscription key on the first-party endpoint) the title query
      * falls back to the MAIN model — {@code Cs()}/{@code d6()} — never to a
@@ -92,17 +91,13 @@ public final class TerminalSessionTitleGenerator {
         this.wireDumper = wireDumper;
     }
 
-    /**
-     * Starts the helper on a virtual thread and returns immediately.
-     */
+    /** Starts the helper on a virtual thread and returns immediately. */
     public CompletableFuture<String> generateAsync(String description, String sessionId,
                                                    JsonNode metadata, String effort) {
         return generateAsync(description, sessionId, metadata, effort, false);
     }
 
-    /**
-     * Generates a title using the identity of the invoking surface.
-     */
+    /** Generates a title using the identity of the invoking surface. */
     public CompletableFuture<String> generateAsync(String description, String sessionId,
                                                    JsonNode metadata, String effort,
                                                    boolean nonInteractiveSession) {
@@ -168,6 +163,7 @@ public final class TerminalSessionTitleGenerator {
         return buildRequest(description, metadata, effort, false);
     }
 
+    @CacheTier(CacheTier.Tier.ONE_SHOT)
     CreateMessageRequest buildRequest(String description, JsonNode metadata, String effort,
                                       boolean nonInteractiveSession) {
         String model = modelSupplier.get();
@@ -200,12 +196,7 @@ public final class TerminalSessionTitleGenerator {
             .skipCacheWrite(true)
             .promptCachingEnabled(false)
             .querySource("generate_session_title");
-        // 197 Dpc: thinking {type:"disabled"} is sent for every 4.x+ model the
-        // small-fast chain can resolve to — including Haiku — and temperature
-        // defaults to 1 whenever thinking is disabled (lkn lists every 4.x
-        // model). supportsAdaptiveThinking here is the 5.x-and-newer adaptive
-        // gate, a strict superset of models that still carry the explicit
-        // disabled marker in 197.
+
         if (model != null && Strings.CI.contains(model, "claude")) {
             builder.thinking(CreateMessageRequest.ThinkingConfig.disabled())
                 .temperature(1.0);

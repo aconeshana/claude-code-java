@@ -7,9 +7,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.text.Normalizer;
 import java.util.Map;
 
-/**
- * Removes Unicode characters that can hide or reorder model-visible text.
- */
+/** Removes Unicode characters that can hide or reorder model-visible text. */
 public final class UnicodeSanitizer {
 
     private static final int MAX_ITERATIONS = 10;

@@ -45,9 +45,7 @@ import java.util.function.Predicate;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Cohesive preferences feature for model, effort, theme, and the shared settings tabs.
- */
+/** Cohesive preferences feature for model, effort, theme, and the shared settings tabs. */
 public final class PreferencesFeature implements ReplCommandUiBridge.Preferences, ReplFeature {
 
     private final WindowBasedTextGUI gui;
@@ -65,7 +63,7 @@ public final class PreferencesFeature implements ReplCommandUiBridge.Preferences
     private final DoctorPort doctor;
     private final CustomModelCatalog customModels;
     private final AtomicLong statusDiagnosticsGeneration = new AtomicLong();
-    /** Latest immediate result for each setting changed during one open Config panel. */
+
     private final Map<String, String> immediateSettingOutputs = new LinkedHashMap<>();
     private final AtomicLong modelPickerGeneration = new AtomicLong();
     private final AtomicBoolean hotUiPreparationStarted = new AtomicBoolean();
@@ -385,7 +383,6 @@ public final class PreferencesFeature implements ReplCommandUiBridge.Preferences
         });
     }
 
-    /** Avoid an extra event-loop turn when a slash command already runs on Lanterna's GUI thread. */
     private void runOnGuiThread(Runnable action) {
         if (gui.getGUIThread().getThread() == Thread.currentThread()) action.run();
         else gui.getGUIThread().invokeLater(action);
@@ -449,7 +446,6 @@ public final class PreferencesFeature implements ReplCommandUiBridge.Preferences
         });
     }
 
-    /** Reopens the editor prefilled with the named model's stored configuration. */
     private void editCustomModel(String modelName) {
         if (gui == null || customModelDialog == null || customModels == null) return;
         Runnable edit = () -> {
@@ -542,11 +538,6 @@ public final class PreferencesFeature implements ReplCommandUiBridge.Preferences
         return completion;
     }
 
-    /**
-     * Persists the {@code /model} picker's image-model selection (the {@code i}
-     * shortcut). The write runs on the settings worker; the file write never
-     * blocks Lanterna's GUI thread.
-     */
     private void saveImageModel(ModelPickerDialog.ImageModelResult result) {
         String modelName = result != null ? result.imageModel() : null;
         if (StringUtils.isBlank(modelName)) {
@@ -748,10 +739,7 @@ public final class PreferencesFeature implements ReplCommandUiBridge.Preferences
         CommandResult result = Strings.CS.equals(key, "model")
             ? commandRegistry.dispatch("/model " + value, commandContext)
             : new ConfigCommand().applySetting(commandContext, key, value);
-        // The hot snapshot predates this synchronous write. Reusing it on the
-        // next open would render the old value and could toggle the setting in
-        // the wrong direction, most visibly when Config is closed and reopened
-        // quickly on Windows terminals.
+
         warmedSettings = null;
         String output = result != null ? result.output() : null;
         if (StringUtils.isBlank(output)) immediateSettingOutputs.remove(key);

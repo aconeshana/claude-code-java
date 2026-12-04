@@ -1,12 +1,6 @@
 /**
  * Completed-turn transcript density preference (mirrors dsh ui-chat
  * chat-settings.ts's TranscriptViewMode).
- *
- * dsh's real semantic derives from its own ChatNode/turn-process anchor
- * model (turn-process-presentation.ts), which our message schema has no
- * equivalent of. This store keeps only the portable part of the concept: a
- * persisted normal/compact preference that controls the initial open/closed
- * state of thinking blocks and tool-call rows on newly rendered messages.
  */
 import { create } from 'zustand'
 

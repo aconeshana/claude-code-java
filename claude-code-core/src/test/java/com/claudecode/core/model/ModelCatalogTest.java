@@ -9,17 +9,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-
 class ModelCatalogTest {
 
     private static final Function<String, String> NO_ENV = _ -> null;
 
-    /**
-     * The catalogue is the single source of truth for the shipped defaults, so
-     * these assertions read the constants rather than pinning a generation:
-     * bumping the catalogue must not require editing this test, and an alias
-     * that stopped resolving to its own family is what this actually guards.
-     */
     @Test
     void latestFamilyModelsComeFromOneCatalogue() {
         assertEquals(3, ModelCatalog.catalogVersion());

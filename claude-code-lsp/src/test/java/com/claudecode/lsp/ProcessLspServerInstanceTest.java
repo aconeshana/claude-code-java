@@ -210,10 +210,7 @@ class ProcessLspServerInstanceTest {
 
     @Test
     void crashedServer_stopsAfterMaxRestarts() throws Exception {
-        // A command that exits non-zero immediately fails initialize and leaves the
-        // server down. With the lazy crash-recovery model (G2) there is no eager
-        // respawn, so the server stays stopped — restart only happens later via
-        // ensureStarted and is bounded by MAX_RESTARTS.
+
         var server = new ProcessLspServerInstance("java",
             List.of("sh", "-c", "exit 3"), null, null);
         Path ws = Path.of(System.getProperty("java.io.tmpdir"));
@@ -229,10 +226,7 @@ class ProcessLspServerInstanceTest {
 
     @Test
     void ignoredUris_filtersGitIgnoredResults(@TempDir Path repo) throws Exception {
-        // G1 regression: ignoredUris must return the ORIGINAL file:// URIs (not the
-        // decoded paths). The previous implementation returned decoded paths, which
-        // the navigation filters compare against raw file:// URIs and so never matched
-        // — meaning git-ignored results were never dropped.
+
         Assumptions.assumeTrue(gitAvailable(), "git is required for this test");
 
         git(repo, "init");

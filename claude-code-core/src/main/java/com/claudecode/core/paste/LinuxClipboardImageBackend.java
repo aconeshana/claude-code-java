@@ -3,9 +3,7 @@ package com.claudecode.core.paste;
 import java.nio.file.Path;
 import java.util.List;
 
-/**
- * Linux xclip/wl-paste clipboard image backend.
- */
+/** Linux xclip/wl-paste clipboard image backend. */
 final class LinuxClipboardImageBackend implements ClipboardImageBackend {
 
     @Override

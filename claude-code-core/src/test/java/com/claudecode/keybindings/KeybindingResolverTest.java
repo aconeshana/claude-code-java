@@ -10,9 +10,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Tests for {@link KeybindingResolver}.
- */
+/** Tests for {@link KeybindingResolver}. */
 class KeybindingResolverTest {
 
     @Test
@@ -23,7 +21,6 @@ class KeybindingResolverTest {
             KeybindingResolver.defaultResolver());
     }
 
-    /** Build a live keystroke the way the UI would (via the shared parser). */
     private static KeystrokeParser.Keystroke ks(String keySpec) {
         return KeystrokeParser.parseKeystroke(keySpec);
     }

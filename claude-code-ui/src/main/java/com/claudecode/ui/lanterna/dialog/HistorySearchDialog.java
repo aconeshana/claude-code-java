@@ -33,9 +33,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Consumer;
 
-/**
- * Ctrl+R prompt picker.
- */
+/** Ctrl+R prompt picker. */
 public final class HistorySearchDialog extends BasicWindow {
 
     @FunctionalInterface
@@ -220,7 +218,6 @@ public final class HistorySearchDialog extends BasicWindow {
         if (selected < offset) offset = selected;
         if (selected >= offset + rows.length) offset = selected - rows.length + 1;
     }
-
 
     private boolean handleMouse(MouseAction mouse) {
         MouseActionType action = mouse.getActionType();

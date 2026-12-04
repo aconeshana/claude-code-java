@@ -9,7 +9,6 @@ import org.apache.commons.lang3.StringUtils;
 
 public final class WorkflowScriptParser {
 
-    /** established wire schema {@code script.maxLength}; enforced as UTF-8 bytes for files too. */
     public static final int MAX_SCRIPT_BYTES = 524_288;
     public static final String FIRST_STATEMENT_ERROR =
         "`export const meta = { name, description, phases }` must be the FIRST statement in the script";

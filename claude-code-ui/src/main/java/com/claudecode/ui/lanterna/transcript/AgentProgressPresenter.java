@@ -43,26 +43,6 @@ import org.apache.commons.lang3.Strings;
  * terminals), the {@code Running N agents…} group card for parallel Agent calls from one
  * message, the background-hint affordance, and the completed / backgrounded result bodies
  * including the verbose transcript replay of the child conversation.
- *
- * <p>Progress rows live above later tool cards, so every insert or removal shifts the
- * recorded line indexes of the pending-tool ledger, the other progress blocks and the group
- * cards. This class owns the shifts it causes itself; rows inserted elsewhere in the panel
- * reach these blocks through {@link #shiftBlocks}.
- *
- * <ul>
- *   <li>{@code src/tools/AgentTool/UI.tsx} — {@code renderToolUseProgressMessage}: last
- *       three activities, {@code +N more tool uses}, the short-terminal
- *       {@code In progress… · N tool uses · tokens} form, {@code Done (N tool uses · tokens ·
- *       duration)} and {@code Backgrounded agent} results.</li>
- *   <li>{@code src/components/AgentGroup.tsx} / {@code AgentTool/groupedRender.tsx} —
- *       {@code Running N agents…} card with {@code ├─}/{@code └─} member rows, per-member
- *       status, all-async {@code background agents launched (↓ manage)} form.</li>
- *   <li>{@code src/components/BackgroundHint.tsx} — {@code Press Ctrl+B to run in background}
- *       under {@code paddingLeft={5}}.</li>
- *   <li>{@code src/components/messages/AgentTranscript.tsx} — transcript view replays the
- *       child messages ({@code Prompt:} / {@code Response:}) through a verbose child
- *       dispatcher.</li>
- * </ul>
  */
 final class AgentProgressPresenter {
 
@@ -230,7 +210,6 @@ final class AgentProgressPresenter {
     private final Map<String, AgentProgressBlock> agentProgressBlocks = new HashMap<>();
     private final Map<String, AgentGroupBlock> agentGroupsByToolUseId = new HashMap<>();
     private Map<String, List<ProgressMessage>> transcriptAgentProgress = Map.of();
-
 
     private final Set<String> renderedVerboseAgentToolUseIds = new HashSet<>();
 
@@ -418,9 +397,6 @@ final class AgentProgressPresenter {
             .findFirst().orElse(null);
     }
 
-    /**
- * Grouping is a visual reflow, not a new Agent execution.
-     */
     private static void copyAgentProgress(AgentProgressBlock source,
                                           AgentProgressBlock target) {
         target.backgroundHint = source.backgroundHint;

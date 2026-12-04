@@ -10,9 +10,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
-/**
- * Registry for slash commands.
- */
+/** Registry for slash commands. */
 public class CommandRegistry {
 
     /** Immutable, revisioned view published after an atomic registry mutation. */
@@ -30,9 +28,7 @@ public class CommandRegistry {
         new CopyOnWriteArrayList<>();
     private long revision;
 
-    /**
-     * Register a command. Overwrites any existing command with the same name.
-     */
+    /** Register a command. Overwrites any existing command with the same name. */
     public void register(Command cmd) {
         Objects.requireNonNull(cmd, "command must not be null");
         Snapshot published;
@@ -73,13 +69,11 @@ public class CommandRegistry {
         publish(published);
     }
 
-    
     public void markAllRegisteredAsBuiltIn() {
         synchronized (lock) {
             commandsByName.values().forEach(this::addBuiltInNamesLocked);
         }
     }
-
 
     public boolean isBuiltInCommandName(String name) {
         if (name == null) return false;
@@ -116,7 +110,7 @@ public class CommandRegistry {
      * disconnect, so the model's slash-command menu stays in sync with what
      * the server actually still exposes.
      *
-     * <p>matches {@link com.claudecode.tools.ToolRegistry#unregisterMatching}
+     * <p>Matches {@code ToolRegistry.unregisterMatching}
      * so both catalogues have the same eviction ergonomics.
      */
     public int unregisterMatching(Predicate<String> predicate) {
@@ -178,9 +172,7 @@ public class CommandRegistry {
         return () -> subscribers.remove(subscriber);
     }
 
-    /**
-     * Find a command by name or alias.
-     */
+    /** Find a command by name or alias. */
     public Optional<Command> find(String name) {
         if (StringUtils.isBlank(name)) {
             return Optional.empty();
@@ -193,16 +185,12 @@ public class CommandRegistry {
         }
     }
 
-    /**
-     * Get all registered commands (primary names only, no alias duplicates).
-     */
+    /** Get all registered commands (primary names only, no alias duplicates). */
     public List<Command> getAll() {
         return snapshot().commands();
     }
 
-    /**
-     * Get all commands available in the given context.
-     */
+    /** Get all commands available in the given context. */
     public List<Command> getAvailable(CommandContext context) {
         List<Command> snapshot;
         synchronized (lock) {
@@ -247,7 +235,6 @@ public class CommandRegistry {
         return command.execute(context, parsed.args());
     }
 
-
     public Optional<CommandResult> dispatchNonInteractive(
             String input, CommandContext context) {
         if (input == null || !Strings.CS.startsWith(input.stripLeading(), "/")) {
@@ -277,9 +264,7 @@ public class CommandRegistry {
             .orElseGet(() -> new ParsedCommand("", ""));
     }
 
-    /**
-     * Parsed slash command: name (without slash) and argument string.
-     */
+    /** Parsed slash command: name (without slash) and argument string. */
     record ParsedCommand(String name, String args) {}
 
     private Snapshot advanceRevisionLocked() {

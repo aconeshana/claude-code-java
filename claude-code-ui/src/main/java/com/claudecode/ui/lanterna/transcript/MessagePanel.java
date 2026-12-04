@@ -42,35 +42,27 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Scrollable message area — the main content panel.
- *
- * <ul>
- *   <li>Covers the 2.1.236 bundle's {@code ngw} line clamp — see
- *       {@link #truncateToLines(String, int, int)}, used by {@link MessageCollapser} for the
- *       collapsed group's thinking-summary row.</li>
- * </ul>
- */
+/** Scrollable message area — the main content panel. */
 public class MessagePanel extends AbstractComponent<MessagePanel> {
 
     private static final int MAX_LINES      = 10_000;
 
     // ── Content store ──────────────────────────────────────────────────────
     private final List<StyledLine> lines = new ArrayList<>();
-    /** Non-persistent rows projected after the transcript while an inline interaction is active. */
+
     private List<StyledLine> transientTail = List.of();
     private final ReadWriteLock lock     = new ReentrantReadWriteLock();
-    /** Monotonic key for the expensive source-line → wrapped-display-row projection. */
+
     private final AtomicLong renderRevision = new AtomicLong();
     private final Object renderCacheMonitor = new Object();
     private volatile CachedRenderLayout cachedRenderLayout = CachedRenderLayout.EMPTY;
     private long renderLayoutBuildCount;
     private long sourceProjectionBuildCount;
-    /** Changes whenever source rows ahead of stored external ranges can move/disappear. */
+
     private final AtomicLong contentEpoch = new AtomicLong();
-    /** Logical rendered-message regions; physical rows may wrap but identity stays stable. */
+
     private final List<LogicalMessage> logicalMessages = new ArrayList<>();
-    /** Alternate physical rows for logical messages whose collapsed projection is expandable. */
+
     private final Map<String, ExpansionRows> expansionRows = new ConcurrentHashMap<>();
     private String selectedLogicalMessageId;
     private long logicalMessageSequence;
@@ -84,10 +76,7 @@ public class MessagePanel extends AbstractComponent<MessagePanel> {
     private String expandHint() {
         return KeybindingHints.expand(keybindingsStore);
     }
-    /**
-     * Welcome/Pokemon rows are retained outside the bounded transcript so a /clear, resume rebuild, or
-     * MAX_LINES trim cannot permanently discard the history header.
-     */
+
     private List<StyledLine> historyTopAnchor = List.of();
     private int historyTopAnchorStart = -1;
     private int historyTopAnchorCount;
@@ -103,11 +92,6 @@ public class MessagePanel extends AbstractComponent<MessagePanel> {
                 List.of(), null, List.of(), List.of());
     }
 
-    /**
-     * Immutable indexed view over per-source-line projections. This preserves
-     * random access for viewport rendering without copying every wrapped row
-     * into a second full-transcript list whenever the streamed tail changes.
-     */
     private static final class ProjectedRowsView extends AbstractList<StyledLine>
             implements RandomAccess {
         private final List<List<StyledLine>> sourceRows;
@@ -145,7 +129,6 @@ public class MessagePanel extends AbstractComponent<MessagePanel> {
         }
     }
 
-    /** Must be called while holding the transcript write lock. */
     private void markRenderChangedLocked() {
         renderRevision.incrementAndGet();
     }
@@ -158,20 +141,16 @@ public class MessagePanel extends AbstractComponent<MessagePanel> {
             t.setDaemon(true);
             return t;
         });
-    /** line-index → {onSegments, offSegments} */
+
     private final Map<Integer, BlinkEntry> blinkEntries = new ConcurrentHashMap<>();
     private final AtomicBoolean blinkPhase = new AtomicBoolean(true);  // true = ⏺ visible
     private ScheduledFuture<?> blinkFuture;
-    /**
-     * When false, blink phase is frozen (⏺ stays visible).
-     */
+
     private volatile boolean terminalFocused = true;
 
     private record BlinkEntry(List<Segment> onSegs, List<Segment> offSegs) {}
 
-    /**
-     * Start blinking the dot on the line at {@code lineIndex}.
-     */
+    /** Start blinking the dot on the line at {@code lineIndex}. */
     public void startBlinkLine(int lineIndex, List<Segment> segments) {
         List<Segment> offSegs = new ArrayList<>(segments);
         if (!offSegs.isEmpty()) {
@@ -214,9 +193,7 @@ public class MessagePanel extends AbstractComponent<MessagePanel> {
         }
     }
 
-    /**
-     * Notify the panel whether the terminal window currently has focus.
-     */
+    /** Notify the panel whether the terminal window currently has focus. */
     public void setFocused(boolean focused) {
         this.terminalFocused = focused;
         if (focused) {
@@ -233,21 +210,10 @@ public class MessagePanel extends AbstractComponent<MessagePanel> {
     private volatile int jumpPillEndCol = -1;
     private volatile String searchHighlightQuery = null; // non-null = highlight matches
 
-    /**
-     * Active virtual selection.
-     */
     private volatile Selection selection;
 
-    /**
-     * Snapshot of the last frame's display rows (post wordWrap).
-     */
     private volatile List<String> lastFrameRowTexts = List.of();
 
-    /**
-     * Indices into {@link #lastFrameRowTexts} whose row continues the logical line
-     * above it, matching the released build's per-row wrap metadata. Selection
-     * needs this to decide whether a row's trailing spaces are content.
-     */
     private volatile List<Boolean> lastFrameRowContinued = List.of();
 
     /**
@@ -391,9 +357,7 @@ public class MessagePanel extends AbstractComponent<MessagePanel> {
         invalidate();
     }
 
-    /**
-     * Stores complete shell/tool output as one logical transcript row.
-     */
+    /** Stores complete shell/tool output as one logical transcript row. */
     public void appendToolOutput(String content, TextColor color, boolean showAll) {
         int outputLine;
         lock.writeLock().lock();
@@ -537,10 +501,6 @@ public class MessagePanel extends AbstractComponent<MessagePanel> {
      * {@link #replaceLines} cannot express — and re-anchoring every index this panel owns:
      * logical messages, blink entries and the retained history header.
      *
-     * <p>This is how a tool result that completed out of order is filed under its own tool
-     * card: renderers keep appending at the tail, and the dispatcher relocates those rows
-     * once it knows which card owns them.
-     *
      * @return the number of rows moved, or {@code 0} when the request was a no-op
      */
     int moveLines(int start, int count, int target) {
@@ -589,11 +549,6 @@ public class MessagePanel extends AbstractComponent<MessagePanel> {
             .thenComparingInt(LogicalMessage::endLine));
     }
 
-    /**
-     * The retained history header sits at the top of the transcript, so a tail-to-earlier
-     * move either leaves it alone or shifts it down; a move that straddles it drops the
-     * in-transcript link, matching {@link #adjustHistoryTopAnchorForReplacementLocked}.
-     */
     private void adjustHistoryTopAnchorForMoveLocked(int start, int count, int target) {
         if (!historyTopAnchorInTranscript || historyTopAnchorStart < 0) return;
         int anchorEnd = historyTopAnchorStart + historyTopAnchorCount;
@@ -746,12 +701,6 @@ public class MessagePanel extends AbstractComponent<MessagePanel> {
     }
 
     // ── Scroll API ─────────────────────────────────────────────────────────
-
-    // NOTE: MessagePanel is an AbstractComponent, not an InteractableComponent,
-    // so Lanterna will never deliver KeyStroke events here directly. To enable
-    // mouse/keyboard scrolling we'd need to either (a) wire a key handler on the
-    // root window that calls scrollUp/scrollDown, or (b) refactor MessagePanel
-    // to extend AbstractInteractableComponent and arbitrate focus with InputPanel.
 
     public void scrollUp(int lines)   { scroll(-lines, SelectionScrollMode.BOTH_ENDPOINTS); }
     public void scrollDown(int lines) { scroll(+lines, SelectionScrollMode.BOTH_ENDPOINTS); }
@@ -956,9 +905,7 @@ public class MessagePanel extends AbstractComponent<MessagePanel> {
         }
     }
 
-    /**
-     * Toggles the expandable logical message painted at a viewport-local cell.
-     */
+    /** Toggles the expandable logical message painted at a viewport-local cell. */
     public Optional<LogicalMessage> toggleExpandableLogicalMessageAt(int column, int viewportRow) {
         TerminalSize size = getSize();
         if (size == null || column < 0 || viewportRow < 0
@@ -1156,7 +1103,6 @@ public class MessagePanel extends AbstractComponent<MessagePanel> {
             lock.readLock().unlock();
         }
     }
-
 
     public void pageUp()              { scroll(-pageStep(), SelectionScrollMode.BOTH_ENDPOINTS); }
     public void pageDown()            { scroll(+pageStep(), SelectionScrollMode.BOTH_ENDPOINTS); }
@@ -1449,7 +1395,6 @@ public class MessagePanel extends AbstractComponent<MessagePanel> {
         }
     }
 
-    /** A logical source line, optionally carrying a width-reactive tool-output projection. */
     private record MarkdownProjection(String markdown, MarkdownRenderer renderer,
                                       boolean showBullet) {}
 
@@ -1567,7 +1512,6 @@ public class MessagePanel extends AbstractComponent<MessagePanel> {
         return rows;
     }
 
-    /** Word-wrap a BLACK_CIRCLE-prefixed system/tool row with its two-column gutter. */
     private static List<StyledLine> wrapBlackCircleBody(List<Segment> segments, int width,
                                                          int wrapWidthInset) {
         String prefixText = Figures.BLACK_CIRCLE + " ";
@@ -1597,12 +1541,6 @@ public class MessagePanel extends AbstractComponent<MessagePanel> {
         return layOutWrappedBody(wrapped, segments.getFirst(), " ".repeat(prefixWidth), bodyStyle);
     }
 
-    /**
-     * Lay out an already-wrapped body under a two-segment gutter: the first row
-     * carries {@code firstPrefix} and every following row is indented by
-     * {@code continuationPrefix} in the same style, marked as a soft-wrap
-     * continuation so selection keeps its trailing spaces.
-     */
     private static List<StyledLine> layOutWrappedBody(List<String> wrapped, Segment firstPrefix,
                                                       String continuationPrefix, Segment bodyStyle) {
         List<StyledLine> rows = new ArrayList<>(wrapped.size());
@@ -1619,7 +1557,6 @@ public class MessagePanel extends AbstractComponent<MessagePanel> {
         return rows;
     }
 
-    /** Word-wrap the normal two-segment tool-result shape with a five-column gutter. */
     private static List<StyledLine> wrapUniformToolResultBody(List<Segment> segments, int width) {
         if (!Strings.CS.equals(segments.getFirst().text(), Figures.RESULT_PREFIX)
                 || segments.size() < 2 || width <= Figures.INDENT_COLS) {
@@ -1763,11 +1700,6 @@ public class MessagePanel extends AbstractComponent<MessagePanel> {
         return rows;
     }
 
-    /**
-     * Returns the immutable, width-dependent wrapped transcript. Typing only
-     * dirties the InputPanel, so repeated GUI frames hit this cache instead of
-     * cloning and word-wrapping the entire conversation for every character.
-     */
     private List<StyledLine> displayRowsForWidth(int width) {
         long revision = renderRevision.get();
         CachedRenderLayout cached = cachedRenderLayout;
@@ -1957,12 +1889,6 @@ public class MessagePanel extends AbstractComponent<MessagePanel> {
         return List.copyOf(rows);
     }
 
-    /**
-     * Word-wraps one already-rendered markdown line to {@code bodyWidth} columns.
-     * {@link MarkdownRenderer} only wraps tables and code blocks to width;
-     * plain paragraph/text nodes may be emitted unwrapped. This safety net keeps
-     * a long unbroken paragraph from overrunning the terminal.
-     */
     private static List<StyledLine> wrapMarkdownRow(Segment prefix, List<Segment> content, int bodyWidth) {
         int contentWidth = 0;
         for (Segment s : content) contentWidth += FormatUtils.displayWidth(s.text());
@@ -2132,10 +2058,6 @@ public class MessagePanel extends AbstractComponent<MessagePanel> {
             List<StyledLine> visibleRows = viewport.rows();
             if (visibleRows.isEmpty()) return;
 
-            // Capture visible-row text snapshot for Selection.getSelectedText.
-            // Index 0 = top of viewport, matches what mouse events see.
-            // Done BEFORE the per-row draw loop so empty rows in [endRow, height)
-            // map to "" through the snapshotVisibleRows.get(y) null guard.
             List<String> frameRows = new ArrayList<>(visibleRows.size());
             List<Boolean> frameContinued = new ArrayList<>(visibleRows.size());
             for (StyledLine row : visibleRows) {
@@ -2195,12 +2117,7 @@ public class MessagePanel extends AbstractComponent<MessagePanel> {
 
         private void drawLine(TextGUIGraphics g, int y, String text, TextColor color, int width) {
             int x = 0;
-            // Track OSC 8 hyperlink URL — extracted from embedded escape codes
-            // (MarkdownRenderer emits \e]8;;url\e\text\e]8;;\e\). The ESC chars
-            // are control chars that drawLine would normally skip; we parse
-            // them here to capture the URL and attach it to the visible text
-            // via TextCharacter.withHyperlink so the Screen's diff loop emits
-            // the proper OSC 8 sequence.
+
             String currentHyperlink = null;
             for (int i = 0; i < text.length() && x < width; i++) {
                 char c = text.charAt(i);

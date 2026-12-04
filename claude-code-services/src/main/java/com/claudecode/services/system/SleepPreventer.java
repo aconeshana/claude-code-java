@@ -8,16 +8,12 @@ import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * SleepPreventer — prevents system sleep while Claude is actively working.
- */
+/** SleepPreventer — prevents system sleep while Claude is actively working. */
 public class SleepPreventer {
 
     private static final Logger LOG = LoggerFactory.getLogger(SleepPreventer.class);
 
-
     private static final int CAFFEINATE_TIMEOUT_SECONDS = 300;
-
 
     private static final long RESTART_INTERVAL_MINUTES = 4;
 

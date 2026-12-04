@@ -20,29 +20,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * Byte-level idle watchdog over a streaming response body.
- *
- * <p>The SSE bridge arms its idle watchdog per <em>event</em>: a server that
- * keeps the transport busy without ever completing an event (or a socket that
- * silently stops delivering bytes) leaves the connection wedged indefinitely.
- * This wrapper re-arms a timer on every delivered chunk instead, and aborts the
- * body once no byte has arrived within the resolved window — at which point the
- * reader observes an {@link ApiStreamException} carrying {@link
- * ApiStreamException.Reason#WATCHDOG}, so the streaming adapter's existing
- * watchdog retry and non-streaming fallback paths engage unchanged.
- *
- * <p>A firing that lands far later than its deadline means the timer thread was
- * starved rather than the peer stalling — in practice the machine slept — so
- * that case is classified as a stale connection, which retries on a fresh
- * socket instead of finalizing the partial response.
- *
- * <ul>
- *   <li>the byte-level stream watchdog that wraps a
- *       streaming response body and aborts it once the resolved idle window
- *       elapses without a byte (including the sleep/suspend distinction).</li>
- * </ul>
- */
+/** Byte-level idle watchdog over a streaming response body. */
 final class ByteWatchdogBody extends ResponseBody {
 
     private static final Logger log = LoggerFactory.getLogger(ByteWatchdogBody.class);
@@ -55,7 +33,7 @@ final class ByteWatchdogBody extends ResponseBody {
     private final BufferedSource source;
     private final AtomicReference<ApiStreamException> aborted = new AtomicReference<>();
     private final AtomicReference<ScheduledFuture<?>> timer = new AtomicReference<>();
-    /** Monotonic time of the most recent delivered byte, the watchdog's deadline base. */
+
     private volatile long lastByteNanos = System.nanoTime();
     private volatile boolean bodyClosed;
 
@@ -142,19 +120,11 @@ final class ByteWatchdogBody extends ResponseBody {
         IoUtils.cancelQuietly(timer.getAndSet(null));
     }
 
-    /** Surfaces the latched abort in place of whatever the interrupted socket read reported. */
     private void throwIfAborted() throws IOException {
         ApiStreamException failure = aborted.get();
         if (failure != null) throw new IOException(failure.getMessage(), failure);
     }
 
-    /**
-     * Closing the body to wake a parked reader surfaces as a socket-level failure
-     * ({@code SocketException: Socket closed}, or a {@code SocketTimeoutException}
-     * when OkHttp's socket timeout races the close), so the latch wins over
-     * whatever the interrupted read reported. User-initiated abort never reaches
-     * here: the bridge latches its own termination before the socket is closed.
-     */
     private IOException abortIfArmed(IOException error) {
         ApiStreamException failure = aborted.get();
         if (failure == null) return error;

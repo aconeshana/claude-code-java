@@ -4,9 +4,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.util.List;
 
-/**
- * Session-scoped command view of the plugin runtime.
- */
+/** Session-scoped command view of the plugin runtime. */
 public interface PluginRuntimePort {
 
     record Summary(int commandCount, int agentCount, int skillCount,

@@ -1,13 +1,5 @@
 import type { LocaleDict, LocaleId } from '../types'
 
-// Copy lifted from upstream ui-deliverables' own dictionary
-// (packages/client/ui-deliverables/src/client/locales.ts at the pinned dsh
-// commit), which the vendored `ChangedFiles`, `ReviewTab` and `FileDiff` all
-// consume. The pre-vendor row's own keys (`produced.*`) and the modal's
-// (`openFile.*`, `diff.title`, `diff.close`) are gone with those components.
-//
-// The `preview.*` copy is this app's own: the file preview renders the whole
-// file in the sidebar without upstream's `CodeBlock` line-number gutter.
 export const DELIVERABLES_NS = 'deliverables'
 
 export const deliverablesZh = {

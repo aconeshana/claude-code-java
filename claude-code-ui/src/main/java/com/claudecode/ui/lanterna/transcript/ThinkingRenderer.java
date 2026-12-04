@@ -18,15 +18,6 @@ import org.apache.commons.lang3.StringUtils;
  * the normal view, dimmed Markdown under a {@code ∴} gutter in verbose/transcript mode,
  * and in the transcript only the single most recent block unless the reader asks for
  * history.
- *
- * <ul>
- *   <li>{@code src/components/messages/AssistantThinkingMessage.tsx} — the {@code ∴}
- *       gutter column, dim italic body, no label row.</li>
- *   <li>{@code src/utils/messages.ts} — {@code findLastThinkingBlockId}: transcript replay
- *       shows only the last completed thinking block.</li>
- *   <li>{@code src/components/messages/QueuedThinkingPreview.tsx} — queued-preview
- *       context delegates to {@link HighlightedThinkingRenderer}.</li>
- * </ul>
  */
 final class ThinkingRenderer {
 
@@ -44,12 +35,10 @@ final class ThinkingRenderer {
         this.host = host;
     }
 
-    /** Two-column gutter carrying the thinking glyph on the first body row. */
     private static final String THINKING_GUTTER = "∴ ";
-    /** Continuation rows align under the gutter. */
+
     private static final String THINKING_INDENT = "  ";
 
-    /** Whether transcript replay should hide every completed thinking block except one. */
     private boolean hidePastThinking = false;
 
     private String visibleTranscriptThinkingBlockId;

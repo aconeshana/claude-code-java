@@ -8,7 +8,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-
 class BackgroundTaskPillTest {
 
     private static TaskState task(TaskType type) {
@@ -70,7 +69,6 @@ class BackgroundTaskPillTest {
     @Test
     void nonJavaTaskType_fallsThroughToGenericLabel_neverMislabels() {
 
-        // — the generic label is the honest fallback.
         assertEquals("1 background task", BackgroundTaskPill.labelFor(List.of(
             task(TaskType.IN_PROCESS_TEAMMATE))));
     }

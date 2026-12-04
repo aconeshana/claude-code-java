@@ -28,6 +28,7 @@ import org.apache.commons.lang3.Strings;
  * Host filesystem directory browser endpoints backing the vendored upstream
  * {@code DirectoryBrowser} (Miller-column workspace directory picker &amp; new
  * folder creation):
+ *
  * <ul>
  *   <li>{@code GET /api/directories?path=<optional>} — lists subdirectories,
  *       breadcrumbs, and home root;</li>

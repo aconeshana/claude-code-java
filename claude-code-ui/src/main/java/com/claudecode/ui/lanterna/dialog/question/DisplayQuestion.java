@@ -6,22 +6,6 @@ import java.util.List;
  * One {@code AskUserQuestion} question after sanitization — the render-ready shape the dialog
  * paints from, with the raw model-supplied strings kept alongside for the wire payload.
  *
- * <p>Authority for every field is the {@code 2.1.236} bundle, where this record is the element
- * type of {@code w2g}'s output. The layer has no counterpart in the reverse-engineered 2.1.197
- * tree — {@code displayLabel}, {@code needsGutter} and the withheld-preview kind appear zero times
- * there — so the coverage list below names bundle symbols rather than TS paths.
- *
- * <ul>
- *   <li>Covers: {@code w2g}'s element shape — {@code key} / {@code displayQuestion} /
- *       {@code displayHeader} / {@code multiSelect} / {@code options}. Built by
- *       {@link QuestionSanitizer#sanitize(java.util.List)}.</li>
- *   <li>Covers: {@code pA}'s return shape {@code {text, needsGutter}}. See {@link DisplayText}.</li>
- *   <li>Covers: the option shape {@code {value, displayLabel, displayDescription, preview}}. See
- *       {@link DisplayOption}.</li>
- *   <li>Covers: the preview union {@code undefined | {kind:"full",markdown} | {kind:"withheld"}}.
- *       See {@link Preview}.</li>
- * </ul>
- *
  * @param key             the raw question text, which is also the key answers are returned under
  * @param displayQuestion the sanitized question text plus its multi-line-slot flag
  * @param displayHeader   the sanitized chip label, or {@code ""} when the header renders blank

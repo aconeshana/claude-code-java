@@ -53,13 +53,6 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
     /**
      * Identifies one collaboration target.
      *
-     * <p>A pid alone stopped being an identity once the Web daemon's headless
-     * sessions began publishing their own endpoints: several targets share the
-     * process of the TUI that hosts them. A sidecar dials one endpoint, so it
-     * belongs to a target — the pid that must stay alive for it to be useful,
-     * plus the session that endpoint serves. Two sessions in one process need
-     * two sidecars, and keying by pid would silently give the second the first's.
-     *
      * @param pid       the process that must be alive for the target to exist
      * @param sessionId the session the endpoint serves; empty for a process-wide
      *                  endpoint, which is the whole process's one target
@@ -145,11 +138,7 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
             return;
         }
         Thread.ofVirtual().name("cc-connect-reap-session").start(() -> {
-            // The key carries the pid that hosted the session, which the caller
-            // does not know here — only the session identifies it. A pid-agnostic
-            // scan is therefore the lookup, not a placeholder pid: a record's
-            // equality includes every component, so (0, session) would match
-            // nothing and the sidecar would outlive the session it serves.
+
             if (closed.get() || !stopAndCleanupServing(sessionId)) {
                 return;
             }
@@ -158,13 +147,6 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
         });
     }
 
-    /**
-     * Stops the target serving {@code sessionId}, whatever pid hosts it.
-     *
-     * <p>A session id identifies one endpoint on its own; the pid is only part
-     * of the key so two processes could never collide. A caller closing a
-     * session knows which session and nothing else, so the lookup is by session.
-     */
     private boolean stopAndCleanupServing(String sessionId) {
         boolean changed = false;
         for (TargetKey key : List.copyOf(sidecars.keySet())) {
@@ -175,7 +157,6 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
         return changed;
     }
 
-    /** Whether any target is hosted by {@code pid}. */
     private boolean hostsAnyTarget(long pid) {
         return sidecars.keySet().stream().anyMatch(key -> key.hostedBy(pid));
     }
@@ -339,7 +320,6 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
         }
     }
 
-    /** The one sidecar a request naming only a process can mean, if any. */
     private ManagedSidecar processWideSidecar(long pid) {
         return sidecars.entrySet().stream()
             .filter(entry -> entry.getKey().hostedBy(pid))
@@ -586,15 +566,6 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
         return ProcessUtils.isProcessRunning(pid);
     }
 
-    /**
-     * The live target matching the request, or empty when none does.
-     *
-     * <p>A pid is not an identity on its own any more: a Web daemon's headless
-     * sessions publish their own endpoints from the same process as the TUI
-     * that hosts them, so several targets can share one pid. When the caller
-     * names a session, that is what selects the target; the pid is only a
-     * fallback for a request that names a process and nothing else.
-     */
     private Optional<LiveWorker> findWorker(long pid, String sessionId) {
         RemoteBridge currentBridge = bridge;
         if (currentBridge == null) return Optional.empty();
@@ -613,7 +584,6 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
         return Optional.empty();
     }
 
-    /** A session id used as one path component; anything path-like is flattened. */
     private static String sanitizeForPath(String sessionId) {
         if (StringUtils.isBlank(sessionId)) return "process";
         StringBuilder safe = new StringBuilder(sessionId.length());
@@ -630,12 +600,6 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
         stopAndCleanupIfPresent(key);
     }
 
-    /**
-     * Stops every target hosted by {@code pid}; true when at least one was removed.
-     *
-     * <p>Used by the paths that react to a process ending, where each target it
-     * published has lost its endpoint whether or not the caller knew of them.
-     */
     private boolean stopAndCleanupHostedBy(long pid) {
         boolean changed = false;
         for (TargetKey key : List.copyOf(sidecars.keySet())) {

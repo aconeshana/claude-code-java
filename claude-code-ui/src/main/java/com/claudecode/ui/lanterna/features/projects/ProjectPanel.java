@@ -49,31 +49,6 @@ import org.slf4j.LoggerFactory;
  * A Java-side extension with no 197 counterpart — released 2.1.197 has no
  * project grouping UI at all (its resume picker lists sessions flat per
  * project; see {@code SessionSelectorDialog}).
- *
- * <p>Geometry: the component reports the full terminal size when active, and
- * {@link com.claudecode.ui.lanterna.components.SmartLayout} anchors it over the
- * transcript viewport as a covering overlay. The renderer only paints the left
- * strip; every other cell of its rect is left untouched so the transcript keeps
- * showing through on the right.
- *
- * <p>Keyboard: ↑/↓ walk the flattened visible rows (wrapping, cycleIndex-style
- * like {@code HelpPanel}), → expands a project, ← collapses it (or moves from a
- * session back to its project, or closes the drawer at the top level), Enter on
- * a project toggles it, Enter on a session resumes it via the host callback, x
- * on a session arms a two-stage delete (second x confirms, any other key
- * disarms), Space (or Ctrl+V) opens a wide scrollable preview of the session's
- * transcript — the same binding the resume picker uses, see
- * {@link com.claudecode.ui.lanterna.input.SessionPreviewKey} — and Esc/←/Space
- * returns to the tree, Esc closes. Every key — including PASTE — is
- * consumed while active so nothing leaks into the prompt behind the overlay.
- *
- * <p>Preview mode swaps the hand-painted tree for a real {@link MessagePanel}
- * subtree driven by {@link TranscriptReplay} through the same
- * {@link MessageCollapser}/{@link LanternaMessageDispatcher} pipeline the live
- * transcript and the resume picker's preview use, so a skimmed session looks
- * exactly like the session it will become when resumed. The two views are
- * sibling children toggled by visibility; {@code LinearLayout} skips the hidden
- * one, so only the active view contributes to the drawer's preferred size.
  */
 public final class ProjectPanel extends Panel implements InlineOverlay {
 
@@ -106,7 +81,7 @@ public final class ProjectPanel extends Panel implements InlineOverlay {
     private static final int STRIP_MAX = 38;
     private static final int HEADER_ROWS = 2; // title + divider
     private static final int FOOTER_ROWS = 1; // key hints
-    /** Preview chrome: divider + session meta + key hints, pinned under the transcript. */
+
     private static final int PREVIEW_CHROME_ROWS = 3;
     private static final String TITLE = "Projects";
     private static final String EMPTY_HINT = "No sessions found";
@@ -132,17 +107,13 @@ public final class ProjectPanel extends Panel implements InlineOverlay {
     private int focus;
     private int visibleFrom;
     private Actions actions = new Actions(null, null, null);
-    /** Session id armed for deletion by the first x; the second x confirms. */
+
     private String pendingDeleteId;
-    /**
-     * Optimistically deleted session ids. A catalog refresh may still be carrying
-     * them (its scan predates the delete), and a row popping back would look like
-     * the delete failed.
-     */
+
     private final Set<String> removedSessionIds = new HashSet<>();
-    /** Preview mode: the session being skimmed, or null while the tree is showing. */
+
     private ProjectSessionEntry previewSession;
-    /** False until the host's asynchronous transcript read lands. */
+
     private boolean previewLoaded;
     private boolean previewFailed;
 
@@ -329,7 +300,6 @@ public final class ProjectPanel extends Panel implements InlineOverlay {
         }
     }
 
-    /** x on a session arms; a second x fires the host delete and drops the row optimistically. */
     private void handleDeleteKey() {
         if (!(focusedRow() instanceof Row.SessionRow(int projectIndex, int sessionIndex))) return;
         ProjectSessionEntry session = projects.get(projectIndex).sessions().get(sessionIndex);
@@ -343,11 +313,6 @@ public final class ProjectPanel extends Panel implements InlineOverlay {
         removeSessionOptimistically(projectIndex, sessionIndex);
     }
 
-    /**
-     * The picker removes a deleted session from its model immediately
-     * (deletedSessionIds); the drawer does the same so the row vanishes before
-     * the next catalog refresh confirms it on disk.
-     */
     private void removeSessionOptimistically(int projectIndex, int sessionIndex) {
         ProjectEntry project = projects.get(projectIndex);
         List<ProjectSessionEntry> remaining = new ArrayList<>(project.sessions());
@@ -396,12 +361,6 @@ public final class ProjectPanel extends Panel implements InlineOverlay {
         invalidate();
     }
 
-    /**
-     * Switches the drawer between its two sibling views. The transcript is
-     * cleared on every transition — a {@link MessagePanel} kept across opens
-     * would replay the previous session's messages under the new session's
-     * header until the fresh read lands.
-     */
     private void setPreviewMode(ProjectSessionEntry session) {
         previewSession = session;
         previewLoaded = false;
@@ -411,11 +370,6 @@ public final class ProjectPanel extends Panel implements InlineOverlay {
         treeArea.setVisible(session == null);
     }
 
-    /**
-     * The strip is at most {@value #STRIP_MAX} columns, so the footer advertises
-     * only what the focused row can actually do — a single all-verbs line would
-     * be truncated mid-word and hide the very bindings it lists.
-     */
     private String footerHint() {
         if (pendingDeleteId != null) return FOOTER_HINT_ARMED;
         return focusedRow() instanceof Row.SessionRow ? FOOTER_HINT_SESSION : FOOTER_HINT;
@@ -514,7 +468,6 @@ public final class ProjectPanel extends Panel implements InlineOverlay {
         rows = List.copyOf(rebuilt);
     }
 
-    /** Drops rows the user already deleted, and projects left empty by that. */
     private List<ProjectEntry> withoutRemoved(List<ProjectEntry> catalog) {
         if (removedSessionIds.isEmpty()) return catalog;
         List<ProjectEntry> kept = new ArrayList<>(catalog.size());
@@ -529,10 +482,6 @@ public final class ProjectPanel extends Panel implements InlineOverlay {
         return List.copyOf(kept);
     }
 
-    /**
-     * Re-anchors focus after the row list was rebuilt from a new catalog: the
-     * same session if it survived, else its project, else the nearest valid row.
-     */
     private void restoreFocus(String projectPath, String sessionId) {
         if (rows.isEmpty()) {
             focus = 0;
@@ -582,7 +531,6 @@ public final class ProjectPanel extends Panel implements InlineOverlay {
         return List.copyOf(ordered);
     }
 
-    /** Scroll-window bookkeeping, same shape as {@code HelpPanel#adjustWindow}. */
     private void adjustWindow() {
         int count = visibleRowCount();
         if (focus < visibleFrom) visibleFrom = focus;
@@ -618,7 +566,6 @@ public final class ProjectPanel extends Panel implements InlineOverlay {
         return Math.min(columns, Math.max(stripWidth(columns), columns * 3 / 4));
     }
 
-    /** customTitle → summary → firstPrompt → id prefix, matching the session picker's priority. */
     static String sessionLabel(ProjectSessionEntry session) {
         if (StringUtils.isNotBlank(session.customTitle())) return session.customTitle().strip();
         if (StringUtils.isNotBlank(session.summary())) return session.summary().strip();
@@ -668,11 +615,6 @@ public final class ProjectPanel extends Panel implements InlineOverlay {
 
     // ── renderer ─────────────────────────────────────────────────────────────
 
-    /**
-     * Host for the preview subtree. It reports the narrow preview rect rather
-     * than the drawer's full-width one, so {@link SmartLayout} inside it hands
-     * {@link MessagePanel} the width the transcript is actually wrapped to.
-     */
     private final class PreviewArea extends Panel {
         private PreviewArea() {
             super(new SmartLayout());
@@ -684,7 +626,6 @@ public final class ProjectPanel extends Panel implements InlineOverlay {
         }
     }
 
-    /** Divider + session metadata + key hints, pinned below the preview transcript. */
     private final class PreviewChrome extends AbstractComponent<PreviewChrome> {
         @Override protected ComponentRenderer<PreviewChrome> createDefaultRenderer() {
             return new ComponentRenderer<>() {
@@ -706,11 +647,6 @@ public final class ProjectPanel extends Panel implements InlineOverlay {
         }
     }
 
-    /**
-     * The metadata line doubles as the preview's status line: it names the
-     * session once the transcript is on screen, and reports loading/failure
-     * while there is nothing to name it against.
-     */
     private String previewMeta() {
         if (!previewLoaded) return LOADING_PREVIEW_HINT;
         if (previewFailed) return FAILED_PREVIEW_HINT;
@@ -721,10 +657,6 @@ public final class ProjectPanel extends Panel implements InlineOverlay {
             + Math.max(0, previewSession.messageCount()) + " messages · " + relative;
     }
 
-    /**
-     * Paints one full row of the drawer: every cell is written (text padded with
-     * spaces) so the transcript never bleeds through inside the drawer's rect.
-     */
     private static int paintLine(TextGUIGraphics g, int row, int width, String text,
                                  TextColor color, boolean bold) {
         if (row < 0 || row >= g.getSize().getRows()) return row + 1;

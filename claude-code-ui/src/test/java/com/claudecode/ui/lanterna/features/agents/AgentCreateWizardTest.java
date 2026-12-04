@@ -23,9 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Unit tests for {@link AgentCreateWizard}.
- */
+/** Unit tests for {@link AgentCreateWizard}. */
 class AgentCreateWizardTest {
 
     private static void awaitSave(AgentCreateWizard wizard) {
@@ -428,10 +426,6 @@ class AgentCreateWizardTest {
     @Test
     void generateCancelledThenLateCompletion_isDiscarded() throws InterruptedException {
 
-        // sideQuestionRunner has no cancellation hook, so a background thread
-        // may still be running when the user cancels. A late result must not
-        // silently resurrect the wizard into TOOLS after the user already
-        // navigated away.
         CountDownLatch release = new CountDownLatch(1);
         CountDownLatch interrupted = new CountDownLatch(1);
         String canned = "{\"identifier\":\"late-agent\",\"whenToUse\":\"x\",\"systemPrompt\":\"y\"}";

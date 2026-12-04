@@ -14,30 +14,6 @@ import org.apache.commons.lang3.Strings;
  * Per-turn bookkeeping for tool calls that have been announced but not yet resolved,
  * plus the per-{@code tool_use_id} side tables (input JSON, progress events, structured
  * results) that header tags and result renderers consult after the fact.
- *
- * <p>Tools execute serially, so the pending queue is FIFO: {@code tool_streaming_start}
- * pushes, {@code tool_result_*} pops. Lookups by id fall back to the head of the queue
- * for providers that omit ids. Rows above a pending tool can still be inserted or removed
- * (agent progress blocks, groups), so the recorded line indexes are shifted through
- * {@link #shiftLines} rather than recomputed.
- *
- * <p>Concurrency-safe tools (Read, Grep, Glob) are dispatched as one parallel batch, so
- * their results can arrive in any order. Resolved cards therefore keep their header
- * anchor ({@link #recordResolved}) — {@link #nextCardStart} needs it to tell a renderer
- * where a late result body has to be filed so it lands under its own card instead of the
- * card that happens to be last.
- *
- * <ul>
- *   <li>{@code src/utils/messages.ts} — {@code getInProgressToolUseIDs} /
- *       {@code getUnresolvedToolUseIDs}: the set of tool uses awaiting a result.</li>
- *   <li>{@code src/utils/messages.ts} — {@code reorderMessagesInUI}: each {@code tool_result}
- *       is grouped under the {@code tool_use} that owns its id and a standalone result is
- *       dropped from the stream. Authority: the 2.1.197 bundle's {@code y7l}, whose second
- *       pass emits {@code toolUse, preHooks, toolResult, postHooks} per id and skips any
- *       {@code user}/{@code tool_result} message it meets on its own. Upstream renders from
- *       that ordered list, so placement is implicit; this append-only panel has to relocate
- *       the rows to reach the same layout.</li>
- * </ul>
  */
 final class PendingToolLedger {
 

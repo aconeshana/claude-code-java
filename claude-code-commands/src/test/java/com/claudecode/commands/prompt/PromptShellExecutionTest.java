@@ -1,6 +1,5 @@
 package com.claudecode.commands.prompt;
 
-
 import org.apache.commons.lang3.Strings;
 
 import org.junit.jupiter.api.Test;

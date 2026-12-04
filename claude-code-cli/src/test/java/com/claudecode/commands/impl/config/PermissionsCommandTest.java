@@ -1,6 +1,5 @@
 package com.claudecode.commands.impl.config;
 
-
 import org.apache.commons.lang3.Strings;
 import com.claudecode.commands.CommandContext;
 import com.claudecode.commands.CommandResult;
@@ -83,14 +82,6 @@ class PermissionsCommandTest {
     void aliases_includesAllowedTools() {
         assertTrue(new PermissionsCommand().aliases().contains("allowed-tools"));
     }
-
-
-
-
-
-
-
-
 
     @Test
     void legacyFakeSubcommands_fallThroughToUsage() {

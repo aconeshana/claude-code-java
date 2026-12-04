@@ -1,12 +1,8 @@
 package com.claudecode.mcp;
 
-
-
 import java.util.List;
 
-/**
- * Metadata for a single prompt exposed by an MCP server.
- */
+/** Metadata for a single prompt exposed by an MCP server. */
 public record McpPromptInfo(
     String serverName,
     String promptName,
@@ -16,7 +12,6 @@ public record McpPromptInfo(
     public McpPromptInfo {
         if (arguments == null) arguments = List.of();
     }
-
 
     public String commandName() {
         return "mcp__" + McpNameNormalizer.normalize(serverName) + "__" + promptName;

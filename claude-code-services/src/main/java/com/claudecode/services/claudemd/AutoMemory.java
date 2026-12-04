@@ -8,10 +8,8 @@ import com.claudecode.core.process.SubprocessEnvironment;
 
 import java.nio.file.Path;
 
-
 public final class AutoMemory {
     private AutoMemory() {}
-
 
     public static boolean isEnabled() {
         return isEnabled(
@@ -32,13 +30,10 @@ public final class AutoMemory {
         return settingsAutoMemoryEnabled;
     }
 
-    /**
-     * Absolute path to the auto-memory folder for the given working directory.
-     */
+    /** Absolute path to the auto-memory folder for the given working directory. */
     public static String autoMemoryPath(Path workingDirectory) {
         return AutoMemoryPrompt.resolveAutoMemPath(workingDirectory).toString();
     }
-
 
     private static boolean blank(String value) {
         return StringUtils.isBlank(value);

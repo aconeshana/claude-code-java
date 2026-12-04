@@ -5,9 +5,7 @@ import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Objects;
 
-/**
- * Canonical on-disk paths for agent-team state.
- */
+/** Canonical on-disk paths for agent-team state. */
 final class TeamPaths {
 
     private TeamPaths() {}

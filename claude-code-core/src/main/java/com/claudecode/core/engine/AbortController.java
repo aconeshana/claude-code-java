@@ -5,37 +5,23 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * Thread-safe abort signal controller.
- */
+/** Thread-safe abort signal controller. */
 public class AbortController {
 
-    /**
-     * The abort reason a user who chose to rewrite a refused prompt is given.
-     */
+    /** The abort reason a user who chose to rewrite a refused prompt is given. */
     public static final String REFUSAL_FALLBACK_EDIT = "refusal-fallback-edit";
 
     private static final State ACTIVE = new State(false, null);
 
-    /**
-     * Publish the aborted flag and its reason as one state transition. Keeping
-     * them in separate atomics allowed the query loop to observe
-     * {@code aborted=true} before the reason became visible and persist a
-     * human interruption during a soft process-shutdown interrupt.
-     */
     private final AtomicReference<State> state = new AtomicReference<>(ACTIVE);
     private final CopyOnWriteArrayList<AbortRegistration> callbacks = new CopyOnWriteArrayList<>();
 
-    /**
-     * Returns {@code true} if {@link #abort} has been called.
-     */
+    /** Returns {@code true} if {@link #abort} has been called. */
     public boolean isAborted() {
         return state.get().aborted();
     }
 
-    /**
-     * Returns the abort reason, or null if not aborted / no reason given.
-     */
+    /** Returns the abort reason, or null if not aborted / no reason given. */
     public String getReason() {
         return state.get().reason();
     }
@@ -96,18 +82,14 @@ public class AbortController {
         }
     }
 
-    /**
-     * Throws {@link AbortException} if this controller has been aborted.
-     */
+    /** Throws {@link AbortException} if this controller has been aborted. */
     public void throwIfAborted() {
         if (state.get().aborted()) {
             throw new AbortException("Operation was aborted");
         }
     }
 
-    /**
-     * Resets for reuse on the next query.
-     */
+    /** Resets for reuse on the next query. */
     public void reset() {
         state.set(ACTIVE);
         callbacks.clear();

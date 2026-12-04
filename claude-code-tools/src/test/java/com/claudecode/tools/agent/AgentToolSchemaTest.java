@@ -75,8 +75,6 @@ class AgentToolSchemaTest {
     @Test
     void schema_omitsFieldsAbsentFromThe197WireCapture() {
 
-
-
         var props = schema().get("properties");
         for (String f : new String[]{"name", "team_name", "cwd", "mode", "tools", "budget_usd"}) {
             assertFalse(props.has(f), "schema should not expose non-197 field: " + f);

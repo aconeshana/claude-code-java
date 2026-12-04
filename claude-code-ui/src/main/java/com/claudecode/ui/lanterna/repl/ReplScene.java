@@ -16,9 +16,7 @@ import com.claudecode.ui.lanterna.overlay.InlineOverlay;
 import com.claudecode.ui.lanterna.overlay.OverlayHost;
 import com.claudecode.ui.lanterna.transcript.SelectionAwareTextGUI;
 
-/**
- * Owns the Lanterna REPL scene graph, overlay registry, and fullscreen window shell.
- */
+/** Owns the Lanterna REPL scene graph, overlay registry, and fullscreen window shell. */
 final class ReplScene {
 
     private final OverlayHost overlays = new OverlayHost();
@@ -39,24 +37,11 @@ final class ReplScene {
         };
     }
 
-    /**
-     * Lanterna's default panel renderer redraws every visible child whenever
-     * one descendant is invalid. The REPL root has dozens of mounted overlays,
-     * so a cursor move in one picker needlessly redraws the transcript and
-     * input tree. Retain valid child pixels and redraw only invalid components,
-     * plus later siblings that overlap a changed lower layer. A layout/geometry
-     * change still repaints the complete visible tree.
-     */
     private static final class IncrementalRootRenderer implements ComponentRenderer<Panel> {
         private final Panel root;
         private TerminalSize lastSize;
         private final Map<Component, TerminalSize> preferredSizes = new IdentityHashMap<>();
-        /**
-         * Visibility is part of the scene geometry.  In particular, the spinner
-         * collapses from one or more rows to zero rows when a turn completes.
-         * Keep the previous value so an invisible child can still trigger a
-         * relayout and repaint of the content that takes its place.
-         */
+
         private final Map<Component, Boolean> lastVisibility = new IdentityHashMap<>();
 
         private IncrementalRootRenderer(Panel root) {
@@ -98,14 +83,6 @@ final class ReplScene {
             }
         }
 
-        /**
-         * An overlay drawn in this frame together with a lower sibling it covers is about to
-         * have its cells overwritten by that sibling before its own draw runs. The overlay's
-         * incremental renderer cannot observe that from {@code draw()} alone (the picker's
-         * arrow-key path repaints two pointer cells and trusts the rest of its frame), so tell
-         * it explicitly. This also covers the parent-only fallback where every child repaints
-         * without any of them being invalid, e.g. a swallowed mouse-move marking the GUI dirty.
-         */
         private static void notifyBackdropRepaints(List<Component> redraw) {
             for (int i = 1; i < redraw.size(); i++) {
                 Component upper = redraw.get(i);
@@ -128,13 +105,7 @@ final class ReplScene {
                 if (!child.isVisible() || !child.isInvalid()) continue;
                 TerminalSize preferred = child.getPreferredSize();
                 TerminalSize previous = preferredSizes.put(child, preferred);
-                // Only the ROW dimension feeds SmartLayout geometry (pinnedH → msgH →
-                // setSize/setPosition in doLayout); the width assigned to every child is
-                // clamped to the full terminal width. A pure column change — e.g. the
-                // spinner's token-count / elapsed-metric text churning each animation
-                // frame — must therefore not be treated as a layout change, or doLayout
-                // runs on every tick and re-reads as a flicker on the pinned footer while
-                // streamed tool output scrolls beneath it.
+
                 if (previous == null || previous.getRows() != preferred.getRows()) return true;
             }
             return false;

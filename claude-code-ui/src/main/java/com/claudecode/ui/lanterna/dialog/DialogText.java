@@ -4,9 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
-/**
- * Text-layout helpers shared by hand-drawn Lanterna dialogs.
- */
+/** Text-layout helpers shared by hand-drawn Lanterna dialogs. */
 public final class DialogText {
 
     private DialogText() { }

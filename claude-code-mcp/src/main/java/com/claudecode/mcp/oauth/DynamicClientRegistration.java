@@ -16,9 +16,7 @@ import okhttp3.Response;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * RFC 7591 Dynamic Client Registration for MCP servers.
- */
+/** RFC 7591 Dynamic Client Registration for MCP servers. */
 public final class DynamicClientRegistration {
 
     private static final Logger LOG = LoggerFactory.getLogger(DynamicClientRegistration.class);
@@ -97,7 +95,6 @@ public final class DynamicClientRegistration {
         }
     }
 
-
     public Optional<DcrResult> resolveClient(
         SecureStorage storage,
         String serverKey,
@@ -108,7 +105,7 @@ public final class DynamicClientRegistration {
         String configClientId,
         String configClientSecret
     ) {
-        // 1. Previously stored
+
         var stored = storage.read().flatMap(d ->
             Optional.ofNullable(d.mcpOAuthClientConfig().get(serverKey)));
         if (stored.isPresent()) {
@@ -147,7 +144,6 @@ public final class DynamicClientRegistration {
         JsonNode v = n.get(key);
         return (v != null && v.isTextual() && !org.apache.commons.lang3.StringUtils.isBlank(v.asText())) ? v.asText() : null;
     }
-
 
     /**
      * DCR return value / cache entry.

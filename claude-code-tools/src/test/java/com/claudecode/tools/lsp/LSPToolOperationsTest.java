@@ -156,7 +156,6 @@ class LSPToolOperationsTest {
         assertTrue(Strings.CS.contains(result, "not a file"), result);
     }
 
-    /** Stub server that echoes the operation name and position so dispatch can be asserted. */
     private static class RecordingLspServer implements LspServerInstance {
         private final String languageId;
 

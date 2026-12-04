@@ -58,19 +58,19 @@ const SCROLLBAR_LINGER_MS = 2000
  * sidebar shell, ported from dsh SidebarRoot.tsx + ui-workspace's
  * WorkspaceBrowser.tsx by subtraction. Upstream coverage:
  * - SidebarRoot.tsx's `.newSession` bar — mints a session via
- *   `POST /api/sessions/open` with no `session_id` (backed capability; not
- *   dropped) — and the `.regionArea` seat that hosts the browser.
+ * `POST /api/sessions/open` with no `session_id` (backed capability; not
+ * dropped) — and the `.regionArea` seat that hosts the browser.
  * - WorkspaceBrowser.tsx's own `.root` wrapper (the session-list edge inset
- *   that coordinates with `.regionArea`'s canceling margin) and the grouped
- *   SessionTree: section header, 34px project rows, 32px session rows,
- *   per-group 5-row collapse + the overflow button as a LOCAL fold toggle
- *   (upstream's expandedSessionGroups + toggled(): expanded shows every row
- *   and flips the button to "Show less", aria-expanded carries the state),
- *   bottom fade — plus Rows.tsx's row grammar, see SessionRows.tsx.
- *   Deviation: upstream's account holds every row client-side, while this
- *   port's rows are a gateway page (?per_project=, session_count keeps the
- *   total) — so expanding ALSO grows the page one step while the listing
- *   still truncates, and the paged-out remainder counts in the button's n.
+ * that coordinates with `.regionArea`'s canceling margin) and the grouped
+ * SessionTree: section header, 34px project rows, 32px session rows,
+ * per-group 5-row collapse + the overflow button as a LOCAL fold toggle
+ * (upstream's expandedSessionGroups + toggled(): expanded shows every row
+ * and flips the button to "Show less", aria-expanded carries the state),
+ * bottom fade — plus Rows.tsx's row grammar, see SessionRows.tsx.
+ * Deviation: upstream's account holds every row client-side, while this
+ * port's rows are a gateway page (?per_project=, session_count keeps the
+ * total) — so expanding ALSO grows the page one step while the listing
+ * still truncates, and the paged-out remainder counts in the button's n.
  * Dropped, with no backend surface: search (local + Host content search —
  * `localCss.headerActions`'s `margin-left: auto` reproduces the search
  * slot's title/actions split without the search machinery), the flat "In
@@ -88,28 +88,6 @@ const SCROLLBAR_LINGER_MS = 2000
  * dialog as its own nav section (see SchedulePanel.tsx) — upstream's own
  * schedule surface is a read-only conversation-header catalog, so no foot
  * trigger corresponds to it.
- *
- * Collapse (2026-09-18): ported SidebarRoot.tsx's rail state machine — the
- * settle timer that unmounts wide content 150ms after a live collapse
- * (`wide`/`settled`), the frozen-width fade (`lastWideWidth`) that lets the
- * AppFrame grid track slide without reflowing content, the `everWide` guard
- * that keeps a cold collapsed render static (no `.railIn` crossfade), and the
- * scrollbar pointer-linger (`SCROLLBAR_LINGER_MS`) — all kept verbatim
- * against the already-vendored `SidebarRoot.module.css` classes. Collapse
- * state lives in `store/sidebarCollapse.ts`, a persisted local preference
- * standing in for upstream's cross-slot `ui-layout` service (same pattern as
- * `store/theme.ts`/`store/transcriptView.ts`). Product-scope cuts, recorded
- * in webui/UPSTREAM.md: the session browser (`regionArea`) unmounts entirely
- * while collapsed instead of degrading to upstream's rail icon column, since
- * this port's tree has no search/grouping affordances to represent there.
- *
- * Brand (2026-09-20): the compound brand+New-Session button and the rail's
- * hover-swap mark are ported, against the same vendored classes. Upstream
- * fills both the mark and the name through `sidebar.brand.*` slots (falling
- * back to a local-build badge when nothing registers); the slot plumbing is
- * cut per the vendoring rules, so this port mounts its own art directly —
- * `CodeOrbMark` and `PocoWordmark`, not upstream's whale and `deepseek`
- * wordmark. Only the size contract (24px) is inherited.
  */
 export function Sidebar() {
   const projects = useSessions((state) => state.projects)

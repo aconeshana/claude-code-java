@@ -17,7 +17,6 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.fail;
 
-
 class SystemPromptSnapshotTest {
 
     private static final String PART_SEPARATOR = "\n\n===__PART_BOUNDARY__===\n\n";
@@ -25,7 +24,6 @@ class SystemPromptSnapshotTest {
     private static final String TS_DUMP_CWD = "/workspace/claude-code";
 
     private static final boolean TS_DUMP_IS_GIT = true;
-
 
     private static final boolean TS_DUMP_NON_INTERACTIVE = true;
 
@@ -64,15 +62,6 @@ class SystemPromptSnapshotTest {
         return String.join(PART_SEPARATOR, parts);
     }
 
-    /**
-     * A known, deliberate deviation from the frozen 197 snapshot: the sentence
-     * advertising the newest Claude models. The fixtures were captured from the
-     * 197 TypeScript build, which named the generation-5 family; this product
-     * ships the 5.5 catalogue, so the sentence legitimately names 5.5 instead.
-     * Rewriting the fixtures would destroy their value as a TS reference, so the
-     * one sentence is normalized on both sides before comparison and everything
-     * else must still match byte-for-byte.
-     */
     private static final Pattern NEWEST_MODELS_SENTENCE = Pattern.compile(
         "The most recent Claude models are.*?When building AI applications,"
             + " default to the latest and most capable Claude models\\.",
@@ -85,18 +74,7 @@ class SystemPromptSnapshotTest {
                 + " capable Claude models.");
     }
 
-    /**
-     * Report the first divergence in a way that's actually readable when a
-     * ~25 KB snapshot mismatches. Standard {@code assertEquals} on huge
-     * strings prints the whole diff which drowns the actual delta.
-     */
     private void assertSnapshotEquals(String expected, String actual, String fixture) {
-        // Fixture re-baseline mode: `./gradlew :claude-code-core:test
-        // -Dregen.snapshots=true --tests '*SystemPromptSnapshotTest'` rewrites the
-        // resource file from the current Java output instead of asserting. Used
-        // only for intentional mechanical re-baselines; the
-        // written fixtures are then committed and this flag left off so the test
-
 
         if (Boolean.getBoolean("regen.snapshots")) {
             try {

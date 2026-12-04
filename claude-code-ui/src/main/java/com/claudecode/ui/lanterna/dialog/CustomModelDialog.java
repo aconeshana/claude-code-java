@@ -27,8 +27,8 @@ import java.util.function.Consumer;
 
 /**
  * Inline form for one user-defined model endpoint.
- * <p>
- * Captures the model name, protocol, base URL, optional API key, context
+ *
+ * <p>Captures the model name, protocol, base URL, optional API key, context
  * window, and custom HTTP headers. Up/down navigation cycles between fields;
  * Enter advances to the next field.
  */
@@ -51,7 +51,7 @@ public final class CustomModelDialog extends Panel implements InlineOverlay {
     private StringBuilder apiKey = new StringBuilder();
     private StringBuilder contextWindow = new StringBuilder();
     private StringBuilder headers = new StringBuilder();
-    /** Tri-state image support: null = assume multimodal (unconfigured). */
+
     private Boolean multimodal;
     private String errorMessage;
     private Consumer<CustomModelConfig> onResult;
@@ -98,7 +98,6 @@ public final class CustomModelDialog extends Panel implements InlineOverlay {
         }
     }
 
-    /** Renders stored headers back into the editable {@code Name: Value; …} form. */
     private static String formatHeaders(Map<String, String> stored) {
         if (stored == null || stored.isEmpty()) return "";
         StringBuilder rendered = new StringBuilder();
@@ -178,7 +177,6 @@ public final class CustomModelDialog extends Panel implements InlineOverlay {
 
     private static final int FIELD_COUNT = 7;
 
-    /** Cycle order: (unset: assume multimodal) → yes → no → (unset). ← reverses. */
     private Boolean cycleMultimodal(boolean forward) {
         int current = multimodal == null ? 0 : multimodal ? 1 : 2;
         int next = Math.floorMod(current + (forward ? 1 : -1), 3);

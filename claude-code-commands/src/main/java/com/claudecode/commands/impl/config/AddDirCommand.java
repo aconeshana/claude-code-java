@@ -64,10 +64,8 @@ public class AddDirCommand implements AnnotatedCommand {
      * Validates {@code path} for {@code /add-dir}, returning the public
      * {@link CommandContext.AddDirValidationOutcome} bridge — the entry
      * point {@code claude-code-ui}'s {@code AddDirDialog} calls (via
-     * {@link CommandPresentationPorts#addDirValidator()}) since it can't reference the
-     * package-private {@link AddDirValidation} directly. Bound to
-     * {@link CommandPresentationPorts#addDirValidator()} at wiring time (closed over
-     * the live {@code ToolPermissionContext}).
+     * {@link com.claudecode.commands.CommandPresentationPorts#addDirValidator()}) since it can't reference the
+     * package-private {@link AddDirValidation} directly.
      */
     public static CommandContext.AddDirValidationOutcome validate(
             String path, String workingDirectory, List<Path> accessibleDirectories) {
@@ -81,8 +79,8 @@ public class AddDirCommand implements AnnotatedCommand {
 
     /**
      * Applies a directory chosen from the {@code /add-dir} dialog (or the headless argument fallback):
-     * adds it to the session's {@link PermissionGate}, and when {@code remember} is true also persists
-     * it to.
+     * adds it to the session's permission context, and when {@code remember} is true also persists
+     * it to local settings.
      */
     public CommandResult applyAddDirectory(CommandContext context, String absolutePath, boolean remember) {
         Path path = Path.of(absolutePath);

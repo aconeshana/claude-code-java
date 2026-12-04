@@ -15,9 +15,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
-/**
- * Single-writer, bounded outbound lane for one Session Link connection.
- */
+/** Single-writer, bounded outbound lane for one Session Link connection. */
 @Explanation("Non-blocking semantic fan-out to a bounded Session Link writer")
 final class SessionLinkOutboundWriter implements AutoCloseable {
 

@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -41,16 +42,6 @@ import org.slf4j.LoggerFactory;
 /**
  * Keeps one {@link RemoteWorkerFeed} per running interactive process and reads the sessions each
  * of them hosts.
- *
- * <p>The directory is rescanned on every listing, so a process that exits drops out of the set and
- * one that starts joins it. A worker that fails to answer is detached and reconnected on the next
- * listing rather than retried in place.
- *
- * <p>A listing is also what attaches a worker's sessions, so a pool that only listed on request
- * would leave a freshly started process unfollowed until some client happened to ask: its live
- * frames went nowhere and its row stayed missing until the webui's next catalog poll. A serving
- * gateway therefore {@linkplain #startWatching watches} the directory and announces every change
- * to the set of live sessions on the mirror.
  */
 final class RemoteWorkerPool implements AutoCloseable {
 
@@ -68,13 +59,7 @@ final class RemoteWorkerPool implements AutoCloseable {
     private final MirrorHub hub;
     private final Map<String, RemoteWorkerFeed> feeds = new HashMap<>();
     private final Map<String, RemoteWorkerFeed> owners = new HashMap<>();
-    /**
-     * Every registration, in listing order, with the sessions it reports.
-     *
-     * <p>Keyed by registration rather than by pid: several headless sessions of
-     * one Web daemon publish their own endpoints, so a pid-keyed map would let
-     * one overwrite the other and drop it from the listing entirely.
-     */
+
     private final Map<WebWorkerRegistration, List<SessionHostInfo>> listing = new LinkedHashMap<>();
     private final Map<Long, WebWorkerRegistration> workersByPid = new HashMap<>();
     private final Map<String, WebWorkerRegistration> workersBySession = new HashMap<>();
@@ -82,6 +67,7 @@ final class RemoteWorkerPool implements AutoCloseable {
     private volatile Consumer<String> onSessionClaimed = _ -> {};
     private volatile LongConsumer onWorkerDisconnected = _ -> {};
     private Snapshot snapshot;
+    private final CountDownLatch closeSignal = new CountDownLatch(1);
     private Thread watcher;
     private boolean closed;
 
@@ -120,8 +106,11 @@ final class RemoteWorkerPool implements AutoCloseable {
             }
             announced = live;
             try {
-                Thread.sleep(interval);
+                if (closeSignal.await(Math.max(1L, interval.toMillis()), TimeUnit.MILLISECONDS)) {
+                    return;
+                }
             } catch (InterruptedException _) {
+                Thread.currentThread().interrupt();
                 return;
             }
         }
@@ -238,11 +227,7 @@ final class RemoteWorkerPool implements AutoCloseable {
             if (StringUtils.isNotBlank(worker.sessionId())) {
                 workersBySession.put(worker.sessionId(), worker);
             }
-            // A per-session registration is a headless endpoint this daemon itself
-            // published so IM can attach to that session; a process-wide one is an
-            // interactive TUI, which is always another process. The shape of the
-            // registration is the discriminator, not the pid — a pid only says which
-            // process to ask, and this one asks itself about its own sessions.
+
             boolean selfHosted = worker.perSession() && worker.pid() == localPid;
             Optional<List<SessionHostInfo>> listed = listFrom(worker, selfHosted);
             if (listed.isEmpty()) continue;
@@ -472,12 +457,6 @@ final class RemoteWorkerPool implements AutoCloseable {
             "the session's host did not answer the effort change in time"))));
     }
 
-    /**
-     * One blocking round trip to the owning worker. A host-side rejection
-     * (an unknown model, an unsupported effort level) is the worker's answer
-     * about the request, so it surfaces as a rejection; an interrupted caller
-     * keeps its interrupt flag and reports the same shape.
-     */
     private static JsonNode requestState(CompletableFuture<SessionLinkFrame> pending,
             String timeoutMessage) {
         try {
@@ -515,11 +494,6 @@ final class RemoteWorkerPool implements AutoCloseable {
             payload.path("effective").asText(""), efforts);
     }
 
-    /**
-     * Runs {@code action} against the worker currently claiming {@code sessionId}, or returns
-     * empty when not remote-owned. Polls the same snapshot {@link #owns} uses so a freshly
-     * activated session routes here too.
-     */
     private <T> Optional<T> withOwner(
             String sessionId, Function<RemoteWorkerFeed, Optional<T>> action) {
         if (sessionId == null || !owns(sessionId)) return Optional.empty();
@@ -548,11 +522,6 @@ final class RemoteWorkerPool implements AutoCloseable {
             payload.path("bypass_permissions_disabled_by_policy").asBoolean(false));
     }
 
-    /**
-     * The worker's rejection message, unwrapped from the completion wrapper. A
-     * link error that carries no message still needs to read as a rejection
-     * rather than as an empty reason.
-     */
     private static String linkFailureMessage(ExecutionException failure) {
         Throwable cause = failure.getCause() == null ? failure : failure.getCause();
         String message = cause.getMessage();
@@ -569,17 +538,6 @@ final class RemoteWorkerPool implements AutoCloseable {
             .findFirst();
     }
 
-    /**
-     * Reads {@code worker}'s session listing.
-     *
-     * <p>{@code selfHosted} marks an endpoint published by this very process —
-     * one of the daemon's headless sessions. Its link is followed so the session
-     * is listed and can be subscribed to, but it is never entered into
-     * {@code owners}: that map is what the submission, cancel, rewind and
-     * interaction paths consult to decide a session belongs to another process,
-     * and claiming a locally-hosted session there would route its turns back to
-     * itself over the link instead of to the engine holding it.
-     */
     private Optional<List<SessionHostInfo>> listFrom(
             WebWorkerRegistration worker, boolean selfHosted) {
         RemoteWorkerFeed feed = feeds.get(worker.socket());
@@ -694,6 +652,7 @@ final class RemoteWorkerPool implements AutoCloseable {
     @Override
     public synchronized void close() {
         closed = true;
+        closeSignal.countDown();
         if (watcher != null) watcher.interrupt();
         feeds.values().forEach(RemoteWorkerFeed::close);
         feeds.clear();

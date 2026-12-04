@@ -10,9 +10,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * Shared two-choice confirmation state used by inline dialogs.
- */
+/** Shared two-choice confirmation state used by inline dialogs. */
 final class ConfirmationPrompt {
 
     enum Choice { CONFIRM, CANCEL }

@@ -19,12 +19,6 @@ import org.slf4j.LoggerFactory;
  * the transcript and workspace with tools and reports through the structured
  * output schema. Falls back to {@link PromptHookExecutor}'s LLM-only
  * verification when no sub-agent runtime is installed.
- *
- * <ul>
- *   <li>{@code src/utils/hooks/execAgentHook.ts} — verifier agent request
- *       (hook-agent type, disallowed tools, max turns, json_schema, system
- *       prompt), timeout abort, and result parsing.</li>
- * </ul>
  */
 final class AgentHookExecutor {
 

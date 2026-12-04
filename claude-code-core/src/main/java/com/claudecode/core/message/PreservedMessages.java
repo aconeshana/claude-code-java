@@ -4,9 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 
-/**
- * UUID inventory for messages kept verbatim across compaction.
- */
+/** UUID inventory for messages kept verbatim across compaction. */
 public record PreservedMessages(
     @JsonProperty("anchorUuid") String anchorUuid,
     @JsonProperty("uuids") List<String> uuids,

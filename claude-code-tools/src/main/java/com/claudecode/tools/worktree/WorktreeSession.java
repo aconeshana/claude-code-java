@@ -1,9 +1,7 @@
 package com.claudecode.tools.worktree;
 
 import org.apache.commons.lang3.StringUtils;
-/**
- * Snapshot of the current REPL's active git-worktree session.
- */
+/** Snapshot of the current REPL's active git-worktree session. */
 public record WorktreeSession(
     String originalCwd,
     String worktreePath,

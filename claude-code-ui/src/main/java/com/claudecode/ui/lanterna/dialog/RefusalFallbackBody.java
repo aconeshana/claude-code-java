@@ -10,9 +10,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-/**
- * The pause dialog's body, as styled runs laid out into terminal rows.
- */
+/** The pause dialog's body, as styled runs laid out into terminal rows. */
 final class RefusalFallbackBody {
 
     /**
@@ -26,7 +24,6 @@ final class RefusalFallbackBody {
             modifiers = modifiers == null ? Set.of() : Set.copyOf(modifiers);
         }
 
-        /** Whether {@code other} would draw identically, so the two can be merged. */
         private boolean sameStyle(Run other) {
             return Objects.equals(color, other.color)
                 && modifiers.equals(other.modifiers)
@@ -102,13 +99,8 @@ final class RefusalFallbackBody {
         return List.copyOf(lines);
     }
 
-    /** One character and the run it was styled by. */
     private record Cell(char character, Run run) { }
 
-    /**
-     * Splits the runs into words. An empty word marks a hard line break, which is
-     * how {@code \n} inside a body survives wrapping.
-     */
     private static List<List<Cell>> words(List<Run> runs) {
         List<List<Cell>> words = new ArrayList<>();
         List<Cell> word = new ArrayList<>();
@@ -137,7 +129,6 @@ final class RefusalFallbackBody {
         return words;
     }
 
-    /** Coalesces a row's cells back into the fewest runs that draw the same. */
     private static List<Run> merge(List<Cell> cells) {
         List<Run> merged = new ArrayList<>();
         StringBuilder text = new StringBuilder();

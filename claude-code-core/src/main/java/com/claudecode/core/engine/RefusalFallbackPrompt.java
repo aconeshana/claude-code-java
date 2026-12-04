@@ -4,9 +4,7 @@ import com.claudecode.core.message.RefusalFallbackDecision;
 
 import java.util.List;
 
-/**
- * Asks the user whether a refused turn should move to another model.
- */
+/** Asks the user whether a refused turn should move to another model. */
 @FunctionalInterface
 public interface RefusalFallbackPrompt {
 
@@ -29,9 +27,7 @@ public interface RefusalFallbackPrompt {
      */
     RefusalFallbackDecision.Choice ask(Request request);
 
-    /**
-     * Everything the dialog renders.
-     */
+    /** Everything the dialog renders. */
     record Request(String refusedModel, String fallbackModel, String category,
                    String guidanceText, List<String> retractedMessageUuids) {
 
@@ -41,9 +37,7 @@ public interface RefusalFallbackPrompt {
         }
     }
 
-    /**
-     * Asks, and resolves every way of not getting an answer to.
-     */
+    /** Asks, and resolves every way of not getting an answer to. */
     static RefusalFallbackDecision.Choice askOrCancel(RefusalFallbackPrompt prompt,
                                                       Request request) {
         if (prompt == null) return RefusalFallbackDecision.Choice.CANCELLED;

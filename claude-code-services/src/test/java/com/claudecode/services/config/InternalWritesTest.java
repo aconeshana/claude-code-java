@@ -8,9 +8,7 @@ import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Locks the mark/consume/expiry contract for {@link InternalWrites}.
- */
+/** Locks the mark/consume/expiry contract for {@link InternalWrites}. */
 class InternalWritesTest {
 
     @TempDir Path tmp;

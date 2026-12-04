@@ -79,9 +79,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import java.util.Optional;
 
-/**
- * Service-to-runtime/UI adapters created by the CLI composition root.
- */
+/** Service-to-runtime/UI adapters created by the CLI composition root. */
 final class CliRuntimeAdapters {
 
     private CliRuntimeAdapters() {}
@@ -396,11 +394,6 @@ final class CliRuntimeAdapters {
             }
         }
 
-        /**
-         * The project the transcript is actually written to. Keeping a {@code --worktree}
-         * session moves {@code user.dir} back to the original checkout, but the transcript —
-         * and its custom title — stays under the worktree's project directory.
-         */
         private SessionManager transcriptSessionManager() {
             if (engine.execution().getTranscriptSink() instanceof TranscriptRecorder recorder) {
                 return recorder.sessionManager();
@@ -535,7 +528,6 @@ final class CliRuntimeAdapters {
             }
         });
     }
-
 
     private static void persistInteractivePermissionUpdate(String cwd, PermissionUpdate update) {
         RuleSource tier = switch (update.destination()) {

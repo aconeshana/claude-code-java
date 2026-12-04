@@ -63,7 +63,6 @@ class InputPanelTasksPillTest {
     private static final KeyStroke ESC = new KeyStroke(KeyType.ESCAPE);
     private static final KeyStroke SHIFT_DOWN = new KeyStroke(KeyType.ARROW_DOWN, false, false, true);
 
-    /** Records outward calls; every abstract InputActions method is a no-op. */
     private static final class RecordingActions implements InputActions {
         final AtomicInteger openTasksDialogCalls = new AtomicInteger();
         final AtomicInteger submitCalls = new AtomicInteger();
@@ -327,7 +326,6 @@ class InputPanelTasksPillTest {
         assertTrue(f.panel().isTasksPillSelected());
     }
 
-    /** Polls until {@code condition} is true or a 10s deadline (20ms steps). */
     private static void awaitTrue(BooleanSupplier condition) {
         long deadline = System.currentTimeMillis() + 10_000;
         while (!condition.getAsBoolean()) {
@@ -553,13 +551,6 @@ class InputPanelTasksPillTest {
 
     // ── Coexistence: coordinator panel vs. the horizontal footer pills ────────
 
-    // The subagent coordinator panel and the teammate/tasks footer are two
-    // distinct subsystems that must never steal each other's keys. These tests
-    // wire the coordinator (which fixture deliberately omits) and assert the
-    // footer-entry precedence stays isolated in both directions.
-
-    /** A no-op {@link CoordinatorPanelView}; the panel projection is exercised
-     *  by CoordinatorTaskPanel's own tests, so here we only need a sink. */
     private static final class NoopPanelView implements CoordinatorPanelView {
         @Override public void refresh(List<TaskState> agents,
                 List<WorkflowRun> workflows, int selectedIndex,

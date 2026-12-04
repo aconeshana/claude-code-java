@@ -3,9 +3,7 @@ package com.claudecode.runtime.sessionhost;
 import com.claudecode.core.annotation.Explanation;
 import java.time.Instant;
 
-/**
- * Adapter-neutral metadata for one host-owned conversation.
- */
+/** Adapter-neutral metadata for one host-owned conversation. */
 @Explanation("Metadata exposed by the local multi-end Session Host")
 public record SessionHostInfo(
         String id,

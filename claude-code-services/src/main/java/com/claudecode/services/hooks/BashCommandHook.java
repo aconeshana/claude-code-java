@@ -2,9 +2,7 @@ package com.claudecode.services.hooks;
 
 import java.util.Optional;
 
-/**
- * Shell command hook — executes a bash command, parses stdout as JSON.
- */
+/** Shell command hook — executes a bash command, parses stdout as JSON. */
 public record BashCommandHook(
     String command,
     Optional<String> ifCondition,

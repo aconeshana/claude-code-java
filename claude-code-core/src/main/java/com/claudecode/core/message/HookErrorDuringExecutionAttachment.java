@@ -2,9 +2,7 @@ package com.claudecode.core.message;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
-/**
- * Diagnostic emitted when a hook-provided replacement cannot be validated or mapped.
- */
+/** Diagnostic emitted when a hook-provided replacement cannot be validated or mapped. */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record HookErrorDuringExecutionAttachment(
     String content,

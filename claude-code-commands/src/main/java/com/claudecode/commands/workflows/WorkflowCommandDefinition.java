@@ -2,9 +2,7 @@ package com.claudecode.commands.workflows;
 
 import java.util.List;
 
-/**
- * Command-facing, implementation-neutral description of a dynamic workflow.
- */
+/** Command-facing, implementation-neutral description of a dynamic workflow. */
 public record WorkflowCommandDefinition(
     String name,
     String title,

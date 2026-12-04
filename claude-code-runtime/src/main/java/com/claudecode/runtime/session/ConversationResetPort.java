@@ -1,8 +1,6 @@
 package com.claudecode.runtime.session;
 
-/**
- * Clears service-owned, conversation-scoped caches during {@code /clear}.
- */
+/** Clears service-owned, conversation-scoped caches during {@code /clear}. */
 @FunctionalInterface
 public interface ConversationResetPort {
 

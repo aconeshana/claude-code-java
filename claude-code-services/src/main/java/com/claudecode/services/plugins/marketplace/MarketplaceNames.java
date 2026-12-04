@@ -35,9 +35,7 @@ public final class MarketplaceNames {
 
     private MarketplaceNames() {}
 
-    /**
-     * Validates a marketplace name against the {@code MarketplaceNameSchema} refinements.
-     */
+    /** Validates a marketplace name against the {@code MarketplaceNameSchema} refinements. */
     public static String validate(String name) {
         if (StringUtils.isEmpty(name)) {
             return "Marketplace must have a name";

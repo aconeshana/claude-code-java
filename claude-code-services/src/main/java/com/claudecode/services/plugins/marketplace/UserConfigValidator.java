@@ -5,9 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Shared validation for plugin and MCPB user-configuration schemas.
- */
+/** Shared validation for plugin and MCPB user-configuration schemas. */
 public final class UserConfigValidator {
     private UserConfigValidator() {}
 

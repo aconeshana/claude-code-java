@@ -118,8 +118,6 @@ class WebSearchToolTest {
         assertEquals("Error: Query must be at least 2 characters", result);
     }
 
-
-
     @Test
     void formatAnthropicSearchResultsIncludesQueryHeaderAndLinksJson() {
         WebSearchTool tool = new WebSearchTool();

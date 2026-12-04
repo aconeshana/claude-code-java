@@ -47,18 +47,6 @@ import org.slf4j.LoggerFactory;
 /**
  * Publishes the interactive REPL's active logical session to the Session Host registry and
  * serves the remote control surface (submit, model, effort, compact) for that session.
- *
- * <p>Owns the published title/generation fence, the {@link #ready()} readiness future, and
- * the per-session controller adapters handed to {@link SessionHostSession}. Everything that
- * must touch Lanterna components goes back through {@link Feedback}; this class itself has no
- * Lanterna dependency.
- *
- * <p>TS coverage (paths relative to the claude-code repo root):
- * <ul>
- *   <li>No direct 197 counterpart — the Session Host is a Java-side extension. Model switching
- *       follows the SDK {@code set_model} control-request semantics (update only this
- *       QuerySession, never the persisted user setting).</li>
- * </ul>
  */
 @Explanation("Session Host is a Java-side extension; there is no 197 equivalent to mirror")
 final class SessionHostPublisher {
@@ -98,7 +86,7 @@ final class SessionHostPublisher {
     private volatile Bindings bindings;
     private volatile String publishedTitle;
     private volatile String publishedSessionId;
-    /** Latest-session-wins fence for background transcript-title reads. */
+
     private final AtomicLong titleGeneration = new AtomicLong();
     private final CompletableFuture<Void> ready = new CompletableFuture<>();
 
@@ -153,10 +141,7 @@ final class SessionHostPublisher {
         boolean newBinding = !Objects.equals(publishedSessionId, sessionId);
         if (newBinding) {
             boolean firstPublication = publishedSessionId == null;
-            // The hub intentionally survives /new and /resume so all endpoint
-            // subscriptions remain attached. Its replay prefix does not: those
-            // events belong to the previously active logical session and must
-            // never seed the newly bound IM thread.
+
             bound.events().resetReplay();
             publishedSessionId = sessionId;
             String effectiveTitle = StringUtils.trimToNull(preparedTitle);
@@ -309,10 +294,7 @@ final class SessionHostPublisher {
         QuerySessionSpec config = queryEngine.configuration().getConfig();
         String preference = config.modelPreference();
         List<CustomModelConfig> custom = customModels != null ? customModels.list() : List.of();
-        // Same seat and same gate as the headless path
-        // (CliHeadlessSessionFactory.modelState): the two must not diverge, or
-        // the webui model list changes shape depending on which session it
-        // happens to be addressing.
+
         return new SessionHostModelState(
             SessionHostModelOptions.currentSelection(preference, config.model()),
             SessionHostModelOptions.build(preference, config::isModelAllowed,
@@ -346,10 +328,7 @@ final class SessionHostPublisher {
             : queryEngine.configuration().getConfig().effortValue();
         String current = StringUtils.isBlank(configured) ? "auto" : configured;
         boolean customModel = queryEngine.configuration().getConfig().isCustomModel(model);
-        // The same projection the TUI effort dialog uses, off the same workflow reading, so a
-        // session set to ultracode in the TUI is offered and rendered identically in webui.
-        // effective stays folded to the real level that reaches the wire (empty for custom models
-        // left on auto, matching the TUI HUD).
+
         EffortHelpers.EffortProjection projection = EffortHelpers.projectEffort(
             model, configured, workflowsEnabled(), null, customModel);
         List<String> choices = new ArrayList<>();
@@ -358,7 +337,6 @@ final class SessionHostPublisher {
         return new SessionHostEffortState(current, projection.effective(), choices);
     }
 
-    /** Whether dynamic-workflow orchestration is available, from the same context the TUI reads. */
     private boolean workflowsEnabled() {
         return commandContext != null && commandContext.session().workflowsEnabled();
     }

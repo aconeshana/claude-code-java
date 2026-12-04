@@ -6,18 +6,7 @@ import org.apache.commons.lang3.Strings;
 import com.claudecode.core.process.SubprocessEnvironment;
 import java.time.Duration;
 
-/**
- * MCP timeout policy shared by stdio, Streamable HTTP, and legacy SSE.
- *
- * <ul>
- *   <li>60-second
- *       non-GET response-header timeout.</li>
- *   <li> —
- *       {@code MCP_TOOL_TIMEOUT}, default 100,000,000ms.</li>
- *   <li>{@code MCP_TIMEOUT}, default 30s
- *       for ordinary JSON-RPC operations.</li>
- * </ul>
- */
+/** MCP timeout policy shared by stdio, Streamable HTTP, and legacy SSE. */
 public final class McpTimeouts {
 
     private static final Duration RESPONSE_HEADERS_TIMEOUT = Duration.ofSeconds(60);
@@ -35,7 +24,6 @@ public final class McpTimeouts {
             SubprocessEnvironment.get("MCP_TOOL_TIMEOUT"),
             SubprocessEnvironment.get("MCP_TIMEOUT"));
     }
-
 
     public static long connectionTimeoutMillis() {
         return resolveConnectionTimeoutMillis(SubprocessEnvironment.get("MCP_TIMEOUT"));

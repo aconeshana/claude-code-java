@@ -11,15 +11,12 @@ import com.claudecode.core.io.IoUtils;
 import com.claudecode.core.platform.Platform;
 import com.claudecode.core.process.SubprocessEnvironment;
 
-/**
- * One-shot connectivity probe for {@code claude mcp list} / {@code claude mcp get}.
- */
+/** One-shot connectivity probe for {@code claude mcp list} / {@code claude mcp get}. */
 public final class McpServerHealth {
 
     private static final long TOOLS_LIST_TIMEOUT_MS = 5_000;
     private static final Map<String, String> PROCESS_ENVIRONMENT =
         SubprocessEnvironment.snapshot();
-
 
     public static final String CONNECTED  = tickFor(Platform.IS_WINDOWS, PROCESS_ENVIRONMENT)
         + " Connected";
@@ -144,11 +141,6 @@ public final class McpServerHealth {
         return raw.replaceAll("\\s+", " ").trim();
     }
 
-    /**
-     * Runs a blocking connect on a virtual thread so a wedged transport cannot
-     * hang the CLI forever. matches the {@code orTimeout} guard the tool
-     * provider puts around the same call.
-     */
     private static void runWithTimeout(Runnable action, long timeoutMs) throws Throwable {
         CompletableFuture<Void> future = CompletableFuture.runAsync(action,
             task -> Thread.ofVirtual().start(task));
@@ -170,7 +162,6 @@ public final class McpServerHealth {
         return (int) positiveEnv("MCP_SERVER_CONNECTION_BATCH_SIZE", DEFAULT_BATCH_SIZE);
     }
 
-
     private static long positiveEnv(String name, long fallback) {
         try {
             String raw = SubprocessEnvironment.get(name);
@@ -191,7 +182,6 @@ public final class McpServerHealth {
     static String crossFor(boolean windows, Map<String, String> environment) {
         return usesMainFigures(windows, environment) ? "✘" : "×";
     }
-
 
     private static boolean usesMainFigures(boolean windows, Map<String, String> environment) {
         Map<String, String> env = environment == null ? Map.of() : environment;

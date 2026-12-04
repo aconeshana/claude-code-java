@@ -32,34 +32,30 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 
-/**
- * Configuration for the DefaultQuerySession.
- */
+/** Configuration for the DefaultQuerySession. */
 public final class QuerySessionSpec {
 
     private final StreamingClient llmClient;
     private volatile MessageCompactor messageCompactor;
     private volatile String model;
-    /** Temporary writer selected by refusal fallback; does not replace the user's model setting. */
+
     private volatile String mainLoopModelOverride;
-    /** Restores the pre-fallback writer when the conversation changes, unless rewind replaced it. */
+
     private volatile RefusalFallbackLatch refusalFallbackLatch;
-    /**
-     * Optional live resolver for the non-pinned main-loop model.
-     */
+
     private final Supplier<String> dynamicModelSupplier;
-    /** Nullable user-facing model setting; null is the explicit/default row. */
+
     private volatile String modelPreference;
 
     private final Supplier<String> dynamicModelPreferenceSupplier;
-    /** Optional composition-root supplied organization model allowlist. */
+
     private final Predicate<String> modelAllowed;
-    /** User-model catalogue membership used for safe capability defaults. */
+
     @Explanation("Distinguishes user-defined endpoints from first-party model defaults")
     private final Predicate<String> customModel;
     private volatile boolean userSpecifiedModelOverride;
     private final String systemPrompt;
-    /** Optional text appended after the default or custom system prompt. */
+
     private final String appendSystemPrompt;
     private volatile int maxTokens;
     private final ToIntFunction<String> maxTokensResolver;
@@ -73,58 +69,26 @@ public final class QuerySessionSpec {
     private final Supplier<List<String>> liveToolNamesSupplier;
     private final Supplier<List<String>> initialToolBaselineSupplier;
     private final Map<String, String> readFileCache;
-    /**
-     * Optional pre-populated read-before-write cache to seed the new {@link DefaultQuerySession} with,
-     * instead of starting from an empty {@link FileStateCache}.
-     */
+
     private final FileStateCache initialFileStateCache;
-    /**
-     * Whether the {@code /rewind} "Restore code" checkpoint subsystem is active for this engine.
-     */
+
     private final boolean fileHistoryEnabled;
-    /**
-     * Optional pre-built {@link FileHistoryManager} to seed the new
-     * {@link DefaultQuerySession} with — used by {@code /resume} once the snapshot
-     * chain has been reconstructed from the transcript, so the resumed
-     * engine doesn't start with empty file-history state. Same inversion as
-     * {@link #initialFileStateCache}. {@code null} = construct a fresh one
-     * (or none, if {@link #fileHistoryEnabled} is false).
-     */
+
     private final FileHistoryManager initialFileHistoryManager;
     private final ToolExecutor toolExecutor;
-    /** Session-live cwd; foreground Bash may update it after a successful {@code cd}. */
+
     private volatile String workingDirectory;
     private final String initialWorkingDirectory;
     private final List<String> mcpServers;
-    /**
-     * Optional supplier of the pre-loaded CLAUDE.md tail block, evaluated on
-     * every call to {@code fetchSystemPromptParts}. Populated by CLI wiring
-     * that runs {@code MemoryFileScanner} + glob-filter each turn so
-     * frontmatter-gated files activate/deactivate as cwd changes. {@code null}
-     * = fall back to legacy per-path load in {@code SystemPromptService}.
-     */
+
     private final Supplier<String> claudeMdContentSupplier;
 
-    /**
-     * Sink for progress updates emitted during tool execution (e.g. sub-agent
-     * progress lines, including the 30s AgentSummaryService summary). Defaults
-     * to {@link ToolExecutionContext.ProgressSink#NOOP} so headless/test runs
-     * stay silent; the CLI wires a UI sink (statusline) for interactive use.
-     */
     private final ToolExecutionContext.ProgressSink progressSink;
-    /** Per-turn latency profiler; no-op outside explicitly enabled headless sessions. */
+
     private final HeadlessTurnProfiler headlessTurnProfiler;
-    /** Shared Fast Mode preference and cooldown state for this session. */
+
     private final FastModeController fastModeController;
-    /**
-     * Shared session-id holder. Defaults to a freshly minted
-     * {@link SessionIdentity} when the caller doesn't supply one, so each
-     * {@link DefaultQuerySession} keeps its own independent identity unless the
-     * composition root explicitly hands it a shared instance (CLI/UI wiring
-     * threads the same instance into {@code HookEngine}/{@code InputPanel}/
-     * {@code ShellVariableInjector} so a single {@code switchToSession} call
-     * is visible to all of them).
-     */
+
     private final SessionIdentity sessionIdentity;
 
     private final ToolBatchSummarizer toolBatchSummarizer;
@@ -132,98 +96,51 @@ public final class QuerySessionSpec {
     private final String agentId;
 
     private final int agentDepth;
-    /** Fixed maximum-depth snapshot for this sub-agent tree; null for roots. */
-    private final Integer subagentMaxDepthSnapshot;
-    /**
-     * Injected background memory extractor, or {@code null} when the
-     * composition root doesn't wire one (feature off — see
-     * {@code services.config.RuntimeSettings#loadExtractMemoriesEnabled}).
-     * See {@link MemoryExtractor}.
-     */
-    private final MemoryExtractor memoryExtractor;
-    /**
-     * Injected background memory-consolidation ("auto-dream") trigger, or {@code null} when the
-     * composition root doesn't wire one (feature off — see {@code
-     * services.config.RuntimeSettings#isAutoDreamEnabled}).
-     */
-    private final AutoDreamEngine autoDreamEngine;
-    /**
-     * Optional shared command queue.
-     */
-    private final MessageQueueManager messageQueue;
 
+    private final Integer subagentMaxDepthSnapshot;
+
+    private final MemoryExtractor memoryExtractor;
+
+    private final AutoDreamEngine autoDreamEngine;
+
+    private final MessageQueueManager messageQueue;
 
     private final AttachmentService attachmentService;
 
-
     private final String criticalSystemReminder;
-    /**
-     * Per-turn supplier of the active agent pool.
-     */
+
     private final Supplier<List<BuiltInAgentDefinitions.AgentDefinition>> activeAgentsSupplier;
-    /**
-     * Per-turn supplier of connected MCP server → server-declared {@code instructions}.
-     */
+
     private final Supplier<Map<String, String>> mcpServerInstructionsSupplier;
 
-    /**
-     * Resolved output style (e.g. "default"/"concise"/"formal"); feeds {@code
-     * output_style}. Null → suppress.
-     */
     private final Supplier<String> outputStyleSupplier;
-    /** Current agent's todos; feeds {@code todo_reminder}. Null → none. */
+
     private final Supplier<List<TodoItem>> todosSupplier;
-    /** One-time plan-mode-exit signal; feeds {@code plan_mode_exit}. Null → none. */
+
     private final Supplier<PlanModeExitInfo> planModeExitSupplier;
-    /** Dynamic-skill trigger dirs; feeds {@code dynamic_skill}. Null → empty. */
+
     private final Supplier<Set<String>> dynamicSkillDirTriggersSupplier;
-    /** Available skills for the Skill tool; feeds {@code skill_listing}. Null → none. */
+
     private final Supplier<List<SkillListingEntry>> skillListingSupplier;
-    /** {@code (server, uri) -> content} MCP resource reader; feeds {@code
-     *  mcp_resource}. Null → no reader. */
+
     private final BiFunction<String, String, String> mcpResourceReader;
-    /** Per-session usage snapshot; feeds {@code token_usage}/{@code budget_usd}/
-     *  {@code output_token_usage}. Null → none. */
+
     private final Supplier<UsageSnapshot> usageSupplier;
 
     private final Function<String, List<Message>> transcriptLoader;
 
-    /**
-     * Whether the local team-memory secret-write guard is active for this engine.
-     */
     private final Supplier<Boolean> teamMemoryEnabledSupplier;
-    /** Session-live gate for Bash git guidance and initial git status context. */
+
     private final Supplier<Boolean> includeGitInstructionsSupplier;
-    /**
-     * Working directory used for the memoized startup git-status snapshot. Anchored to the
-     * session's project rather than its shell cwd, and therefore mutable only through
-     * {@link #setGitStatusWorkingDirectory} on a project switch.
-     */
+
     private volatile String gitStatusWorkingDirectory;
 
-    /**
-     * The resolved {@code settings.sandbox} snapshot supplier. Supplied (not a
-     * plain value) so the composition root can re-read layered sandbox settings
-     * per engine without rebuilding the config. Null → fall back to
-     * {@link SandboxConfig#disabled} (no sandboxing, matching the default-off
-     * setting).
-     */
     private final Supplier<SandboxConfig> sandboxConfigSupplier;
 
-    /**
-     * Supplies the resolved file-read deny-rule glob patterns to exclude from GlobTool results.
-     */
     private final Supplier<List<FileReadIgnorePattern>> readDenyIgnorePatternsSupplier;
-    /**
-     * Live current-rule check for changed-file attachment rereads.
-     */
+
     private final Predicate<String> fileReadDeniedPredicate;
-    /**
-     * Creates/restores the session's plan slug before the first plan-mode user
-     * row is sent to the transcript sink. The core loop cannot resolve the
-     * configured plans directory itself, so the CLI injects the tools-layer
-     * resolver. Null means no eager plan-slug materialization.
-     */
+
     private final Consumer<String> planSlugInitializer;
 
     private QuerySessionSpec(Builder builder) {
@@ -314,12 +231,6 @@ public final class QuerySessionSpec {
         this.lastObservedEffortSetting = null;
     }
 
-    /**
-     * Dynamic system-prompt inputs (language / skills / output style / MCP
-     * instructions / additional dirs), gathered fresh per query by the app
-     * layer. Null → all defaults ({@link com.claudecode.core.prompt.SystemPromptRuntime#empty}).
-     * Same inversion pattern as {@link #claudeMdContentSupplier}.
-     */
     private final Supplier<SystemPromptRuntime> promptRuntimeSupplier;
 
     public Supplier<SystemPromptRuntime> promptRuntimeSupplier() {
@@ -335,9 +246,7 @@ public final class QuerySessionSpec {
         return this;
     }
 
-    /**
-     * Returns the current main-loop model.
-     */
+    /** Returns the current main-loop model. */
     public String model() {
         refreshDynamicModel();
         return effectiveModel();
@@ -388,9 +297,6 @@ public final class QuerySessionSpec {
 
     /** Shared real-feature registry used by query behavior and attachments. */
     public FeatureFlagRegistry featureFlags() { return featureFlags; }
-
-    
-
 
     public int maxTurns() { return maxTurns; }
 
@@ -548,9 +454,7 @@ public final class QuerySessionSpec {
             .includeGitInstructionsSupplier(includeGitInstructionsSupplier);
     }
 
-    /**
-     * Allows the model to be changed at runtime (e.g., via /model command).
-     */
+    /** Allows the model to be changed at runtime (e.g., via /model command). */
     public void setUserSpecifiedModel(String model) {
         userSpecifiedModelOverride = true;
         modelPreference = model;
@@ -605,9 +509,7 @@ public final class QuerySessionSpec {
         applyMaxTokens(effectiveModel());
     }
 
-    /**
-     * Clears a runtime model override and resumes the live settings/env resolver.
-     */
+    /** Clears a runtime model override and resumes the live settings/env resolver. */
     public void clearUserSpecifiedModelOverride() {
         userSpecifiedModelOverride = false;
         mainLoopModelOverride = null;
@@ -658,17 +560,11 @@ public final class QuerySessionSpec {
     private record RefusalFallbackLatch(String fallbackModel, String previousOverride) {}
 
     // ── Effort level (mutable, set via /effort) ───────────────────────────
-    /**
-     * Current effort level — one of {@code "low" | "medium" | "high" | "max"} or {@code null} for unset
-     * (model default).
-     */
+
     private volatile String effortValue;
-    /**
-     * Optional effective settings-level effort reader.
-     */
+
     private final Supplier<String> dynamicEffortSettingSupplier;
     private volatile String lastObservedEffortSetting;
-
 
     private volatile Supplier<PermissionModeKind> permissionModeSupplier;
     private volatile Consumer<String> permissionModeRestorer;
@@ -734,10 +630,7 @@ public final class QuerySessionSpec {
     }
 
     // ── Fallback model (mutable, set from --fallback-model / config) ─────
-    /**
-     * Model to switch to when the API layer signals {@link FallbackTriggeredError} (primary model
-     * overloaded).
-     */
+
     private volatile String fallbackModel;
     private final Integer taskBudgetTokens;
 
@@ -750,10 +643,7 @@ public final class QuerySessionSpec {
     }
 
     // ── Refusal fallback (mutable, sourced from switchModelsOnFlag) ──────
-    /**
-     * Whether a turn the model's safeguards refused may switch to another model on its own instead of
-     * asking first.
-     */
+
     private final AtomicBoolean switchModelsOnFlag = new AtomicBoolean(true);
 
     public boolean isSwitchModelsOnFlag() { return switchModelsOnFlag.get(); }
@@ -763,9 +653,7 @@ public final class QuerySessionSpec {
     }
 
     // ── Thinking configuration (mutable, toggled via meta+t / SDK control) ─
-    /**
-     * Whether extended thinking is enabled.
-     */
+
     private final AtomicBoolean thinkingEnabled = new AtomicBoolean(true);
     private volatile Integer thinkingBudgetTokens;
 
@@ -773,19 +661,12 @@ public final class QuerySessionSpec {
 
     public Integer thinkingBudgetTokens() { return thinkingBudgetTokens; }
 
-    /**
-     * Sets the adaptive/default thinking state and clears any legacy explicit budget.
-     */
+    /** Sets the adaptive/default thinking state and clears any legacy explicit budget. */
     public void setThinkingEnabled(boolean enabled) {
         thinkingEnabled.set(enabled);
         thinkingBudgetTokens = null;
     }
 
-    /**
-     * matches SDK {@code set_max_thinking_tokens}: {@code null} resets to the
-     * default enabled mode, zero disables, and a positive value selects legacy
-     * budgeted thinking for models that do not use adaptive thinking.
-     */
     public void setThinkingBudgetTokens(Integer tokens) {
         if (tokens == null) {
             thinkingEnabled.set(true);
@@ -923,7 +804,6 @@ public final class QuerySessionSpec {
             this.customModel = predicate;
             return this;
         }
-
 
         public Builder dynamicEffortSettingSupplier(Supplier<String> supplier) {
             this.dynamicEffortSettingSupplier = supplier;
@@ -1174,7 +1054,6 @@ public final class QuerySessionSpec {
             this.includeGitInstructionsSupplier = supplier;
             return this;
         }
-
 
         public Builder gitStatusWorkingDirectory(String directory) {
             this.gitStatusWorkingDirectory = directory;

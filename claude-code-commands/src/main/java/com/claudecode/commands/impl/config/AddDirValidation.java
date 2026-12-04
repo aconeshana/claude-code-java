@@ -13,7 +13,6 @@ final class AddDirValidation {
 
     private AddDirValidation() {}
 
-
     sealed interface AddDirectoryResult {
         record Success(String absolutePath) implements AddDirectoryResult {}
         record EmptyPath() implements AddDirectoryResult {}
@@ -22,9 +21,7 @@ final class AddDirValidation {
         record AlreadyInWorkingDirectory(String directoryPath, String workingDir) implements AddDirectoryResult {}
     }
 
-    /**
-     * Resolves and validates {@code directoryPath}.
-     */
+    /** Resolves and validates {@code directoryPath}. */
     static AddDirectoryResult validateDirectoryForWorkspace(
             String directoryPath, String workingDirectory, List<Path> accessibleDirectories) {
         if (StringUtils.isBlank(directoryPath)) {
@@ -44,7 +41,6 @@ final class AddDirValidation {
         }
         return new AddDirectoryResult.Success(absolute.toString());
     }
-
 
     static String addDirHelpMessage(AddDirectoryResult result) {
         return switch (result) {

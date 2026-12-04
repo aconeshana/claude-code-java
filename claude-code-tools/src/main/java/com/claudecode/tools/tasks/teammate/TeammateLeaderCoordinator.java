@@ -12,9 +12,7 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Leader-side consumer of the in-process teammate mailbox (the {@code team-lead} inbox).
- */
+/** Leader-side consumer of the in-process teammate mailbox (the {@code team-lead} inbox). */
 public final class TeammateLeaderCoordinator {
 
     private static final Logger log = LoggerFactory.getLogger(TeammateLeaderCoordinator.class);
@@ -23,11 +21,10 @@ public final class TeammateLeaderCoordinator {
 
     private final TeammateMailbox mailbox = TeammateMailbox.instance();
     private volatile TeammateLeaderPermissionResolver permissionResolver;
-    /** Supplies the leader-side turn submission (UI/REPL-bound). Null = headless log fallback. */
+
     private volatile TeammateLeaderTurnSubmitter turnSubmitter;
     private final AtomicBoolean running = new AtomicBoolean(false);
     private volatile Thread loopThread;
-
 
     private static final String TEAMMATE_MESSAGE_TAG = "teammate-message";
 
@@ -112,9 +109,6 @@ public final class TeammateLeaderCoordinator {
             InProcessTeammateTask.encodeApproval(decision)));
     }
 
-    /**
-     * Forwards a teammate→leader {@code user_message} into the leader's conversation as a new turn.
-     */
     private void submitTeammateTurn(Mail mail) {
         String from = mail.from() == null ? "" : mail.from();
         String payload = mail.payload() == null ? "" : mail.payload();
@@ -127,10 +121,6 @@ public final class TeammateLeaderCoordinator {
         }
     }
 
-    /**
-     * Records that the teammate is idle/available: clears its claim so the next leader dispatch can
-     * take it.
-     */
     private void markTeammateAvailable(Mail mail) {
         String id = null;
         for (String part : mail.payload().split("\\s+")) {

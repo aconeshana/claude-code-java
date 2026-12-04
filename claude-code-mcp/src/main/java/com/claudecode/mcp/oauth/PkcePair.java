@@ -5,9 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Base64;
 
-/**
- * PKCE (RFC 7636) code_verifier / code_challenge helper.
- */
+/** PKCE (RFC 7636) code_verifier / code_challenge helper. */
 public record PkcePair(String verifier, String challenge) {
 
     // RFC 7636 §4.1: verifier length is 43..128 characters. We pick 64 —
@@ -15,9 +13,7 @@ public record PkcePair(String verifier, String challenge) {
     private static final int VERIFIER_BYTES = 48;
     private static final SecureRandom RNG = new SecureRandom();
 
-    /**
-     * Generates a fresh (verifier, S256(challenge)) pair.
-     */
+    /** Generates a fresh (verifier, S256(challenge)) pair. */
     public static PkcePair generate() {
         byte[] raw = new byte[VERIFIER_BYTES];
         RNG.nextBytes(raw);

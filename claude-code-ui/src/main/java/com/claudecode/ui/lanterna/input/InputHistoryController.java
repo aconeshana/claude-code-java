@@ -76,12 +76,6 @@ final class InputHistoryController {
     private final Set<String> seenSearchDisplays = new LinkedHashSet<>();
     private boolean searchFailedMatch;
 
-    /**
-     * True once the user has typed/edited the text since the last history apply. Lifts suggestion
-     * suppression (the edited line is detached from the history cursor) WITHOUT tearing down the
-     * navigation state — so arrowing still steps correctly and Down still returns to the draft.
-     * Reset to false whenever navigation itself drives the text (up/down/search).
-     */
     private boolean editedSinceApply = false;
 
     InputHistoryController(InputEditingSurface box) {
@@ -124,7 +118,6 @@ final class InputHistoryController {
     boolean isNavigating() {
         return (historyIndex > 0 || searching) && !editedSinceApply;
     }
-
 
     boolean atBottom() {
         return historyIndex == 0;
@@ -170,9 +163,7 @@ final class InputHistoryController {
         historyCountRequestGeneration++;
     }
 
-    /**
-     * Navigate backward (Up / Ctrl+P).
-     */
+    /** Navigate backward (Up / Ctrl+P). */
     TextBox.Result up() {
         if (promptHistory == null) {
             log.debug("[history-up] promptHistory is null, returning MOVE_FOCUS_UP");
@@ -237,9 +228,7 @@ final class InputHistoryController {
         return TextBox.Result.HANDLED;
     }
 
-    /**
-     * Navigate forward (Down / Ctrl+N).
-     */
+    /** Navigate forward (Down / Ctrl+N). */
     TextBox.Result down() {
         if (promptHistory == null) {
             return TextBox.Result.HANDLED;
@@ -449,7 +438,6 @@ final class InputHistoryController {
         searchReader.close();
         searchReader = null;
     }
-
 
     private CompletableFuture<List<PromptHistory.Entry>> loadHistoryEntries(
             int minimumCount, String modeFilter) {

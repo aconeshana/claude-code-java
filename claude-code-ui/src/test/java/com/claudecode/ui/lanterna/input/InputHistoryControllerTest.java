@@ -27,7 +27,6 @@ import org.junit.jupiter.api.Test;
  */
 class InputHistoryControllerTest {
 
-    /** Records surface calls and supplies controllable box state. */
     private static final class RecordingSurface implements InputEditingSurface {
         String text = "";
         InputPanel.Mode modeOverride = InputPanel.Mode.NORMAL;
@@ -107,7 +106,6 @@ class InputHistoryControllerTest {
         @Override public void invokeLater(Runnable task) { task.run(); }
     }
 
-    /** Fake history returning fixed entries and capturing the mode filter it is queried with. */
     private static final class FakeHistory extends PromptHistory {
         final List<Entry> entries;
         String capturedModeFilter = "UNSET";
@@ -623,9 +621,7 @@ class InputHistoryControllerTest {
 
     @Test
     void editingMidNavigation_doesNotCorruptTheIndex() {
-        // Regression: an edit used to reset the whole state, so the next Up restarted from the
-        // top ("history forking" — 4 Ups then only a couple Downs back to empty). onUserEdit must
-        // NOT touch the index.
+
         RecordingSurface s = new RecordingSurface();
         InputHistoryController c = wired(s, new FakeHistory(List.of(entry("a"), entry("b"), entry("c"))));
         c.up();          // index 1 → applied "a"

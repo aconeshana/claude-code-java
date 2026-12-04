@@ -13,10 +13,8 @@ import java.util.Iterator;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class ToolUseSummaryGeneratorTest {
 
-    /** Test double for {@link LlmClient} — records the user prompt it was called with. */
     private static final class StubLlmClient implements LlmClient {
         volatile String response;
         final List<String> systemPrompts = new ArrayList<>();

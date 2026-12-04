@@ -26,9 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-/**
- * Keyboard-first picker for the current session's IM collaboration channel.
- */
+/** Keyboard-first picker for the current session's IM collaboration channel. */
 @Explanation("Selects one IM collaboration channel")
 public final class CollaborationPickerDialog extends Panel implements InlineOverlay {
 

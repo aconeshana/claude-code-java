@@ -15,19 +15,12 @@ import java.util.function.Function;
  * Binding between the subagent coordinator navigation state machine and the
  * panel view it renders into, so a single tick can advance the model and
  * repaint the rows.
- *
- * <ul>
- *   <li>{@code src/components/CoordinatorAgentStatus.tsx} — the persistent
- *       {@code main} + local-agent row list below the prompt; this class owns its
- *       projection and mouse hit-testing, {@link CoordinatorNavigationController}
- *       owns the selection.</li>
- * </ul>
  */
 final class CoordinatorFooter {
 
     private CoordinatorNavigationController navigation;
     private CoordinatorPanelView view;
-    /** Lanterna component backing {@link #view}, when it has one. */
+
     private Component component;
     private Function<String, String> nameResolver = _ -> null;
     private final FooterMouseLatch latch = new FooterMouseLatch();

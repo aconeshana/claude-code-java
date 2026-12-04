@@ -29,9 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Wire-level unit guard for the first-real-prompt terminal title helper.
- */
+/** Wire-level unit guard for the first-real-prompt terminal title helper. */
 class TerminalSessionTitleGeneratorTest {
 
     @AfterEach
@@ -98,10 +96,7 @@ class TerminalSessionTitleGeneratorTest {
             .get(2, TimeUnit.SECONDS);
 
         CreateMessageRequest request = client.request.get();
-        // 197 Vv(): with no per-scenario sessionTitleModel / global sideQueryModel
-        // and no env override, the title query falls back to the MAIN model —
-        // not to a default Haiku. Dpc attaches thinking {type:"disabled"} and
-        // temperature 1 for every 4.x Claude model, the main model included.
+
         assertEquals("claude-sonnet-4-6", request.model());
         assertEquals(CreateMessageRequest.ThinkingConfig.disabled(), request.thinking());
         assertEquals(1.0, request.temperature());

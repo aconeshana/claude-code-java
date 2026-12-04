@@ -10,21 +10,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The uuids a retraction has to name, which are not the uuids the transcript
  * stores.
- *
- * <ul>
- *   <li>the wire expansion of a logical message
- *       into one message per content block, the sharded uuid that identifies
- *       each of them, and the emptiness test that keeps a placeholder block out
- *       of the retraction list.</li>
- * </ul>
- *
- * <p>The fixture uuid is chosen so its 24-character prefix ends on a separator:
- * a shard uuid is then readable at a glance and an off-by-one in the prefix
- * length cannot pass unnoticed.
  */
 class WireMessagesTest {
 
-    /** Exactly 24 characters up to and including the last dash. */
     private static final String UUID_A = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
     private static final String PREFIX_A = "aaaaaaaa-bbbb-cccc-dddd-";
 

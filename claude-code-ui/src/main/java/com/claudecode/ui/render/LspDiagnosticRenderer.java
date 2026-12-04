@@ -11,16 +11,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Renders LSP diagnostics in a user-friendly format.
- */
+/** Renders LSP diagnostics in a user-friendly format. */
 public final class LspDiagnosticRenderer {
 
     private static final String SEPARATOR = "─".repeat(60);
 
-    /**
-     * Render diagnostics for a single file.
-     */
+    /** Render diagnostics for a single file. */
     public static String renderFileDiagnostics(Path filePath, List<Diagnostic> diagnostics) {
         if (diagnostics == null || diagnostics.isEmpty()) {
             return "";
@@ -28,7 +24,7 @@ public final class LspDiagnosticRenderer {
 
         StringBuilder sb = new StringBuilder();
         String filename = filePath.getFileName().toString();
-        
+
         // Group by severity
         Map<Severity, List<Diagnostic>> bySeverity = diagnostics.stream()
             .collect(Collectors.groupingBy(Diagnostic::severity));
@@ -67,9 +63,7 @@ public final class LspDiagnosticRenderer {
         return sb.toString();
     }
 
-    /**
-     * Render a single diagnostic.
-     */
+    /** Render a single diagnostic. */
     public static String renderDiagnostic(Diagnostic diag) {
         StringBuilder sb = new StringBuilder();
         Theme theme = LanternaTheme.activeTheme();
@@ -106,7 +100,7 @@ public final class LspDiagnosticRenderer {
         }
 
         sb.append("\n");
-        
+
         // Message
         sb.append("    ").append(diag.message()).append("\n");
 

@@ -17,7 +17,6 @@ import java.util.Set;
  */
 public final class PluginCommandSync {
 
-    /** Lowercased names of the currently registered generation. */
     private final Set<String> registered = new HashSet<>();
 
     /**

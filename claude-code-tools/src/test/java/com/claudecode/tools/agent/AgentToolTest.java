@@ -888,7 +888,6 @@ class AgentToolTest {
     @Test
     void schemaOmitsToolsAndBudgetFromModelContract() {
 
-
         AgentTool tool = new AgentTool();
         var props = tool.inputSchema().get("properties");
         assertFalse(props.has("tools"));
@@ -901,12 +900,6 @@ class AgentToolTest {
         // itself a mutation; the sub-agent runs its own permission checks.
         assertTrue(new AgentTool().isReadOnly());
     }
-
-
-
-    //    returned string, which is deterministic (call returns the
-    //    async_launched / Done summary synchronously); the background vthread
-    //    that actually runs the sub-agent is irrelevant to the assertion. ──
 
     @Test
     void runInBackground_forcesAsyncPath() {
@@ -980,10 +973,7 @@ class AgentToolTest {
 
     @Test
     void absentAsyncFlags_runSync_notAsync() {
-        // Without run_in_background / async / fork / background-def, the spawn
-        // must stay synchronous (call returns the result directly, NOT the
-        // "Async agent launched" message). The "Done (…)" summary is UI-only
-        // and must not appear in the wire content.
+
         SubAgentFactory factory = _ -> SubAgentResult.of("ok");
         AgentTool tool = new AgentTool(factory);
         ObjectNode input = MAPPER.createObjectNode();

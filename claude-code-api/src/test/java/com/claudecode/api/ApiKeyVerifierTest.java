@@ -9,13 +9,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-
 class ApiKeyVerifierTest {
 
     /** A key that authenticates: createMessage returns normally. */
     static final LlmClient OK_CLIENT = new StubClient(null);
 
-    /** Verifier must never touch the client when non-interactive. */
     @Test
     void nonInteractiveSkipsVerification() {
         boolean[] called = {false};

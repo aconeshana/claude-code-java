@@ -7,7 +7,6 @@ import org.apache.commons.lang3.Strings;
 
 import java.util.List;
 
-
 public final class ApiKeyVerifier {
 
     private static final long VERIFY_TIMEOUT_MS = 30_000;

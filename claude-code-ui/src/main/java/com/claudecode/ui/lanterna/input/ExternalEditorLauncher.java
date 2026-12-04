@@ -29,9 +29,7 @@ public final class ExternalEditorLauncher {
 
     private ExternalEditorLauncher() {}
 
-    /**
-     * Ensure {@code file} exists (with parents), then open it in the user's editor.
-     */
+    /** Ensure {@code file} exists (with parents), then open it in the user's editor. */
     public static String openInEditor(Screen screen, WindowBasedTextGUI gui, Path file) {
         try {
             ensureFileExists(file);
@@ -39,7 +37,6 @@ public final class ExternalEditorLauncher {
             log.warn("[MEMORY] Failed to create memory file {}: {}", file, e.getMessage());
             return "Failed to create memory file: " + file + " — " + e.getMessage();
         }
-
 
         // selection order.
         String editor = SubprocessEnvironment.get("VISUAL");
@@ -59,7 +56,6 @@ public final class ExternalEditorLauncher {
         } catch (IllegalArgumentException invalidCommand) {
             return "Invalid editor command: " + invalidCommand.getMessage();
         }
-
 
         // restore off the handoff mode (editFileInEditor's useAlternateScreen);
         // Java has a single handoff path, so it keys off completion instead.
@@ -87,7 +83,6 @@ public final class ExternalEditorLauncher {
             if (screenStopped) safeRestore(screen, gui);
         }
 
-
         return Strings.CS.equals("default", source)
             ? "> To use a different editor, set the $EDITOR or $VISUAL environment variable."
             : "> Using " + source + "=\"" + editor
@@ -107,11 +102,6 @@ public final class ExternalEditorLauncher {
         }
     }
 
-    /**
-     * Restore Lanterna after the editor exits. Any failure here is logged and
-     * swallowed — the caller has already returned the editor's exit path, so
-     * bubbling a restore failure would just leave the REPL in a worse state.
-     */
     private static void safeRestore(Screen screen, WindowBasedTextGUI gui) {
         try {
             screen.startScreen();

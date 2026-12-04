@@ -12,12 +12,6 @@ import java.util.Map;
  * files are the source of truth and any unreadable/foreign snapshot rebuilds to
  * {@link #empty()}. No 197 counterpart (the original keeps no project index).
  *
- * <p>Entries are cached <b>per transcript directory</b>, not per project: a
- * session's effective project is its content {@code cwd} ({@code relocatedCwd}
- * wins), which may differ from the directory it is stored in — so per-dir
- * fingerprints revalidate the cache, and cwd-grouping into {@link ProjectInfo}
- * happens only after all dirs are merged.
- *
  * @param version           schema version; only {@link #CURRENT_VERSION} is accepted
  * @param dirs              cached per-directory session buckets with revalidation fingerprints
  * @param pinnedProjects    user pref — pinned project paths, carried across rebuilds

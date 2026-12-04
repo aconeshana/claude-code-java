@@ -1,6 +1,5 @@
 package com.claudecode.services.doctor;
 
-
 import org.apache.commons.lang3.StringUtils;
 import com.claudecode.mcp.McpConfigLoader;
 import com.claudecode.mcp.McpConfigWarning;
@@ -45,7 +44,6 @@ public final class McpDiagnosticsFormatter {
                 .filter(d -> d.scope() == scope)
                 .toList();
             if (inScope.isEmpty()) continue;
-
 
             // a blank line separates the help link and each scope group.
             rows.add(new Row("", Style.DIM));

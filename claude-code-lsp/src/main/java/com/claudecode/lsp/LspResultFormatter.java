@@ -31,12 +31,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
-
 final class LspResultFormatter {
 
     private LspResultFormatter() {}
-
-
 
     private static final String NO_DEFINITION =
         "No definition found. This may occur if the cursor is not on a symbol, "
@@ -159,9 +156,6 @@ final class LspResultFormatter {
         return lines;
     }
 
-    /**
-     * Recursively counts total document symbols including nested children.
-     */
     private static int countDocumentSymbols(List<DocumentSymbol> symbols) {
         int count = 0;
         for (DocumentSymbol symbol : symbols) {
@@ -216,22 +210,8 @@ final class LspResultFormatter {
         return formatWorkspaceSymbolFromList(entries, cwd);
     }
 
-    /**
-     * Internal, non-deprecated stand-in for {@link SymbolInformation} used to
-     * normalize both {@code workspace/symbol} response shapes (legacy
-     * {@code SymbolInformation[]} and current {@code WorkspaceSymbol[]}) into a
-     * single shape for {@link #formatWorkspaceSymbolFromList}, without
-     * constructing a deprecated {@code SymbolInformation} instance for the
-     * {@code WorkspaceSymbol} branch.
-     */
     private record SymbolEntry(String name, SymbolKind kind, Location location, String containerName) {}
 
-    /**
-     * Reads a legacy {@link SymbolInformation} response into a {@link SymbolEntry}.
-     * The deprecated accessors are unavoidable here — the LSP server, not this
-     * code, decides whether {@code workspace/symbol} or {@code documentSymbol}
-     * replies in the legacy shape.
-     */
     @SuppressWarnings("deprecation")
     private static SymbolEntry toSymbolEntry(SymbolInformation s) {
         return new SymbolEntry(s.getName(), s.getKind(), s.getLocation(), s.getContainerName());
@@ -338,8 +318,6 @@ final class LspResultFormatter {
         }
         return lines;
     }
-
-
 
     private static List<Location> toLocations(
             Either<List<? extends Location>, List<? extends LocationLink>> result) {
@@ -469,10 +447,6 @@ final class LspResultFormatter {
         return new Location(wsl.getUri(), new Range(new Position(0, 0), new Position(0, 0)));
     }
 
-    // MarkedString is deprecated in newer lsp4j (superseded by MarkupContent),
-    // but Hover.getContents() still declares this legacy shape as one branch of
-    // its Either — a server may still reply this way. Suppression is scoped to
-    // this method, which only reads the value the server sent.
     @SuppressWarnings("deprecation")
     private static String extractMarkupText(
             Either<List<Either<String, MarkedString>>, MarkupContent> contents) {

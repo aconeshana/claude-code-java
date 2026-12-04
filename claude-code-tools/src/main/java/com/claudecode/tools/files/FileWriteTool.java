@@ -28,27 +28,21 @@ import com.claudecode.tools.AnnotatedTool;
 import com.claudecode.tools.BuiltInTool;
 import com.claudecode.tools.ToolTexts;
 
-/**
- * Tool for writing content to a file.
- */
+/** Tool for writing content to a file. */
 @BuiltInTool(
     name = "Write",
     strict = true
 )
 public class FileWriteTool extends AnnotatedTool<JsonNode, Object> {
 
-
     @Override
     public String searchHint() {
         return "create or overwrite files";
     }
 
-
     private static final JsonNode SCHEMA = buildSchema();
     private static final String CURRENT_FILE_STATE_SUFFIX =
         " (file state is current in your context — no need to Read it back)";
-
-
 
     // Task 57.6: Common encoding detection (simple BOM check)
     private static final byte[] UTF8_BOM = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
@@ -73,13 +67,10 @@ public class FileWriteTool extends AnnotatedTool<JsonNode, Object> {
         return ToolTexts.description("Write");
     }
 
-
-
     @Override
     public JsonNode inputSchema() {
         return SCHEMA;
     }
-
 
     @Override
     public Object toAutoClassifierInput(JsonNode input) {
@@ -107,13 +98,6 @@ public class FileWriteTool extends AnnotatedTool<JsonNode, Object> {
             dynamicSkillDiscovery.discover(path, context.workingDirectory());
         }
 
-
-        // teamMemoryEnabled settings key).
-
-        // to the team-memory directory contains a high-confidence secret, since
-        // team memory is synced to all repository collaborators. Must run BEFORE
-
-        // UNC short-circuit at :182).
         if (context.teamMemoryEnabled()) {
             String teamMemError = TeamMemSecretGuard.checkTeamMemSecrets(
                 absolutePath, content, context.workingDirectory());
@@ -121,8 +105,6 @@ public class FileWriteTool extends AnnotatedTool<JsonNode, Object> {
                 return teamMemError;
             }
         }
-
-
 
         // decision to the permission layer (returns {result:true}) to avoid an
         // SMB auth round-trip on Windows. match that: skip the read-before-write
@@ -132,7 +114,6 @@ public class FileWriteTool extends AnnotatedTool<JsonNode, Object> {
         boolean existed = Files.exists(path);
 
         // Task 57.5: Read-before-write validation. Skipped for new-file
-
 
         // this only logged to stderr and let the write proceed regardless —
 
@@ -170,11 +151,8 @@ public class FileWriteTool extends AnnotatedTool<JsonNode, Object> {
             Files.writeString(path, content, writeCharset,
                     StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
 
-
-
             context.fileStateCache().set(absolutePath, new FileStateCache.FileState(
                 content, FileUtils.modificationTimeMillis(path), null, null, false));
-
 
             // payload for UserMessage.toolUseResult (/diff per-turn data).
             StringBuilder result = new StringBuilder();
@@ -199,7 +177,6 @@ public class FileWriteTool extends AnnotatedTool<JsonNode, Object> {
         }
     }
 
-
     private String validateReadBeforeWrite(ToolExecutionContext context, Path path, String absolutePath) {
         var state = context.fileStateCache().get(absolutePath);
         if (state == null || state.isPartialView()) {
@@ -217,9 +194,6 @@ public class FileWriteTool extends AnnotatedTool<JsonNode, Object> {
         return null;
     }
 
-    /**
-     * Task 57.6: Detect and preserve file encoding.
-     */
     private Charset detectAndPreserveEncoding(Path path) throws IOException {
         if (!Files.exists(path)) {
             return StandardCharsets.UTF_8;
@@ -259,7 +233,6 @@ public class FileWriteTool extends AnnotatedTool<JsonNode, Object> {
         ArrayNode required = schema.putArray("required");
         required.add("file_path");
         required.add("content");
-
 
         schema.put("additionalProperties", false);
 

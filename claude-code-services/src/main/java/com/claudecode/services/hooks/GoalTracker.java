@@ -15,15 +15,6 @@ import java.util.function.LongSupplier;
  * Stop prompt hook, tracks iterations across Stop dispatches, defers evaluation
  * while background work runs, and publishes MET / FAILED / PENDING transitions
  * with duration and token statistics.
- *
- * <ul>
- *   <li>{@code src/utils/hooks/sessionHooks.ts} — registering / clearing the
- *       goal's Stop prompt hook in the session layer.</li>
- *   <li>2.1.236 bundle {@code /goal} command (no counterpart in the decompiled
- *       TS tree) — active goal bookkeeping (condition, iterations, tokens at
- *       start), completion statistics, and restoration from the last
- *       {@code goal_status} attachment on resume.</li>
- * </ul>
  */
 public final class GoalTracker {
 

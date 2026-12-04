@@ -51,10 +51,6 @@ import org.junit.jupiter.api.Timeout;
 /**
  * HTTP+SSE and unary JSON wire acceptance suite adapted from {@code yetone/magpie}
  * ({@code gateway_test.go}).
- *
- * <p>Exercises the gateway's {@code /v1/messages}, {@code /v1/chat/completions}, and
- * {@code /v1/responses} endpoints against the strict wire invariants expected by standard
- * Anthropic, OpenAI Chat, and OpenAI Responses / Codex SDK clients.
  */
 class MagpieGatewayProtocolAcceptanceTest {
 
@@ -91,7 +87,6 @@ class MagpieGatewayProtocolAcceptanceTest {
         client.connectionPool().evictAll();
     }
 
-    /** Adapted from magpie {@code gateway_test.go:TestRequestValidationBeforeRouting}. */
     @Test
     @Timeout(15)
     void requestValidationRejectsInvalidPayloadsBeforeSessionSubmission() throws Exception {
@@ -117,7 +112,6 @@ class MagpieGatewayProtocolAcceptanceTest {
         assertThat(submitCount.get()).isZero();
     }
 
-    /** Adapted from magpie {@code gateway_test.go:TestAnthropicClientChatUpstream}. */
     @Test
     @Timeout(15)
     void messagesStreamEmitsOrderedThinkingTextAndToolUseBlocks() throws Exception {
@@ -161,7 +155,6 @@ class MagpieGatewayProtocolAcceptanceTest {
         }
     }
 
-    /** Adapted from magpie {@code chat.go:chatEncoder} & {@code chat_from_anthropic_test.go}. */
     @Test
     @Timeout(15)
     void chatCompletionsStreamMatchesStrictOpenAiChunkSchemaAndDoneSentinel() throws Exception {
@@ -203,7 +196,6 @@ class MagpieGatewayProtocolAcceptanceTest {
         }
     }
 
-    /** Adapted from magpie {@code gateway_test.go:TestResponsesEventsAreClientShaped}. */
     @Test
     @Timeout(15)
     void responsesStreamEventsAreClientShapedWithSequenceNumberCreatedAtAndPopulatedOutput()
@@ -244,7 +236,6 @@ class MagpieGatewayProtocolAcceptanceTest {
         }
     }
 
-    /** Adapted from magpie {@code gateway_test.go:TestChatClientAnthropicUpstream}. */
     @Test
     @Timeout(15)
     void nonStreamingRequestsReturnUnaryJsonResponsesAcrossAllThreeFaces() throws Exception {
@@ -289,7 +280,6 @@ class MagpieGatewayProtocolAcceptanceTest {
         }
     }
 
-    /** Adapted from magpie {@code image_input_test.go}. */
     @Test
     @Timeout(15)
     void chatAndResponsesExtractDataUrlImageAndPdfAttachments() throws Exception {

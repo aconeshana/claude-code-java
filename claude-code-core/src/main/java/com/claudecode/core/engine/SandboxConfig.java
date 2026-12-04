@@ -7,9 +7,7 @@ import java.util.List;
 import java.util.Map;
 import org.apache.commons.lang3.StringUtils;
 
-/**
- * Snapshot of {@code settings.sandbox.*} consumed by the bash sandbox runtime.
- */
+/** Snapshot of {@code settings.sandbox.*} consumed by the bash sandbox runtime. */
 public record SandboxConfig(
     boolean enabled,
     boolean failIfUnavailable,
@@ -99,7 +97,6 @@ public record SandboxConfig(
         return List.copyOf(out);
     }
 
-
     private static List<String> strArrayOrNull(JsonNode n) {
         if (n == null || n.isMissingNode() || !n.isArray()) return null;
         List<String> out = new ArrayList<>();
@@ -116,7 +113,6 @@ public record SandboxConfig(
 
     // ── nested network config ────────────────────────────────────────────────
 
-    /** matches {@code SandboxSettingsSchema.network}. */
     public record SandboxNetworkConfig(
         List<String> allowedDomains,
         List<String> deniedDomains,
@@ -153,7 +149,6 @@ public record SandboxConfig(
 
     // ── nested filesystem config ─────────────────────────────────────────────
 
-    /** matches {@code SandboxSettingsSchema.filesystem}. */
     public record SandboxFilesystemConfig(
         List<String> allowWrite,
         List<String> denyWrite,
@@ -177,7 +172,6 @@ public record SandboxConfig(
 
     // ── nested ripgrep config ──────────────────────────────────────────────────
 
-    /** matches {@code SandboxSettingsSchema.ripgrep} (command is required when present). */
     public record SandboxRipgrepConfig(String command, List<String> args) {
         public static SandboxRipgrepConfig fromJson(JsonNode n) {
             if (n == null || !n.isObject()) return null;

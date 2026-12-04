@@ -15,16 +15,9 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Tests the TM4E-backed syntax highlighter end-to-end.
- */
+/** Tests the TM4E-backed syntax highlighter end-to-end. */
 class SyntaxHighlighterTest {
 
-    /**
-     * Returns the SGR opener that {@link Ansi#coloredRgb} actually emits for this
-     * RgbColor under the current {@link LanternaTheme#chalkLevel}.
-     * level=3 → 24-bit "38;2;R;G;B"; level<3 → 256-color "38;5;N".
-     */
     private static String rgbSgr(RgbColor c) {
         if (LanternaTheme.chalkLevel() >= 3) {
             return "[38;2;" + c.r() + ";" + c.g() + ";" + c.b() + "m";
@@ -143,8 +136,6 @@ class SyntaxHighlighterTest {
         String out = SyntaxHighlighter.highlight("{\"key\":\"value\",\"n\":42}", "json", true);
         assertTrue(Strings.CS.contains(out, "\u001B"));
     }
-
-
 
     @Test
     void darkThemeStringsAreMonokaiYellow() {

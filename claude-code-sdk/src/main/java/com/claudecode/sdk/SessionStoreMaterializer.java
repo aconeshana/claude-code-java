@@ -17,7 +17,7 @@ import org.apache.commons.lang3.Strings;
 
 /**
  * Secure temporary {@code CLAUDE_CONFIG_DIR} materialization for custom stores.
-resume/continue SessionStore behavior.</li></ul>
+ * resume/continue SessionStore behavior.</li></ul>
  */
 final class SessionStoreMaterializer {
     private static final Pattern UNSAFE = Pattern.compile("(^|[\\\\/])\\.\\.([\\\\/]|$)");

@@ -6,9 +6,7 @@ import org.apache.commons.lang3.Strings;
 import java.io.File;
 import java.nio.file.Path;
 
-/**
- * Human-friendly path shortening for {@code /context} displays.
- */
+/** Human-friendly path shortening for {@code /context} displays. */
 final class DisplayPath {
 
     private DisplayPath() {}

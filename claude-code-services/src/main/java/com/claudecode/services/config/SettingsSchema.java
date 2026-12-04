@@ -18,10 +18,8 @@ public final class SettingsSchema {
     /** One field-level validation error: dot-notation path + human-readable message. */
     public record FieldError(String path, String message) {}
 
-
     static final String SETTINGS_SCHEMA_URL =
         "https://json.schemastore.org/claude-code-settings.json";
-
 
     private static final List<String> PERMISSION_MODES =
         List.of("acceptEdits", "bypassPermissions", "default", "dontAsk", "plan");
@@ -245,7 +243,6 @@ public final class SettingsSchema {
             return errors;
         }
 
-
         validatePermissionRuleArrays(root.get("permissions"), errors);
 
         // ── strings ──────────────────────────────────────────────────────────
@@ -285,8 +282,6 @@ public final class SettingsSchema {
         checkEnum(root, "autoUpdatesChannel", List.of("latest", "stable"), errors);
         checkEnum(root, "disableAutoMode", List.of("disable"), errors);
         checkLiteral(root, "$schema", SETTINGS_SCHEMA_URL, errors);
-
-        // — invalid values are silently dropped, never reported. Do not validate.
 
         // ── numbers ──────────────────────────────────────────────────────────
         JsonNode cleanup = root.get("cleanupPeriodDays");
@@ -371,7 +366,6 @@ public final class SettingsSchema {
 
     // ── permissions ──────────────────────────────────────────────────────────
 
-
     private static void validatePermissionRuleArrays(JsonNode permissions, List<FieldError> errors) {
         if (permissions == null || !permissions.isObject()) return;
         for (String key : List.of("allow", "deny", "ask")) {
@@ -396,7 +390,6 @@ public final class SettingsSchema {
         }
     }
 
-
     private static void validatePermissions(JsonNode permissions, List<FieldError> errors) {
         if (!present(permissions)) return;
         if (!permissions.isObject()) {
@@ -409,7 +402,6 @@ public final class SettingsSchema {
                 err(errors, "permissions." + key, expectedMsg("array", rules));
             }
 
-            // filter removed them before PermissionRuleSchema could fire).
         }
         checkEnum(permissions, "permissions", "defaultMode", PERMISSION_MODES, errors);
         checkEnum(permissions, "permissions", "disableBypassPermissionsMode", List.of("disable"), errors);
@@ -417,7 +409,6 @@ public final class SettingsSchema {
     }
 
     // ── simple nested objects ────────────────────────────────────────────────
-
 
     private static void validateAttribution(JsonNode node, List<FieldError> errors) {
         if (!present(node)) return;
@@ -429,7 +420,6 @@ public final class SettingsSchema {
         checkString(node, "attribution", "pr", errors);
     }
 
-
     private static void validateFileSuggestion(JsonNode node, List<FieldError> errors) {
         if (!present(node)) return;
         if (!node.isObject()) {
@@ -439,7 +429,6 @@ public final class SettingsSchema {
         checkRequiredLiteral(node, "fileSuggestion", "type", "command", errors);
         checkRequiredString(node, "fileSuggestion", "command", errors);
     }
-
 
     private static void validateStatusLine(JsonNode node, List<FieldError> errors) {
         if (!present(node)) return;
@@ -452,7 +441,6 @@ public final class SettingsSchema {
         checkNumber(node, "statusLine", "padding", errors);
     }
 
-
     private static void validateWorktree(JsonNode node, List<FieldError> errors) {
         if (!present(node)) return;
         if (!node.isObject()) {
@@ -463,7 +451,6 @@ public final class SettingsSchema {
         checkStringArray(node, "sparsePaths", "worktree.sparsePaths", errors);
         checkEnum(node, "worktree", "baseRef", List.of("fresh", "head"), errors);
     }
-
 
     private static void validateSpinnerVerbs(JsonNode node, List<FieldError> errors) {
         if (!present(node)) return;
@@ -483,7 +470,6 @@ public final class SettingsSchema {
         }
     }
 
-
     private static void validateSpinnerTipsOverride(JsonNode node, List<FieldError> errors) {
         if (!present(node)) return;
         if (!node.isObject()) {
@@ -499,7 +485,6 @@ public final class SettingsSchema {
         }
     }
 
-
     private static void validateRemote(JsonNode node, List<FieldError> errors) {
         if (!present(node)) return;
         if (!node.isObject()) {
@@ -508,7 +493,6 @@ public final class SettingsSchema {
         }
         checkString(node, "remote", "defaultEnvironmentId", errors);
     }
-
 
     private static void validateAllowedChannelPlugins(JsonNode node, List<FieldError> errors) {
         if (!present(node)) return;
@@ -527,7 +511,6 @@ public final class SettingsSchema {
             checkRequiredString(entry, path, "plugin", errors);
         }
     }
-
 
     private static void validateSshConfigs(JsonNode node, List<FieldError> errors) {
         if (!present(node)) return;
@@ -559,7 +542,6 @@ public final class SettingsSchema {
     }
 
     // ── sandbox () ────────────────────────────────
-
 
     private static void validateSandbox(JsonNode node, List<FieldError> errors) {
         if (!present(node)) return;
@@ -628,7 +610,6 @@ public final class SettingsSchema {
 
     // ── plugin-related records ───────────────────────────────────────────────
 
-
     private static void validateEnabledPlugins(JsonNode node, List<FieldError> errors) {
         if (!present(node)) return;
         if (!node.isObject()) {
@@ -644,7 +625,6 @@ public final class SettingsSchema {
             }
         }
     }
-
 
     private static void validatePluginConfigs(JsonNode node, List<FieldError> errors) {
         if (!present(node)) return;
@@ -685,7 +665,6 @@ public final class SettingsSchema {
         }
     }
 
-    /** Each value must satisfy {@code union[string, number, boolean, string[]]}. */
     private static void checkConfigValueRecord(JsonNode record, String path, List<FieldError> errors) {
         for (Map.Entry<String, JsonNode> field : record.properties()) {
             JsonNode v = field.getValue();
@@ -707,7 +686,6 @@ public final class SettingsSchema {
         return node != null;
     }
 
-
     static String typeName(JsonNode node) {
         if (node == null) return "undefined";
         if (node.isNull()) return "null";
@@ -718,11 +696,9 @@ public final class SettingsSchema {
         return "object";
     }
 
-
     static String expectedMsg(String expected, JsonNode received) {
         return "Expected " + expected + ", but received " + typeName(received);
     }
-
 
     static String enumMsg(List<String> values) {
         StringBuilder sb = new StringBuilder("Invalid value. Expected one of: ");
@@ -797,7 +773,6 @@ public final class SettingsSchema {
         }
     }
 
-    /** Optional {@code z.record(z.string(), z.string())}. */
     private static void checkStringRecord(JsonNode node, String path, List<FieldError> errors) {
         if (!present(node)) return;
         if (!node.isObject()) {
@@ -823,7 +798,6 @@ public final class SettingsSchema {
         }
     }
 
-    /** Optional {@code z.literal(value)} — mismatch is an invalid_value like a 1-element enum. */
     private static void checkLiteral(JsonNode parent, String key, String literal, List<FieldError> errors) {
         JsonNode node = parent.get(key);
         if (present(node) && (!node.isTextual() || !literal.equals(node.asText()))) {

@@ -25,14 +25,6 @@ import org.apache.commons.lang3.Strings;
  * statistics. Large message bodies, tool inputs/results, progress payloads,
  * and other unrelated JSON values are skipped directly by Jackson's token
  * parser rather than materialized as {@code JsonNode} trees.
- *
- * <ul>
- *   <li>per-entry
- *       extraction of message counts, timestamps, tool uses, token usage, and
- *       speculation time.</li>
- *   <li>malformed-row and
- *       BOM tolerance, plus the last-100-MB cap and first-partial-line skip.</li>
- * </ul>
  */
 final class TranscriptStatsScanner {
 
@@ -275,7 +267,6 @@ final class TranscriptStatsScanner {
         }
     }
 
-    /** Presents one JSONL row as an independent stream without buffering the row. */
     private static final class JsonLineInput extends InputStream {
         private final PushbackInputStream source;
         private boolean lineEnded = true;

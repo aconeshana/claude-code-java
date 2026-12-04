@@ -30,7 +30,6 @@ import com.claudecode.ui.lanterna.input.InputPanel;
  */
 public final class CopyPickerDialog extends Panel implements InlineOverlay {
 
-
     private static final int VISIBLE_OPTIONS = 5;
     private static final int LEFT_PAD = 2;
     private static final int LABEL_MAX_WIDTH = 60;
@@ -84,7 +83,6 @@ public final class CopyPickerDialog extends Panel implements InlineOverlay {
         invalidate();
     }
 
-
     static List<Option> buildOptions(String fullText, List<CodeBlock> codeBlocks) {
         List<Option> opts = new ArrayList<>();
         opts.add(new Option(
@@ -111,7 +109,6 @@ public final class CopyPickerDialog extends Panel implements InlineOverlay {
             -1, true));
         return opts;
     }
-
 
     public static String truncateLine(String text, int maxLen) {
         String firstLine = text.split("\n", 2)[0];
@@ -260,7 +257,6 @@ public final class CopyPickerDialog extends Panel implements InlineOverlay {
         invalidate();
     }
 
-    /** Keep the focused option inside the 5-row scroll window. */
     private void adjustWindow() {
         if (selectedIdx < visibleFrom) {
             visibleFrom = selectedIdx;
@@ -294,11 +290,6 @@ public final class CopyPickerDialog extends Panel implements InlineOverlay {
         return options.subList(visibleFrom, to);
     }
 
-    /**
-     * Row layout: blank (Pane paddingTop) · divider · header · blank (gap) ·
-     * visible options (label + optional description line each) · blank (gap) ·
-     * footer.
-     */
     private int contentRows() {
         int optionRows = 0;
         for (Option opt : visibleOptions()) {
@@ -343,19 +334,14 @@ public final class CopyPickerDialog extends Panel implements InlineOverlay {
             g.fill(' ');
             int cols = g.getSize().getColumns();
 
-
             // Row 1: divider — CopyPicker's <Pane> has no color prop, so this
             // is the generic dim divider (unlike ThemePickerDialog's
             // permission-blue one).
             g.setForegroundColor(LanternaTheme.divider());
             g.putString(0, 1, "─".repeat(Math.max(0, cols)));
 
-
             g.setForegroundColor(LanternaTheme.welcomeDim());
             g.putString(LEFT_PAD, 2, "Select content to copy:");
-
-
-
 
             // (padEnd-aligned), label in suggestion color when focused, and
             // the description on its own line indented past the index column,
@@ -370,8 +356,6 @@ public final class CopyPickerDialog extends Panel implements InlineOverlay {
                 Option opt = visible.get(vi);
                 boolean isFocused = i == selectedIdx;
 
-
-                // shouldShowUpArrow/shouldShowDownArrow).
                 String pointer = isFocused ? "❯ "
                     : (vi == 0 && moreAbove) ? "↑ "
                     : (vi == visible.size() - 1 && moreBelow) ? "↓ "
@@ -396,7 +380,6 @@ public final class CopyPickerDialog extends Panel implements InlineOverlay {
                     row++;
                 }
             }
-
 
             // KeyboardShortcutHints (no italic on this one, unlike ThemePicker).
             g.setForegroundColor(LanternaTheme.welcomeDim());

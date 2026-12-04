@@ -37,12 +37,6 @@ import org.junit.jupiter.api.Timeout;
  * The remote half of the file preview: a session another process hosts must
  * open its files the same way a local one does, or the preview reads as an
  * unknown file for a file that plainly exists.
- *
- * <p>The owning process reports its working directory over the registration the
- * gateway already scans, and the file is read from there — no Session Link
- * frame carries content, because the owner's own working directory is the file's
- * home. Containment is the same rule as a local read: the path must resolve
- * inside the reported root once symbolic links are followed.
  */
 class RemoteWorkspaceFilePortTest {
 
@@ -69,11 +63,6 @@ class RemoteWorkspaceFilePortTest {
         deleteTree(root);
     }
 
-    /**
-     * The preview of a file in the work directory the owner reported: the
-     * gateway's own port resolves nothing for a session it does not host, so
-     * the answer has to come from that directory.
-     */
     @Test
     @Timeout(30)
     void readsAFileInsideTheRemoteWorkDir() throws Exception {
@@ -99,11 +88,6 @@ class RemoteWorkspaceFilePortTest {
         }
     }
 
-    /**
-     * A path that escapes the reported root is refused exactly as a local read
-     * refuses it. The work directory is the only root this port has, so
-     * {@code ../..} must not reach anything outside it.
-     */
     @Test
     @Timeout(30)
     void refusesAPathThatEscapesTheRemoteWorkDir() throws Exception {
@@ -127,7 +111,6 @@ class RemoteWorkspaceFilePortTest {
         }
     }
 
-    /** A symlink out of the root is refused the way a {@code ..} segment is. */
     @Test
     @Timeout(30)
     void refusesAsymlinkPointingOutsideTheRemoteWorkDir() throws Exception {
@@ -150,11 +133,6 @@ class RemoteWorkspaceFilePortTest {
         }
     }
 
-    /**
-     * A session no live process claims answers empty rather than throwing: the
-     * webui renders the same "unknown file" it renders for a genuinely absent
-     * path.
-     */
     @Test
     void answersEmptyForASessionNoProcessOwns() {
         try (RemoteWorkerPool pool = poolOf(root.resolve("empty-workers"))) {
@@ -166,10 +144,6 @@ class RemoteWorkspaceFilePortTest {
         }
     }
 
-    /**
-     * A file this process can serve itself keeps its local answer: the remote
-     * read is a fallback, not an override.
-     */
     @Test
     @Timeout(30)
     void prefersTheLocalAnswerWhenTheSessionResolvesLocally() throws Exception {
@@ -193,11 +167,6 @@ class RemoteWorkspaceFilePortTest {
 
     // ------------------------------------------------------------ harness
 
-    /**
-     * A registration outlives this call: the pool rescans the directory on
-     * every read, and a closed handle would delete the worker between the
-     * ownership check and the read. The test's temp root removes it.
-     */
     private Thread hostListing(String sessionId, String workDir) throws IOException {
         new WebWorkerDirectory(root.resolve("workers")).register(new WebWorkerRegistration(
             ProcessHandle.current().pid(), socketPath.toString(), "tok", workDir, "test"));

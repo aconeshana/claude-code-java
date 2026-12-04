@@ -43,8 +43,7 @@ import com.claudecode.ui.lanterna.theme.LanternaTheme;
 
 /**
  * "Create new agent" wizard for {@code AgentsPanel} — 11 linear steps, only ever active as the
- * panel's CREATE-mode child (not its own {@link InlineOverlay}, same relationship {@link
- * AgentToolsPicker} etc.
+ * panel's CREATE-mode child.
  */
 final class AgentCreateWizard extends Panel {
 
@@ -74,9 +73,7 @@ final class AgentCreateWizard extends Panel {
     private boolean generating;
     private volatile Thread generationWorker;
     private String generationError;
-    /**
-     * Incremented on every cancel/goBack out of GENERATE and on every new {@link #runGeneration}.
-     */
+
     private int generationEpoch;
     private final StringBuilder agentTypeInput = new StringBuilder();
     private String agentTypeError;
@@ -176,8 +173,6 @@ final class AgentCreateWizard extends Panel {
         invalidate();
     }
 
-
-
     private void goNext() {
         Step[] steps = Step.values();
         int idx = currentStep.ordinal();
@@ -231,7 +226,6 @@ final class AgentCreateWizard extends Panel {
         saving = false;
     }
 
-    /** Seeds picker sub-components / derived state before {@code step} becomes visible as current. */
     private void onEnterStep(Step step) {
         switch (step) {
             case TOOLS -> toolsPicker.activate(selectedTools, availableToolNames,

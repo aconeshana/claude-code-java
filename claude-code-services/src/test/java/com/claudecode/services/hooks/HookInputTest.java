@@ -147,8 +147,6 @@ class HookInputTest {
         assertEquals("alpha", completed.path("team_name").asText());
     }
 
-
-
     @Test
     void hookEventName_isPascalCaseTsSpelling() {
         assertEquals("Stop", json(HookInput.forStop(false)).path("hook_event_name").asText());
@@ -194,8 +192,6 @@ class HookInputTest {
         assertTrue(node.path("background_tasks").isArray());
         assertTrue(node.path("session_crons").isArray());
     }
-
-
 
     @Test
     void stop_carriesStopHookActiveAsRealBoolean() {
@@ -276,8 +272,6 @@ class HookInputTest {
         }
     }
 
-
-
     @Test
     void stopFailure_carriesErrorAndDefaultsToUnknown() {
         assertEquals("stream_error",
@@ -285,8 +279,6 @@ class HookInputTest {
         assertEquals("unknown",
             json(HookInput.forStopFailure(null, null, null, null)).path("error").asText());
     }
-
-
 
     @Test
     void userPromptSubmit_carriesPromptText() {
@@ -332,8 +324,6 @@ class HookInputTest {
         assertEquals("done\n", node.path("delta").asText());
     }
 
-
-
     @Test
     void baseFields_deriveTranscriptPathFromSessionIdAndCwd() {
         JsonNode node = json(HookInput.forUserPromptSubmit("hi", "abc-123", "/tmp/proj", null));
@@ -348,8 +338,6 @@ class HookInputTest {
     void baseFields_omitTranscriptPathWithoutSession() {
         assertFalse(json(HookInput.forSessionStart("startup")).has("transcript_path"));
     }
-
-
 
     @Test
     void postToolUse_usesToolResponseFieldName() {

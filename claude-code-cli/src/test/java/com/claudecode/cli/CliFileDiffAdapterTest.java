@@ -18,25 +18,17 @@ import org.junit.jupiter.api.Test;
 /**
  * The changed-files viewer's extraction: one turn's file summary and one file's
  * hunk comparison read out of a session's transcript.
- *
- * <p>The comparison is the tool record's own hunks, passed through rather than
- * reassembled into two whole-file sides: the viewer draws line numbers, hunk
- * headers and a side-by-side pairing, and each of those needs the per-hunk
- * offsets a flattened pair has already discarded. The assertions are therefore
- * about the offsets surviving intact, not about two documents reappearing.
  */
 class CliFileDiffAdapterTest {
 
     private static final String SESSION = "session-a";
     private static final String PATH = "/src/App.java";
 
-    /** A session whose transcript is the supplied messages, keyed by id. */
     private static CliFileDiffAdapter adapter(List<Message> messages) {
         return new CliFileDiffAdapter(
             sessionId -> SESSION.equals(sessionId) ? Optional.of(messages) : Optional.empty());
     }
 
-    /** One turn: a human prompt, then a tool result carrying a file change. */
     private static List<Message> transcript(FileChangeResult... changes) {
         List<Message> messages = new ArrayList<>();
         messages.add(prompt("请改一下"));
@@ -64,11 +56,6 @@ class CliFileDiffAdapterTest {
         return FileChangeResult.edited(path, List.of(hunk(lines)));
     }
 
-    /**
-     * The hunk reaches the viewer with every offset intact — the line-number
-     * bases, the counts and the verbatim lines. A flattened pair would satisfy
-     * a naive equality on the text while having lost all three.
-     */
     @Test
     void passesTheHunksThroughIntact() {
         StructuredPatchHunk hunk = new StructuredPatchHunk(12, 4, 13, 5, List.of(
@@ -88,10 +75,6 @@ class CliFileDiffAdapterTest {
             " package app;", "-class Old {", "+class New {", " // tail", "+  void added() {}");
     }
 
-    /**
-     * A created file has no prior version: the viewer names it from
-     * {@code before=false} rather than inferring it from an absent side.
-     */
     @Test
     void marksACreatedFileAsHavingNoBeforeSide() {
         GatewayFileDiffPort.FileDiff diff = adapter(
@@ -107,7 +90,6 @@ class CliFileDiffAdapterTest {
         assertThat(diff.coarse()).isFalse();
     }
 
-    /** An edit to an existing file has content on both sides. */
     @Test
     void marksAnEditAsHavingBothSides() {
         GatewayFileDiffPort.FileDiff diff = adapter(transcript(edit(PATH, "-a", "+b")))
@@ -118,7 +100,6 @@ class CliFileDiffAdapterTest {
         assertThat(diff.coarse()).isFalse();
     }
 
-    /** A patch that leaves no new-side lines removed the file: there is no after side. */
     @Test
     void marksAFullyRemovedFileAsHavingNoAfterSide() {
         StructuredPatchHunk removal = new StructuredPatchHunk(1, 2, 0, 0, List.of("-a", "-b"));
@@ -130,7 +111,6 @@ class CliFileDiffAdapterTest {
         assertThat(diff.after()).isFalse();
     }
 
-    /** A path no turn touched is absent, not an empty diff. */
     @Test
     void answersEmptyForAnUntouchedPath() {
         CliFileDiffAdapter adapter = adapter(transcript(edit(PATH, "-a", "+b")));
@@ -138,7 +118,6 @@ class CliFileDiffAdapterTest {
         assertThat(adapter.port().diff(SESSION, "/src/Other.java")).isEmpty();
     }
 
-    /** An unknown session answers empty rather than another session's file. */
     @Test
     void answersEmptyForAnUnknownSession() {
         CliFileDiffAdapter adapter = adapter(transcript(edit(PATH, "-a", "+b")));
@@ -146,7 +125,6 @@ class CliFileDiffAdapterTest {
         assertThat(adapter.port().diff("no-such-session", PATH)).isEmpty();
     }
 
-    /** A blank path is refused before any transcript is read. */
     @Test
     void answersEmptyForABlankPath() {
         CliFileDiffAdapter adapter = adapter(transcript(edit(PATH, "-a", "+b")));
@@ -154,10 +132,6 @@ class CliFileDiffAdapterTest {
         assertThat(adapter.port().diff(SESSION, "  ")).isEmpty();
     }
 
-    /**
-     * The newest turn wins: a file written in two turns answers with its latest
-     * state, which is what a reader clicking a delivered-file chip expects.
-     */
     @Test
     void answersWithTheNewestTurnThatTouchedThePath() {
         List<Message> messages = new ArrayList<>(transcript(edit(PATH, "-first", "+second")));
@@ -171,7 +145,6 @@ class CliFileDiffAdapterTest {
         assertThat(diff.hunks().getFirst().lines()).containsExactly("-second", "+third");
     }
 
-    /** A content line carrying a NUL is not text; it reports as binary. */
     @Test
     void reportsNonTextContentAsBinary() {
         GatewayFileDiffPort.FileDiff diff = adapter(
@@ -183,10 +156,6 @@ class CliFileDiffAdapterTest {
 
     // ── summary ──────────────────────────────────────────────────────────────
 
-    /**
-     * A turn's summary lists its files with their own counts, and the totals
-     * the card heads itself with.
-     */
     @Test
     void readsATurnSummary() {
         List<Message> messages = new ArrayList<>(transcript(
@@ -207,11 +176,6 @@ class CliFileDiffAdapterTest {
             .isEqualTo(summary.files().stream().mapToInt(GatewayFileDiffPort.ChangedFile::deleted).sum());
     }
 
-    /**
-     * Turn numbers are the transcript's own 1-based numbering — the same number
-     * the webui stamps on each row — so an unresolved turn is empty rather than
-     * a neighbouring turn's files.
-     */
     @Test
     void answersEmptyForATurnThatChangedNothing() {
         CliFileDiffAdapter adapter = adapter(transcript(edit(PATH, "-a", "+b")));
@@ -219,7 +183,6 @@ class CliFileDiffAdapterTest {
         assertThat(adapter.port().summary(SESSION, 2)).isEmpty();
     }
 
-    /** Turn numbers below one address no turn at all. */
     @Test
     void answersEmptyForATurnBelowOne() {
         CliFileDiffAdapter adapter = adapter(transcript(edit(PATH, "-a", "+b")));
@@ -227,7 +190,6 @@ class CliFileDiffAdapterTest {
         assertThat(adapter.port().summary(SESSION, 0)).isEmpty();
     }
 
-    /** An unknown session answers empty rather than another session's files. */
     @Test
     void answersEmptyForAnUnknownSessionSummary() {
         CliFileDiffAdapter adapter = adapter(transcript(edit(PATH, "-a", "+b")));
@@ -235,7 +197,6 @@ class CliFileDiffAdapterTest {
         assertThat(adapter.port().summary("no-such-session", 1)).isEmpty();
     }
 
-    /** The port's own empty instance answers nothing, so the routes can 404. */
     @Test
     void theEmptyPortAnswersNothing() {
         assertThat(GatewayFileDiffPort.none().diff(SESSION, PATH)).isEmpty();

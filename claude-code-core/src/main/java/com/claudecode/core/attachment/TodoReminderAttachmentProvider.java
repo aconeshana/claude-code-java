@@ -64,7 +64,6 @@ public final class TodoReminderAttachmentProvider implements AttachmentProvider 
         return List.of(new TodoReminderAttachment(todos, todos.size()));
     }
 
-
     private static int[] todoReminderTurnCounts(List<Message> messages) {
         int lastTodoWriteIndex = -1;
         int lastReminderIndex = -1;

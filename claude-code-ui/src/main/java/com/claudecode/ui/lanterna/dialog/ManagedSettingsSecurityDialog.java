@@ -31,7 +31,7 @@ public final class ManagedSettingsSecurityDialog extends Panel implements Inline
 
     private static final int LEFT_PAD = 2;
     private static final int MIN_WIDTH = 72;
-    /** Width available for wrapped text (drawn at x = LEFT_PAD). */
+
     private static final int CONTENT_WIDTH = LEFT_PAD + MIN_WIDTH;
 
     private static final String TITLE = "Managed settings require approval";
@@ -45,9 +45,9 @@ public final class ManagedSettingsSecurityDialog extends Panel implements Inline
     private static final String FOOTER = "Enter to confirm · Esc to exit";
 
     private boolean active;
-    /** 'c' or 'd' while a single Ctrl-C/Ctrl-D has been seen and is awaiting the second press. */
+
     private Character pendingExitKey;
-    /** Timestamp (ms) of the pending arming — double-press must land within {@link #DOUBLE_PRESS_TIMEOUT_MS}. */
+
     private long pendingExitTime;
     private List<String> dangerousItems = List.of();
     private Runnable onAccept;
@@ -57,7 +57,6 @@ public final class ManagedSettingsSecurityDialog extends Panel implements Inline
     private final ConfirmationPrompt confirmation = new ConfirmationPrompt(
         "Yes, I trust these settings", "No, exit Claude Code", false,
         ConfirmationPrompt.Choice.CONFIRM, this::onConfirmationChanged);
-
 
     private static final long DOUBLE_PRESS_TIMEOUT_MS = 800L;
 
@@ -73,9 +72,7 @@ public final class ManagedSettingsSecurityDialog extends Panel implements Inline
         confirmation.setKeybindingsStore(store);
     }
 
-    /**
-     * Activate the dialog.
-     */
+    /** Activate the dialog. */
     public synchronized void prompt(Path cwd, List<String> dangerousItems,
             Runnable onAccept, Runnable onExit) {
         this.dangerousItems = (dangerousItems == null) ? List.of() : dangerousItems;
@@ -124,17 +121,16 @@ public final class ManagedSettingsSecurityDialog extends Panel implements Inline
 
     private void handleExitPress(char ch) {
         if (pendingExitKey != null && pendingExitKey == ch
-                && System.currentTimeMillis() - pendingExitTime <= DOUBLE_PRESS_TIMEOUT_MS) {
+                && System.nanoTime() - pendingExitTime <= DOUBLE_PRESS_TIMEOUT_MS * 1_000_000L) {
             resolve(onExit);
         } else {
             armExitPending(ch);
         }
     }
 
-    /** Arms (or re-arms) the pending-exit state and schedules its auto-revert after the timeout. */
     private void armExitPending(char ch) {
         pendingExitKey = ch;
-        pendingExitTime = System.currentTimeMillis();
+        pendingExitTime = System.nanoTime();
         invalidate();
         long armedAt = pendingExitTime;
         Thread.startVirtualThread(() -> {
@@ -177,7 +173,6 @@ public final class ManagedSettingsSecurityDialog extends Panel implements Inline
         return new TerminalSize(Math.max(MIN_WIDTH, parent.getColumns()), totalRows());
     }
 
-    /** Total occupied rows, derived from the (variable) wrapped warning + the item list. */
     private int totalRows() {
         int warningLines = DialogText.wrapWords(WARNING, CONTENT_WIDTH).size();
         int trustLines = DialogText.wrapWords(TRUST_LINE, CONTENT_WIDTH).size();

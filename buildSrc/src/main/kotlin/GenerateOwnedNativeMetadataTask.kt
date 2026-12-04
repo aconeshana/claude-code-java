@@ -88,17 +88,35 @@ abstract class GenerateOwnedNativeMetadataTask : DefaultTask() {
             }
             for (className in classNames) {
                 val clazz = loadSilently(loader, className) ?: continue
-                if (hasJacksonAnnotation(clazz)) {
+                if (hasJacksonAnnotation(clazz) || isBoundaryDtoRecord(clazz)) {
                     seeds.add(clazz)
                 }
             }
         }
     }
 
+    private fun isBoundaryDtoRecord(clazz: Class<*>): Boolean {
+        if (!clazz.isRecord) return false
+        val name = clazz.name
+        if (name.startsWith("com.claudecode.gateway.")
+            || name.startsWith("com.claudecode.runtime.sessionhost.")
+            || name.startsWith("com.claudecode.runtime.capabilities.")
+            || name.startsWith("com.claudecode.runtime.plugins.")
+            || name.startsWith("com.claudecode.runtime.tasks.")
+        ) {
+            return true
+        }
+        val enclosing = runCatching { clazz.enclosingClass }.getOrNull() ?: return false
+        return enclosing.isInterface
+            && (enclosing.simpleName.endsWith("Port") || enclosing.simpleName.endsWith("Controller"))
+    }
+
     private fun collectCallSiteSeeds(loader: ClassLoader, seeds: MutableSet<Class<*>>) {
         val callPattern = Regex(
             """\b(?:readJson|fromJson|readJsonList|treeToValue|readValue|convertValue)\s*\([^;]*?,\s*([A-Za-z_$][\w.$]*)\.class\s*\)"""
         )
+        val typeRefPattern = Regex("""new\s+TypeReference<([^>;]+)>\s*\(\s*\)""")
+        val typeTokenPattern = Regex("""\b([A-Z][A-Za-z0-9_$.]*)\b""")
         val pkgPattern = Regex("""(?m)^package\s+([\w.]+);""")
 
         for (file in productionSources.files) {
@@ -111,6 +129,16 @@ abstract class GenerateOwnedNativeMetadataTask : DefaultTask() {
                 val resolved = resolveType(loader, body, pkg, fileClass, raw) ?: continue
                 if (resolved.name.startsWith("com.claudecode.")) {
                     seeds.add(resolved)
+                }
+            }
+            for (match in typeRefPattern.findAll(body)) {
+                val genericArgs = match.groupValues[1]
+                for (tok in typeTokenPattern.findAll(genericArgs)) {
+                    val candidate = tok.groupValues[1]
+                    val resolved = resolveType(loader, body, pkg, fileClass, candidate) ?: continue
+                    if (resolved.name.startsWith("com.claudecode.")) {
+                        seeds.add(resolved)
+                    }
                 }
             }
         }

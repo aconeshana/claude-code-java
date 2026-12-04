@@ -3,9 +3,7 @@ package com.claudecode.core.attachment;
 import java.util.EnumSet;
 import java.util.Set;
 
-/**
- * Read-only view of which {@link FeatureFlag}s are currently on.
- */
+/** Read-only view of which {@link FeatureFlag}s are currently on. */
 public final class FeatureFlagRegistry {
 
     private final Set<FeatureFlag> enabled;

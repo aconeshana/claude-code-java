@@ -80,25 +80,6 @@ import org.slf4j.LoggerFactory;
  * Composition root for the REPL scene: constructs every widget, feature facade, controller and
  * the turn engine from a {@link ReplContext}, declares the scene through {@link ReplSceneLayout},
  * attaches the fullscreen window, and returns the immutable {@link ReplGraph}.
- *
- * <p>This is <em>only</em> construction and wiring. Runtime behaviour that the graph needs from
- * the screen (lifecycle, terminal job control, the mutable model / tool-name state, and
- * post-construction observers the CLI installs later) is reached through the narrow
- * {@link Host} port so that a feature cannot grow a dependency on the screen by accident.
- *
- * <p>Single-use: {@link #compose} may be called once. Late-bound collaborators (the turn engine,
- * submission coordinator, status line, cron scheduler) are captured through instance fields so
- * that lambdas created early in the graph resolve them lazily, mirroring the construction order
- * the original inline layout used.
- *
- * <p>TS coverage (paths relative to the claude-code repo root):
- * <ul>
- *   <li>{@code screens/REPL.tsx} — the component tree assembled for the interactive session
- *       (message list, permission prompts, startup dialogs, prompt input) and the hooks that
- *       bind them together.</li>
- *   <li>{@code components/PromptInput/PromptInput.tsx} — prompt-side wiring of history,
- *       suggestions, queued commands and the status line.</li>
- * </ul>
  */
 final class ReplComposer {
 
@@ -165,10 +146,7 @@ final class ReplComposer {
         InputPanel inputPanel = new InputPanel(permissionGate != null
             ? permissionGate.currentMode().kind().wireValue()
             : "default");
-        // The GUI thread is already running. Keep the base REPL surface hidden before
-        // scene.attach publishes it; startup gates reveal it atomically once input is genuinely
-        // ready. Hiding only after composition returns exposes a transient footer that PTY
-        // drivers (and fast users) can type into before callbacks are fully installed.
+
         messagePanel.setVisible(false);
         inputPanel.setVisible(false);
         inputPanel.setBypassPermissionsModeAvailable(() ->
@@ -529,10 +507,6 @@ final class ReplComposer {
 
         configureDispatcherLookups(toolRegistry);
 
-        // ── Main window ──────────────────────────────────────────────────────
-        // Scroll keys, mouse selection, Ctrl+Shift+C copy and Ctrl+C interrupt are handled at
-        // the window level — before the focused InputPanel sees them — so they work in every
-        // mode. The routing lives in WindowInputRouter.
         BasicWindow mainWindow = scene.attach(gui, new WindowInputRouter(
             scene.overlays(), messagePanel, selection, selectionController,
             exit::handleCtrlC, keybindings, taskBoard::refreshProjection));
@@ -596,11 +570,6 @@ final class ReplComposer {
         // Fill horizontal divider lines in input panel.
         inputPanel.setWidth(ctx.terminalColumns().getAsInt());
 
-        // Drives the user's statusLine command; renders its (ANSI-colored, possibly multi-line)
-        // output into the InputPanel footer. Refreshed on each assistant message (including
-        // tool-loop API rounds), turn-complete, permission-mode, and vim-mode changes, plus once now.
-        // The built-in HUD additionally follows turn progress through
-        // scheduleProgressUpdate (rate-limited); a user statusLine command does not.
         ReplStatusLineIngredients statusLineIngredients = new ReplStatusLineIngredients(
             queryEngine, interactiveSessions, () -> permissionGate, launch.customModels(),
             inputPanel::getVimMode);
@@ -677,17 +646,14 @@ final class ReplComposer {
         if (statusLine != null) statusLine.scheduleUpdate();
     }
 
-    /** Turn-progress HUD refresh; rate-limited by the controller, not here. */
     private void scheduleStatusLineProgressUpdate() {
         if (statusLine != null) statusLine.scheduleProgressUpdate();
     }
 
-    /** Refreshes model-sensitive HUD state without the ordinary interaction debounce. */
     private void refreshStatusLineNow() {
         if (statusLine != null) statusLine.scheduleInitialUpdate();
     }
 
-    /** A system message that is both rendered and persisted to the session transcript. */
     private void appendPersistentSystemMessage(SystemMessage message, LanternaSessionSink turnView,
                                                InputPanel inputPanel, MessagePanel messagePanel) {
         if (message == null) return;

@@ -26,7 +26,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import com.claudecode.ui.lanterna.dialog.AddDirDialog;
 
-
 class PermissionsPanelTest {
 
     private static final KeyStroke UP = new KeyStroke(KeyType.ARROW_UP);

@@ -10,9 +10,7 @@ import java.util.Base64;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
-/**
- * Persists binary MCP resource bodies outside the model context.
- */
+/** Persists binary MCP resource bodies outside the model context. */
 final class McpBinaryResourceStorage {
 
     @FunctionalInterface
@@ -44,9 +42,7 @@ final class McpBinaryResourceStorage {
         return persistWithId(base64, mimeType, filenameBase, context);
     }
 
-    /**
-     * Persists a binary block using the MCP tool-result identifier protocol.
-     */
+    /** Persists a binary block using the MCP tool-result identifier protocol. */
     McpOutputStorage.PersistResult persistMcpToolBinary(
             String base64, String mimeType, String serverName,
             ToolExecutionContext context) {

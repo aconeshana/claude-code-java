@@ -256,11 +256,9 @@ class Phase2DeltaAttachmentTest {
     void contextEfficiency_isEnabledGatedYetAlwaysNoOp() {
         var p = new ContextEfficiencyAttachmentProvider();
         assertTrue(p.isEnabled(on(FeatureFlag.HISTORY_SNIP)));
-        
+
         assertTrue(p.collect(ctx(List.of(), List.of(), List.of(), Map.of(), null, false)).isEmpty());
     }
-
-
 
     @Test
     void serviceWithAllFlagsOffCollectsNoPhase2() {

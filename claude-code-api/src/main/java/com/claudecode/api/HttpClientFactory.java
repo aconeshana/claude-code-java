@@ -71,7 +71,6 @@ public final class HttpClientFactory {
             .build();
     }
 
-
     private static int resolveMaxRetries() {
         String override = SubprocessEnvironment.get("CLAUDE_CODE_MAX_RETRIES");
         if (StringUtils.isNotBlank(override)) {

@@ -16,7 +16,6 @@ public final class AgentValidator {
 
     public record ValidationResult(boolean isValid, List<String> errors, List<String> warnings) {}
 
-
     public static String validateAgentType(String agentType) {
         if (StringUtils.isEmpty(agentType)) {
             return "Agent type is required";

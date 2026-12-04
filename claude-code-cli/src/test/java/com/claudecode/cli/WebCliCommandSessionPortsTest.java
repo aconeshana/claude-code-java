@@ -32,12 +32,6 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * The model and permission-mode seats of a session {@code claude web} opened
  * itself.
- *
- * <p>Regression cover for the webui composer of a new web session offering
- * neither a model nor a permission mode: the standalone gateway installed
- * empty context and permission-mode ports on the premise that every session
- * belongs to a TUI, so its own headless sessions answered nothing although
- * each one carries live model and permission controllers.
  */
 class WebCliCommandSessionPortsTest {
 
@@ -140,7 +134,6 @@ class WebCliCommandSessionPortsTest {
         assertThat(WebCliCommand.permissionMode(headless).state("not-open")).isEmpty();
     }
 
-    /** No turn is ever submitted here. */
     private static final class EmptyStreamingClient implements StreamingClient {
         @Override
         public Iterator<StreamingClient.StreamingEvent> createStream(

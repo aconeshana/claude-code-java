@@ -11,7 +11,6 @@ import com.googlecode.lanterna.gui2.TextBox;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
-
 class ReadlineEngineTest {
 
     @Test
@@ -96,11 +95,6 @@ class ReadlineEngineTest {
     void nextWord_atEnd_isLength() {
         assertEquals(3, ReadlineEngine.nextWordBoundary("foo", 3));
     }
-
-    // ── wordStartBefore (Ctrl+W / Alt+Backspace) ───────────────────────────
-    // NOTE: kill-word uses WHITESPACE boundaries (not isLetterOrDigit), so
-    // punctuation is part of a "word" here — distinct from prev/nextWord.
-    // The deleted span is [wordStartBefore(text, caret), caret).
 
     @Test
     void wordStartBefore_deletesWordAndTrailingSpaces() {

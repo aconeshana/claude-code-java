@@ -13,9 +13,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Pre-execution input validation gate for tools.
- */
+/** Pre-execution input validation gate for tools. */
 final class ToolInputValidation {
 
     private ToolInputValidation() {}
@@ -23,9 +21,7 @@ final class ToolInputValidation {
     private static final Logger log = LoggerFactory.getLogger(ToolInputValidation.class);
     private static final SchemaValidator SCHEMA_VALIDATOR = SchemaValidator.shared();
 
-    /**
-     * Validates {@code input} against the tool's JSON Schema before execution.
-     */
+    /** Validates {@code input} against the tool's JSON Schema before execution. */
     static String validateInput(Tool<?, ?> tool, JsonNode input) {
         String toolName = tool.name();
         if (toolName != null && (Strings.CS.startsWith(toolName, "mcp__") || Strings.CS.equals("StructuredOutput", toolName))) {
@@ -91,7 +87,6 @@ final class ToolInputValidation {
                     + mismatch[1] + "` but provided as `" + mismatch[2] + "`");
         }
 
-
         validateInputDeep(tool, input, schema, errorParts);
 
         if (errorParts.isEmpty()) {
@@ -102,9 +97,7 @@ final class ToolInputValidation {
                 + String.join("\n", errorParts);
     }
 
-    /**
-     * Deep JSON-Schema validation of {@code input} against the tool's schema.
-     */
+    /** Deep JSON-Schema validation of {@code input} against the tool's schema. */
     static void validateInputDeep(Tool<?, ?> tool, JsonNode input, JsonNode schema,
                                   List<String> errorParts) {
         String mode = schemaValidationMode();
@@ -130,7 +123,6 @@ final class ToolInputValidation {
         }
     }
 
-    /** Returns whether a top-level deep error duplicates a lightweight validation error. */
     private static boolean duplicatesLightweightError(String error) {
         int colon = error.indexOf(": ");
         String path = colon >= 0 ? error.substring(0, colon) : error;
@@ -152,13 +144,6 @@ final class ToolInputValidation {
         };
     }
 
-    /**
-     * Resolves the zod-style expected type label from a property schema.
-     * Returns {@code null} when no single-type check applies (missing "type",
-     * union types, etc.) — those cases are skipped, matching the lightweight scope.
-     * JSON Schema "integer" maps to zod's "number" (z.number().int() reports
-     * invalid_type as expected "number"; the int refinement is a separate check).
-     */
     private static String expectedType(JsonNode propSchema) {
         JsonNode typeNode = propSchema.path("type");
         if (!typeNode.isTextual()) {
@@ -183,7 +168,6 @@ final class ToolInputValidation {
         };
     }
 
-    /** Maps a JsonNode to the zod "received" label used in type-mismatch messages. */
     private static String receivedType(JsonNode value) {
         if (value == null || value.isMissingNode()) return "undefined";
         if (value.isNull()) return "null";

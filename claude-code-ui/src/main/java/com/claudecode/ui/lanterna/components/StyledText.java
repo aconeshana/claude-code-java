@@ -6,9 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/**
- * Minimal segment/line model the plugin panel's tab controllers render into.
- */
+/** Minimal segment/line model the plugin panel's tab controllers render. */
 public final class StyledText {
 
     private StyledText() {}

@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 /**
  * In-process SDK MCP tool callback.
-{@code tool} handler.</li></ul>
+ * {@code tool} handler.</li></ul>
  */
 @FunctionalInterface
 public interface SdkMcpToolHandler {

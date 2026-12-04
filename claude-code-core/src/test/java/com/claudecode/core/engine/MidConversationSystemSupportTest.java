@@ -48,10 +48,6 @@ class MidConversationSystemSupportTest {
     @Test
     void unknownAliasOnANonFirstPartyGatewayDoesNotUseMidConversationSystem() {
 
-        // (e.g. "deepseek-v4-flash") routed through a third-party gateway
-        // baseUrl must not take the first-party fallback branch, or the
-        // request gets an interleaved role:"system" message the gateway
-        // rejects as an invalid Anthropic Messages API shape.
         assertFalse(MidConversationSystemSupport.isEnabled(
             "deepseek-v4-flash", false, false, false, false));
     }

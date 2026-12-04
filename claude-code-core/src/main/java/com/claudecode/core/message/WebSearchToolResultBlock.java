@@ -12,8 +12,8 @@ import java.util.List;
  * on its own infrastructure and inlines the results (or an error) in the
  * same turn; there is no client {@code tool_result} round-trip for this
  * block. Arrives complete at {@code content_block_start} (no deltas follow).
- * <p>
- * {@code content} carries the hit list on success and is {@code null} when
+ *
+ * <p>{@code content} carries the hit list on success and is {@code null} when
  * {@code errorCode} is set — matches the Anthropic API's
  * {@code WebSearchToolResultError} union, where {@code content} is either an
  * array of hits or a {@code {error_code}} object.

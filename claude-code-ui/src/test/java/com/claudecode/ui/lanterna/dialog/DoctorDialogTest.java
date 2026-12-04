@@ -47,7 +47,6 @@ class DoctorDialogTest {
             new DoctorReport.RipgrepStatus(false, DoctorReport.RipgrepMode.BUILTIN, null)));
     }
 
-    /** Blocks until the dialog's background scan finishes (state != LOADING). */
     private void awaitReport(DoctorDialog d) throws InterruptedException {
         long deadline = System.currentTimeMillis() + 5000;
         while (d.visibleState() == DoctorDialog.PublicState.LOADING_S) {
@@ -63,7 +62,6 @@ class DoctorDialogTest {
         assertFalse(d.isActive());
     }
 
-    /** A collector that parks until released, so LOADING can be observed deterministically. */
     private static DoctorDialog gatedDialog(CountDownLatch release) {
         return new DoctorDialog(() -> {
             try {
@@ -156,7 +154,6 @@ class DoctorDialogTest {
         assertEquals(DoctorDialog.PublicState.REPORT_S, d.visibleState());
     }
 
-    /** True if the dialog reaches REPORT within a short grace period. */
     private boolean becomesReport(DoctorDialog d) throws InterruptedException {
         long deadline = System.currentTimeMillis() + 500;
         while (System.currentTimeMillis() < deadline) {

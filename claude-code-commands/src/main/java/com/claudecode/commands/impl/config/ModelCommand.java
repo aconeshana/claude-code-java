@@ -13,9 +13,7 @@ import com.claudecode.commands.policy.ImmediateCommandStrategy;
 
 import java.util.function.Supplier;
 
-/**
- * {@code /model} — show or change the current model, or open the interactive picker.
- */
+/** {@code /model} — show or change the current model, or open the interactive picker. */
 public class ModelCommand implements Command {
 
     private final Supplier<String> currentModelSupplier;
@@ -32,7 +30,6 @@ public class ModelCommand implements Command {
     public ModelCommand(Supplier<String> currentModelSupplier) {
         this.currentModelSupplier = currentModelSupplier;
     }
-
 
     @Override
     public CommandMetadata metadata() {
@@ -87,7 +84,6 @@ public class ModelCommand implements Command {
         // /model <alias|custom> → set without a live API probe here (the
         // validator already enforced the settings-backed organization allowlist,
 
-
         // same setModel.
         context.session().setModel().accept(trimmed);
         return CommandResult.of("Set model to " + ModelNames.displayName(trimmed));
@@ -106,7 +102,6 @@ public class ModelCommand implements Command {
         }
         return CommandResult.of(message);
     }
-
 
     private static String showCurrent(CommandContext context) {
         String label = ModelNames.displayName(context.session().model());

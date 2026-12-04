@@ -85,7 +85,6 @@ class CollapsedShellCommandTest {
         assertThat(bash(null)).isEqualTo(CollapsedShellCommand.Kind.NONE);
     }
 
-    /** Past {@code V4e} 236 skips the parse and treats the whole command as one segment. */
     @Test
     void anOverlongCommandIsJudgedByItsFirstWordAlone() {
         assertThat(bash("cat " + "x".repeat(10_001)))
@@ -128,12 +127,6 @@ class CollapsedShellCommandTest {
         assertThat(CollapsedShellCommand.isShellTool(null)).isFalse();
     }
 
-    /**
-     * The collapser used to keep its own copy of the cmdlet sets and never resolved aliases, so it
-     * called {@code gci}/{@code sls}/{@code dir} plain shell commands while the teammate task board
-     * — which does resolve them — called them searches. Delegating makes the two agree by
-     * construction; this pins that they do.
-     */
     @Test
     void powershellAliasesResolveExactlyAsTheToolsSideClassifierResolvesThem() {
         assertThat(ps("gci .")).isEqualTo(new CollapsedShellCommand.Kind(true, true, false));
@@ -150,14 +143,12 @@ class CollapsedShellCommandTest {
         return CollapsedShellCommand.classify("PowerShell", command);
     }
 
-    /** The same answer, reached through the tools-side classifier the task board uses. */
     private static CollapsedShellCommand.Kind viaTools(String command) {
         PowerShellTool.SearchReadClassification c =
             PowerShellTool.classifySearchOrReadCommand(command);
         return new CollapsedShellCommand.Kind(c.isSearch(), c.isRead(), false);
     }
 
-    /** Bash keeps its verbatim matching, and now reaches it through the shared classifier. */
     @Test
     void bashDelegationAgreesWithTheToolsSideClassifier() {
         for (String command : new String[] {

@@ -18,20 +18,12 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Tests for {@link McpConfigLoader}.
- */
+/** Tests for {@link McpConfigLoader}. */
 class McpConfigLoaderTest {
 
     @TempDir
     Path tempDir;
 
-    /**
-     * The merged {@link McpConfig#scopes} map records only the winning scope
-     * (local overrides project overrides user), so it cannot answer "which
-     * scopes define this name?". {@code claude mcp remove} needs that answer to
-     * avoid silently deleting one of several same-named registrations.
-     */
     @Test
     void loadScope_isolatesEachScopeForSameServerName() throws IOException {
         Path project = Files.createDirectories(tempDir.resolve("repo/subdir"));
@@ -54,8 +46,6 @@ class McpConfigLoaderTest {
             {"mcpServers": {"shared": {"command": "from-project"}}}
             """);
 
-        // Merged view keeps only the last writer, which is why it must not be
-        // used to pick a removal target.
         McpConfig merged = McpConfigLoader.loadConfig(project, global);
         assertEquals(McpServerScope.LOCAL, merged.scopes().get("shared"));
 

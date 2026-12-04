@@ -14,12 +14,7 @@ import org.apache.commons.lang3.Strings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * Performance and incremental-revalidation baseline for {@link ProjectCatalog}.
- *
- * <p>Guards against regressions that re-scan an entire directory when a single live
- * session appends a line, or repeat per-session filesystem syscalls during aggregation.
- */
+/** Performance and incremental-revalidation baseline for {@link ProjectCatalog}. */
 class ProjectCatalogPerformanceTest {
 
     private static final int PROJECT_COUNT = 10;

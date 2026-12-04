@@ -186,7 +186,6 @@ final class OpenAiResponsesWireCodec implements ProtocolCodec {
         return b.build();
     }
 
-
     private static ObjectNode encodeResponsesResponse(ApiMessage msg) {
         ObjectNode out = JsonUtils.getMapper().createObjectNode();
         out.put("id", StringUtils.defaultIfBlank(msg.id(), "resp_" + UUID.randomUUID()));
@@ -268,7 +267,6 @@ final class OpenAiResponsesWireCodec implements ProtocolCodec {
         return out;
     }
 
-
     private static String encodeResponsesSse(List<StreamEvent> events, String fallbackModel) {
         ApiMessage aggregated = WireCodecSupport.aggregateEventsToMessage(events, fallbackModel);
         ObjectNode completedResp = encodeResponsesResponse(aggregated);
@@ -346,7 +344,6 @@ final class OpenAiResponsesWireCodec implements ProtocolCodec {
         sb.append("event: ").append(type).append("\ndata: ").append(payload).append("\n\n");
     }
 
-
     private static String extractResponsesContentText(JsonNode content) {
         if (content == null || content.isNull()) return "";
         if (content.isTextual()) return content.asText();
@@ -411,7 +408,6 @@ final class OpenAiResponsesWireCodec implements ProtocolCodec {
         }
         return null;
     }
-
 
     private static final class ResponsesLiveProjector implements ProtocolWireCodec.StreamProjector {
         private String respId = "resp_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);

@@ -19,9 +19,7 @@ import java.util.Objects;
 import com.claudecode.ui.lanterna.transcript.BackgroundTaskPill;
 import com.claudecode.ui.lanterna.transcript.ViewedTeammateHolder;
 
-/**
- * State machine for the prompt's background-task footer and teammate navigation.
- */
+/** State machine for the prompt's background-task footer and teammate navigation. */
 final class PromptTaskNavigationController {
 
     interface Host {
@@ -47,7 +45,7 @@ final class PromptTaskNavigationController {
     private boolean pillSelected;
     private boolean teammateTreeExpanded;
     private int previousTeammateCount;
-    /** 0 = main leader, 1..n = sorted in-process teammates. */
+
     private int teammateFooterIndex;
 
     boolean isActive() { return view.isActive(); }

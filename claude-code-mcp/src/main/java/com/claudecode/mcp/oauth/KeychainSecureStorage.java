@@ -1,9 +1,7 @@
 package com.claudecode.mcp.oauth;
 
-
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
-
 
 import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.core.config.ClaudePaths;
@@ -18,15 +16,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * macOS-only {@link SecureStorage} that persists credentials in the login keychain via the {@code
- * security(1)} CLI.
- */
 public final class KeychainSecureStorage implements SecureStorage {
 
     private static final Logger LOG = LoggerFactory.getLogger(KeychainSecureStorage.class);
     static final long CACHE_TTL_MS = 30_000;
-
 
     // Anything longer must go through argv, or `security -i` truncates mid-line
     // and silently leaves the previous entry intact.

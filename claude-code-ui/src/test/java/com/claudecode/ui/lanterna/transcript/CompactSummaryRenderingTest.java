@@ -12,15 +12,7 @@ import java.time.Instant;
 import org.apache.commons.lang3.Strings;
 import org.junit.jupiter.api.Test;
 
-/**
- * Regression coverage for compact-summary visibility.
- *
- * <ul>
- *   <li>
- *        hide the
- *       continuation prompt normally while retaining it in Ctrl+O transcript mode.</li>
- * </ul>
- */
+/** Regression coverage for compact-summary visibility. */
 class CompactSummaryRenderingTest {
 
     @Test

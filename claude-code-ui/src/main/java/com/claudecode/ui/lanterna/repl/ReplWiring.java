@@ -1,8 +1,6 @@
 package com.claudecode.ui.lanterna.repl;
 
-/**
- * Atomic interactive runtime bundle assembled once by the CLI composition root.
- */
+/** Atomic interactive runtime bundle assembled once by the CLI composition root. */
 public record ReplWiring(
     ReplApplicationPorts application,
     ReplFeatureRuntime features,

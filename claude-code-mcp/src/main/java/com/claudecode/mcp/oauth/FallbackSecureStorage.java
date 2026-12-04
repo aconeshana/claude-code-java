@@ -5,9 +5,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Optional;
 
-/**
- * Composes a primary + fallback {@link SecureStorage}.
- */
+/** Composes a primary + fallback {@link SecureStorage}. */
 public final class FallbackSecureStorage implements SecureStorage {
 
     private static final Logger LOG = LoggerFactory.getLogger(FallbackSecureStorage.class);

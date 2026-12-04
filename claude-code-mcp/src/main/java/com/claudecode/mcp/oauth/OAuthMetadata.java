@@ -2,9 +2,7 @@ package com.claudecode.mcp.oauth;
 
 import java.util.List;
 
-/**
- * Subset of RFC 8414 OAuth 2.0 Authorization Server Metadata used by the MCP client.
- */
+/** Subset of RFC 8414 OAuth 2.0 Authorization Server Metadata used by the MCP client. */
 public record OAuthMetadata(
     String issuer,
     String authorizationEndpoint,

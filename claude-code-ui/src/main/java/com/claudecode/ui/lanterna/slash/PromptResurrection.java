@@ -18,19 +18,6 @@ import org.apache.commons.lang3.Strings;
 /**
  * The queue values a prompt-command result resurrects to when its turn cannot start because
  * another turn already holds the session.
- *
- * <p>TS coverage:
- * <ul>
- *   <li>{@code screens/REPL.tsx} {@code QueryRunner.run} — the {@code guard.tryStart() === null}
- *       branch: non-meta user messages are re-enqueued by their text ({@code FHe}); isMeta
- *       prompt bodies are skipped, and so are non-user (system) messages — also for the late
- *       result of a force-ended local or {@code !} command (authoritative logic from the
- *       2.1.236 bundle)</li>
- *   <li>{@code utils/processUserInput/processSlashCommand.tsx} — the user messages a
- *       {@code local} / {@code local-jsx} command's result carries: the {@code Uyt} input
- *       breadcrumb, and for {@code local-jsx} the stdout or {@code (no content)}; system-shown
- *       ({@code wL}) output is not a user message</li>
- * </ul>
  */
 public final class PromptResurrection {
 
@@ -63,6 +50,7 @@ public final class PromptResurrection {
     /**
      * Texts of the user messages 236's {@code processSlashCommand} gives a non-prompt command's
      * result — what {@code run} re-enqueues when that result lands behind a running turn:
+     *
      * <ul>
      *   <li>{@code local}: the input breadcrumb only; the output ({@code wL}) is a system
      *       message;</li>

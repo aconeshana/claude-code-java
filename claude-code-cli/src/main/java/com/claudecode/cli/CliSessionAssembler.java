@@ -36,19 +36,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
-/**
- * Orchestrates the fixed CLI startup sequence without owning Picocli state.
- *
- * <ul>
- *   <li>runs settings/cwd/hooks/worktree, client and
- *       tool setup, engine setup, lifecycle setup, restore, then mode routing
- *       in that order.</li>
- *   <li>composes workspace, registry, engine, plugin,
- *       LSP, settings-reload, and transcript lifecycle collaborators.</li>
- *   <li>receive a
- *       complete session only after restore has produced its immutable result.</li>
- * </ul>
- */
+/** Orchestrates the fixed CLI startup sequence without owning Picocli state. */
 final class CliSessionAssembler {
 
     private CliSessionAssembler() {}
@@ -133,11 +121,6 @@ final class CliSessionAssembler {
                 if (interactiveStartup(request)
                         && StringUtils.isNotBlank(workspace.launch().initialPrompt())) {
 
-                    // MCP discovery is still starting. Use the exact request-ready
-                    // boundary instead of a timing sleep: the first request snapshots
-                    // the built-ins, then MCP tools join the live registry for later
-                    // turns. A prompt typed after the idle REPL opens takes the normal
-                    // eager path below and can wait for MCP readiness explicitly.
                     engine.engine().execution().setBeforeModelRequestCallback(() -> {
                         engine.engine().execution().setBeforeModelRequestCallback(null);
                         initializeInteractiveMcp.run();
@@ -226,11 +209,6 @@ final class CliSessionAssembler {
         }
     }
 
-    /**
-     * Whether this launch will reach the Lanterna REPL, and therefore whether a target-less
-     * {@code --resume} has a picker to open. Kept in step with the non-interactive branches
-     * of {@link CliExecutionRouter#route}.
-     */
     private static boolean interactiveStartup(CliLaunchRequest request) {
         return request.mode().interactive();
     }

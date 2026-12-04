@@ -2,9 +2,7 @@ package com.claudecode.session;
 
 import java.time.Instant;
 
-/**
- * Metadata about a stored session, returned by {@link SessionManager#listSessions}.
- */
+/** Metadata about a stored session, returned by {@link SessionManager#listSessions}. */
 public record SessionInfo(
     String id,
     long lastModified,

@@ -39,9 +39,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Tests for TranscriptRecorder fire-and-forget async writes.
- */
+/** Tests for TranscriptRecorder fire-and-forget async writes. */
 class TranscriptRecorderTest {
 
     private static int indexOfType(List<JsonNode> lines, String type) {
@@ -680,7 +678,6 @@ class TranscriptRecorderTest {
         assertEquals("compact_boundary", boundary.get("subtype").asText());
         assertTrue(boundary.get("parentUuid").isNull());
         assertEquals(asstUuid, boundary.get("logicalParentUuid").asText());
-
 
         assertNull(mapper.readTree(lines.getFirst()).get("logicalParentUuid"));
         assertNull(mapper.readTree(lines.get(1)).get("logicalParentUuid"));
@@ -1400,12 +1397,6 @@ class TranscriptRecorderTest {
         assertFalse(line.has("content"));
     }
 
-    /**
-     * Two processes share one transcript: this recorder, and a second writer that appends
-     * through the storage layer directly — which is how the gateway's SDK path lands its
-     * own rows. The recorder's chain anchors live in memory, so unless it notices the
-     * foreign append it keeps chaining onto its own last write and the conversation forks.
-     */
     @Test
     void chainsOntoAnotherProcessesWrite() throws Exception {
         String sessionId = sessionManager.createSession();

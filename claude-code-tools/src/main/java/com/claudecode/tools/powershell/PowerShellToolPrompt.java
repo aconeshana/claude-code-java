@@ -7,9 +7,7 @@ import com.claudecode.tools.shell.OutputLimits;
 import java.util.Map;
 import java.util.function.Function;
 
-/**
- * PowerShellTool description resource renderer.
- */
+/** PowerShellTool description resource renderer. */
 final class PowerShellToolPrompt {
 
     private PowerShellToolPrompt() {}

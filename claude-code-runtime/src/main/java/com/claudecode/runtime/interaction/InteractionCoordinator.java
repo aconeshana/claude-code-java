@@ -37,10 +37,10 @@ public final class InteractionCoordinator
         InteractionRequest<Q, R> request, CompletableFuture<R> result) {}
 
     private final Supplier<String> sessionId;
-    /** Local presenters: one per kind (the single TUI owns this endpoint). */
+
     private final ConcurrentHashMap<InteractionKind, InteractionPresenter<?, ?>> localPresenters =
         new ConcurrentHashMap<>();
-    /** Remote presenters: a broadcast list (IM link, web gateway, …). */
+
     private final ConcurrentHashMap<InteractionKind,
         List<InteractionPresenter<?, ?>>> remotePresenters = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Pending<?, ?>> pending = new ConcurrentHashMap<>();
@@ -109,12 +109,6 @@ public final class InteractionCoordinator
         Pending<Q, R> entry = new Pending<>(request, new CompletableFuture<>());
         pending.put(descriptor.id(), entry);
 
-        // Every endpoint is offered the ask concurrently. The terminal
-        // presenter blocks inside present() until the user answers, so a
-        // sequential offer would keep the ask from the web client for as long
-        // as the local prompt is open — and the web card is one of the two
-        // answers a FIRST_RESPONDER ask is waiting for. The policy governs who
-        // may answer, not the order observers are asked in.
         AtomicInteger responders = new AtomicInteger();
         List<Thread> presentations = new ArrayList<>();
         for (InteractionEndpoint endpoint : List.of(
@@ -126,11 +120,7 @@ public final class InteractionCoordinator
                             responders)));
             }
         }
-        // The offer phase ends once every presenter has returned — the
-        // terminal one when the user dismisses its dialog. Waiting for them
-        // keeps this method's contract (a presentation that throws is fully
-        // accounted for before the caller sees the result) without letting
-        // one blocked endpoint hide the ask from the others.
+
         for (Thread presentation : presentations) {
             try {
                 presentation.join();
@@ -171,7 +161,6 @@ public final class InteractionCoordinator
         return true;
     }
 
-    /** Offers the ask to one presenter and records whether it can answer it. */
     private <Q, R> void present(
             InteractionFeature<Q, R> feature,
             InteractionRequest<Q, R> request,
@@ -255,7 +244,6 @@ public final class InteractionCoordinator
             InteractionEndpoint.HOST);
     }
 
-    /** The presenters bound to one feature and endpoint; empty when none. */
     @SuppressWarnings("unchecked")
     private <Q, R> List<InteractionPresenter<Q, R>> presenters(
             InteractionFeature<Q, R> feature, InteractionEndpoint endpoint) {

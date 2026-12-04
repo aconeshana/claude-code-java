@@ -9,8 +9,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** Covers the delivered-fingerprint dedup added to suppress repeat notifications
- * when {@code didChange} churn keeps re-publishing an identical diagnostic set. */
+/**
+ * Covers the delivered-fingerprint dedup added to suppress repeat notifications
+ * when {@code didChange} churn keeps re-publishing an identical diagnostic set.
+ */
 class LspDiagnosticRegistryDedupTest {
 
     private static Diagnostic diag(String message) {

@@ -12,32 +12,14 @@ import java.util.Set;
 /**
  * The tab strip shared by all three {@code AskUserQuestion} screens:
  * {@code ← [☐ Approach] [☒ Storage] [✔ Submit] →}.
- *
- * <p>Authority is the {@code 2.1.236} bundle; the reverse-engineered 2.1.197 counterpart is
- * {@code components/permissions/AskUserQuestionPermissionRequest/QuestionNavigationBar.tsx}.
- *
- * <ul>
- *   <li>Covers: {@code d0t} — the whole strip, including its three width budgets. See
- *       {@link #render(List, int, Set, boolean, int)}.</li>
- *   <li>Covers: {@code njE} (label fallback {@code Q1}, {@code Q2}, …) and {@code ojE} (a tab
- *       occupies {@code 4 + width(label)} columns: chip padding, checkbox, and the gap).</li>
- *   <li>Covers: {@code ww} with {@code padded} — the chip shape {@code " … "}, painted as
- *       {@code permission}-on-{@code inverseText} while it is the current tab.</li>
- * </ul>
- *
- * <p>The strip only reports what to paint; navigation belongs to the host dialog, which binds
- * {@code tabs:previous} / {@code tabs:next} while neither the notes editor nor the chat row holds
- * focus.
  */
 final class QuestionTabStrip {
 
-    /** {@code " ✔ Submit "} — reserved even before the Submit chip itself is laid out. */
     private static final String SUBMIT_LABEL = " " + Figures.TICK + " Submit ";
 
     private static final String LEFT_ARROW = Figures.ARROW_LEFT + " ";
     private static final String RIGHT_ARROW = " " + Figures.ARROW_RIGHT;
 
-    /** {@code ojE}'s constant: one padding column each side, the checkbox, and the gap after it. */
     private static final int CHIP_OVERHEAD = 4;
 
     private QuestionTabStrip() {}
@@ -73,12 +55,6 @@ final class QuestionTabStrip {
         return List.copyOf(strip);
     }
 
-    /**
-     * {@code d0t}'s three budget branches. Note that a branch may hand back an empty label: the
-     * bundle's render step then falls back to the untruncated header, so a strip squeezed below its
-     * arrows-and-Submit reserve can still overflow. {@link #labelOf} reproduces that fallback rather
-     * than quietly improving on it.
-     */
     private static List<String> fitLabels(List<DisplayQuestion> questions, int currentIndex,
                                           boolean hideSubmitTab, int columns) {
         int reserved = FormatUtils.displayWidth(LEFT_ARROW)
@@ -119,7 +95,6 @@ final class QuestionTabStrip {
         return squeezed;
     }
 
-    /** {@code njE} — a question with no usable header is addressed by its position. */
     private static String headerOf(DisplayQuestion question, int index) {
         if (question == null || question.displayHeader().isEmpty()) return "Q" + (index + 1);
         return question.displayHeader();

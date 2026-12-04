@@ -21,9 +21,7 @@ public class CostTracker {
         this.model = model != null ? model : "claude-sonnet-4-20250514";
     }
 
-    /**
-     * Adds the given usage to the running total.
-     */
+    /** Adds the given usage to the running total. */
     public void addUsage(Usage usage) {
         if (usage == null) {
             return;
@@ -33,39 +31,29 @@ public class CostTracker {
         }
     }
 
-    /**
-     * Returns the accumulated usage for this session.
-     */
+    /** Returns the accumulated usage for this session. */
     public Usage getTotalUsage() {
         return totalUsage;
     }
 
-    /**
-     * Returns the estimated USD cost for accumulated usage.
-     */
+    /** Returns the estimated USD cost for accumulated usage. */
     public double getTotalCost() {
         return CostCalculator.forModel(model).calculateCost(totalUsage);
     }
 
-    /**
-     * Resets all counters to zero.
-     */
+    /** Resets all counters to zero. */
     public void reset() {
         synchronized (lock) {
             totalUsage = Usage.EMPTY;
         }
     }
 
-    /**
-     * Updates the model used for cost calculation.
-     */
+    /** Updates the model used for cost calculation. */
     public void setModel(String model) {
         this.model = model != null ? model : "claude-sonnet-4-20250514";
     }
 
-    /**
-     * Returns the current model name.
-     */
+    /** Returns the current model name. */
     public String getModel() {
         return model;
     }

@@ -14,10 +14,8 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-
 class AsyncHookResponseAttachmentProviderTest {
 
-    /** Stub dispatcher that returns canned responses and records the remove call. */
     private static final class StubDispatcher implements HookDispatcher {
         final List<AsyncHookResponse> responses;
         final AtomicInteger removeCalls = new AtomicInteger();

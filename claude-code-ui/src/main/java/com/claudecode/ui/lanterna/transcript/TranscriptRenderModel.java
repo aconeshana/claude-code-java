@@ -12,9 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Immutable lookup state used by the Ctrl+O transcript renderer.
- */
+/** Immutable lookup state used by the Ctrl+O transcript renderer. */
 final class TranscriptRenderModel {
 
     private final List<SDKMessage> events;

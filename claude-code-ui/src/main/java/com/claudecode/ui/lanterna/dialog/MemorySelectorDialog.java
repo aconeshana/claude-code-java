@@ -30,9 +30,7 @@ import com.claudecode.ui.lanterna.overlay.InlineOverlay;
 import com.claudecode.ui.lanterna.input.ContextKeybindingDispatcher;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 
-/**
- * Inline picker for CLAUDE.md memory files.
- */
+/** Inline picker for CLAUDE.md memory files. */
 public final class MemorySelectorDialog extends Panel implements InlineOverlay {
 
     private static final int LEFT_PAD = 2;
@@ -46,7 +44,6 @@ public final class MemorySelectorDialog extends Panel implements InlineOverlay {
 
     private enum State { HIDDEN, LOADING, PICKING }
 
-    /** One row in the picker — either an existing memory file, a "(new)" default, or a folder-open action. */
     private record Row(Path path, Scope type, Path parent, boolean exists,
                        String label, String description, boolean isFolderOpen) {
         Row(Path path, Scope type, Path parent, boolean exists, String label, String description) {
@@ -66,7 +63,7 @@ public final class MemorySelectorDialog extends Panel implements InlineOverlay {
     private volatile List<Row> rows = List.of();
     private volatile List<File> memoryFiles = List.of();
     private int focusedIdx = 0;
-    /** null = Select list owns focus; 0/1 = auto-memory/auto-dream row. */
+
     private Integer focusedToggle;
     private volatile boolean autoMemoryOn;
     private volatile boolean autoDreamOn;
@@ -82,7 +79,6 @@ public final class MemorySelectorDialog extends Panel implements InlineOverlay {
     public void setGuiInvoker(Consumer<Runnable> guiInvoker) {
         this.guiInvoker = guiInvoker != null ? guiInvoker : Runnable::run;
     }
-
 
     private static volatile Path lastPickedPath;
 
@@ -104,7 +100,6 @@ public final class MemorySelectorDialog extends Panel implements InlineOverlay {
     public MemorySelectorDialog(MemoryCatalog catalog, Path cwd, Path homeDir) {
         this(catalog, cwd, homeDir, List::of);
     }
-
 
     public MemorySelectorDialog(MemoryCatalog catalog, Path cwd, Path homeDir,
                                 Supplier<List<AgentMemoryFolder>> agentFoldersSupplier) {
@@ -143,7 +138,6 @@ public final class MemorySelectorDialog extends Panel implements InlineOverlay {
         this.lastDreamAt = showDreamRow ? catalog.lastDreamAtMillis(cwd) : 0L;
         invalidate();
 
-
         catalog.clearCache();
 
         Thread.ofVirtual().name("memory-scan").start(this::loadRows);
@@ -151,10 +145,6 @@ public final class MemorySelectorDialog extends Panel implements InlineOverlay {
 
     @Override public boolean isActive() { return state != State.HIDDEN; }
 
-    /**
-     * Scan memory files, merge in "(new)" defaults for missing User/Project
-     * CLAUDE.md, and hand off to the PICKING state.
-     */
     private void loadRows() {
         try {
             List<File> found = catalog.scan(cwd);
@@ -176,7 +166,6 @@ public final class MemorySelectorDialog extends Panel implements InlineOverlay {
         invalidate();
     }
 
-
     private int initialFocusIndex(List<Row> built) {
         Path last = lastPickedPath;
         if (last == null) return 0;
@@ -185,7 +174,6 @@ public final class MemorySelectorDialog extends Panel implements InlineOverlay {
         }
         return 0;
     }
-
 
     private List<Row> buildRows(List<File> found) {
         Path userClaudeMd = configHome.resolve("CLAUDE.md");
@@ -209,7 +197,6 @@ public final class MemorySelectorDialog extends Panel implements InlineOverlay {
                 "Project memory (new)", "Saved in ./CLAUDE.md"));
         }
 
-
         // these after the file list when auto-memory is enabled.
         if (autoMemoryOn && catalog.autoMemoryDirectory(cwd) != null) {
             Path autoMemDir = catalog.autoMemoryDirectory(cwd);
@@ -232,10 +219,6 @@ public final class MemorySelectorDialog extends Panel implements InlineOverlay {
         return out;
     }
 
-    /**
-     * User/Project defaults get friendly labels; nested @-imports and rules files show a short relative
-     * path with a └ indent marker.
-     */
     private String labelForExisting(File file, Path userClaudeMd, Path projectClaudeMd) {
         if (file.scope() == Scope.USER && file.parent() == null && file.path().equals(userClaudeMd)) {
             return "User memory";
@@ -249,7 +232,6 @@ public final class MemorySelectorDialog extends Panel implements InlineOverlay {
 
     private String describeExisting(File file, Path projectClaudeMd) {
 
-
         //   4. else                          → ""
         if (file.parent() != null) return "@-imported";
         if (file.scope() == Scope.USER) {
@@ -262,7 +244,6 @@ public final class MemorySelectorDialog extends Panel implements InlineOverlay {
         return "";
     }
 
-    /** Path relative to cwd for project files, ~ for HOME, else raw absolute. */
     private String displayPath(Path abs) {
         Path normalized = abs.toAbsolutePath().normalize();
         Path cwdAbs = cwd.toAbsolutePath().normalize();
@@ -426,11 +407,7 @@ public final class MemorySelectorDialog extends Panel implements InlineOverlay {
         if (state == State.HIDDEN) return new TerminalSize(0, 0);
         int listRows = state == State.LOADING ? 1 : Math.max(1, rows.size());
         int toggleRows = toggleCount() + 1; // toggle block + marginBottom
-        // Layout row indices:
-        //   0 divider · 1 "Memory" · 2 blank
-        //   [3..4] auto-memory row + blank (when enabled)
-        //   [listStart..listStart+listRows-1] items
-        //   +1 blank · +1 Learn more · +1 blank · +1 footer  = 4 tail rows
+
         int rowsTotal = 3 + toggleRows + listRows + 4;
         return new TerminalSize(72, rowsTotal);
     }
@@ -482,7 +459,6 @@ public final class MemorySelectorDialog extends Panel implements InlineOverlay {
             g.setForegroundColor(LanternaTheme.divider());
             g.putString(0, 0, "─".repeat(Math.max(0, g.getSize().getColumns())));
 
-
             g.setForegroundColor(LanternaTheme.statusCost());
             g.enableModifiers(SGR.BOLD);
             g.putString(LEFT_PAD, 1, "Memory");
@@ -511,7 +487,6 @@ public final class MemorySelectorDialog extends Panel implements InlineOverlay {
 
             int maxIndexWidth = String.valueOf(rows.size()).length();
 
-
             int maxLabelWidth = 0;
             for (Row row : rows) {
                 int w = numberedPrefixWidth(maxIndexWidth) + row.label().length();
@@ -539,7 +514,6 @@ public final class MemorySelectorDialog extends Panel implements InlineOverlay {
             if (focused) g.disableModifiers(SGR.BOLD);
         }
 
-        /** Total prefix width: pointer(2) + "NN." padded to maxIndexWidth+2. */
         private int numberedPrefixWidth(int maxIndexWidth) {
             return 2 + maxIndexWidth + 2;
         }

@@ -131,13 +131,7 @@ class GatewayMessagesSnapshotInteropTest {
     @Test
     @Timeout(20)
     void snapshotStripsTheImageChipTokenNowCarriedAsARealThumbnail() throws Exception {
-        // The prompt-assembly layer appends a "[Image #N]" chip token to the
-        // TextBlock alongside the ImageBlock it describes — the TUI's
-        // stand-in for an image a terminal can't render inline. webui
-        // renders the actual thumbnail from the projected images[], so the
-        // leftover token would otherwise sit redundantly inside the bubble
-        // text (and a second time via the thumbnail) — strip it once its
-        // image is on the wire.
+
         var source = JsonUtils.getMapper().createObjectNode()
             .put("type", "base64").put("data", "aGVsbG8=").put("media_type", "image/png");
         UserMessage withImage = new UserMessage(UUID.randomUUID().toString(),
@@ -252,7 +246,6 @@ class GatewayMessagesSnapshotInteropTest {
         registry.activateLocal(session);
     }
 
-    /** A port always answering with the same fixed message list. */
     private static GatewaySessionMessagesPort fixedMessages(List<Message> rows) {
         return new GatewaySessionMessagesPort() {
             @Override public Optional<List<Message>> messages(
@@ -362,13 +355,7 @@ class GatewayMessagesSnapshotInteropTest {
     @Test
     @Timeout(20)
     void snapshotHidesMetaRowsAndCollapsesCompactSummaryRows() throws Exception {
-        // Regression: a -c/--continue resume replays a compact-summary user
-        // row whose text is the multi-thousand-token synthetic continuation
-        // prompt CompactService injects. The TUI never shows that raw body
-        // by default (UserMessageRenderer.renderCompactSummary collapses it
-        // to a title line, full text is a Ctrl+O-only reveal) — the snapshot
-        // must match, not leak the injected prompt onto the page. isMeta
-        // rows are hidden outright, mirroring MessageConstants.shouldShowUserMessage.
+
         String injectedPrompt = "This session is being continued from a previous "
             + "conversation that ran out of context. " + "filler ".repeat(500);
         UserMessage compactSummary = new UserMessage(UUID.randomUUID().toString(),
@@ -401,14 +388,7 @@ class GatewayMessagesSnapshotInteropTest {
     @Test
     @Timeout(20)
     void snapshotHidesAutoCompactContinuationEntirelyLikeTheTuiDoes() throws Exception {
-        // The exact row a -c/--continue resume replays after an automatic
-        // (context-limit) compaction: isCompactSummary=true AND
-        // isVisibleInTranscriptOnly=true (confirmed against a real captured
-        // transcript row). MessageConstants.shouldShowUserMessage runs BEFORE
-        // the isCompactSummary branch in UserMessageRenderer, so the TUI's
-        // normal view shows nothing at all for this row — not even a
-        // collapsed title, unlike a manual /compact summary. The snapshot
-        // must match: this row must not appear in the output at all.
+
         String injectedPrompt = "This session is being continued from a previous "
             + "conversation that ran out of context. " + "filler ".repeat(500);
         UserMessage autoCompactContinuation = new UserMessage(UUID.randomUUID().toString(),

@@ -4,9 +4,7 @@ import com.claudecode.core.annotation.Explanation;
 import java.util.Objects;
 import java.util.concurrent.CompletionStage;
 
-/**
- * Non-owning view of the application-managed active session.
- */
+/** Non-owning view of the application-managed active session. */
 @Explanation("Prevents endpoint adapters from owning session event infrastructure")
 public interface SessionHostSessionView {
 

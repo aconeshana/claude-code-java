@@ -16,9 +16,7 @@ import com.claudecode.ui.lanterna.components.StyledText;
 import com.claudecode.ui.lanterna.input.VimKeyStrokes;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 
-/**
- * Errors tab: the current session's plugin errors with per-error remediation guidance.
- */
+/** Errors tab: the current session's plugin errors with per-error remediation guidance. */
 final class PluginErrorsTab {
 
     private final PluginPanelServices services;
@@ -135,7 +133,6 @@ final class PluginErrorsTab {
             : "↑ to navigate · Esc to go back", LanternaTheme.welcomeDim()));
         return lines;
     }
-
 
     static String guidanceFor(ErrorView error) {
         return error.guidance();

@@ -4,9 +4,7 @@ import java.util.List;
 
 import com.claudecode.core.message.AttachmentPayload;
 
-/**
- * Context-efficiency nudge toward the (unported) HISTORY_SNIP snip tool.
- */
+/** Context-efficiency nudge toward the (unported) HISTORY_SNIP snip tool. */
 public final class ContextEfficiencyAttachmentProvider implements AttachmentProvider {
 
     @Override

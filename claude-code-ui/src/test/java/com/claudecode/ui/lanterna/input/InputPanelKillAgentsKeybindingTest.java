@@ -18,7 +18,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-
 class InputPanelKillAgentsKeybindingTest {
 
     private static final KeyStroke CTRL_X = new KeyStroke('x', true, false);

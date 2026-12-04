@@ -34,9 +34,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import org.apache.commons.lang3.Strings;
 
-/**
- * {@link TelemetryProvider} backed by the OpenTelemetry SDK.
- */
+/** {@link TelemetryProvider} backed by the OpenTelemetry SDK. */
 final class OtelTelemetryProvider implements TelemetryProvider {
 
     // service.version resource attribute for telemetry.
@@ -214,12 +212,6 @@ final class OtelTelemetryProvider implements TelemetryProvider {
         return p.isEmpty() || Strings.CS.equals(p, "grpc");
     }
 
-    /**
-     * Builds a reader whose ownership is immediately transferred to
-     * the meter provider builder via {@code registerMetricReader(reader)}. The
-     * resulting provider invokes {@link MetricReader#shutdown} from its shutdown;
-     * closing the reader in this factory would disable metrics immediately.
-     */
     private static MetricReader buildMetricReader(String type, boolean grpc,
                                                    String endpoint,
                                                    Map<String, String> headers) {

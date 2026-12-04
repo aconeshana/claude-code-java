@@ -16,9 +16,7 @@ import java.util.Map;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Converts layered Claude settings into the sandbox runtime snapshot.
- */
+/** Converts layered Claude settings into the sandbox runtime snapshot. */
 public final class SandboxSettings {
 
     private SandboxSettings() {}
@@ -223,7 +221,6 @@ public final class SandboxSettings {
             base.excludedCommands(), base.enabledPlatforms(), base.ignoreViolations(),
             resolvedNetwork, filesystem, base.ripgrep(), permissionGlobWarnings);
     }
-
 
     private static List<String> collectPermissionGlobWarnings(JsonNode permissions) {
         if (permissions == null || !permissions.isObject()) return List.of();

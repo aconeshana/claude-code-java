@@ -7,7 +7,6 @@ import java.util.Map;
 
 import com.claudecode.core.message.AttachmentPayload;
 
-
 public final class AttachmentService {
 
     private final Map<String, AttachmentProvider> providers;
@@ -32,9 +31,7 @@ public final class AttachmentService {
         return out;
     }
 
-    /**
-     * Whether this service owns a named.
-     */
+    /** Whether this service owns a named. */
     public boolean hasProvider(String name) {
         return providers.containsKey(name);
     }

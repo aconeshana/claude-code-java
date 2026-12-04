@@ -53,10 +53,7 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Enumerates the enabled plugins ({@code enabledPlugins} settings ∩ and loads every runtime
- * component into a {@link PluginRuntimeSnapshot}.
- */
+/** Enumerates the enabled plugins. */
 public final class PluginRuntimeLoader {
 
     private static final Logger LOG = LoggerFactory.getLogger(PluginRuntimeLoader.class);
@@ -210,7 +207,6 @@ public final class PluginRuntimeLoader {
             hooks, mcpServers, lspServers, modelProviders, workflows, errors, enabled, disabled);
     }
 
-
     private static void mergePluginSettings(Map<String, JsonNode> merged,
                                              Path pluginRoot,
                                              PluginManifest manifest) {
@@ -360,7 +356,6 @@ public final class PluginRuntimeLoader {
         });
     }
 
-    /** Immutable per-plugin context threaded through the component loaders. */
     private record PluginContext(
         String pluginId,
         String pluginName,
@@ -383,7 +378,6 @@ public final class PluginRuntimeLoader {
             String out = PluginVariables.substitutePluginPaths(value, root, dataDir);
             return PluginVariables.substituteUserConfigInContent(out, userConfig, null);
         }
-
 
         Map<String, String> mcpUserConfig(String serverName) {
             Map<String, String> channel = channelUserConfig.get(serverName);
@@ -448,7 +442,6 @@ public final class PluginRuntimeLoader {
         return null;
     }
 
-    /** Merges settings options with keychain-backed secrets; secure values win. */
     private Map<String, String> loadUserConfigValues(String pluginId) {
         Map<String, String> values = new LinkedHashMap<>();
         JsonNode config = settings.pluginConfig(pluginId);
@@ -564,7 +557,6 @@ public final class PluginRuntimeLoader {
         }
     }
 
-
     private static boolean isCommandMetadataMapping(JsonNode commands) {
         if (!commands.isObject() || commands.isEmpty()) {
             return false;
@@ -603,9 +595,6 @@ public final class PluginRuntimeLoader {
         }
     }
 
-    /**
-     * Recursive walk over a commands directory.
-     */
     private void walkCommandDir(PluginContext ctx, Path dir, Set<Path> loadedPaths,
                                 List<PluginCommandDefinition> commands, List<PluginError> errors) {
         scanCommandDir(ctx, dir, List.of(), loadedPaths, commands, errors);
@@ -747,7 +736,6 @@ public final class PluginRuntimeLoader {
             .filter(value -> !StringUtils.isBlank(value))
             .toList();
     }
-
 
     static String extractDescriptionFromMarkdown(String content, String defaultDescription) {
         if (content != null) {
@@ -924,11 +912,6 @@ public final class PluginRuntimeLoader {
                 skillDirs.add(new PluginSkillDir(ctx.pluginName(), defaultDir));
             } else if (Files.isRegularFile(ctx.root().resolve("SKILL.md"))) {
 
-                // itself for SKILL.md before scanning child directories. Some
-                // marketplace plugins are cached exactly in that direct form
-                // (the cache root is the skill directory, with no local
-                // on), so defaulting only to root/skills
-                // silently drops an otherwise enabled skill.
                 skillDirs.add(new PluginSkillDir(
                     ctx.pluginName(), ctx.root(), ctx.pluginName()));
             }
@@ -950,8 +933,6 @@ public final class PluginRuntimeLoader {
                                   List<PluginError> errors) {
         Set<Path> loadedPaths = new HashSet<>();
 
-
-        // in addition to any manifest-declared extra paths.
         Path defaultDir = ctx.root().resolve("output-styles");
         if (Files.isDirectory(defaultDir)) {
             walkOutputStyleDir(ctx, defaultDir, loadedPaths, styles, errors);
@@ -1075,7 +1056,6 @@ public final class PluginRuntimeLoader {
         }
     }
 
-    /** Parses a hooks JSON file: {@code {description, hooks:{...}}} wrapper or bare shape. */
     private HooksSettings parseHooksFile(PluginContext ctx, Path file, List<PluginError> errors) {
         try {
             JsonNode root = JsonUtils.readJson(file);
@@ -1092,9 +1072,6 @@ public final class PluginRuntimeLoader {
         }
     }
 
-    /**
-     * Substitutes plugin variables in every textual value of a JSON tree.
-     */
     private JsonNode substituteInTree(PluginContext ctx, JsonNode node) {
         JsonNode copy = node.deepCopy();
         substituteInPlace(ctx, copy);
@@ -1141,7 +1118,6 @@ public final class PluginRuntimeLoader {
                                 List<PluginError> errors) {
         Map<String, JsonNode> raw = new LinkedHashMap<>();
 
-
         collectMcpServersFromFile(ctx, ctx.root().resolve(".mcp.json"), raw, errors);
 
         JsonNode spec = ctx.manifest().mcpServers();
@@ -1176,18 +1152,9 @@ public final class PluginRuntimeLoader {
 
     // ── LSP servers ─────────────────────────────────────────────────────────
 
-
-
-    // lspServers field (string path / array of paths+objects / object); each
-    // entry is scope-prefixed plugin:<name>:<server>, plugin variables and
-    // user_config are substituted, and CLAUDE_PLUGIN_ROOT/CLAUDE_PLUGIN_DATA
-    // are injected. The produced config nodes are JSON (env already resolved)
-    // so the lsp module can parse them without a services dependency.
-
     private void loadLspServers(PluginContext ctx, Map<String, JsonNode> lspServers,
                                 List<PluginError> errors) {
         Map<String, JsonNode> raw = new LinkedHashMap<>();
-
 
         collectLspServersFromFile(ctx, ctx.root().resolve(".lsp.json"), raw, errors);
 
@@ -1232,7 +1199,6 @@ public final class PluginRuntimeLoader {
         collectLspServersFromFile(ctx, resolved, raw, errors);
     }
 
-
     private void collectLspServersFromFile(PluginContext ctx, Path file,
                                            Map<String, JsonNode> raw, List<PluginError> errors) {
         if (!Files.isRegularFile(file)) {
@@ -1250,7 +1216,6 @@ public final class PluginRuntimeLoader {
                 file.toString(), "Failed to read/parse LSP config: " + e.getMessage()));
         }
     }
-
 
     private JsonNode resolveLspConfig(PluginContext ctx, JsonNode node) {
         List<String> missingVars = new ArrayList<>();
@@ -1293,9 +1258,6 @@ public final class PluginRuntimeLoader {
         return resolved;
     }
 
-    /**
-     * Plugin vars → user_config → env vars, matching {@link #resolveMcpValue}.
-     */
     private String resolveLspValue(PluginContext ctx, String value, List<String> missingVars) {
         if (value == null) {
             return null;
@@ -1340,7 +1302,6 @@ public final class PluginRuntimeLoader {
         collectMcpServersFromFile(ctx, ctx.root().resolve(rel), raw, errors);
     }
 
-    /** Merges per-MCPB settings values with keychain-backed server secrets. */
     private Map<String, Object> loadMcpServerUserConfig(String pluginId, String serverName) {
         Map<String, Object> values = new LinkedHashMap<>();
         JsonNode config = settings.pluginConfig(pluginId);
@@ -1368,7 +1329,6 @@ public final class PluginRuntimeLoader {
         }
         return value.asText();
     }
-
 
     private void collectMcpServersFromFile(PluginContext ctx, Path file,
                                            Map<String, JsonNode> raw,
@@ -1452,7 +1412,6 @@ public final class PluginRuntimeLoader {
         return config;
     }
 
-
     private String resolveMcpValue(PluginContext ctx, Map<String, String> userConfig,
                                    String value, List<String> missingVars) {
         if (value == null) {
@@ -1464,7 +1423,6 @@ public final class PluginRuntimeLoader {
     }
 
     // ── plumbing ─────────────────────────────────────────────────────────────
-
 
     private static String fmString(Map<String, Object> fm, String key) {
         String raw = FrontmatterParser.getString(fm, key);

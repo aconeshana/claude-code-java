@@ -15,9 +15,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Builds the initial conversation supplied to a forked Agent child.
- */
+/** Builds the initial conversation supplied to a forked Agent child. */
 final class ForkMessageBuilder {
 
     static final String PLACEHOLDER_RESULT = "Fork started — processing in background";
@@ -29,9 +27,7 @@ final class ForkMessageBuilder {
         return build(parentMessages, directive, List.of());
     }
 
-    /**
-     * Builds a fork context with prompt messages inserted immediately before the fork directive.
-     */
+    /** Builds a fork context with prompt messages inserted immediately before the fork directive. */
     static List<Message> build(List<Message> parentMessages, String directive,
                                List<Message> additionalMessages) {
         List<Message> parent = parentMessages == null ? List.of() : parentMessages;

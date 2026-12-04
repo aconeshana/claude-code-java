@@ -4,9 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 
-/**
- * Metadata persisted on a {@code compact_boundary} system message.
- */
+/** Metadata persisted on a {@code compact_boundary} system message. */
 public record CompactMetadata(
     @JsonProperty("trigger") String trigger,
     @JsonProperty("preTokens") Long preTokens,
@@ -31,7 +29,6 @@ public record CompactMetadata(
         this(trigger, preTokens, null, null, null, null, null,
             null, null, null, null);
     }
-
 
     public CompactMetadata withCompletion(long durationMs, long postTokens,
                                            long cumulativeDroppedTokens) {
@@ -62,9 +59,7 @@ public record CompactMetadata(
             discoveredTools == null ? null : List.copyOf(discoveredTools));
     }
 
-    /**
-     * Returns a copy with counts recomputed after caller-side preserved messages are attached.
-     */
+    /** Returns a copy with counts recomputed after caller-side preserved messages are attached. */
     public CompactMetadata withTokenCounts(long newPreTokens, long newPostTokens) {
         Long newCumulative = cumulativeDroppedTokens;
         if (cumulativeDroppedTokens != null && preTokens != null && postTokens != null) {

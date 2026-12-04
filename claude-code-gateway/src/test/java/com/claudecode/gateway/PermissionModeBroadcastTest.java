@@ -47,12 +47,7 @@ import org.junit.jupiter.api.Timeout;
  * a change made on one surface must reach a mirror client (the webui chip)
  * as a live {@code permission.mode} frame, and the frame's payload must equal
  * what the polled {@code GET /api/session/permission-mode} answers — the two
- * reads of one state that a poll-only client could drift between.
- *
- * <p>The gate is the same shared instance the TUI writes through; the listener
- * registered here mirrors what the CLI composition root wires (publish the
- * gate's current state to the active session's mirror), so this test covers
- * the gateway half of that path.
+ * reads of one state that a poll-only client could drift.
  */
 class PermissionModeBroadcastTest {
 
@@ -88,7 +83,6 @@ class PermissionModeBroadcastTest {
         client.connectionPool().evictAll();
     }
 
-    /** A TUI-side change (Shift+Tab, /permission) reaches the mirror as a frame. */
     @Test
     @Timeout(20)
     void aGateChangePublishesTheNewModeToTheMirror() throws Exception {
@@ -106,10 +100,6 @@ class PermissionModeBroadcastTest {
         source.cancel();
     }
 
-    /**
-     * A webui POST changes the gate; the mirror then carries the same value the
-     * GET endpoint reports, so a poll-only chip and a live chip agree.
-     */
     @Test
     @Timeout(20)
     void aWebSelectionChangesTheGateAndPublishesTheSameStateTheGetterReports()
@@ -148,7 +138,6 @@ class PermissionModeBroadcastTest {
         source.cancel();
     }
 
-    /** Pulls `"current":"…"` out of a JSON blob for a shape-insensitive compare. */
     private static String extractCurrent(String json) {
         int index = json.indexOf("\"current\":\"");
         if (index < 0) return null;

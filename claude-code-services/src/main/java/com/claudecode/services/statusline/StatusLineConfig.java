@@ -12,7 +12,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 
-
 public record StatusLineConfig(String command, int padding) {
 
     /**

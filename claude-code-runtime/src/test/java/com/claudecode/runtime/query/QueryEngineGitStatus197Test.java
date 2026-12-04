@@ -18,7 +18,6 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-
 class QueryEngineGitStatus197Test {
 
     @TempDir
@@ -57,7 +56,7 @@ class QueryEngineGitStatus197Test {
 
         String prompt = engineFor(repo).assembleSystemPrompt(null);
 
-        assertTrue(Strings.CS.contains(prompt, 
+        assertTrue(Strings.CS.contains(prompt,
             "... (truncated because it exceeds 2k characters. If you need more information, "
                 + "run \"git status\" using BashTool)"), prompt);
     }

@@ -5,9 +5,7 @@ import com.claudecode.core.message.Usage;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * Result protocol for an agent invocation.
- */
+/** Result protocol for an agent invocation. */
 public sealed interface SubAgentResult permits AgentExecutionResult, AgentFailureResult {
 
     String output();

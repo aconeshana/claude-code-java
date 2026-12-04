@@ -25,10 +25,6 @@ public final class SpinnerVerbs {
     private static final List<String> ACTIVE_VERBS        = applySettingsOverride(BUILT_IN_ACTIVE);
     private static final List<String> COMPLETION_VERBS    = BUILT_IN_COMPLETION;
 
-
-
-
-
     private static final Map<String, String> TOOL_TO_VERB = Map.ofEntries(
         Map.entry("Bash",         "Running"),
         Map.entry("REPL",         "Running"),
@@ -50,12 +46,9 @@ public final class SpinnerVerbs {
 
     private SpinnerVerbs() {}
 
-
     public static List<String> activeVerbs()     { return ACTIVE_VERBS; }
 
-    /**
-     * Immutable view of the resolved past-tense list.
-     */
+    /** Immutable view of the resolved past-tense list. */
     public static List<String> completionVerbs() { return COMPLETION_VERBS; }
 
     /** Immutable tool-name to fixed-verb table that {@link #forTool} consults. */
@@ -81,9 +74,7 @@ public final class SpinnerVerbs {
         return fixed != null ? fixed : randomActive();
     }
 
-    /**
-     * Package-private for unit testing the splice logic without touching the real.
-     */
+    /** Package-private for unit testing the splice logic without touching the real. */
     static List<String> spliceUserOverride(List<String> builtIn, SpinnerVerbsOverride override) {
         if (override == null || override.verbs() == null) return builtIn;
         List<String> user = override.verbs();
@@ -98,12 +89,8 @@ public final class SpinnerVerbs {
         return List.copyOf(merged);
     }
 
-
     record SpinnerVerbsOverride(String mode, List<String> verbs) {}
 
-    /**
-     * Read and apply the splice.
-     */
     private static List<String> applySettingsOverride(List<String> builtIn) {
         SpinnerVerbsOverride override = readSpinnerVerbsFromSettings();
         return spliceUserOverride(builtIn, override);
@@ -124,13 +111,6 @@ public final class SpinnerVerbs {
         return new SpinnerVerbsOverride(mode, verbs);
     }
 
-    /**
-     * Load a whitespace-trimmed list of non-empty, non-comment lines from a
-     * classpath resource. {@code #}-prefixed lines are treated as comments.
-     * Failure is fatal at class-load time — the resource is a build-time
-     * artifact packaged into the JAR, and its absence would silently break
-     * the spinner.
-     */
     private static List<String> loadResource(String path) {
         InputStream in = SpinnerVerbs.class.getResourceAsStream(path);
         if (in == null) {

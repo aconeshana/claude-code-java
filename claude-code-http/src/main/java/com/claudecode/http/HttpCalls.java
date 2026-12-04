@@ -14,22 +14,7 @@ import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * Executes OkHttp calls with an operation-specific total deadline.
- *
- * <ul>
- *   <li>per-request fetch and domain
- *       preflight timeouts layered over a reusable HTTP transport.</li>
- *   <li>per-hook timeout layered over
- *       the shared HTTP client.</li>
- *   <li>bounded plugin-statistics
- *       fetch without constructing a new client per request.</li>
- *   <li>keeps an AbortSignal-linked
- *       cancellation callback active until the response body is closed.</li>
- * </ul>
- *
- * <p>The caller owns and must close the returned {@link Response}.</p>
- */
+/** Executes OkHttp calls with an operation-specific total deadline. */
 public final class HttpCalls {
 
     private HttpCalls() {}
@@ -64,11 +49,6 @@ public final class HttpCalls {
         }
     }
 
-    /**
-     * Transfers the raw response body's ownership to the returned response.
-     * The original and rebuilt {@link Response} share that body, so closing the
-     * original here would invalidate the value returned to the caller.
-     */
     private static Response executeAndTransferOwnership(
             Call call, AutoCloseable registration) throws IOException {
         Response response = call.execute();

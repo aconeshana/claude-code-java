@@ -6,9 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-/**
- * Tests for {@link ClaudeCodeHintStore} — single-slot, once-per-session gating.
- */
+/** Tests for {@link ClaudeCodeHintStore} — single-slot, once-per-session gating. */
 class ClaudeCodeHintStoreTest {
 
     @AfterEach

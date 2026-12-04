@@ -23,19 +23,6 @@ import org.junit.jupiter.api.Test;
 /**
  * Executable recognition and anti-regression guard for shared {@code *Utils} convergence across all
  * product modules.
- *
- * <ul>
- *   <li><b>Core Utils Shadowing Guard</b>: dynamically indexes {@code public static} methods on
- *       {@code claude-code-core} utility types and rejects non-delegating {@code static} helpers in
- *       other classes that shadow those utility names unless explicitly documented as semantically
- *       distinct.</li>
- *   <li><b>Cross-Class {@code private static} Clone Detector</b>: token-normalizes every
- *       {@code private static} helper body (erasing comments, parameter names, and local variable
- *       identifiers) and fails when an identical non-trivial helper implementation is copy-pasted
- *       across 3 or more production classes.</li>
- *   <li><b>Commons Lang3 Helper Guard</b>: rejects hand-rolled {@code firstNonBlank} static helpers
- *       in favor of {@link StringUtils#firstNonBlank(CharSequence...)}.</li>
- * </ul>
  */
 class UtilsConvergenceTest {
 
@@ -60,19 +47,10 @@ class UtilsConvergenceTest {
     private static final Pattern TYPE_LIKE = Pattern.compile(
         "^(?:[A-Z]\\w*|int|long|boolean|double|float|char|byte|short|var)$");
 
-    /**
-     * Generic factory / codec / relational method names legitimately defined per domain value type
-     * (e.g. {@code SandboxConfig.fromJson}, {@code CronSchedule.isValid}, {@code SemverUtils.gt}).
-     */
     private static final Set<String> GENERIC_DOMAIN_VERBS = Set.of(
         "of", "from", "parse", "toJson", "fromJson", "validate", "isValid",
         "exists", "message", "order", "gt", "gte", "lt", "lte", "wrap");
 
-    /**
-     * Verified same-name helpers whose behavioral contract intentionally diverges from the
-     * homonymous {@code claude-code-core} utility method. Every entry must carry the verified
-     * root-cause reason from investigation.
-     */
     private static final Map<String, String> DOCUMENTED_DIVERGENCES = Map.ofEntries(
         Map.entry(
             "claude-code-http/src/main/java/com/claudecode/http/HttpCalls.java#closeQuietly",

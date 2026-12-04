@@ -142,7 +142,6 @@ final class SubAgentPromptAssembler {
         }
         // The claude-code-guide agent has its own dedicated system prompt
 
-
         // Bypass the generic DEFAULT_AGENT_PROMPT path when routing to it.
         if (request.subagentType() != null
                 && request.subagentType().equals(ClaudeCodeGuideAgentPrompt.AGENT_TYPE)) {
@@ -153,9 +152,7 @@ final class SubAgentPromptAssembler {
             if (unrestricted) {
                 guide.append("\n\n").append(UnrestrictedPrompt.contractBlock());
             }
-            // getSystemPrompt supplies the guide-specific body; runAgent then
-            // applies the same notes/environment enhancement as every other
-            // sub-agent. Returning early here used to drop that shared tail.
+
             guide.append("\n\n").append(EnvInfoSection.agentNotes());
             guide.append("\n\n").append(EnvInfoSection.computeEnvInfo(
                 resolvedSubAgentModel(request.model()), cwd, isGitRepository(cwd), List.of()));
@@ -168,12 +165,6 @@ final class SubAgentPromptAssembler {
             return guide.toString();
         }
 
-
-        // Looks across built-in AND custom (~/.claude/agents, <cwd>/.claude/agents)
-        // definitions — previously only checked built-ins, so a custom agent's
-        // hand-authored system prompt was silently discarded and every custom
-        // agent ran with the generic DEFAULT_AGENT_PROMPT instead of what the
-        // user actually wrote in their .md file.
         String effectiveType = StringUtils.defaultIfBlank(
             request.subagentType(), "general-purpose");
         BuiltInAgentDefinitions.AgentDefinition resolved =
@@ -217,11 +208,9 @@ final class SubAgentPromptAssembler {
             sb.append(String.join(", ", request.tools()));
         }
 
-
         if (request.teammate()) {
             sb.append("\n\n").append(TEAMMATE_SYSTEM_ADDENDUM);
         }
-
 
         // full environment context (cwd, repository status, platform/shell,
         // model and cutoff). This is distinct from the main loop's compact
@@ -352,7 +341,6 @@ final class SubAgentPromptAssembler {
             default -> requested;
         };
     }
-
 
     private static final String TEAMMATE_SYSTEM_ADDENDUM =
         """

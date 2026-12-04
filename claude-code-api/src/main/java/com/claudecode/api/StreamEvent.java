@@ -8,13 +8,6 @@ import com.fasterxml.jackson.databind.JsonNode;
  * Unified stream event types (SDK-agnostic).
  * Maps to Anthropic SSE event types: message_start, content_block_start,
  * content_block_delta, content_block_stop, message_delta, message_stop.
- *
- * <ul>
- *   <li>retain each complete
- *       {@code BetaRawMessageStreamEvent} for SDK partial-message replay while
- *       also exposing typed fields and the HTTP request id to the Java query
- *       loop.</li>
- * </ul>
  */
 public sealed interface StreamEvent permits
         StreamEvent.MessageStart,

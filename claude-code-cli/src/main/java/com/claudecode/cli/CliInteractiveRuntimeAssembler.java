@@ -47,9 +47,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.function.Predicate;
 
-/**
- * Sole CLI assembler for the collaborators shared by one interactive session.
- */
+/** Sole CLI assembler for the collaborators shared by one interactive session. */
 final class CliInteractiveRuntimeAssembler {
     private final TaskRegistry tasks = TaskRegistry.global();
     private final WorkflowRunStore workflows = WorkflowRunStore.global();

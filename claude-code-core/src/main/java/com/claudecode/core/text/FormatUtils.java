@@ -13,31 +13,7 @@ import java.util.regex.Pattern;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Pure display formatters — leaf-safe (no UI dependencies).
- *
- * <ul>
- *   <li>Covers: </li>
- *   <li>Covers: </li>
- *   <li>Covers: </li>
- *   <li>Covers: </li>
- *   <li>Covers:  / {@code formatRelativeTimeAgo}
- *       (long / short / narrow, numeric always / auto, including future instants)</li>
- *   <li>these
- *       format claude.ai OAuth subscription-limit reset times. This API-key-only port has no
- *       subscription profile or reset timestamp source; {@code /usage} reports that boundary.</li>
- *   <li>grapheme-safe, terminal-column-aware
- *       truncation, middle path truncation, and wrapping.</li>
- *   <li>Covers:  compact notation (upper/lower-case suffix)</li>
- *   <li>{@code yyyy-MM-dd-HHmmss}</li>
- *   <li>Covers: {@code Date.prototype.toISOString} shape — {@code yyyy-MM-dd'T'HH:mm:ss.SSS'Z'}</li>
- *   <li>Covers: the 2.1.236 bundle's {@code pm(us(x))} pair — {@code us} is {@code Bun.stripANSI}
- *       and {@code pm} drops the {@code pct} control-character class then collapses whitespace —
- *       used to derive a collapsed group's {@code latestThinkingSummary} from a thinking block.
- *       See {@link #flattenToSingleLine(String)}.</li>
- * </ul>
- * All methods are static; this class is not instantiated.
- */
+/** Pure display formatters — leaf-safe (no UI dependencies). */
 public final class FormatUtils {
 
     private static final ThreadLocal<NumberFormat> COMPACT_ONE_DECIMAL =
@@ -55,16 +31,12 @@ public final class FormatUtils {
         return formatter;
     }
 
-    /**
-     * Formats milliseconds as a human-readable duration string.
-     */
+    /** Formats milliseconds as a human-readable duration string. */
     public static String formatDuration(long ms) {
         return formatDuration(ms, false, false);
     }
 
-    /**
-     * Formats milliseconds as a human-readable duration string with options.
-     */
+    /** Formats milliseconds as a human-readable duration string with options. */
     public static String formatDuration(long ms, boolean hideTrailingZeros, boolean mostSignificantOnly) {
         if (ms < 60_000) {
             if (ms == 0) return "0s";
@@ -76,7 +48,6 @@ public final class FormatUtils {
         long hours   = (ms % 86_400_000) / 3_600_000;
         long minutes = (ms % 3_600_000)  / 60_000;
         long seconds = Math.round((ms % 60_000) / 1000.0);
-
 
         if (seconds == 60) { seconds = 0; minutes++; }
         if (minutes == 60) { minutes = 0; hours++;   }
@@ -104,16 +75,12 @@ public final class FormatUtils {
         return minutes + "m " + seconds + "s";
     }
 
-    /**
-     * Formats milliseconds as seconds with 1 decimal place.
-     */
+    /** Formats milliseconds as seconds with 1 decimal place. */
     public static String formatSecondsShort(long ms) {
         return String.format(Locale.ROOT, "%.1fs", ms / 1000.0);
     }
 
-    /**
-     * Format a compact token count string.
-     */
+    /** Format a compact token count string. */
     public static String formatTokens(long tokens) {
         String formatted = formatNumber(tokens);
         int trailingZero = formatted.indexOf(".0");
@@ -122,14 +89,12 @@ public final class FormatUtils {
             : formatted.substring(0, trailingZero) + formatted.substring(trailingZero + 2);
     }
 
-
     public static String formatCost(double cost) {
         if (cost > 0.5) {
             return "$" + String.format(Locale.US, "%.2f", Math.round(cost * 100) / 100.0);
         }
         return "$" + String.format(Locale.US, "%.4f", cost);
     }
-
 
     public static String formatNumber(long n) {
         NumberFormat formatter = n >= 1_000L
@@ -143,9 +108,7 @@ public final class FormatUtils {
         return String.format(Locale.US, "%,d", n);
     }
 
-    /**
-     * Formats a byte count as a human-readable file size string.
-     */
+    /** Formats a byte count as a human-readable file size string. */
     public static String formatFileSize(long sizeInBytes) {
         double kb = sizeInBytes / 1024.0;
         if (kb < 1)    return sizeInBytes + " bytes";
@@ -162,7 +125,6 @@ public final class FormatUtils {
 
     // ── Relative time ───────────────────────────────────────────────────────
 
-
     public enum RelativeTimeStyle {
 
         LONG,
@@ -174,7 +136,6 @@ public final class FormatUtils {
         PARENTHESIZED,
     }
 
-    /** matches {@code Intl.RelativeTimeFormat}'s numeric option. */
     public enum RelativeTimeNumeric {
         ALWAYS,
         AUTO,
@@ -199,7 +160,6 @@ public final class FormatUtils {
             this.word = word;
         }
     }
-
 
     public static String formatRelativeTime(
             Instant when, RelativeTimeStyle style, RelativeTimeNumeric numeric, Instant now) {
@@ -267,9 +227,7 @@ public final class FormatUtils {
         };
     }
 
-    /**
-     * Formats an instant as a relative-time string.
-     */
+    /** Formats an instant as a relative-time string. */
     public static String formatRelativeTimeAgo(Instant when, RelativeTimeStyle style) {
         return formatRelativeTimeAgo(when, style, Instant.now());
     }
@@ -277,7 +235,6 @@ public final class FormatUtils {
     static String formatRelativeTimeAgo(Instant when, RelativeTimeStyle style, Instant now) {
         return formatRelativeTimeAgo(when, style, RelativeTimeNumeric.ALWAYS, now);
     }
-
 
     public static String formatRelativeTimeAgo(
             Instant when, RelativeTimeStyle style, RelativeTimeNumeric numeric, Instant now) {
@@ -300,11 +257,9 @@ public final class FormatUtils {
 
     // ── Single-line flattening ──────────────────────────────────────────────
 
-    /** The 2.1.236 bundle's {@code pct} class: C0 and C1 controls except {@code \t\n\v\f\r}. */
     private static final Pattern CONTROL_CHARACTERS =
         Pattern.compile("[\\x00-\\x08\\x0E-\\x1F\\x7F-\\u009F]");
 
-    /** ECMAScript's {@code \s}, which is wider than Java's — notably {@code U+00A0} and friends. */
     private static final Pattern WHITESPACE_RUN = Pattern.compile(
         "[\\t\\n\\x0B\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]+");
 
@@ -329,9 +284,7 @@ public final class FormatUtils {
 
     // ── String truncation ───────────────────────────────────────────────────
 
-    /**
-     * Truncates {@code s} to at most {@code max} terminal columns, appending "…" when truncated.
-     */
+    /** Truncates {@code s} to at most {@code max} terminal columns, appending "…" when truncated. */
     public static String truncate(String s, int max) {
         if (s == null) return "";
         if (displayWidth(s) <= max) return s;
@@ -339,14 +292,12 @@ public final class FormatUtils {
         return takeWidth(s, max - 1, false) + "…";
     }
 
-
     public static String truncateNoEllipsis(String s, int max) {
         if (s == null) return "";
         if (displayWidth(s) <= max) return s;
         if (max <= 0) return "";
         return takeWidth(s, max, false);
     }
-
 
     public static String truncateSingleLine(String s, int max) {
         if (s == null) return "";
@@ -407,25 +358,6 @@ public final class FormatUtils {
      * Column-aware word wrap that mirrors Ink's default {@code <Text wrap="wrap">}, which released
      * 2.1.236 resolves to {@code wrapAnsi(text, width, {trim:false, hard:true, wordWrap:true})}. The
      * behavior verified byte-for-byte against that build's bundled {@code Bun.wrapAnsi}:
-     * <ul>
-     *   <li>breaks at spaces, but an over-long "word" (e.g. an unbroken CJK run) first fills the
-     *       remaining columns of the current line, then hard-breaks by display column;</li>
-     *   <li>{@code trim:false} keeps leading and trailing spaces produced by wrapping, including the
-     *       standalone single-space rows Ink emits when a space lands exactly at the boundary;</li>
-     *   <li>ambiguous-width characters count as narrow (matching {@link #displayWidth}); wide cells
-     *       count as two columns;</li>
-     *   <li>a zero-width cell (tab, control, combining mark, ZWJ) that lands on a full row moves to
-     *       the next row, except when nothing visible follows it;</li>
-     *   <li>a cell wider than the whole line gets a row of its own, preceded by a blank row whenever
-     *       the previous row was exactly full.</li>
-     * </ul>
-     * Explicit {@code \n} is treated as a hard line break: each paragraph is wrapped independently.
-     * An empty input yields a single empty line, matching Ink rendering an empty {@code <Text>}.
-     *
-     * <p>Plain text only. {@code Bun.wrapAnsi} additionally discounts ANSI escape sequences from the
-     * visible width and re-opens the active styles on every wrapped row; this port does neither, so
-     * styled input would be mismeasured. Ink styles a {@code <Text>} from its props rather than from
-     * inline escapes, which is why no caller needs that bookkeeping.
      */
     public static List<String> wrapAnsi(String text, int width) {
         if (StringUtils.isEmpty(text)) return List.of("");
@@ -472,18 +404,13 @@ public final class FormatUtils {
         for (StringBuilder row : rows) out.add(row.toString());
     }
 
-    /** Fills the current row, then breaks the remaining code points by display column. */
     private static void wrapAnsiWord(List<StringBuilder> rows, String word, int columns) {
         int visible = displayWidth(rows.getLast().toString());
         for (int offset = 0; offset < word.length();) {
             int codePoint = word.codePointAt(offset);
             offset += Character.charCount(codePoint);
             int cellWidth = charDisplayWidth(codePoint);
-            // An exactly-full row opens a fresh one before the cell is even measured, which npm
-            // wrap-ansi does not do. Two consequences: a zero-width cell (tab, control, combining
-            // mark, ZWJ) on the boundary moves down, and a cell wider than the whole line leaves the
-            // freshly opened row behind as a blank one. Overshoot (visible > columns, reachable only
-            // past a wide cell on an odd boundary) deliberately does not trigger it.
+
             if (visible == columns) {
                 rows.add(new StringBuilder());
                 visible = 0;
@@ -506,10 +433,7 @@ public final class FormatUtils {
     /** Terminal display width with ambiguous-width characters treated as narrow. */
     public static int displayWidth(String value) {
         if (StringUtils.isEmpty(value)) return 0;
-        // Prompt editing is overwhelmingly printable ASCII. Avoid constructing
-        // an ICU BreakIterator plus one Segment per character for the common
-        // path; controls and all non-ASCII text still use the grapheme-aware
-        // implementation below, so Unicode/emoji width semantics are unchanged.
+
         boolean printableAscii = true;
         for (int index = 0; index < value.length(); index++) {
             char character = value.charAt(index);
@@ -591,9 +515,7 @@ public final class FormatUtils {
     private static final DateTimeFormatter MONTH_DAY_FMT =
         DateTimeFormatter.ofPattern("MMM d", Locale.US);
 
-    /**
-     * Export filename timestamp, e.g.
-     */
+    /** Export filename timestamp. */
     public static String formatExportTimestamp(Instant when) {
         return EXPORT_TS_FMT.format(when);
     }
@@ -603,9 +525,7 @@ public final class FormatUtils {
         return ISO_MILLIS_FMT.format(when);
     }
 
-    /**
-     * Chart axis label "Jul 8" (en-US).
-     */
+    /** Chart axis label "Jul 8" (en-US). */
     public static String formatMonthDay(Instant when) {
         return LocalDate.ofInstant(when, ZoneOffset.UTC).format(MONTH_DAY_FMT);
     }
@@ -617,7 +537,6 @@ public final class FormatUtils {
 
     // ── Tab expansion (ANSI-aware) ──────────────────────────────────────────
 
-
     public static final int DEFAULT_TAB_INTERVAL = 8;
 
     /**
@@ -628,9 +547,7 @@ public final class FormatUtils {
         return expandTabs(text, DEFAULT_TAB_INTERVAL);
     }
 
-    /**
-     * Like {@link #expandTabs(String)} with a caller-supplied interval (columns per tab stop).
-     */
+    /** Like {@link #expandTabs(String)} with a caller-supplied interval (columns per tab stop). */
     public static String expandTabs(String text, int interval) {
         if (text == null || interval <= 0 || text.indexOf('\t') < 0) return text;
         StringBuilder result = new StringBuilder(text.length() + 16);
@@ -711,7 +628,6 @@ public final class FormatUtils {
         return isEastAsianWide(codePoint) ? 2 : 1;
     }
 
-    /** Whether {@code cp} is an East-Asian Wide or Fullwidth code point (display width 2). */
     private static boolean isEastAsianWide(int cp) {
         return (cp >= 0x1100 && cp <= 0x115F)
             || (cp >= 0x2E80 && cp <= 0x303E)

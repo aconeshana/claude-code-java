@@ -33,9 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * Inline {@code /diff} dialog — uncommitted-changes browser plus per-turn diffs.
- */
+/** Inline {@code /diff} dialog — uncommitted-changes browser plus per-turn diffs. */
 public final class DiffDialog extends Panel implements InlineOverlay {
 
     private static final int MAX_VISIBLE_FILES = 5;
@@ -43,11 +41,9 @@ public final class DiffDialog extends Panel implements InlineOverlay {
 
     private enum ViewMode { LIST, DETAIL }
 
-    /** One selectable diff source: the working-tree diff or a turn. */
     private record Source(TurnDiff turn) {
         boolean isCurrent() { return turn == null; }
     }
-
 
     private record View(DiffData.Stats stats, List<DiffData.DiffFile> files,
                         Map<String, List<StructuredPatchHunk>> hunks, boolean isTurn) {}
@@ -270,7 +266,6 @@ public final class DiffDialog extends Panel implements InlineOverlay {
 
     // ── data ────────────────────────────────────────────────────────────────
 
-
     private View currentView() {
         Source source = sourceIndex < sources.size() ? sources.get(sourceIndex) : new Source(null);
         if (source.isCurrent()) {
@@ -455,9 +450,6 @@ public final class DiffDialog extends Panel implements InlineOverlay {
         }
     }
 
-    /**
-     * Wrap a rendered hunk line by character width.
-     */
     private List<DiffRenderer.DiffLineView> wrapDiffLineView(DiffRenderer.DiffLineView lv, int avail) {
         int total = 0;
         for (DiffRenderer.Segment s : lv.segments()) total += s.text().length();
@@ -792,7 +784,6 @@ public final class DiffDialog extends Panel implements InlineOverlay {
                 g.putString(x, y, seg.text());
                 x += seg.text().length();
             }
-
 
             if (barBg != null && x < cols) {
                 g.setBackgroundColor(barBg);

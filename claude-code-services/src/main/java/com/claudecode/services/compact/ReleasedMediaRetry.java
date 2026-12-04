@@ -18,7 +18,6 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-
 final class ReleasedMediaRetry {
 
     private static final Pattern MEDIA_PATH = Pattern.compile(

@@ -29,9 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 
-/**
- * Verifies {@link PluginSettingsPanel}'s route dispatch, tab switching, and close paths.
- */
+/** Verifies {@link PluginSettingsPanel}'s route dispatch, tab switching, and close paths. */
 class PluginSettingsPanelTest {
 
     private static final KeyStroke ESC = new KeyStroke(KeyType.ESCAPE);
@@ -180,10 +178,6 @@ class PluginSettingsPanelTest {
         assertTrue(header.stream().anyMatch(line -> Strings.CS.contains(line, "Marketplaces")));
     }
 
-    /**
-     * The header row must size itself from the labels. It previously hardcoded 60 columns, which
-     * silently clipped the trailing tabs once a label grew.
-     */
     @Test
     void headerSizesToFitEveryTabLabel() {
         PluginSettingsPanel panel = open(PluginPanelTestHarness.services(tmp), null);

@@ -67,14 +67,6 @@ import com.claudecode.ui.lanterna.transcript.ViewedTeammateHolder;
 /**
  * Lanterna (TUI) implementation of {@link SessionSink} — the first adapter for the headless {@link
  * TurnEngine}.
- *
- * <ul>
- *   <li>{@code src/screens/REPL.tsx} — the stream handler's assistant arm feeding the
- *       {@code StreamingThinking} slot, and the ESC cancel handler that drains it into a
- *       virtual assistant message. Held here in {@link InterruptedThinkingCache} and
- *       exposed as {@link #salvageInterruptedThinking()}; distinct from the interrupted
- *       <em>prompt</em> rescue wired through {@link #setInterruptSalvage}.</li>
- * </ul>
  */
 public final class LanternaSessionSink implements SessionSink {
 
@@ -92,7 +84,7 @@ public final class LanternaSessionSink implements SessionSink {
     private final TranscriptEventReducer transcriptEvents;
     private final QuerySession queryEngine; // read-only: getConfig for the turn-summary line
     private final Runnable runStatusLine;       // debounced status-line refresh signal
-    /** Rate-limited mid-turn status-line refresh; see {@link #setProgressStatusLineRefresh}. */
+
     private volatile Runnable progressStatusLine = () -> { };
     private final Supplier<String> model;       // for the spinner effort suffix
     private final IntSupplier btwUseCount;      // global-config btwUseCount for the /btw auto-tip
@@ -110,34 +102,22 @@ public final class LanternaSessionSink implements SessionSink {
     private volatile boolean terminalProgressEnabled = true;
     private volatile int cachedBtwUseCount;
     private volatile String cachedEffortSuffix = "";
-    /** Salvage callback for an interrupted prompt whose rewind was suppressed by a
-     *  live UI-state guard; see {@link #setInterruptSalvage}. */
+
     private volatile Consumer<String> interruptSalvage = _ -> { };
 
-    /** Last completed thinking body, salvaged into the transcript on ESC. */
     private final InterruptedThinkingCache interruptedThinking = new InterruptedThinkingCache();
 
-    /** Per-turn spinner state machine — created in {@link #onTurnStart}, driven in {@link #onMessage}. */
     private volatile SpinnerStateMachine spinnerMachine;
     private volatile UserInput currentInput;
     private volatile String initializedMetadataSessionId;
     private volatile String deferredInitialMetadataSessionId;
     private volatile long turnStartingUsageTokens;
-    /**
-     * When the current background wait began, or {@code null} while nothing is
-     * pending. Cross-turn state on purpose: a turn that ends with agents still
-     * running reports only its own slice, and the turn that finally finds nothing
-     * pending reports the whole span back to this instant.
-     */
+
     private volatile Long backgroundWaitStartMillis;
 
     private volatile Long swarmDurationStartMillis;
     private volatile TurnBudgetSnapshot swarmBudgetSnapshot;
-    /**
-     * Injected task registry the background-wait census reads. Injected rather
-     * than resolved from the global holder, which presentation code must not do;
-     * {@code null} until the screen wires it, in which case nothing is pending.
-     */
+
     private volatile TaskRegistry taskRegistry;
     private volatile Consumer<Boolean> taskBoardLoadingListener = _ -> { };
     private volatile Runnable taskBoardOwnersChangedListener = () -> { };
@@ -147,11 +127,7 @@ public final class LanternaSessionSink implements SessionSink {
     private final Map<String, String> teammatePastVerbs = new ConcurrentHashMap<>();
     private final Map<String, String> teammateColors = new ConcurrentHashMap<>();
     private final AtomicInteger teammateColorIndex = new AtomicInteger();
-    // Convergent "last seen" cache of the running teammate team identity
-    // (Fields#teammateColorTeamIdentity). It gates one-time color-palette resets
-    // rather than requiring atomic read-modify-write, so it is deliberately NOT
-    // volatile: NonAtomicVolatileUpdate would otherwise flag the read-modify-write
-    // below. Visibility across the render path is via ConcurrentHashMap/AtomicInteger.
+
     private TeammateColorTeamIdentity teammateColorTeamIdentity;
     private static final List<String> TEAMMATE_COLOR_PALETTE = List.of(
         "red", "blue", "green", "yellow", "purple", "orange", "pink", "cyan");
@@ -171,10 +147,7 @@ public final class LanternaSessionSink implements SessionSink {
         this.spinnerComponent = spinnerComponent;
         this.terminalController = terminalController;
         this.dispatcher = dispatcher;
-        // Route the render-layer visible-streaming-text phase (197's
-        // visibleStreamingText) to the current turn's spinner machine. The machine is
-        // per-turn (recreated on every onTurnStart), so the lambda reads the live
-        // volatile field rather than capturing a single instance.
+
         if (dispatcher != null) {
             dispatcher.onStreamTextVisibility(visible -> {
                 SpinnerStateMachine machine = this.spinnerMachine;
@@ -234,24 +207,15 @@ public final class LanternaSessionSink implements SessionSink {
                 && !LanternaMessageDispatcher.userTextHasOwnLayout(input.displayText())) {
             renderEcho(input.displayText(), input.pasted());
         } else if (human && input.precedingUserMessages().isEmpty()) {
-            // A drained resurrected result (a /command breadcrumb, a `!` input, its output or
-            // interruption) shows as 236's UserTextMessage renders it: the streamed user message
-            // paints it through the tag-aware renderer, not as a raw `❯` echo.
+
             dispatcher.resetTurn();
             collapser.resetTurn();
         } else if (!human) {
-            // renderEcho normally opens a fresh dispatcher/collapser turn. An
-            // internal notification deliberately skips that human-input echo,
-            // so reset the presentation state explicitly before its streamed
-            // compact summary arrives.
+
             dispatcher.resetTurn();
             collapser.resetTurn();
         }
 
-        // Commit the submitted prompt before best-effort terminal chrome. Each
-        // OSC method flushes and title animation allocates a scheduler; none of
-        // that should hold the Enter echo hostage. In the TUI, onUi queues this
-        // after the input frame; direct test/headless adapters still run it now.
         onUi.accept(this::startTerminalBusyIndicators);
 
         // Per-turn spinner: created here, driven from onMessage. Uses onUi for its own
@@ -269,7 +233,6 @@ public final class LanternaSessionSink implements SessionSink {
     private void startTerminalBusyIndicators() {
         if (terminalController == null) return;
         // OSC 9;4 indeterminate progress + OSC 21337 busy tab status + animated title.
-
 
         if (terminalProgressEnabled) terminalController.progressIndeterminate();
         terminalController.setTabStatus("state", "busy");
@@ -362,22 +325,11 @@ public final class LanternaSessionSink implements SessionSink {
         transcript.cachePermissionMode(sessionId, permissionMode);
     }
 
-    /**
-     * Synchronous UI echo: "❯ &lt;input&gt;" (chips in brand color) + blank separator + per-turn
-     * dispatcher/collapser reset + inline "⎿ [Image #N]" lines painted together with the echo
-     * (before the SDK User event streams back after ImageResizer). Stable compatibility data from the old executor.
-     */
     private void renderEcho(String displayText, Map<Integer, PastedContent> pasted) {
         messagePanel.appendLine("", TextColor.ANSI.DEFAULT); // spacer
         // Expand `[Pasted text #N...]` placeholders back to the original pasted text before
         // echoing.
 
-        // the already-expanded finalInput, not the raw chip-bearing input).
-        // `[Image #N]` refs are deliberately left alone by expandPastedTextRefs
-        // (images render as their own pill, not inlined text) and the SDK's
-        // real echo of this same message is suppressed right below via
-        // suppressNextUserEcho, so this is the only chance to show the
-        // pasted text's real content rather than a permanent placeholder.
         String expanded = PastedRefParser.expandPastedTextRefs(displayText, pasted);
         String truncated = truncateUserInput(expanded);
         int logicalStart = messagePanel.snapshotLineCount();
@@ -428,25 +380,14 @@ public final class LanternaSessionSink implements SessionSink {
 
     @Override
     public void onMessage(SDKMessage msg) {
-        // the outer submitted prompt completes. Java's per-block Assistant event can
-        // precede GPT response.completed / normalized message_delta by more than the
-        // 300 ms debounce, so refreshing there can briefly snapshot Usage.EMPTY and
-        // flash 0%. QueryLoop emits this provider-neutral signal only after it has
-        // written final usage into the conversation envelope.
+
         if (shouldRefreshStatusLine(msg)) {
             runStatusLine.run();
             long experienceGain = pokemonExperienceLedger.creditFinalizedAssistant(
                 msg, queryEngine.conversation().getMessages());
             if (experienceGain > 0) pokemonExperienceConsumer.accept(experienceGain);
         } else {
-            // Everything else a live turn emits — stream deltas, tool
-            // start/result, progress ticks — feeds the throttled progress
-            // channel instead. Without it the HUD's metrics half is pinned to
-            // whatever the last finalized assistant message left behind, so a
-            // step that streams for minutes (or runs a long tool) reads as
-            // frozen. The channel is rate-limited inside the status-line
-            // controller and is a no-op when nothing is registered, so the
-            // per-message cost here is one volatile read.
+
             progressStatusLine.run();
         }
 
@@ -476,20 +417,6 @@ public final class LanternaSessionSink implements SessionSink {
         }
 
         // ── Ephemeral progress collapse ────────────────────────────────────.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
         // updates in place, then a concise completion summary — without bloating
         // the transcript/message list.
@@ -547,9 +474,6 @@ public final class LanternaSessionSink implements SessionSink {
     private void dispatchOnUi(SDKMessage message) {
         try {
 
-
-
-
             transcriptEvents.accept(message);
         } catch (Throwable t) {
             // Never let a single bad message strand the GUI thread (Lanterna's
@@ -590,10 +514,7 @@ public final class LanternaSessionSink implements SessionSink {
         String completedSessionId = queryEngine.conversation().getSessionId();
         boolean appendRestoredMetadata = Objects.equals(
             deferredInitialMetadataSessionId, completedSessionId);
-        // Resolve before the UI marshal so the wait window is measured from the
-        // engine's turn boundary, not from whenever the GUI thread gets around to
-        // painting. Only turns that actually emit the row advance the wait state,
-        // matching the established guard (`if (recordsDuration && !aborted)`).
+
         boolean recordsDuration = shouldRecordTurnDuration(
             activeElapsedMs, budgetSnapshot != null, outcome);
         boolean runningTeammates = taskRegistry != null
@@ -617,14 +538,7 @@ public final class LanternaSessionSink implements SessionSink {
                         deferredInitialMetadataSessionId, completedSessionId)) {
                 deferredInitialMetadataSessionId = null;
             }
-            // Match Claude Code 2.1.197: the streaming spinner's isLoading folds in
-            // "main-thread command queue non-empty", so while queued commands await
-            // their next turn the spinner stays mounted and animated — never an
-            // invisible stop→start gap, and the verb is never re-randomized between
-            // queued turns. Only end the leader's spinner when nothing is queued, and
-            // when the runtime has no deferred idle work (rewind/compact) still holding
-            // the turn open — otherwise the spinner would vanish while a just-submitted
-            // prompt is still silently waiting behind that work.
+
             if (!hasQueuedMainThreadCommands() && !outcome.hasPendingIdleWork()) {
                 spinnerComponent.finishLeaderTurn();
             }
@@ -662,10 +576,6 @@ public final class LanternaSessionSink implements SessionSink {
                 }
             }
 
-            // The engine suppressed the destructive rewind on a live UI-state guard
-            // (non-empty input / viewing a teammate) — the prompt is still lost from
-            // the conversation, so let the adapter salvage it (e.g. append to the
-            // prompt history) when its current state makes that safe.
             if (outcome.restoreEligible()) {
                 interruptSalvage.accept(outcome.restoredInput());
             }
@@ -693,11 +603,6 @@ public final class LanternaSessionSink implements SessionSink {
         });
     }
 
-    /**
-     * True when the main-thread command queue still holds commands that must run as
-     * the next turn. Mirrors 197's {@code getMainThreadQueueLength() > 0} term: while
-     * it holds, the spinner stays mounted between queued turns instead of stopping.
-     */
     private boolean hasQueuedMainThreadCommands() {
         try {
             return queryEngine.conversation().getMessageQueue().snapshot().stream()
@@ -707,10 +612,6 @@ public final class LanternaSessionSink implements SessionSink {
         }
     }
 
-    /**
-     * Counts outstanding background work and folds it into this turn's duration,
-     * advancing {@link #backgroundWaitStartMillis} for the next turn.
-     */
     private PendingBackgroundWork.Resolved resolveBackgroundWait(long activeElapsedMs) {
         PendingBackgroundWork pending = taskRegistry == null ? PendingBackgroundWork.NONE
             : PendingBackgroundWork.count(taskRegistry,
@@ -727,7 +628,6 @@ public final class LanternaSessionSink implements SessionSink {
         backgroundWaitStartMillis = null;
     }
 
-    /** Emits the single deferred swarm duration after the final teammate exits. */
     private void onTeammateSwarmFinished() {
         Long start = swarmDurationStartMillis;
         if (start == null) return;
@@ -853,13 +753,6 @@ public final class LanternaSessionSink implements SessionSink {
      * active thinking stretch. Distinct from {@link #setInterruptSalvage}, which rescues
      * the interrupted <em>prompt text</em> into prompt history; this one rescues the
      * model's <em>thinking</em> into the message list as a virtual assistant message.
-     *
-     * <p>Deferred through the delta batcher so pending stream deltas flush first, the row
-     * lands ahead of the {@code Interrupted} line that {@code onTurnComplete} appends, and
-     * it cannot be wiped by a later {@code truncateLinesTo(streamStartSnapshot)}.
-     *
-     * <p>Usually invisible — see {@link InterruptedThinkingCache} for why that is the
-     * ported behaviour rather than a bug.
      */
     void salvageInterruptedThinking() {
         if (spinnerComponent == null || !spinnerComponent.isThinkingActive()) return;
@@ -907,9 +800,7 @@ public final class LanternaSessionSink implements SessionSink {
         teammateColorTeamIdentity = synchronizeTeammateColorTeam(
             teammateColorTeamIdentity, runningTeamId, runningTeamLifecycle,
             teammateColors, teammateColorIndex);
-        // Teammate colors belong to identity at spawn time, not to
-        // the alphabetic order used to render the tree. Allocate previously
-        // unseen colors in task start order, then retain the registry's render order.
+
         teammates.stream()
             .sorted((left, right) -> compareTeammateStartTimes(
                 registry.store()
@@ -1015,9 +906,7 @@ public final class LanternaSessionSink implements SessionSink {
         NONE
     }
 
-    /**
-     * Which row closes a finished turn.
-     */
+    /** Which row closes a finished turn. */
     static ClosingRow closingRow(TurnOutcome outcome) {
         if (outcome.permissionRejected() || outcome.refusalFallbackEdit() || outcome.restored()) {
             return ClosingRow.NONE;
@@ -1026,20 +915,13 @@ public final class LanternaSessionSink implements SessionSink {
         return ClosingRow.TURN_SUMMARY;
     }
 
-
     static boolean shouldRecordTurnDuration(long activeElapsedMs, boolean hasBudget,
                                             TurnOutcome outcome) {
-        // Matches Claude Code 2.1.197 REPL.tsx:2978 turn-duration guard:
-        //   (turnDurationMs > 30000 || budgetInfo !== undefined)
-        //   && !abortController.signal.aborted
-        // 'permissionRejected' is a Java-side refinement of the abort condition
-        // (a rejected permission turn is short and not worth a duration row);
-        // 197 has no proactive mode, so nothing maps to !proactiveActive.
+
         return (activeElapsedMs > 30_000L || hasBudget)
             && !outcome.userCancel()
             && !outcome.permissionRejected();
     }
-
 
     static int loggableMessageCount(List<? extends Message> messages) {
         if (messages == null || messages.isEmpty()) return 0;
@@ -1058,7 +940,6 @@ public final class LanternaSessionSink implements SessionSink {
         }
         return true;
     }
-
 
     static void recordTranscriptLifecycle(QuerySession queryEngine, UserInput input,
                                           TurnOutcome outcome,
@@ -1095,8 +976,6 @@ public final class LanternaSessionSink implements SessionSink {
                 && shouldCacheLastPrompt(queryEngine, input, appendRestoredMetadata)) {
             if (appendRestoredMetadata) {
 
-                // before its mode metadata. Fresh sessions keep the prompt in
-                // memory until shutdown/compact instead.
                 transcript.recordLastPrompt(sessionId, input.displayText());
             } else {
                 transcript.cacheLastPrompt(sessionId, input.displayText());
@@ -1122,7 +1001,6 @@ public final class LanternaSessionSink implements SessionSink {
         }
     }
 
-
     private static boolean currentTurnUsedTool(QuerySession queryEngine, String toolName) {
         List<Message> messages = queryEngine.conversation().getMessages();
         if (messages == null || messages.isEmpty()) return false;
@@ -1146,11 +1024,6 @@ public final class LanternaSessionSink implements SessionSink {
         return false;
     }
 
-    /**
-     * A fresh one-shot argv TTY turn without tool use leaves no textual
-     * last-prompt tail. A later {@code --continue} reconstructs that missing
-     * fallback from the transcript's first meaningful user row.
-     */
     private static boolean shouldCacheLastPrompt(QuerySession queryEngine, UserInput input,
                                                  boolean restoredSession) {
         if (!input.interactiveStartupPrompt() || restoredSession) return true;
@@ -1181,7 +1054,6 @@ public final class LanternaSessionSink implements SessionSink {
         return false;
     }
 
-
     static void recordInteractivePromptStart(QuerySession queryEngine) {
         recordPromptStart(queryEngine, "typed");
     }
@@ -1194,10 +1066,6 @@ public final class LanternaSessionSink implements SessionSink {
         }
     }
 
-    /**
-     * Renders the auto-compact token-warning banner if the conversation is above the warning threshold
-     * and the warning isn't suppressed.
-     */
     private void showCompactWarning() {
         var warning = compactWarnings.warning(
             queryEngine.conversation().getMessages(), queryEngine.configuration().getConfig().model());
@@ -1217,9 +1085,6 @@ public final class LanternaSessionSink implements SessionSink {
         inputPanel.setQueuedHint(false);
     }
 
-    /**
-     * Truncate an over-long user prompt for the echo line.
-     */
     private static String truncateUserInput(String input) {
         if (input == null) return "";
         final int MAX = 10_000;

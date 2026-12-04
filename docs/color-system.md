@@ -3,33 +3,7 @@
 This document describes the UI theme palettes, terminal color conversion, and
 color diagnostics used by the Java client.
 
-## 1. Ownership and module boundaries
-
-The color system is implemented in the `claude-code-ui` module. Its primary
-classes are under:
-
-`claude-code-ui/src/main/java/com/claudecode/ui/lanterna/theme/`
-
-The relevant classes are:
-
-- `Themes`: the built-in semantic palettes.
-- `Theme`: the immutable palette record.
-- `RgbColor`: an RGB tuple with optional ANSI provenance.
-- `AnsiPalette`: parsing and lookup for `ansi:*` palette values.
-- `LanternaTheme`: active-theme selection and conversion to Lanterna
-  `TextColor` values.
-- `SystemTheme` and `SystemThemeWatcher`: system appearance detection and
-  periodic refresh for the `auto` selection mode.
-
-Within this implementation, `claude-code-core` supplies
-`SubprocessEnvironment`, and Lanterna supplies the terminal color types and
-renderer. The current production dependencies of `claude-code-ui` are
-`claude-code-core`, `claude-code-commands`, `claude-code-permissions`,
-`claude-code-tools`, `claude-code-lsp`, and `claude-code-runtime`; this boundary
-is also enforced by `ModuleArchitectureTest`. The assembled application and its
-Logback configuration live in `claude-code-app`.
-
-## 2. End-to-end pipeline
+## 1. End-to-end pipeline
 
 ~~~text
 Semantic theme key -> Theme / Themes -> RgbColor -> LanternaTheme.toLC()
@@ -157,46 +131,6 @@ examples include:
 label. These values do not derive from the active palette or pass through
 `LanternaTheme.toLC()`.
 
-## 7. Verification and diagnostics
+## 6. Runtime diagnostics
 
-Theme palette and conversion behavior is covered primarily by:
-
-- `ThemesTest`
-- `AnsiPaletteAndAnsiThemesTest`
-- `LanternaThemeIntegrationTest`
-- `DiffRenderPaletteTest`
-- renderer and component tests under `claude-code-ui/src/test/java`
-
-Run the focused theme tests with:
-
-~~~bash
-./gradlew :claude-code-ui:test --tests 'com.claudecode.ui.lanterna.theme.*'
-~~~
-
-At startup, `LanternaReplScreen.run` logs a diagnostic line similar to:
-
-~~~text
-[LANTERNA] chalkLevel=2 (3=truecolor, 2=256-color, 1=16-color); TMUX=false, TERM_PROGRAM=iTerm.app, COLORTERM=truecolor, TERM=xterm-256color
-~~~
-
-The parenthetical text is Chalk-style level terminology; the diagnostic does
-not list level 0 even though `chalkLevel()` may return it. As described above,
-RGB-backed theme values at levels 0 through 2 currently become Lanterna indexed
-colors.
-
-The default application log is `/tmp/claude-code-java.log`. Logback is
-configured in `claude-code-app/src/main/resources/logback.xml`, and the default
-log level is `INFO`. Set `CLAUDE_CODE_LOG_LEVEL=DEBUG` before launch for more
-verbose diagnostics.
-
-To compare raw truecolor and quantized output manually:
-
-~~~bash
-printf "level=3: \033[48;2;219;39;119m\033[97m hoho \033[0m\n"
-printf "level=2: \033[48;5;168m\033[97m hoho \033[0m\n"
-~~~
-
-When sampling a terminal screenshot, measure the center of a solid color block,
-away from glyph strokes. Antialiasing blends thin glyphs and line characters
-with the terminal background, so a pixel sampled from a stroke may be much
-darker than the emitted foreground color.
+At startup, `LanternaReplScreen.run` logs the resolved Chalk color level and terminal environment (`CLAUDE_CODE_LOG_LEVEL=DEBUG` enables verbose output to `/tmp/claude-code-java.log`). RGB-backed theme values at levels 0 through 2 emit Lanterna indexed 256-color values. When sampling terminal screenshots, measure solid block centers rather than antialiased glyph strokes.

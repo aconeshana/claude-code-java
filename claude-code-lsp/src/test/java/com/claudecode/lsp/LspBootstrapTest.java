@@ -18,9 +18,6 @@ class LspBootstrapTest {
 
     @TempDir Path workspace;
 
-    /** A disabled "java" server config. Java is config-driven in this port
-     * (no built-in jdt.ls probe), so this simply exercises the disabled-entry
-     * path without depending on whether jdt.ls is installed on the machine. */
     private static final LspServerSettings JAVA_DISABLED =
         new LspServerSettings(null, List.of(), Map.of(), Map.of(), false);
 
@@ -152,7 +149,6 @@ class LspBootstrapTest {
         assertEquals(1, py.didOpenCount.get(), "rewired routing should map .py -> python server");
     }
 
-    /** Records didOpen/didChange/shutdown calls without doing any real LSP work. */
     private static class RecordingServer implements LspServerInstance {
         private final String languageId;
         final AtomicInteger didOpenCount = new AtomicInteger();

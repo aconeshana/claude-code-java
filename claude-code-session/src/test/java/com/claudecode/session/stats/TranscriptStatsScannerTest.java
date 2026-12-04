@@ -12,7 +12,6 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.claudecode.session.stats.ClaudeCodeStats.ModelUsage;
 
-
 class TranscriptStatsScannerTest {
 
     @TempDir Path tempDir;

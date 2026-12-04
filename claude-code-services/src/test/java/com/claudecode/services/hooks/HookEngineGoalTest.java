@@ -262,7 +262,7 @@ class HookEngineGoalTest {
         engine.dispatchStopWithOutcome("success", false);
 
         List<CreateMessageRequest.RequestMessage> messages = client.request.messages();
-        assertTrue(Strings.CS.contains(messages.getFirst().content().toString(), 
+        assertTrue(Strings.CS.contains(messages.getFirst().content().toString(),
             "Earlier conversation truncated to fit the hook evaluator's context window"));
         assertFalse(messages.stream().anyMatch(message ->
             Strings.CS.contains(message.content().toString(), "OLD-EVIDENCE")));
@@ -392,7 +392,7 @@ class HookEngineGoalTest {
 
         assertTrue(client.request.messages().stream().anyMatch(message ->
             Strings.CS.contains(message.content().toString(), "OLD-EVIDENCE")));
-        assertFalse(Strings.CS.contains(client.request.messages().getFirst().content().toString(), 
+        assertFalse(Strings.CS.contains(client.request.messages().getFirst().content().toString(),
             "Earlier conversation truncated"));
     }
 
@@ -422,10 +422,6 @@ class HookEngineGoalTest {
         engine.llm().bindModelSupplier(() -> "claude-opus-4-8");
         engine.setGoal("feature complete", 0L);
 
-        // Isolated settings root as the session cwd. Reconfiguring the allowed
-        // sources also invalidates the effective-snapshot cache, and pinning
-        // CwdState makes every root derivation (editable path, snapshot key)
-        // agree on the temp directory.
         Path previousCwd = CwdState.getOriginalCwd();
         Path root = Files.createTempDirectory("hook-evaluator-model");
         try {

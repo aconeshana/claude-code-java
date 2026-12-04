@@ -1,5 +1,10 @@
 package com.claudecode.cli;
 
+import com.claudecode.commands.CommandContext;
+import com.claudecode.commands.CommandOutputChannel;
+import com.claudecode.commands.CommandRegistry;
+import com.claudecode.commands.CommandResult;
+import com.claudecode.commands.bootstrap.CommandFactory;
 import com.claudecode.core.attachment.AgentListingDeltaAttachmentProvider;
 import com.claudecode.core.attachment.AtMentionedFilesProvider;
 import com.claudecode.core.attachment.AttachmentService;
@@ -14,12 +19,15 @@ import com.claudecode.core.attachment.SkillListingAttachmentProvider;
 import com.claudecode.core.config.ClaudePaths;
 import com.claudecode.core.effort.EffortHelpers;
 import com.claudecode.core.engine.AbortController;
+import com.claudecode.core.engine.CostCalculator;
+import com.claudecode.core.engine.SessionCostState;
 import com.claudecode.core.engine.SessionIdentity;
 import com.claudecode.core.engine.StreamingClient;
-import com.claudecode.core.message.Message;
-import com.claudecode.core.message.SDKMessage;
+import com.claudecode.core.message.*;
 import com.claudecode.core.model.CustomModelCatalog;
 import com.claudecode.core.model.CustomModelConfig;
+import com.claudecode.core.model.ModelCatalog;
+import com.claudecode.core.model.ModelNames;
 import com.claudecode.core.prompt.SystemPromptRuntime;
 import com.claudecode.core.state.CwdState;
 import com.claudecode.permissions.PermissionGate;
@@ -33,6 +41,7 @@ import com.claudecode.runtime.query.QuerySessionSpec;
 import com.claudecode.runtime.sessionhost.RemoteAttachmentStore;
 import com.claudecode.runtime.sessionhost.QuerySessionRewindService;
 import com.claudecode.runtime.sessionhost.SessionHostCompactController;
+import com.claudecode.runtime.sessionhost.SessionHostCompactResult;
 import com.claudecode.runtime.sessionhost.SessionHostEffortController;
 import com.claudecode.runtime.sessionhost.SessionHostEffortState;
 import com.claudecode.runtime.sessionhost.SessionHostInfo;
@@ -51,15 +60,22 @@ import com.claudecode.runtime.turn.UserInput;
 import com.claudecode.services.claudemd.MemoryFileScanner;
 import com.claudecode.services.claudemd.MemoryPromptBuilder;
 import com.claudecode.services.claudemd.MemoryType;
+import com.claudecode.services.compact.CompactService;
+import com.claudecode.services.compact.LlmCompactSummarizer;
 import com.claudecode.services.config.PermissionSettings;
+import com.claudecode.services.config.RuntimeSettings;
 import com.claudecode.services.config.WorkspaceSettings;
+import com.claudecode.services.cost.CostStatePersistence;
 import com.claudecode.services.session.SessionFileHistorySink;
 import com.claudecode.session.SessionManager;
 import com.claudecode.session.SessionStorage;
 import com.claudecode.session.TranscriptRecorder;
 import com.claudecode.tools.Tool;
 import com.claudecode.tools.ToolRegistry;
+import com.claudecode.tools.skills.InvokedSkillRegistry;
 import com.claudecode.tools.skills.SkillLoader;
+import com.claudecode.tools.tasks.TaskRegistry;
+import java.util.concurrent.CompletableFuture;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
@@ -306,22 +322,36 @@ final class CliHeadlessSessionFactory {
         if (priorMessages != null && !priorMessages.isEmpty()) {
             builder.initialMessages(priorMessages);
         }
-        QuerySession engine = querySessionFactory.create(builder.build());
+        SessionCostState costState = SessionCostState.create();
+        if (StringUtils.isNotBlank(projectPath)) {
+            SessionCostState.Snapshot savedCost =
+                CostStatePersistence.readForSession(sessionId, Path.of(projectPath));
+            if (savedCost != null) {
+                costState.restore(savedCost);
+            }
+        }
+        CompactService compactService = new CompactService(
+            TokenEstimator.getInstance(),
+            new LlmCompactSummarizer(client, engineRef::get),
+            RuntimeSettings.loadAutoCompactEnabled());
+        compactService.setReactiveCompactEnabled(RuntimeSettings.loadReactiveCompactEnabled());
+        if (customModels != null) {
+            compactService.setCustomModelContextWindowResolver(customModels::contextWindow);
+        }
+        QuerySession engine = querySessionFactory.create(
+            builder.build().attachMessageCompactor(compactService));
         engineRef.set(engine);
-        // The project path is the session's working directory, and it must be
-        // stamped into every transcript row: the catalog groups sessions by the
-        // cwd a row records, so the two-argument constructor would stamp this
-        // process's own directory instead — a web-created session would then
-        // be listed under the gateway's project rather than the one it opened.
+        compactService.setFileStateCacheSupplier(engine.forks()::getFileStateCache);
+        compactService.setSessionIdentity(identity);
+        compactService.setToolNamesSupplier(() -> engine.configuration().getConfig().tools());
+
         TranscriptRecorder recorder = new TranscriptRecorder(
             new SessionManager(projectPath), new SessionStorage(), projectPath, false);
         Path sessionFile = new SessionManager(projectPath).getSessionFile(sessionId);
-        // Restore the durable HUD fold from the same persisted rows the TUI
-        // /resume path consumes, so an opened history session reports
-        // whole-session metrics instead of an empty fold. Contiguous seq +
-        // full turnId coverage is required by the tracker; anything short
-        // stays INCOMPLETE, which the gateway serves as null rather than a
-        // partial total. Must land before any turn can start.
+        if (StringUtils.isNotBlank(projectPath)) {
+            compactService.setTranscriptPathSupplier(sessionFile::toString);
+        }
+
         if (restoreSnapshot != null) {
             engine.execution().restoreSessionMetrics(sessionId,
                 restoreSnapshot.sessionMetrics(), restoreSnapshot.metricTurnIds());
@@ -351,6 +381,70 @@ final class CliHeadlessSessionFactory {
                     .call(() -> interactions.request(feature, context));
             });
         }
+
+        String effectiveWorkDir = StringUtils.defaultIfBlank(
+            projectPath, System.getProperty("user.dir", "."));
+        CliSettingsManagementAdapter settingsManagement = new CliSettingsManagementAdapter();
+        var toolingCommands = CliToolingCommandAdapter.create(
+            TaskRegistry.global(), InvokedSkillRegistry.global());
+        CommandRegistry commandRegistry = CommandFactory.createDefault(
+            settingsManagement, toolingCommands);
+        if (skillLoader != null && StringUtils.isNotBlank(projectPath)) {
+            CliSkillCommandSync.sync(commandRegistry, skillLoader, Path.of(projectPath));
+        }
+        if (capabilityService != null) {
+            capabilityService.attachCommandRegistry(commandRegistry);
+        }
+        if (StringUtils.isNotBlank(projectPath)) {
+            CliHeadlessSessionRunner.syncWorkflowCommands(
+                commandRegistry, Path.of(projectPath), null);
+        }
+        Runnable postCompact = () -> {
+            recorder.clearCompactionCaches(sessionId, 2_000);
+            try {
+                recorder.flushCachedLastPrompt(sessionId);
+                recorder.awaitPendingWrites(sessionId, 2_000);
+                if (StringUtils.isNotBlank(projectPath)) {
+                    new SessionManager(projectPath).reAppendSessionMetadata(sessionId);
+                }
+            } catch (Exception _) {
+                // Metadata repair is best-effort after compaction.
+            }
+        };
+        CommandContext commandContext = CommandContext.builder(
+                startModel,
+                engine.conversation()::getMessages,
+                () -> {
+                    engine.conversation().loadMessages(List.of());
+                    costState.reset();
+                },
+                engine.configuration()::setModel,
+                engine.execution()::getTotalUsage,
+                usage -> CostCalculator.forModel(ModelNames.parseUserSpecifiedModel(
+                    engine.configuration().getConfig().model())).calculateCost(usage),
+                effectiveWorkDir,
+                false)
+            .modelSupplier(engine.configuration().getConfig()::model)
+            .modelAllowed(engine.configuration().getConfig()::isModelAllowed)
+            .loadMessages(engine.conversation()::loadMessages)
+            .currentSessionId(engine.conversation()::getSessionId)
+            .permissionCommands(new CliPermissionCommandAdapter(gate))
+            .sessionCommands(new CliSessionCommandAdapter(effectiveWorkDir))
+            .toolingCommands(toolingCommands)
+            .promptShellExecutor(CliHeadlessSessionRunner.newPromptShellExecutor(
+                engine, toolRegistry, gate))
+            .compactService(() -> compactService)
+            .doctor(CliRuntimeAdapters.newDoctorPort(gate, toolRegistry, effectiveWorkDir, null))
+            .dream(CliRuntimeAdapters.newDreamPort())
+            .settingsManagement(settingsManagement)
+            .capabilities(capabilityService)
+            .transcriptRecorder(message -> recorder.record(sessionId, message))
+            .postCompactCallback(postCompact)
+            .messageAppender(engine.conversation()::appendTranscriptMessage)
+            .nonInteractive(true)
+            .workflowsEnabledSupplier(CliEngineAssembler::workflowsEnabled)
+            .build();
+
         SessionHostInfo info = new SessionHostInfo(
             sessionId, projectPath, "", 0, Instant.now(), "");
         HeadlessTurnDriver driver = new HeadlessTurnDriver(engine, events,
@@ -358,7 +452,33 @@ final class CliHeadlessSessionFactory {
                 submissionMessageId(file), file).toString(),
             () -> gate.currentMode().external(),
             recorder,
-            sessionId);
+            sessionId,
+            costState,
+            commandRegistry,
+            commandContext);
+        SessionHostCompactController compactController = instructions ->
+            CompletableFuture.supplyAsync(() -> {
+                try {
+                    return SessionCostState.callWith(costState, () -> {
+                        String normalized = instructions == null ? "" : instructions.trim();
+                        String slashInput = normalized.isEmpty()
+                            ? "/compact" : "/compact " + normalized;
+                        CommandResult result = commandRegistry.dispatch(slashInput, commandContext);
+                        if (result.outputChannel() == CommandOutputChannel.STDERR) {
+                            throw new IllegalStateException(result.output());
+                        }
+                        if (StringUtils.isNotEmpty(result.output())) {
+                            events.onMessage(new SDKMessage.System(
+                                MessageFactory.createCommandInputMessage(result.output())));
+                        }
+                        return new SessionHostCompactResult(result.output());
+                    });
+                } catch (RuntimeException e) {
+                    throw e;
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            }, Thread.ofVirtual().name("headless-compact-", 0)::start);
         SessionHostSession host = new SessionHostSession(
             info, events, driver::submit,
             new SessionHostModelController() {
@@ -398,7 +518,7 @@ final class CliHeadlessSessionFactory {
                     return effortState(engine);
                 }
             },
-            SessionHostCompactController.unsupported(),
+            compactController,
             new SessionHostPermissionController() {
                 @Override public SessionHostPermissionState get() {
                     return SessionHostPermissionOptions.build(gate);
@@ -432,13 +552,6 @@ final class CliHeadlessSessionFactory {
         return new Assembled(host, engine, abort, projectPath);
     }
 
-    /**
-     * The model catalogue over the engine's live preference — the same
-     * projection, and the same {@code showBuiltInModelFamilies} gate, the TUI
-     * /model picker and {@code SessionHostPublisher} serve. Omitting the gate
-     * here is what let a custom-endpoint session advertise the official
-     * families alongside its own catalogue.
-     */
     private SessionHostModelState modelState(QuerySession engine) {
         QuerySessionSpec config = engine.configuration().getConfig();
         String preference = config.modelPreference();
@@ -450,7 +563,6 @@ final class CliHeadlessSessionFactory {
                 showBuiltInModelFamilies));
     }
 
-    /** The engine's effort levels — the same projection the TUI picker and webui serve. */
     private SessionHostEffortState effortState(QuerySession engine) {
         String model = engine.configuration().getConfig().model();
         if (!EffortHelpers.modelSupportsEffort(model)) {
@@ -472,7 +584,6 @@ final class CliHeadlessSessionFactory {
         return new SessionHostEffortState(current, projection.effective(), choices);
     }
 
-    /** One stable directory segment per distinct file name within a turn. */
     private static String submissionMessageId(
         SessionHostSubmission.Attachment file) {
         return StringUtils.isBlank(file.fileName())
@@ -534,7 +645,7 @@ final class CliHeadlessSessionFactory {
         if (priorMessages == null || priorMessages.isEmpty()) return Optional.empty();
         for (int i = priorMessages.size() - 1; i >= 0; i--) {
             Message msg = priorMessages.get(i);
-            if (msg instanceof com.claudecode.core.message.AssistantMessage assistant
+            if (msg instanceof AssistantMessage assistant
                     && assistant.message() != null
                     && StringUtils.isNotBlank(assistant.message().model())) {
                 String candidate = assistant.message().model().strip();
@@ -554,7 +665,7 @@ final class CliHeadlessSessionFactory {
             return true;
         }
         return showBuiltInModelFamilies
-            && com.claudecode.core.model.ModelCatalog.isBuiltInSelection(candidate);
+            && ModelCatalog.isBuiltInSelection(candidate);
     }
 
     private static String loadClaudeMd(Path cwd) {
@@ -577,7 +688,6 @@ final class CliHeadlessSessionFactory {
         return UUID.randomUUID().toString();
     }
 
-    /** No-op primary sink: the transcript flows through the recorder, not the hub. */
     private record NoopSink() implements SessionSink {
         @Override public void onTurnStart(UserInput input) {}
         @Override public void onMessage(SDKMessage msg) {}

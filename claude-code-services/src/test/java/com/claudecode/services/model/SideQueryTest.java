@@ -19,9 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-/**
- * Guards the small-fast model resolution used by Claude Code.
- */
+/** Guards the small-fast model resolution used by Claude Code. */
 class SideQueryTest {
 
     @AfterEach
