@@ -89,14 +89,15 @@ public final class HeadlessSessionLink implements AutoCloseable {
             Path workerDirectory,
             String workDir) {
         String sessionId = session.info().id();
+        SessionHostSession linkSession = nonBlockingSubmitSession(session);
         try {
             SessionHostRegistry registry = new SessionHostRegistry(
-                new SingleSessionActivator(session));
+                new SingleSessionActivator(linkSession));
             // Activate immediately: the link server serves the registry's
             // current session, and subscribing to anything else is refused.
             // This endpoint exists only for this session, so making it current
             // is not a choice the user makes — there is nothing else to pick.
-            registry.activateLocal(session);
+            registry.activateLocal(linkSession);
 
             String token = newAuthToken();
             Path socket = socketDirectory.resolve("link.sock");
@@ -119,6 +120,27 @@ public final class HeadlessSessionLink implements AutoCloseable {
             deleteQuietly(socketDirectory);
             return Optional.empty();
         }
+    }
+
+    /**
+     * Wraps a headless session so {@code turn.submit} over Session Link acknowledges
+     * immediately upon starting the turn instead of blocking until the entire LLM turn
+     * finishes (matching TUI submitter semantics and preventing 30s RPC timeouts in IM clients).
+     */
+    private static SessionHostSession nonBlockingSubmitSession(SessionHostSession session) {
+        return new SessionHostSession(
+            session.info(),
+            session.events(),
+            submission -> {
+                session.submit(submission);
+                return CompletableFuture.completedFuture(null);
+            },
+            session.models(),
+            session.efforts(),
+            session.compacts(),
+            session.permissions(),
+            session.cancels(),
+            session.rewinds());
     }
 
     /** The session this endpoint serves. */

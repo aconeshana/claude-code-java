@@ -49,7 +49,11 @@ class SessionLinkEventSinkTest {
         assertEquals("default", frames.getFirst().payload().path("permission_mode").asText());
         assertEquals("claude-opus-4-6", frames.get(1).payload().path("model").asText());
         assertEquals("Bash", frames.get(4).payload().path("name").asText());
-        assertEquals("tool-1", frames.get(4).payload().path("tool_use_id").asText());
+        // Go cc-connect's toolStartedPayload uses DisallowUnknownFields and has no top-level
+        // tool_use_id; it must ride in metadata so session resume replay never fails.
+        assertTrue(frames.get(4).payload().path("tool_use_id").isMissingNode(),
+            "tool_use_id must not sit at top level of tool.started");
+        assertEquals("tool-1", frames.get(4).payload().path("metadata").path("tool_use_id").asText());
         // The step id rides in metadata: the Go client rejects unknown top-level
         // payload fields, and its event payloads declare no message_id. A
         // top-level placement here is what broke the cross-language interop test.

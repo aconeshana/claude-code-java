@@ -1112,6 +1112,9 @@ public final class MirrorHub {
         // and carries the structured object on input_raw. Promote the object onto input so
         // remote TUI tool calls carry the same args shape as local headless tool calls.
         if (Strings.CS.equals("tool.started", event)) {
+            if (!copy.has("tool_use_id") && copy.path("metadata").path("tool_use_id").isTextual()) {
+                copy.put("tool_use_id", copy.path("metadata").path("tool_use_id").asText());
+            }
             JsonNode rawInput = copy.get("input_raw");
             if (rawInput != null && rawInput.isObject()) {
                 copy.set("input", rawInput);

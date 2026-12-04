@@ -11,7 +11,6 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermission;
 import java.time.Duration;
 import java.time.Instant;
@@ -459,7 +458,7 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
                 PosixFilePermission.OWNER_EXECUTE));
             socketDir = CcConnectSupport.createSocketDirectory();
             Path runtimeConfig = runtimeDir.resolve("cc-connect.toml");
-            Files.copy(config, runtimeConfig, StandardCopyOption.REPLACE_EXISTING);
+            prepareRuntimeConfig(config, runtimeConfig);
             CcConnectSupport.restrict(runtimeConfig, Set.of(
                 PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE));
             Path executable = CcConnectSupport.resolveExecutable(runtimeDir);
@@ -498,6 +497,25 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
             cleanupDirs(runtimeDir, socketDir);
             throw new IllegalStateException("Failed to start cc-connect sidecar: " + failure.getMessage(), failure);
         }
+    }
+
+    /**
+     * Copies {@code sourceConfig} to {@code runtimeConfig} while disabling Feishu's
+     * temporary progress/HUD card send-and-recall behavior ({@code progress_style = "card"}
+     * and {@code stream_preview}) so IM threads do not display recalled placeholder messages.
+     */
+    static void prepareRuntimeConfig(Path sourceConfig, Path runtimeConfig) throws IOException {
+        String content = Files.readString(sourceConfig, StandardCharsets.UTF_8);
+        String normalized = content.replaceAll(
+            "(?m)^(\\s*progress_style\\s*=\\s*)\"card\"\\s*$",
+            "$1\"legacy\"");
+        if (!Strings.CS.contains(normalized, "[stream_preview]")) {
+            if (!Strings.CS.endsWith(normalized, "\n")) {
+                normalized += "\n";
+            }
+            normalized += "\n[stream_preview]\nenabled = false\n";
+        }
+        Files.writeString(runtimeConfig, normalized, StandardCharsets.UTF_8);
     }
 
     private boolean awaitChannelHandshake(LiveWorker worker, ManagedSidecar sidecar, String channel) {

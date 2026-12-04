@@ -19,7 +19,6 @@ import { STATS_NS, statsDicts } from '../i18n/dictionaries/stats'
 import { markdownLabels } from './labels'
 import { DeliverablesRow } from './DeliverablesRow'
 import { ReasoningRow } from './ReasoningRow'
-import { RewindConfirmModal } from './RewindConfirmModal'
 import { SubagentRow, isSubagentCall } from './SubagentRow'
 import { ToolCallRow } from './ToolCallRow'
 import { useSessions } from '../store/sessions'
@@ -100,34 +99,59 @@ function UserItem({
   const addressedSessionId = sessionId ?? selectedSessionId
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(message.text)
-  const [rewindModalOpen, setRewindModalOpen] = useState(false)
+  const [submittingEdit, setSubmittingEdit] = useState(false)
 
-  const openRewindConfirm = useCallback(() => {
+  const submitInlineEdit = useCallback(async () => {
     const trimmed = draft.trim()
-    if (trimmed === '' || addressedSessionId == null) return
-    setRewindModalOpen(true)
-  }, [draft, addressedSessionId])
+    if (trimmed === '' || addressedSessionId == null || submittingEdit) return
+    setSubmittingEdit(true)
+    try {
+      let targetId = message.id
+      if (targetId.startsWith('live-user-')) {
+        const prevMessages = useConversations.getState().conversations[addressedSessionId]?.messages ?? []
+        const prevUsers = prevMessages.filter((m) => m.kind === 'user')
+        const ordinal = prevUsers.findIndex((m) => m.id === targetId)
+        const snap = await fetchSnapshot(addressedSessionId)
+        const snapUsers = snap.messages
+          .map(toMessageState)
+          .filter((m): m is Extract<typeof m, { kind: 'user' }> => m.kind === 'user')
+        const resolved = (ordinal >= 0 ? snapUsers[ordinal]?.id : undefined)
+          ?? [...snapUsers].reverse().find((m) => m.text === message.text)?.id
+        if (resolved != null && resolved !== '' && !resolved.startsWith('live-user-')) {
+          targetId = resolved
+        }
+      }
+      await executeRewind(addressedSessionId, targetId, 'conversation_only')
+      await useConversations.getState().loadSnapshot(addressedSessionId)
+      await useSessions.getState().refresh()
+      await submitTurn(addressedSessionId, trimmed)
+      setEditing(false)
+    } catch (failure: unknown) {
+      toast.error(failure instanceof Error ? failure.message : '编辑重发失败')
+    } finally {
+      setSubmittingEdit(false)
+    }
+  }, [draft, addressedSessionId, submittingEdit, message.id, message.text])
 
   return (
     <div className={css.userRow}>
-      <div className={css.userStack}>
+      <div className={css.userStack} style={editing ? { width: '100%', maxWidth: '100%' } : undefined}>
         {message.images !== undefined && message.images.length > 0 && (
           <ImageGallery images={message.images} />
         )}
         {editing ? (
           <div
+            data-testid="user-inline-editor"
             style={{
               display: 'flex',
               flexDirection: 'column',
               gap: 10,
               width: '100%',
-              maxWidth: 540,
-              minWidth: 'min(320px, 100%)',
-              padding: '12px 14px 10px',
+              padding: '14px 16px 12px',
               borderRadius: 16,
-              background: 'var(--dsw-alias-bg-layer-1, #ffffff)',
-              border: '1px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.12))',
-              boxShadow: '0 4px 18px rgba(0, 0, 0, 0.06)',
+              background: 'var(--dsw-alias-bg-secondary, #f4f4f5)',
+              border: '1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.06))',
+              boxShadow: 'none',
               boxSizing: 'border-box',
             }}
           >
@@ -135,6 +159,7 @@ function UserItem({
               value={draft}
               rows={Math.min(8, Math.max(2, draft.split('\n').length))}
               autoFocus
+              disabled={submittingEdit}
               onChange={(e) => { setDraft(e.target.value) }}
               onKeyDown={(e) => {
                 if (e.key === 'Escape') {
@@ -142,7 +167,7 @@ function UserItem({
                   setDraft(message.text)
                 } else if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault()
-                  openRewindConfirm()
+                  void submitInlineEdit()
                 }
               }}
               style={{
@@ -157,53 +182,37 @@ function UserItem({
                 background: 'transparent',
                 color: 'var(--dsw-alias-label-primary)',
                 font: 'inherit',
-                fontSize: 13.5,
+                fontSize: 14,
                 lineHeight: 1.55,
               }}
             />
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-              <span style={{ fontSize: 11.5, color: 'var(--dsw-alias-label-tertiary)', userSelect: 'none' }}>
-                Enter 继续 · Esc 取消
-              </span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setEditing(false)
-                    setDraft(message.text)
-                  }}
-                >
-                  取消
-                </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  disabled={draft.trim() === ''}
-                  onClick={openRewindConfirm}
-                  data-testid="user-edit-continue"
-                >
-                  继续
-                </Button>
-              </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={submittingEdit}
+                style={{ borderRadius: 999, padding: '0 14px' }}
+                onClick={() => {
+                  setEditing(false)
+                  setDraft(message.text)
+                }}
+              >
+                取消
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={draft.trim() === '' || submittingEdit}
+                style={{ borderRadius: 999, padding: '0 16px' }}
+                onClick={() => { void submitInlineEdit() }}
+                data-testid="user-edit-submit"
+              >
+                {submittingEdit ? '发送中…' : '发送'}
+              </Button>
             </div>
           </div>
         ) : (
           message.text !== '' && <div className={css.bubble}>{message.text}</div>
-        )}
-        {addressedSessionId != null && (
-          <RewindConfirmModal
-            open={rewindModalOpen}
-            sessionId={addressedSessionId}
-            messageId={message.id}
-            originalText={message.text}
-            editedText={draft.trim()}
-            onClose={() => { setRewindModalOpen(false) }}
-            onCompleted={() => {
-              setRewindModalOpen(false)
-              setEditing(false)
-            }}
-          />
         )}
       </div>
       <MessageIconActions

@@ -219,12 +219,14 @@ public final class SessionLinkEventSink implements SessionSink {
                     if (tool.id() != null) toolNames.put(tool.id(), tool.name());
                     ObjectNode payload = object();
                     payload.put("name", tool.name());
-                    if (tool.id() != null) payload.put("tool_use_id", tool.id());
                     if (tool.input() != null) {
                         payload.put("input", tool.input().toString());
                         payload.set("input_raw", tool.input());
                     }
                     putStepId(payload, stepId);
+                    if (tool.id() != null) {
+                        payload.withObject("metadata").put("tool_use_id", tool.id());
+                    }
                     publish("tool.started", payload);
                 }
                 default -> { /* Unsupported rich blocks stay in the local renderer. */ }

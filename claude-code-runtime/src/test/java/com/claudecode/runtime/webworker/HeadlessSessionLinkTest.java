@@ -125,6 +125,57 @@ class HeadlessSessionLinkTest {
         }
     }
 
+    /**
+     * Regression test for Feishu {@code turn.submit: context deadline exceeded}:
+     * headless {@code HeadlessTurnDriver.submit()} returns a future that only completes
+     * when the entire LLM turn finishes (often > 30s). {@code HeadlessSessionLink} must
+     * acknowledge {@code turn.submit} immediately upon acceptance instead of blocking
+     * the Session Link RPC until the turn completes.
+     */
+    @Test
+    void turnSubmitReturnsImmediatelyEvenWhenTurnTakesLong() throws Exception {
+        Path workerDir = tempDir.resolve("web-workers");
+        CompletableFuture<Void> longRunningTurn = new CompletableFuture<>();
+        List<SessionHostSubmission> submissions = new ArrayList<>();
+        SessionSink primary = new SessionSink() {
+            @Override public void onTurnStart(UserInput input) {}
+            @Override public void onMessage(SDKMessage msg) {}
+            @Override public void onError(Throwable error, boolean userCancel) {}
+            @Override public void onTurnComplete(TurnOutcome outcome) {}
+            @Override public void onIdle() {}
+        };
+        SessionHostSession slowSession = new SessionHostSession(
+            new SessionHostInfo("session-slow", "/project", "", 0, null, ""),
+            new SessionEventHub(primary, _ -> {}),
+            submission -> {
+                submissions.add(submission);
+                return longRunningTurn;
+            },
+            SessionHostModelController.unsupported());
+        Path socketDir = Files.createTempDirectory("headless-link-slow-");
+        try (var _ = HeadlessSessionLink.start(
+                slowSession, new InteractionCoordinator(() -> "session-slow"),
+                socketDir, workerDir, "/project").orElseThrow()) {
+            WebWorkerRegistration registration =
+                new WebWorkerDirectory(workerDir).scan().getFirst();
+            SessionLinkEndpoint endpoint = SessionLinkEndpoint.parse(registration.socket());
+            try (SessionLinkClient client =
+                     new SessionLinkClient(endpoint, registration.token(), _ -> {})) {
+                client.connect();
+                client.request("session.subscribe", "session-slow",
+                    JsonUtils.getMapper().createObjectNode()).get(5, TimeUnit.SECONDS);
+                var payload = JsonUtils.getMapper().createObjectNode()
+                    .put("prompt", "slow turn from Feishu").put("message_id", "m-slow");
+                // Must return immediately (< 1s) even though longRunningTurn never completes.
+                client.request("turn.submit", "session-slow", payload)
+                    .get(1, TimeUnit.SECONDS);
+            }
+            assertEquals(1, submissions.size());
+            assertEquals("slow turn from Feishu", submissions.getFirst().prompt());
+            assertFalse(longRunningTurn.isDone(), "turn itself should still be running in background");
+        }
+    }
+
     /** A session is listed as its endpoint's whole ownership claim, and nothing else is. */
     @Test
     void listsExactlyTheSessionItServes() throws Exception {

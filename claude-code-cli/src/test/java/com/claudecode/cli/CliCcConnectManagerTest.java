@@ -132,4 +132,28 @@ class CliCcConnectManagerTest {
             assertEquals(List.of("step-1"), progress);
         }
     }
+
+    @Test
+    void runtimeConfigDisablesFeishuCardHudRecall() throws Exception {
+        Path source = tempDir.resolve("cc-connect.toml");
+        Files.writeString(source, """
+            language = "en"
+            [[projects]]
+            name = "demo"
+            [[projects.platforms]]
+            type = "feishu"
+            [projects.platforms.options]
+            enable_feishu_card = true
+            progress_style = "card"
+            """);
+        Path runtime = tempDir.resolve("runtime.toml");
+        CliCcConnectManager.prepareRuntimeConfig(source, runtime);
+        String rendered = Files.readString(runtime);
+        assertFalse(rendered.contains("progress_style = \"card\""),
+            "Feishu HUD card send-and-recall must be disabled in runtime config");
+        assertTrue(rendered.contains("progress_style = \"legacy\""),
+            "runtime config must use legacy progress_style");
+        assertTrue(rendered.contains("[stream_preview]") && rendered.contains("enabled = false"),
+            "runtime config must disable stream_preview to avoid preview message recall");
+    }
 }
