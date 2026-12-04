@@ -77,6 +77,7 @@ final class RemoteWorkerPool implements AutoCloseable {
      */
     private final Map<WebWorkerRegistration, List<SessionHostInfo>> listing = new LinkedHashMap<>();
     private final Map<Long, WebWorkerRegistration> workersByPid = new HashMap<>();
+    private final Map<String, WebWorkerRegistration> workersBySession = new HashMap<>();
     private final Map<String, Long> pidBySession = new HashMap<>();
     private volatile Consumer<String> onSessionClaimed = _ -> {};
     private volatile LongConsumer onWorkerDisconnected = _ -> {};
@@ -227,12 +228,16 @@ final class RemoteWorkerPool implements AutoCloseable {
         detachMissing(sockets);
         owners.clear();
         workersByPid.clear();
+        workersBySession.clear();
         listing.clear();
         pidBySession.clear();
         long localPid = ProcessHandle.current().pid();
         List<SessionHostInfo> sessions = new ArrayList<>();
         for (WebWorkerRegistration worker : workers) {
             workersByPid.putIfAbsent(worker.pid(), worker);
+            if (StringUtils.isNotBlank(worker.sessionId())) {
+                workersBySession.put(worker.sessionId(), worker);
+            }
             // A per-session registration is a headless endpoint this daemon itself
             // published so IM can attach to that session; a process-wide one is an
             // interactive TUI, which is always another process. The shape of the
@@ -243,6 +248,11 @@ final class RemoteWorkerPool implements AutoCloseable {
             if (listed.isEmpty()) continue;
             List<SessionHostInfo> found = listed.get();
             listing.put(worker, found);
+            for (SessionHostInfo info : found) {
+                if (StringUtils.isNotBlank(info.id())) {
+                    workersBySession.putIfAbsent(info.id(), worker);
+                }
+            }
             // Every listed session is live, whoever hosts it — the catalog uses
             // this to mark a session open. Only the ownership maps are narrowed
             // to genuinely remote processes.
@@ -318,7 +328,22 @@ final class RemoteWorkerPool implements AutoCloseable {
         synchronized (this) {
             if (closed) return Optional.empty();
             liveSessions();
-            if (pid > 0) {
+            // Resolve by sessionId FIRST: a single Web daemon PID hosts multiple
+            // per-session HeadlessSessionLink sockets, so pid-first lookup hits an
+            // arbitrary sibling session's socket instead of the target session's socket.
+            if (StringUtils.isNotBlank(sessionId)) {
+                WebWorkerRegistration bySession = workersBySession.get(sessionId);
+                if (bySession != null) {
+                    RemoteWorkerFeed candidate = feeds.get(bySession.socket());
+                    if (candidate != null && candidate.isOpen()) {
+                        feed = candidate;
+                    }
+                }
+                if (feed == null) {
+                    feed = owners.get(sessionId);
+                }
+            }
+            if (feed == null && pid > 0) {
                 WebWorkerRegistration worker = workersByPid.get(pid);
                 if (worker != null) {
                     RemoteWorkerFeed byPid = feeds.get(worker.socket());
@@ -326,9 +351,6 @@ final class RemoteWorkerPool implements AutoCloseable {
                         feed = byPid;
                     }
                 }
-            }
-            if (feed == null && StringUtils.isNotBlank(sessionId)) {
-                feed = owners.get(sessionId);
             }
         }
         return feed == null ? Optional.empty() : action.apply(feed);
