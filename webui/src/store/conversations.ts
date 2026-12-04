@@ -5,20 +5,6 @@ import { mergeDelta, type StreamingDraft } from './streamingDraft'
 /**
  * Per-session conversation state: the snapshot is the authority, mirror
  * frames are the live delta.
- *
- * Reduction rules (the mirror frames' contract):
- * - output.text/output.thinking are full blocks, one frame per block;
- *   appending is the whole story for the transcript rows.
- * - output.text.delta/output.thinking.delta are the transient live slices
- *   of the block in flight: they only build `streaming`, the draft the view
- *   renders until that block's settled frame (which clears it) arrives.
- * - tool.started opens a pending tool_call; tool.completed pairs back by
- *   tool_use_id and fills the result.
- * - turn.completed finishes the assistant message and lands the frame's
- *   turn usage facts on it; turn.started opens a fresh one.
- * - Every journaled frame carries a monotonic id; a frame at or below the
- *   last applied id for its session is a journal replay overlap and drops.
- *   Transient frames arrive with id 0: never deduped, never a cursor.
  */
 
 interface AssistantMessageState {
@@ -130,12 +116,6 @@ export const useConversations = create<ConversationsStore>((set, get) => ({
     const { fetchSnapshot } = await import('../api/client')
     const snapshot: MessagesSnapshot = await fetchSnapshot(sessionId)
     const messages = snapshot.messages.map(toMessageState)
-    // The snapshot is authoritative for CONTENT, but the cursor it replaces
-    // must survive: resetting lastFrameId to 0 un-dedupes every journaled
-    // frame still inside the ring, so a turn.started replayed on reconnect
-    // (or on a session.activated re-select) appended a second copy of a user
-    // row the snapshot already carried. Frame ids are monotonic server-side,
-    // so carrying the previous cursor forward drops exactly that overlap.
     set((state) => ({
       conversations: {
         ...state.conversations,
@@ -170,10 +150,6 @@ export const useConversations = create<ConversationsStore>((set, get) => ({
  * its elapsed clock) before the next frame arrives. Likewise `streaming`
  * seeds the draft of a block caught mid-stream, so the next delta's offset
  * continues it rather than gapping.
- *
- * `lastFrameId` is the cursor the snapshot replaces, carried over rather than
- * zeroed — see loadSnapshot. A first load for a session passes 0, which is
- * correct because there is no prior state for a frame to overlap.
  */
 function snapshotConversation(
   messages: readonly MessageState[],
@@ -252,16 +228,6 @@ export function toMessageState(message: SnapshotMessage): MessageState {
 function reduceFrame(state: ConversationState, frame: MirrorFrame): ConversationState {
   switch (frame.event) {
     case 'turn.started': {
-      // A replay overlap the cursor could not catch (a frame replayed after a
-      // snapshot that already folded the same prompt) lands here. The live row
-      // and the snapshot row carry different id spaces (live-user-N vs the
-      // durable uuid), so identity is compared on the facts both sides share.
-      //
-      // Only the trailing user row is eligible: a genuine second prompt with
-      // the same wording is always appended AFTER the first, so it can never
-      // match a row that was there before this frame. Matching anywhere in the
-      // transcript would swallow it — and a repeated "继续吧" is exactly the
-      // case this guard must not eat.
       const text: string = frame.data.display_text
       const turnStartedAt = frame.data.time ?? Date.now()
       let trailing: (MessageState & { readonly kind: 'user' }) | undefined
@@ -281,6 +247,10 @@ function reduceFrame(state: ConversationState, frame: MirrorFrame): Conversation
       if (alreadyShown) {
         return { ...settleDraft(state), turnRunning: true, turnStartedAt, lastError: null }
       }
+      const prevMessages = closeAssistant(
+        state.messages,
+        (row) => (row.time === undefined ? { ...row, time: frame.data.time ?? Date.now() } : row),
+      )
       const userMessage: MessageState = {
         kind: 'user',
         id: `live-user-${frame.id}`,
@@ -290,7 +260,7 @@ function reduceFrame(state: ConversationState, frame: MirrorFrame): Conversation
       }
       return {
         ...settleDraft(state),
-        messages: [...state.messages, userMessage],
+        messages: [...prevMessages, userMessage],
         turnRunning: true,
         turnStartedAt,
         lastError: null,
@@ -386,18 +356,6 @@ function reduceFrame(state: ConversationState, frame: MirrorFrame): Conversation
       return { ...state, messages }
     }
     case 'tool.progress': {
-      // The sub-agent's live content channel: one frame per sub-agent
-      // message (or status update), keyed by the launching tool use id —
-      // not a token stream, so entries append rather than merge by offset.
-      //
-      // The producer re-sends the current activity: the frame is a ticker a
-      // reader follows, and the same tool call is announced by more than one
-      // frame as the child moves through steps. The TUI reads those re-sends
-      // through an observed-id set (`AgentProgressPresenter.agentActivity`)
-      // rather than printing them twice, and this reduction does the same —
-      // a repeat of the line already on screen is a no-op, not a new entry.
-      // Distinct explanation is kept in the store, not derived at render
-      // time, so the frame log and what the row shows cannot drift.
       const content = frame.data.content
       const message = frame.data.message
       const body = content ?? message
@@ -424,19 +382,13 @@ function reduceFrame(state: ConversationState, frame: MirrorFrame): Conversation
       return { ...state, messages }
     }
     case 'session.error': {
-      return { ...idle(state), lastError: frame.data.message }
+      const messages = closeAssistant(
+        state.messages,
+        (row) => (row.time === undefined ? { ...row, time: Date.now() } : row),
+      )
+      return { ...idle(state), messages, lastError: frame.data.message }
     }
     case 'turn.completed': {
-      // The completion frame carries the turn's durable-fold delta and wall
-      // time. The snapshot path stamps the turn facts — `turn`, `time` and
-      // `turn_usage` — on EVERY assistant row of the turn
-      // (GatewayMessagesSnapshotHandler.assistantEntry), so the live path
-      // must too. Two reasons: the fold's turn number has to reach every row
-      // (a turn ending on a tool call has no trailing answer row), and the
-      // tail facts have to reach the row the tail anchor lands on, which is
-      // the last text-bearing step — not necessarily the closing row. The
-      // anchor gate in the fold view picks exactly one of the stamped rows,
-      // so stamping widely cannot fan the tail out.
       const messages = closeTurn(state.messages, (row) => ({
         ...row,
         ...(frame.data.turn !== undefined ? { turn: frame.data.turn } : {}),
@@ -448,11 +400,18 @@ function reduceFrame(state: ConversationState, frame: MirrorFrame): Conversation
       return { ...idle(state), messages }
     }
     case 'turn.cancelled': {
-      const messages = closeAssistant(state.messages)
+      const messages = closeAssistant(
+        state.messages,
+        (row) => (row.time === undefined ? { ...row, time: Date.now() } : row),
+      )
       return { ...idle(state), messages }
     }
     case 'session.idle': {
-      return idle(state)
+      const messages = closeAssistant(
+        state.messages,
+        (row) => (row.time === undefined ? { ...row, time: Date.now() } : row),
+      )
+      return { ...idle(state), messages }
     }
     default:
       // permission.asked/resolved feed the approvals store; session.activated
@@ -540,14 +499,6 @@ function stepOf(data: { message_id?: string; synthetic?: boolean }): StepIdentit
 /**
  * Applies {@code edit} to the open assistant row of {@code step}, opening one
  * when the step changed or none is open.
- *
- * One assistant message is one step; the mirror fans it out into one frame per
- * content block, so consecutive frames sharing message_id reassemble into one
- * row — the shape the snapshot path serves directly. Without this split a
- * turn's tool steps and its final answer collapse into a single row and the
- * turn-process fold can never find an answer boundary. A frame with no
- * message_id (an older gateway) keeps the previous single-row behavior; a
- * synthetic System projection always stands alone, since it has no step.
  */
 function appendBlock(
   messages: readonly MessageState[],
@@ -600,16 +551,6 @@ function closeAssistant(
 /**
  * Closes the running turn: applies {@code stampRow} to every assistant row of
  * the turn and marks the closing row settled.
- *
- * One turn fans out into N assistant rows (one per step), and the snapshot
- * path stamps the turn's facts on all of them, so the live path walks back to
- * the turn's first row — the row after the most recent user row — rather than
- * editing only the tail. The tail facts ride the same stamp: the tail's
- * anchor is the turn's last text-bearing step, which is not necessarily the
- * closing row, so stamping only the closing row would leave the anchor — and
- * therefore the tail — factless on the live path while a reload shows it.
- *
- * Rows before the last user row belong to earlier turns and are left alone.
  */
 function closeTurn(
   messages: readonly MessageState[],

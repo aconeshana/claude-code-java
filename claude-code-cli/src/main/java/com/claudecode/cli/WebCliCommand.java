@@ -163,7 +163,7 @@ public class WebCliCommand implements Callable<Integer> {
                     pluginRuntime.attachCommandRegistry(commandRegistry);
                     pluginRuntime.reloadSkills();
                 }
-                var pluginMarketplace = PluginMarketplaceAdapter.standard(cwd,
+                var pluginPort = PluginMarketplaceAdapter.standard(cwd,
                     () -> pluginRuntime != null
                         ? pluginRuntime.currentSnapshot().errors() : List.of(),
                     () -> pluginRuntime != null
@@ -199,7 +199,7 @@ public class WebCliCommand implements Callable<Integer> {
                     headless::toolRegistry));
             runtime.setRuntimeControl(runtimeControl);
             runtime.setCcConnect(ccConnectManager);
-            runtime.setPlugins(CliGatewayPorts.plugins(pluginMarketplace, pluginRuntime));
+            runtime.setPlugins(CliGatewayPorts.plugins(pluginPort, pluginRuntime));
             AutoCloseable taskBoardSub = headless.taskBoard() == null
                 ? () -> { }
                 : headless.taskBoard().subscribe(snapshot -> {

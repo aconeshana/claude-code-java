@@ -106,10 +106,7 @@ class GatewayServerInteropTest {
         try (Response anonymous = client.newCall(new Request.Builder()
                 .url(url("/api/sessions")).build()).execute()) {
             assertThat(anonymous.code()).isEqualTo(401);
-            // Every gated route rejects through the one shared helper, so its
-            // shape and its verbatim message are pinned here: a client reading
-            // `error.type` must be told the token is missing, not that the
-            // route does not exist.
+
             assertThat(anonymous.header("Content-Type")).isEqualTo("application/json");
             String body = anonymous.body().string();
             JsonNode error = JsonUtils.getMapper().readTree(body).path("error");
@@ -171,16 +168,6 @@ class GatewayServerInteropTest {
         }
     }
 
-    /**
-     * A transcript with no hosting process is listed, but not as something the
-     * client can drive.
-     *
-     * <p>The permission mode and the model selection belong to the engine that is
-     * serving a session, so a historical transcript cannot answer for either — the
-     * lookups return null, and a client that offers the controls anyway shows
-     * empty menus. Marking the row is how the client tells the two apart without
-     * a failed round-trip.
-     */
     @Test
     @Timeout(20)
     void sessionsEndpointDistinguishesHostedSessionsFromHistoricalTranscripts()
@@ -213,13 +200,6 @@ class GatewayServerInteropTest {
         }
     }
 
-    /**
-     * The single session object for {@code id} in a {@code /api/sessions} body.
-     *
-     * <p>A substring assertion cannot express "this row, and not that one": one
-     * project here holds both a hosted and a historical session, so matching the
-     * flag anywhere in the body would pass whichever way the rows are marked.
-     */
     private static String sessionField(String body, String id) {
         int start = body.indexOf("{\"id\":\"" + id + "\"");
         assertThat(start).describedAs("session %s must be listed", id).isNotNegative();
@@ -230,10 +210,7 @@ class GatewayServerInteropTest {
     @Test
     @Timeout(20)
     void sessionsEndpointListsTheActiveSessionEvenWithNoTranscriptYet() throws Exception {
-        // A transcript is only written on the session's first append, so the
-        // catalog cannot see one that was just created. Without folding the
-        // live session in, no row carries `active` and the web client selects
-        // an arbitrary historical session instead of the one on screen.
+
         server = GatewayServer.builder(new GatewayServer.Config("127.0.0.1", 0), TOKEN, registry)
             .catalog(new GatewaySessionCatalogPort() {
             @Override public List<ProjectEntry> listProjects() {
@@ -320,9 +297,7 @@ class GatewayServerInteropTest {
     @Test
     @Timeout(20)
     void sessionsEndpointFlagsRunningOnlyWhileATurnRuns() throws Exception {
-        // Every open session used to look permanently green because the row
-        // carried only `active`/`headless_open`, which describe attachment,
-        // not a turn in flight. `running` is the fact the status dot needs.
+
         server = GatewayServer.builder(new GatewayServer.Config("127.0.0.1", 0), TOKEN, registry)
             .catalog(new GatewaySessionCatalogPort() {
             @Override public List<ProjectEntry> listProjects() {
@@ -388,11 +363,7 @@ class GatewayServerInteropTest {
     @Timeout(20)
     void turnStartedFrameStripsTheImageChipTokenNowCarriedAsARealThumbnail()
             throws Exception {
-        // The prompt-assembly layer appends a "[Image #N]" chip token to the
-        // display text alongside the real image — the TUI's stand-in for an
-        // image a terminal can't render inline. webui renders the actual
-        // thumbnail from the frame's images[], so the leftover token would
-        // otherwise sit redundantly inside the same bubble's text.
+
         startServer();
         LinkedBlockingQueue<String> events = new LinkedBlockingQueue<>();
         EventSource source = openMirror(null, events);
@@ -462,11 +433,7 @@ class GatewayServerInteropTest {
     @Test
     @Timeout(20)
     void turnCompletedFramesCarryTheDurableFoldDelta() throws Exception {
-        // The completion frame's turn/turn_usage ride the durable fold
-        // diffed against the turn-start baseline — raw integers, the same
-        // projection the session-context endpoint serves, never a
-        // client-side derivation (spec §6). No reader (unwired composition)
-        // or an incomplete fold leaves the frame without the delta.
+
         AtomicReference<SessionMetricsSnapshot> fold =
             new AtomicReference<>(SessionMetricsSnapshot.INCOMPLETE);
         startServer(new GatewaySessionContextPort() {
@@ -478,11 +445,6 @@ class GatewayServerInteropTest {
         EventSource source = openMirror(null, events);
         awaitReady(events);
 
-        // No complete fold at turn start: no baseline, the completion frame
-        // stays without the delta fields. No stream output either, so the
-        // frame carries no TTFT reading — the engine's own session-init
-        // notice is emitted the moment the turn starts and is not model
-        // output, so it must not latch the clock either.
         hub.onTurnStart(UserInput.of("one", "one", null, "default"));
         hub.onMessage(new SDKMessage.System(new SystemMessage(
             UUID.randomUUID().toString(), "system_init", "info", "Session: s | Tools: 3")));
@@ -497,10 +459,6 @@ class GatewayServerInteropTest {
             .doesNotContain("turn_usage")
             .doesNotContain("ttft_ms");
 
-        // Turn 1 starts over a complete fold of 2 turns; by completion the
-        // fold counts 3 turns with the turn's buckets added. One assistant
-        // message arrives mid-turn, latching the first-output clock for the
-        // TTFT row.
         fold.set(new SessionMetricsSnapshot(
             true, 3, 4, 12_000, 4_000, 900, 4, 6_000, 400,
             1_000, 800, 200, 9_000));
@@ -530,6 +488,18 @@ class GatewayServerInteropTest {
             .contains("\"elapsed_ms\":7")
             .contains("\"ttft_ms\":")
             .contains("\"model\":\"glm-4.7\"");
+
+        // Even when no turn-start baseline was recorded (e.g. attached mid-turn),
+        // turn.completed still carries the current turn number if the fold is complete.
+        fold.set(new SessionMetricsSnapshot(
+            true, 5, 6, 16_000, 5_500, 1_200, 6, 7_500, 550,
+            1_300, 1_100, 350, 10_500));
+        hub.onTurnComplete(new TurnOutcome(
+            false, false, 9L, null, null, null, "default"));
+        assertThat(events.poll(5, TimeUnit.SECONDS))
+            .contains("turn.completed")
+            .contains("\"turn\":5")
+            .doesNotContain("turn_usage");
         source.cancel();
     }
 
@@ -613,10 +583,7 @@ class GatewayServerInteropTest {
     @Test
     @Timeout(20)
     void everyBlockFrameOfOneAssistantMessageCarriesTheSameStepId() throws Exception {
-        // The per-block fan-out erases the assistant message boundary, so each
-        // frame republishes it as message_id. A web client rebuilds the step
-        // from it — without the id a turn's tool steps and its final answer
-        // reduce to one row and the turn-process fold finds no answer.
+
         startServer();
         LinkedBlockingQueue<String> events = new LinkedBlockingQueue<>();
         EventSource source = openMirror(null, events);
@@ -652,10 +619,7 @@ class GatewayServerInteropTest {
     @Test
     @Timeout(20)
     void streamDeltasFanOutLiveButStayOutOfTheJournal() throws Exception {
-        // The model's text/thinking deltas reach a connected client as they
-        // stream (the TUI's character-by-character output), each with the
-        // draft offset it lands at; the settled block frame follows. Deltas
-        // are transient: a replay from the start of the journal skips them.
+
         startServer();
         LinkedBlockingQueue<String> events = new LinkedBlockingQueue<>();
         EventSource source = openMirror(null, events);
@@ -815,13 +779,6 @@ class GatewayServerInteropTest {
         source.cancel();
     }
 
-    /**
-     * A running sub-agent's activity is usually a *tool call*, not prose: an agent
-     * reading files emits assistant turns whose content is a tool use. A
-     * text-only projection drops every one of those, so the live progress channel
-     * carried no `content` at all across a whole sub-agent run and a web reader
-     * saw an empty progress region until the call settled.
-     */
     @Test
     @Timeout(20)
     void assistantToolUseBecomesSubAgentActivityContent() throws Exception {
@@ -850,11 +807,6 @@ class GatewayServerInteropTest {
         source.cancel();
     }
 
-    /**
-     * An assistant turn with no tool call still has prose, and that prose is the
-     * activity. Without it the frame would carry `prompt` alone and the progress
-     * region would read as "no output" for a sub-agent that is plainly talking.
-     */
     @Test
     @Timeout(20)
     void assistantProseBecomesSubAgentActivityContent() throws Exception {
@@ -879,7 +831,6 @@ class GatewayServerInteropTest {
         source.cancel();
     }
 
-    /** A child message with nothing to say emits no `content` key rather than an empty one. */
     @Test
     @Timeout(20)
     void emptyChildMessageEmitsNoContentKey() throws Exception {
@@ -904,18 +855,12 @@ class GatewayServerInteropTest {
         source.cancel();
     }
 
-    /**
-     * Waits for the connection.ready marker, proving the live subscription
-     * registered in {@code streamMirror} is active — a test can only publish
-     * a hub event after this without racing the subscription's own setup.
-     */
     private static void awaitReady(LinkedBlockingQueue<String> events)
             throws InterruptedException {
         String frame = events.poll(5, TimeUnit.SECONDS);
         assertThat(frame).as("connection ready").startsWith("connection.ready|");
     }
 
-    /** The frame for the given tool use id, skipping unrelated frames, 5s cap. */
     private String pollUntilFrameFor(LinkedBlockingQueue<String> events,
             String toolUseId, Predicate<String> matcher) throws InterruptedException {
         String frame = events.poll(5, TimeUnit.SECONDS);
@@ -927,7 +872,6 @@ class GatewayServerInteropTest {
         return frame;
     }
 
-    /** The highest frame id observed so far, for Last-Event-ID resume tests. */
     private final AtomicReference<String> lastEventIdReference =
         new AtomicReference<>("0");
 
@@ -993,11 +937,7 @@ class GatewayServerInteropTest {
 
         try (Response traversal = client.newCall(new Request.Builder()
                 .url(url("/webui/../../etc/passwd")).build()).execute()) {
-            // OkHttp normalizes dot segments before sending (/etc/passwd),
-            // which is not a static route, so the request reaches the API
-            // fallback unauthenticated: 401, never a file read. A raw
-            // traversal attempt that survived normalization would land on
-            // the static handler's 400.
+
             assertThat(traversal.code()).isEqualTo(401);
         }
         try (Response missing = client.newCall(new Request.Builder()
@@ -1289,10 +1229,7 @@ class GatewayServerInteropTest {
     @Timeout(20)
     void sessionContextEndpointServesSelectionAndUsageAndAppliesSelections()
             throws Exception {
-        // The composer seat's port: one selection read with the usage half
-        // (claude-hud token accounting over the port's message list), one
-        // model POST through the controller, one effort POST, and 400s for
-        // rejected names the adapter surfaces.
+
         RecordingSessionContextPort context = new RecordingSessionContextPort();
         context.messages = List.of(new AssistantMessage(UUID.randomUUID().toString(),
             new AssistantContent("msg_usage", List.of(new TextBlock("hi")), null)));
@@ -1396,11 +1333,7 @@ class GatewayServerInteropTest {
     @Test
     @Timeout(20)
     void sessionContextUsageServesClaudeHudAccountingOverMessages() throws Exception {
-        // The usage projection is the same computation the status line
-        // serves: finalized usage anchor's input-token sum (input + cache
-        // creation + cache read) over the model-resolved window. The
-        // breakdown rides the same answer with the TUI /context analyzer's
-        // category split.
+
         RecordingSessionContextPort context = new RecordingSessionContextPort();
         context.messages = List.of(new AssistantMessage(UUID.randomUUID().toString(),
             new AssistantContent("msg_usage", List.of(new TextBlock("hi")),
@@ -1434,11 +1367,7 @@ class GatewayServerInteropTest {
     @Test
     @Timeout(20)
     void sessionContextServesDurableMetricsOnGetAndPost() throws Exception {
-        // The metrics half projects the engine's durable fold verbatim:
-        // raw integers on the wire (the client owns display formatting),
-        // served null when coverage is incomplete so a partial fold is
-        // never displayed as a session total (spec §6), and attached to
-        // the POST answer too so a selection change never blanks the pills.
+
         RecordingSessionContextPort context = new RecordingSessionContextPort();
         context.metrics = new SessionMetricsSnapshot(
             true, 3, 5, 12_000, 4_000, 900, 5, 6_000, 400,
@@ -1489,7 +1418,6 @@ class GatewayServerInteropTest {
         }
     }
 
-    /** In-memory session-context double with one switchable selection. */
     private static final class RecordingSessionContextPort
             implements GatewaySessionContextPort {
         List<Message> messages = List.of();
@@ -1549,7 +1477,6 @@ class GatewayServerInteropTest {
         }
     }
 
-    /** In-memory settings port double: applies userValue writes to the snapshot. */
     private static final class RecordingSettingsPort implements GatewaySettingsPort {
         String model = "claude-sonnet-5";
 
@@ -1574,7 +1501,6 @@ class GatewayServerInteropTest {
         }
     }
 
-    /** In-memory schedule port double: one seeded task, adds and removes by id. */
     private static final class RecordingSchedulePort implements GatewaySchedulePort {
         final List<ScheduleEntry> tasks = new CopyOnWriteArrayList<>(
             List.of(new ScheduleEntry("seed00001", "0 9 * * *", "morning report",
@@ -1606,7 +1532,6 @@ class GatewayServerInteropTest {
         }
     }
 
-    /** In-memory models port double: one seeded model, tracks the api_key tri-state signal. */
     private static final class RecordingModelsPort implements GatewayModelsPort {
         record Saved(String protocol, String baseUrl, String apiKey,
             Map<String, String> headers, Long contextWindow, Boolean multimodal) {}

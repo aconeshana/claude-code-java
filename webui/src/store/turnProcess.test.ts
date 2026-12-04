@@ -290,12 +290,6 @@ describe('per-turn derivation memo', () => {
   })
 
   it('reuses settled turns derived results across streaming deltas', () => {
-    // The whole point of the fix: a token delta rebuilds the messages array,
-    // so without a per-turn memo every settled turn is re-specced per token.
-    // The memo returns the *same* derived objects for untouched turns, which
-    // is the observable proof the vendored rules did not run again.
-    // (Spying on `processSpec` cannot show this: `turnProcess.ts` binds the
-    // import at module load, so a namespace spy is never consulted.)
     twoSettledTurns()
     apply('turn.started', { display_text: '三', permission_mode: 'default', origin: 'web' })
     apply('output.text', { content: '流式片段', message_id: 'msg-5' })
@@ -424,6 +418,27 @@ describe('turn tail anchor', () => {
     // ...but the tail node renders in every mode (upstream's turn-tail).
     const rows = conversation().messages
     expect([...derived.tailAnchors]).toEqual([rows[2].id])
+  })
+
+  it('anchors the tail even when turn.completed omits the turn number', () => {
+    apply('turn.started', { display_text: 'hi', permission_mode: 'default', origin: 'web' })
+    toolStep('msg-1', 'Bash', 'tu-1')
+    apply('output.text', { content: '完成但无轮次号', message_id: 'msg-2' })
+    apply('turn.completed', { done: true, elapsed_ms: 250, user_cancel: false, time: 1700000000000 })
+
+    const rows = conversation().messages
+    const derived = view()
+    expect([...derived.tailAnchors]).toEqual([rows[2].id])
+  })
+
+  it('anchors the tail on a previous turn closed when a new turn starts', () => {
+    apply('turn.started', { display_text: '一', permission_mode: 'default', origin: 'web', time: 1000 })
+    apply('output.text', { content: '第一轮未收到完成帧', message_id: 'msg-1' })
+    apply('turn.started', { display_text: '继续', permission_mode: 'default', origin: 'web', time: 2000 })
+
+    const rows = conversation().messages
+    const derived = view()
+    expect([...derived.tailAnchors]).toEqual([rows[1].id])
   })
 })
 

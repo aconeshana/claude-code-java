@@ -1,24 +1,6 @@
 /**
  * Turn-process disclosure state over the vendored dsh fold rules
  * (`vendor/dsh-turn-process/turnProcessRules.ts`).
- *
- * This module owns two things only: the non-persisted manual-expansion store
- * (upstream keeps it in the session-scoped Chat store, so this one is keyed by
- * session id too; absence means collapsed) and the adapter that maps this
- * app's reduced message list onto the rules' `TurnInput` shape. Every
- * eligibility, counting and layout decision lives in the vendored rules — do
- * not re-derive them here.
- *
- * Adapter contract:
- * - a turn is the user row plus the assistant rows that follow it;
- * - one assistant row is one step (upstream's `assistant-step`), and its
- *   ordinal inside the turn is its `step`;
- * - a synthetic System row is a `context` row, not a step: upstream treats an
- *   injection as process evidence that folds, never as an answer candidate;
- * - `hidden="until-found"` rows stay mounted, so browser find can reveal them
- *   (a `beforematch` opens the shared group) and stateful tool renderers keep
- *   their state;
- * - transcriptView "normal" disables folding entirely.
  */
 import { create } from 'zustand'
 import type { ConversationState, MessageState } from './conversations'
@@ -108,13 +90,6 @@ export interface TurnProcessView {
   /**
    * The one assistant row of each turn that carries the turn tail (copy +
    * usage/time pills + clock), keyed by message id.
-   *
-   * Upstream renders the tail from a separate `turn-tail` conversation node —
-   * ONE per turn, anchored at the last text-bearing finalized step — so the
-   * gateway stamping `turn_usage`/`time` on every assistant row of a turn
-   * must not produce a per-row tail. The fold's member/answer roles cannot
-   * stand in for this: they only exist while the turn folds, and an unfolded
-   * turn still owes exactly one tail.
    */
   readonly tailAnchors: ReadonlySet<string>
   /**
@@ -156,7 +131,7 @@ function assistantBlocks(message: AssistantRow): AssistantBlock[] {
 
 /** One turn slice of the transcript: its boundaries and its rows. */
 interface TurnSlice {
-  readonly turn: number
+  readonly turn: number | undefined
   readonly userRow: MessageState
   readonly input: TurnInput
   /** Assistant row ids by seq, so roles can be keyed back to messages. */
@@ -200,13 +175,13 @@ function toTurnSlice(
     })
   }
 
-  if (turn === undefined || (steps.length === 0 && rows.length <= 1)) return undefined
+  if (steps.length === 0 && rows.length <= 1) return undefined
   return {
     turn,
     userRow,
     idsBySeq,
     input: {
-      turn,
+      turn: turn ?? 0,
       steps,
       rows,
       startSeq: userRow.kind === 'user' ? start : undefined,
@@ -242,21 +217,7 @@ interface TurnContribution {
   readonly process: TurnProcessContribution | null
 }
 
-/**
- * Per-turn memo replacing upstream's `ChatTurnProcessProjector` cache.
- *
- * The reduction rebuilds the whole `messages` array on every streamed block
- * (a text delta rewrites the last row and therefore the array), so keying the
- * caller's `useMemo` on `messages` alone still re-specs every settled turn per
- * token. Settled rows do keep their object identity though, so a slice can be
- * fingerprinted by the identities of the rows it actually reads: an unchanged
- * fingerprint means the vendored rules would return exactly what they
- * returned last time.
- *
- * Bounded by construction: one entry per turn of the live conversation, and
- * the map is rebuilt (not appended to) on every derivation, so turns that
- * leave the transcript leave the cache with them.
- */
+/** Per-turn memo replacing upstream's `ChatTurnProcessProjector` cache. */
 type TurnCache = Map<number, { readonly key: string; readonly value: TurnContribution }>
 
 let lastCache: TurnCache = new Map()
@@ -295,7 +256,7 @@ function identityToken(message: MessageState): string {
 }
 
 /** Run the vendored rules over one slice. */
-function deriveContribution(slice: TurnSlice, keepReplies: boolean): TurnContribution {
+function deriveContribution(slice: TurnSlice & { readonly turn: number }, keepReplies: boolean): TurnContribution {
   // The tail anchor is the turn's own fact (upstream's `turn-tail` node), so
   // it resolves whether or not this turn folds. `idsBySeq` maps the anchor
   // step's row index to its message id.
@@ -307,7 +268,7 @@ function deriveContribution(slice: TurnSlice, keepReplies: boolean): TurnContrib
 }
 
 /** The fold's share of a slice, or null when the turn contributes no fold. */
-function deriveProcess(slice: TurnSlice, keepReplies: boolean): TurnProcessContribution | null {
+function deriveProcess(slice: TurnSlice & { readonly turn: number }, keepReplies: boolean): TurnProcessContribution | null {
   const spec = processSpec(slice.input)
   if (spec === null) return null
   const presentation = derivePresentation(slice.input, spec)
@@ -410,20 +371,32 @@ export function deriveTurnProcessView(
       messages, start, end, conversation.turnRunning, isLastSlice,
     )
     if (slice === undefined) continue
+    if (slice.turn === undefined) {
+      // A settled live turn that lacks a turn number (e.g. turn.completed
+      // without fold, turn.cancelled, or closed by a new turn) still owes its
+      // tail anchor even though it cannot join the turn-numbered fold cache.
+      const anchorStep = tailAnchor(slice.input)
+      if (anchorStep !== null) {
+        const anchorId = slice.idsBySeq.get(anchorStep.seq)
+        if (anchorId !== undefined) tailAnchors.add(anchorId)
+      }
+      continue
+    }
+    const numberedSlice: TurnSlice & { readonly turn: number } = { ...slice, turn: slice.turn }
     // The snapshot path back-fills turn numbers lazily; a turn number that
     // already produced its view is not re-derived from a later slice.
-    if (seenTurns.has(slice.turn)) continue
-    seenTurns.add(slice.turn)
+    if (seenTurns.has(numberedSlice.turn)) continue
+    seenTurns.add(numberedSlice.turn)
 
     const key = sliceKey(messages, start, end, conversation.turnRunning, isLastSlice, keepReplies)
-    const cached = lastCache.get(slice.turn)
+    const cached = lastCache.get(numberedSlice.turn)
     const contribution = cached !== undefined && cached.key === key
       ? cached.value
-      : deriveContribution(slice, keepReplies)
-    nextCache.set(slice.turn, { key, value: contribution })
+      : deriveContribution(numberedSlice, keepReplies)
+    nextCache.set(numberedSlice.turn, { key, value: contribution })
     if (contribution.tailAnchorId !== null) {
       tailAnchors.add(contribution.tailAnchorId)
-      tailAnchorTurns[contribution.tailAnchorId] = slice.turn
+      tailAnchorTurns[contribution.tailAnchorId] = numberedSlice.turn
     }
     if (contribution.process === null) continue
 

@@ -178,12 +178,20 @@ public interface PluginMarketplacePort {
 
     ValidationResult validate(Path path);
 
+    /**
+     * The plugin half of a {@code name@marketplace} id.
+     *
+     * <p>Named for what it returns, not its input: its sibling {@link #marketplaceOf(String)}
+     * returns the other half, so giving both a {@code plugin*} prefix would read as if both
+     * returned plugin things.
+     */
     static String pluginName(String pluginId) {
         int at = pluginId.indexOf('@');
         return at < 0 ? pluginId : pluginId.substring(0, at);
     }
 
-    static String pluginMarketplace(String pluginId) {
+    /** The marketplace half of a {@code name@marketplace} id, or {@code null} if unqualified. */
+    static String marketplaceOf(String pluginId) {
         int at = pluginId.indexOf('@');
         if (at < 0) return null;
         String rest = pluginId.substring(at + 1);

@@ -441,15 +441,15 @@ final class CliInteractiveSessionRunner {
                 permissionGate, toolRegistry, interactiveCwd, pluginRuntime);
             CliSettingsManagementAdapter settingsManagement =
                 new CliSettingsManagementAdapter();
-            var pluginMarketplace = PluginMarketplaceAdapter.standard(interactiveCwd, () ->
+            var pluginPort = PluginMarketplaceAdapter.standard(interactiveCwd, () ->
                 pluginRuntime != null
                     ? pluginRuntime.currentSnapshot().errors() : List.of(), () ->
                 pluginRuntime != null
                     ? pluginRuntime.currentSnapshot().mcpServers() : List.of());
-            gatewayRuntime.setPlugins(CliGatewayPorts.plugins(pluginMarketplace, pluginRuntime));
+            gatewayRuntime.setPlugins(CliGatewayPorts.plugins(pluginPort, pluginRuntime));
             var mcpManagement = new CliMcpManagementAdapter(
                 Path.of(interactiveCwd), mcpRuntime::clientRuntime,
-                toolRegistry, cmdRegistry, pluginMarketplace);
+                toolRegistry, cmdRegistry, pluginPort);
             Supplier<InsightsPort>
                 insightsPipelineSupplier = () -> llmClient == null ? null
                 : CliHeadlessSessionRunner.insightsAdapter(
@@ -618,7 +618,7 @@ final class CliInteractiveSessionRunner {
                 memoryCatalog,
                 outputStyleService,
                 doctorPort,
-                pluginMarketplace,
+                pluginPort,
                 CliRuntimeAdapters.newStatusLinePort(interactiveCwd),
                 CliRuntimeAdapters.newStartupTrustPort(permissionGate),
                 shutdownPort,

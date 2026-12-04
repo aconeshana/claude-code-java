@@ -300,7 +300,7 @@ public class PluginCliCommand extends McpOutputCommand implements Callable<Integ
                 PluginMarketplacePort port = openPort();
                 if (StringUtils.isNotBlank(pluginSpec)) {
                     String pluginId = resolveInstalledPluginId(port, pluginSpec);
-                    String mkt = PluginMarketplacePort.pluginMarketplace(pluginId);
+                    String mkt = PluginMarketplacePort.marketplaceOf(pluginId);
                     if (mkt != null && port.marketplaces().containsKey(mkt)) {
                         port.updateMarketplace(mkt, _ -> {});
                     }

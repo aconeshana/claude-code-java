@@ -4,7 +4,10 @@ import org.apache.commons.lang3.Strings;
 
 import com.claudecode.keybindings.UserKeybindingsStore;
 import com.claudecode.services.plugins.marketplace.PluginError;
+import com.googlecode.lanterna.TerminalSize;
 import com.googlecode.lanterna.TextColor;
+import com.googlecode.lanterna.graphics.BasicTextImage;
+import com.googlecode.lanterna.gui2.TextGUIGraphicsBridge;
 import com.googlecode.lanterna.input.KeyStroke;
 import com.googlecode.lanterna.input.KeyType;
 import com.googlecode.lanterna.input.PasteKeyStroke;
@@ -18,6 +21,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -161,6 +166,44 @@ class PluginSettingsPanelTest {
         PluginSettingsPanel panel = open(PluginPanelTestHarness.services(tmp), "marketplace add");
         assertEquals(PluginSettingsPanel.Tab.MARKETPLACES, panel.selectedTab());
         assertEquals(PluginMarketplacesTab.Mode.ADD, panel.marketplacesTab().mode());
+    }
+
+    @Test
+    void headerLabelsPluginsAndMarketplacesDistinctly() {
+        PluginSettingsPanel panel = open(PluginPanelTestHarness.services(tmp), null);
+        List<String> header = renderedLines(panel, new TerminalSize(100, 3));
+
+        assertTrue(header.stream().anyMatch(line -> Strings.CS.contains(line, "Discover Plugins")),
+            "the plugin tabs must say \"Plugins\" so the panel does not read as if "
+                + "marketplaces were a kind of plugin; rendered: " + header);
+        assertTrue(header.stream().anyMatch(line -> Strings.CS.contains(line, "Installed Plugins")));
+        assertTrue(header.stream().anyMatch(line -> Strings.CS.contains(line, "Marketplaces")));
+    }
+
+    /**
+     * The header row must size itself from the labels. It previously hardcoded 60 columns, which
+     * silently clipped the trailing tabs once a label grew.
+     */
+    @Test
+    void headerSizesToFitEveryTabLabel() {
+        PluginSettingsPanel panel = open(PluginPanelTestHarness.services(tmp), null);
+        List<String> header = renderedLines(panel, new TerminalSize(100, 3));
+        String headerRow = header.stream()
+            .filter(line -> Strings.CS.contains(line, "Marketplaces"))
+            .findFirst().orElseThrow();
+        assertTrue(Strings.CS.contains(headerRow, "Errors"),
+            "every tab label must fit on the header row; rendered: " + header);
+    }
+
+    private static List<String> renderedLines(PluginSettingsPanel panel, TerminalSize size) {
+        panel.setSize(size);
+        BasicTextImage image = new BasicTextImage(size);
+        panel.draw(TextGUIGraphicsBridge.wrap(null, image.newTextGraphics()));
+        return IntStream.range(0, size.getRows())
+            .mapToObj(row -> IntStream.range(0, size.getColumns())
+                .mapToObj(column -> image.getCharacterAt(column, row).getCharacterString())
+                .collect(Collectors.joining()))
+            .toList();
     }
 
     @Test

@@ -443,7 +443,7 @@ final class GatewayPluginsHandler {
             ObjectNode pNode = installedArr.addObject();
             pNode.put("plugin_id", item.pluginId());
             pNode.put("name", PluginMarketplacePort.pluginName(item.pluginId()));
-            String mkt = PluginMarketplacePort.pluginMarketplace(item.pluginId());
+            String mkt = PluginMarketplacePort.marketplaceOf(item.pluginId());
             pNode.put("marketplace", mkt == null ? "" : mkt);
             pNode.put("enabled", Boolean.TRUE.equals(item.enabled()));
             pNode.put("description", StringUtils.defaultString(item.description()));

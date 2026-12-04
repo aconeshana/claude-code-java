@@ -410,10 +410,16 @@ public final class PluginSettingsPanel extends Panel implements InlineOverlay, P
         };
     }
 
+    /**
+     * Tab labels keep the two concepts distinct: this panel is a combined entry point that both
+     * discovers/installs <em>plugins</em> and manages the <em>marketplaces</em> they come from.
+     * Labelling the plugin tabs with the bare word "Discover"/"Installed" made the panel read as
+     * if marketplaces were a kind of plugin.
+     */
     private String tabLabel(Tab tab) {
         return switch (tab) {
-            case DISCOVER -> "Discover";
-            case INSTALLED -> "Installed";
+            case DISCOVER -> "Discover Plugins";
+            case INSTALLED -> "Installed Plugins";
             case MARKETPLACES -> "Marketplaces";
             case ERRORS -> {
                 int count = errorCount();
@@ -505,7 +511,11 @@ public final class PluginSettingsPanel extends Panel implements InlineOverlay, P
             if (!active || validateVisible || marketplaceListing) {
                 return new TerminalSize(0, 0);
             }
-            return new TerminalSize(60, 1);
+            int width = LEFT_PAD;
+            for (Tab tab : Tab.values()) {
+                width += (" " + tabLabel(tab) + " ").length() + 1;
+            }
+            return new TerminalSize(width, 1);
         }
 
         @Override

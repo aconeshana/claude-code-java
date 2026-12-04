@@ -288,14 +288,14 @@ final class CliHeadlessSessionRunner {
         if (request.pluginRuntime() != null) {
             request.pluginRuntime().attachCommandRegistry(registry);
         }
-        var pluginMarketplace = PluginMarketplaceAdapter.standard(request.cwd(), () ->
+        var pluginPort = PluginMarketplaceAdapter.standard(request.cwd(), () ->
             request.pluginRuntime() != null
                 ? request.pluginRuntime().currentSnapshot().errors() : List.of(), () ->
             request.pluginRuntime() != null
                 ? request.pluginRuntime().currentSnapshot().mcpServers() : List.of());
         var mcpManagement = new CliMcpManagementAdapter(
             cwd, request.mcpRuntime()::clientRuntime,
-            request.toolRegistry(), registry, pluginMarketplace);
+            request.toolRegistry(), registry, pluginPort);
         registry.registerBuiltIn(new McpCommand(mcpManagement));
         registry.registerBuiltIn(new ToolsCommand());
         if (request.capabilityService() != null) {

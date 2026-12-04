@@ -47,50 +47,7 @@ import java.util.function.Function;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-/**
- * Fan-out hub for the session mirror stream.
- *
- * <p>One long-lived hub subscription follows the application's active session
- * (gated by {@code SessionHostRegistry.isCurrent}, the same shape
- * {@code SessionLinkServer.AttachedSession} uses), re-projects each semantic
- * event as a gateway mirror frame, journals a bounded ring of frames with
- * monotonically increasing ids, and fans frames out to connected clients.
- * A reconnecting client replays the ring from its {@code Last-Event-ID};
- * a client with no cursor starts live.
- *
- * <p>Every frame carries the originating {@code session_id} so a multi-session
- * client (active TUI session plus open headless sessions) can route each frame
- * to the right conversation view; open headless sessions are attached alongside
- * the active one so the web view follows them too.
- *
- * <p>Frame production never blocks on a client: this hub only offers to each
- * connection's bounded lane, so a lagging tab disconnects itself without
- * stalling the semantic event pipeline.
- *
- * <p>Step projection: one assistant message becomes one frame per content
- * block, so every such frame carries {@code message_id} — the step identity
- * the snapshot path serves as its assistant entry id. Without it a client
- * cannot tell a turn's tool steps from its final answer, because the
- * per-block fan-out erases the message boundary.
- *
- * <p>Tool-result projection: {@code tool.started} frames remember each tool
- * use's name (the {@code ToolUseBlock} is the only place it appears), and
- * {@code tool.completed} frames re-project the result content into the typed
- * {@code result} object of the alignment spec's {@code ToolResult} schema —
- * a type discriminator per tool family, the textual payload, and error
- * fields, bounded by {@link #MAX_RESULT_CHARS} so one huge tool result
- * cannot crowd the journal ring.
- *
- * <p>Live stream projection: while the model streams a text or thinking
- * block, each delta fans out as a transient {@code output.text.delta} /
- * {@code output.thinking.delta} frame carrying the appended {@code content}
- * and the draft {@code offset} it lands at. Transient frames are never
- * journaled and carry no cursor (dsh's live-assistant-stream frames: the
- * settled {@code output.text}/{@code output.thinking} block frame replaces
- * the draft, and a reconnect resumes from the settled journal rather than
- * from a delta). The block streaming right now is kept as the session's
- * draft so a snapshot taken mid-block can seed it ({@link #streamingDraft}).
- */
+/** Fan-out hub for the session mirror stream. */
 public final class MirrorHub {
 
     /** The id of a transient frame: fanned out live, never journaled, no SSE cursor. */
@@ -110,7 +67,6 @@ public final class MirrorHub {
      */
     public record StreamingDraft(String kind, String content) {}
 
-    /** One session's in-flight block: its kind and the text streamed so far. */
     private static final class Draft {
         private final String kind;
         private final StringBuilder content = new StringBuilder();
@@ -122,103 +78,47 @@ public final class MirrorHub {
 
     private static final int RING_CAPACITY = 2_048;
 
-    /**
-     * Upper bound for one tool result's projected text payload. The mirror is
-     * a rendering channel, not a data channel: the on-disk transcript stays
-     * the source of truth for full tool output, so the frame carries a
-     * bounded excerpt with a truncation marker instead of the whole payload.
-     */
     private static final int MAX_RESULT_CHARS = 20_000;
     private static final String TRUNCATION_MARKER = "\n…[truncated]";
-    /** The frame carrying a request's model and the message count at the head of that request. */
+
     private static final String TURN_MODEL = "turn.model";
 
-    /** Bounded recent tool-use names by id, for typing later result frames. */
     private static final int REMEMBERED_TOOLS = 256;
 
-    /**
-     * Most permission asks replayed to a cursorless subscriber. An ask that is
-     * never answered (its host crashed or the link dropped mid-dialog) cannot
-     * be pruned by a resolution, so the parked set needs its own ceiling.
-     */
     private static final int MAX_PENDING_ASKS = 64;
 
-    /**
-     * Longest argument excerpt in a sub-agent activity line. The live progress
-     * channel is a ticker a reader follows while the child works, not a record
-     * of the calls themselves — the sidechain transcript is where those live in
-     * full — so one line stays one line.
-     */
     private static final int AGENT_ACTIVITY_MAX_LEN = 120;
 
     private final SessionHostRegistry registry;
-    /**
-     * Guards the journal ring. Kept apart from this hub's monitor: session event
-     * callbacks publish into the ring while the session hub's lock is held, and
-     * {@link #detach()} holds this monitor while closing those subscriptions, so
-     * sharing the monitor would invert the lock order.
-     */
+
     private final Object journalLock = new Object();
     private final ArrayDeque<MirrorFrame> ring = new ArrayDeque<>();
     private final Map<String, PendingAsk> pendingAsks = new ConcurrentHashMap<>();
     private final AtomicLong nextId = new AtomicLong();
     private final CopyOnWriteArrayList<Consumer<MirrorFrame>> sinks =
         new CopyOnWriteArrayList<>();
-    /** Per-session subscriptions: the active session plus open headless ones. */
+
     private final Map<String, AutoCloseable> subscriptions = new ConcurrentHashMap<>();
-    /** Each followed session's project root, for transcript-path projection. */
+
     private final Map<String, String> sessionProjectDirs = new ConcurrentHashMap<>();
-    /**
-     * Recent tool-use names by tool use id, consumed when the matching result
-     * frame needs a type discriminator. The {@code ToolResultBlock} carries
-     * only the id — the name lives in the earlier {@code ToolUseBlock}.
-     */
+
     private final Map<String, String> toolNamesByUseId =
         new ConcurrentHashMap<>();
-    /**
-     * The durable metrics reader (the session-context port's projection),
-     * consulted at turn boundaries to fold one turn's delta frame. Absent
-     * (tests, unwired compositions) leaves the frame without the delta.
-     */
+
     private volatile Function<String, Optional<SessionMetricsSnapshot>> metricsReader =
         _ -> Optional.empty();
-    /** Each followed session's fold at its last turn start (the diff baseline). */
+
     private final Map<String, SessionMetricsSnapshot> turnBaselines =
         new ConcurrentHashMap<>();
-    /**
-     * Each followed session's wall clock at its last turn start, for the
-     * completion frame's TTFT (time to first stream output). A turn that
-     * errors before any output carries no reading. Present exactly while the
-     * turn runs, so it doubles as the snapshot's {@code running_since} fact.
-     */
+
     private final Map<String, Long> turnStartClocks = new ConcurrentHashMap<>();
-    /**
-     * Each followed session's first stream-output wall clock for the running
-     * turn, recorded once; the first text/thinking delta, Assistant or System
-     * message counts as the first token (Progress frames are control-plane,
-     * not model output).
-     */
+
     private final Map<String, Long> turnFirstOutputClocks = new ConcurrentHashMap<>();
-    /**
-     * Each followed session's last-seen model id for the running turn, from
-     * the Assistant messages' {@code model} field. The completion frame's
-     * turn-usage body carries it as the usage dialog's model-route row; a
-     * turn whose stream never reported a model stays without the field.
-     */
+
     private final Map<String, String> turnModels = new ConcurrentHashMap<>();
-    /**
-     * Each followed session's most recent message count, from the
-     * {@code StreamRequestStart} the TUI publishes at the head of every model
-     * request. The session listing otherwise has only the count frozen into
-     * {@code SessionHostInfo} at activation, so a session the user keeps
-     * talking in would report the number it started with.
-     */
+
     private final Map<String, Integer> messageCounts = new ConcurrentHashMap<>();
-    /**
-     * Each followed session's in-flight text/thinking block, built from the
-     * stream deltas and dropped when the block settles into its Assistant
-     * message (or the turn ends without one).
-     */
+
     private final Map<String, Draft> drafts = new ConcurrentHashMap<>();
 
     public MirrorHub(SessionHostRegistry registry) {
@@ -432,13 +332,6 @@ public final class MirrorHub {
             .toList();
     }
 
-    /**
-     * Bounds the replay set. An ask normally leaves through
-     * {@link #publishPermissionResolved}; one whose host vanished mid-ask never
-     * gets that callback, and every entry holds a whole ask payload, so an
-     * unpruned map grows for the life of the gateway. Oldest go first — their
-     * dialog is the one a reconnect is least likely to still need.
-     */
     private void evictStaleAsks() {
         if (pendingAsks.size() <= MAX_PENDING_ASKS) return;
         pendingAsks.entrySet().stream()
@@ -449,7 +342,6 @@ public final class MirrorHub {
             .forEach(pendingAsks::remove);
     }
 
-    /** One parked ask: the session that owns it, and its journaled frame. */
     private record PendingAsk(String sessionId, MirrorFrame frame) { }
 
     /**
@@ -472,11 +364,6 @@ public final class MirrorHub {
      * polling. The payload is the same projection
      * {@code GET /api/session/tasks} answers with, so the live frame and the
      * cold-loaded body cannot drift.
-     *
-     * <p>Like {@code permission.mode} this is a whole snapshot, not a delta:
-     * the board's own {@code revision} lets a client ignore a frame it has
-     * already applied, and a snapshot keeps a client that missed frames from
-     * drifting out of sync.
      */
     public void publishTaskBoard(String sessionId, TaskBoardPort.Snapshot snapshot) {
         ObjectNode payload = object();
@@ -514,7 +401,6 @@ public final class MirrorHub {
         };
     }
 
-    /** True while {@code sessionId} still owns a mirror subscription. */
     private boolean isFollowed(String sessionId) {
         return subscriptions.containsKey(sessionId);
     }
@@ -548,11 +434,6 @@ public final class MirrorHub {
         publish(sessionId, "turn.started", payload);
     }
 
-    /**
-     * The turn's pasted images, chip-id order — the same {@code {media_type,
-     * data}} shape the snapshot path projects from {@code ImageBlock}, so
-     * the live and replay paths render identically.
-     */
     private static ArrayNode pastedImages(UserInput input) {
         ArrayNode images = JsonUtils.getMapper().createArrayNode();
         input.pasted().entrySet().stream()
@@ -567,14 +448,6 @@ public final class MirrorHub {
         return images;
     }
 
-    /**
-     * Removes {@code [Image #N]} chip tokens from text, leaving
-     * {@code [Pasted text #N]} and other references untouched — only the
-     * image chip is redundant once the same turn carries a real thumbnail.
-     * Mirrors {@code GatewayMessagesSnapshotHandler}'s helper of the same
-     * name; both files independently strip the same textual artifact and
-     * neither shares a common projection module.
-     */
     private static String stripImageChipTokens(String text) {
         if (text == null) return null;
         List<PastedRefParser.Ref> refs = PastedRefParser.parseReferences(text);
@@ -627,15 +500,6 @@ public final class MirrorHub {
         }
     }
 
-    /**
-     * Latches the turn's first stream-output clock, once per turn: the first
-     * text/thinking delta, Assistant message, or System notice the chat shows
-     * (Progress is control-plane, not model output). The engine's own
-     * bookkeeping notices — the session-init line it emits the instant a turn
-     * starts, metrics — are not output; latching on them read every headless
-     * turn's TTFT as zero. Turn-completion frames read the latch for the TTFT
-     * row; a turn with no recorded output carries no reading.
-     */
     private void recordFirstOutput(String sessionId, SDKMessage msg) {
         if (turnFirstOutputClocks.containsKey(sessionId)) return;
         if (msg instanceof SDKMessage.Assistant
@@ -646,7 +510,6 @@ public final class MirrorHub {
         }
     }
 
-    /** Whether a system message is a notice the chat shows rather than engine bookkeeping. */
     private static boolean isChatNotice(SDKMessage.System system) {
         return system.message().content() != null && !isNonChatSystemSubtype(system.message().subtype());
     }
@@ -656,7 +519,6 @@ public final class MirrorHub {
             subtype, "system_init", "api_metrics", "thinking", "model_refusal_no_fallback");
     }
 
-    /** The draft kind a stream event appends to, or null for control events. */
     private static String deltaKind(String eventType) {
         return switch (eventType) {
             case "content_block_delta" -> "text";
@@ -665,13 +527,6 @@ public final class MirrorHub {
         };
     }
 
-    /**
-     * Projects one stream event. Text and thinking deltas append to the
-     * session's draft and fan out as transient delta frames; a streaming
-     * fallback restarts the blocks from scratch, so the draft resets and the
-     * next delta lands at offset 0 (which a client reads as "replace").
-     * Other stream events are control-plane.
-     */
     private void onStreamEvent(String sessionId, String eventType, Object data) {
         if (Strings.CS.equals(eventType, "streaming_fallback_began")) {
             drafts.remove(sessionId);
@@ -694,24 +549,6 @@ public final class MirrorHub {
         publishTransient(sessionId, "output." + kind + ".delta", payload);
     }
 
-    /**
-     * Projects one tool/agent progress message — the sub-agent's live content
-     * channel. A web client follows a running sub-agent through these frames,
-     * keyed by {@code tool_use_id}; the agent id doubles as the sidechain
-     * transcript key for a client that wants the on-disk transcript instead.
-     * <p>
-     * Three fields answer three different questions, and a reader needs all
-     * three to follow a child honestly: {@code prompt} is what the sub-agent was
-     * asked, {@code content} is the one-line activity it is on *now* (see
-     * {@link #agentText} — a tool call reads as `Read(path)`, prose reads as
-     * prose), and {@code message} is the producer's own status line when it has
-     * one. {@code content} is an activity ticker, not a transcript: the child's
-     * full output lives in the sidechain, which is why the frame carries a single
-     * line and the client is expected to offer the transcript for the rest.
-     * <p>
-     * {@code content} falls back to {@code output} only when no child message
-     * produced one, so the two projections never overwrite each other.
-     */
     private void publishProgress(String sessionId, SDKMessage.Progress progress) {
         ProgressMessage message = progress.message();
         if (message == null || message.data() == null) return;
@@ -735,21 +572,6 @@ public final class MirrorHub {
         publish(sessionId, "tool.progress", payload);
     }
 
-    /**
-     * One line of sub-agent activity for the live progress channel, or null when
-     * the message carries nothing a reader can follow.
-     * <p>
-     * A running sub-agent's progress arrives as the child's own messages, and the
-     * useful line is not always prose: an assistant turn *calling* a tool is the
-     * activity, so it is projected as `Name(args)` — the same vocabulary the TUI's
-     * agent progress presenter renders, kept deliberately instead of dropped,
-     * because an agent that reads files emits tool calls rather than narration and
-     * a text-only projection shows the reader nothing at all.
-     * <p>
-     * Only the first tool use becomes the line: one frame is one activity, and the
-     * subsequent blocks of the same assistant turn are separate frames' worth of
-     * work that the next message will carry.
-     */
     private static String agentText(Message message) {
         if (message instanceof AssistantMessage assistant) return assistantActivity(assistant);
         if (!(message instanceof UserMessage user)) return null;
@@ -764,7 +586,6 @@ public final class MirrorHub {
         return body.isEmpty() ? null : body.toString();
     }
 
-    /** An assistant turn's activity line: its first tool use, else its prose. */
     private static String assistantActivity(AssistantMessage assistant) {
         AssistantContent content = assistant.message();
         if (content == null || content.content() == null) return null;
@@ -782,12 +603,6 @@ public final class MirrorHub {
         return prose.isEmpty() ? null : prose.toString();
     }
 
-    /**
-     * The most telling string argument of a tool use, for the activity line — the
-     * first textual value in the input object, which for this product's tools is
-     * the command, path, pattern, or prompt that identifies the work. Kept short:
-     * this is a one-line progress tick, not a rendering of the call.
-     */
     private static String toolArgsSummary(JsonNode input) {
         if (input == null || !input.isObject()) return "";
         for (var field : input.properties()) {
@@ -835,24 +650,20 @@ public final class MirrorHub {
         // Epoch ms for the turn-tail's trailing clock label — the same fact
         // the snapshot path stamps on its assistant entries.
         payload.put("time", System.currentTimeMillis());
-        // The per-turn delta: this session's durable fold diffed against the
-        // baseline captured at the turn's start. The reader resolves the same
-        // live-engine fold the session-context endpoint serves, so the frame
-        // never carries a client-side derivation (spec §6). Absent baseline
-        // or unavailable fold leaves the frame without the delta.
+
         SessionMetricsSnapshot baseline = turnBaselines.remove(sessionId);
         String turnModel = turnModels.remove(sessionId);
-        Optional<SessionMetricsSnapshot> fold = baseline == null
-            ? Optional.empty()
-            : metricsReader.apply(sessionId).filter(SessionMetricsSnapshot::complete);
+        Optional<SessionMetricsSnapshot> fold = metricsReader.apply(sessionId)
+            .filter(SessionMetricsSnapshot::complete);
         if (fold.isPresent()) {
             payload.put("turn", fold.get().turns());
-            payload.set("turn_usage", turnUsageBody(baseline, fold.get(), turnModel));
+            if (baseline != null) {
+                payload.set("turn_usage", turnUsageBody(baseline, fold.get(), turnModel));
+            }
         }
         publish(sessionId, "turn.completed", payload);
     }
 
-    /** One completed turn's token-bucket delta between two durable folds. */
     private static ObjectNode turnUsageBody(
             SessionMetricsSnapshot baseline, SessionMetricsSnapshot fold, String model) {
         ObjectNode usage = object();
@@ -914,15 +725,6 @@ public final class MirrorHub {
         }
     }
 
-    /**
-     * This assistant step's identity: the message uuid the snapshot path
-     * serves as its assistant entry id, falling back to the provider
-     * envelope's message id. The per-block frames carry it so a client can
-     * reassemble the step boundary this projection would otherwise flatten —
-     * frames sharing one id are one assistant message, which is what keeps a
-     * turn's tool steps separate rows from its final answer. A synthetic
-     * System message has no step of its own and carries no id.
-     */
     private static String stepId(AssistantMessage message) {
         if (StringUtils.isNotBlank(message.uuid())) return message.uuid();
         AssistantContent envelope = message.message();
@@ -960,15 +762,6 @@ public final class MirrorHub {
         }
     }
 
-    /**
-     * The sidechain transcript path for a completed sub-agent tool, or null.
-     *
-     * <p>Agent-family tools attach a structured {@code toolUseResult} payload
-     * carrying the {@code agentId}; the transcript file lives under the
-     * session's project directory in the {@code SessionManager} sidechain
-     * shape ({@code <project>/<sessionId>/subagents/agent-<agentId>.jsonl}),
-     * the same path the TUI's local-agent viewer polls.
-     */
     private String agentTranscriptPath(String sessionId, String toolName, Object toolUseResult) {
         if (toolUseResult == null
                 || !(Strings.CS.equals("Task", toolName) || Strings.CS.equals("Agent", toolName))) {
@@ -988,12 +781,6 @@ public final class MirrorHub {
             + ".jsonl";
     }
 
-    /**
-     * The file path(s) a Write/Edit/NotebookEdit tool produced, or empty for
-     * every other tool. Write/Edit carry the path on {@code FileChangeResult}'s
-     * {@code filePath} field; NotebookEdit's structured result is a raw
-     * {@code ObjectNode} with a differently-named {@code notebook_path} field.
-     */
     private static List<String> toolLocations(String toolName, Object toolUseResult) {
         String field = switch (toolName) {
             case "Write", "Edit" -> "filePath";
@@ -1012,13 +799,6 @@ public final class MirrorHub {
             ? List.of(path.asText()) : List.of();
     }
 
-    /**
-     * Projects one tool result into the alignment spec's {@code ToolResult}
-     * shape: a type discriminator per tool family, the concatenated textual
-     * payload (bounded, with an explicit truncation marker), and the error
-     * message on failed results. Non-text blocks (images) carry no mirror
-     * text; the transcript stays the source of truth for full output.
-     */
     private ObjectNode projectToolResult(ToolResultBlock result, String toolName) {
         ObjectNode node = object();
         node.put("type", resultType(toolName));
@@ -1037,7 +817,6 @@ public final class MirrorHub {
         return node;
     }
 
-    /** Concatenates the result's textual content blocks, or null when none. */
     private static String toolResultText(ToolResultBlock result) {
         if (result.content() == null || result.content().isEmpty()) return null;
         StringBuilder body = new StringBuilder();
@@ -1047,7 +826,6 @@ public final class MirrorHub {
         return body.isEmpty() ? null : body.toString();
     }
 
-    /** The typed result discriminator for the tool family, when known. */
     private static String resultType(String toolName) {
         if (toolName == null) return "tool_result";
         return switch (toolName) {
@@ -1056,16 +834,12 @@ public final class MirrorHub {
             case "Write" -> "write_to_file_tool_result";
             case "Edit", "NotebookEdit" -> "replace_in_file_tool_result";
             case "Task", "Agent" -> "task_tool_result";
-            // The legacy single-shot to-do list. The live board the webui dock
-            // renders is the v2 task board (TaskBoardPort, pushed as
-            // `task_board`); this discriminator only keeps a v1 result from
-            // rendering as a generic I/O card when that path is re-enabled.
+
             case "TodoWrite" -> "todo_write_tool_result";
             default -> "tool_result";
         };
     }
 
-    /** Remembers one tool use's name for the later result frame, bounded. */
     private void rememberToolName(String toolUseId, String toolName) {
         if (toolUseId == null || toolName == null) return;
         toolNamesByUseId.put(toolUseId, toolName);
@@ -1086,10 +860,7 @@ public final class MirrorHub {
      */
     public void publishRemote(String sessionId, String event, JsonNode payload) {
         if (sessionId != null && subscriptions.containsKey(sessionId)) {
-            // Defense-in-depth: a session already followed directly in-process by this hub must
-            // never accept looped-back remote mirror frames, which would otherwise publish a
-            // second copy of every output.text / output.thinking / tool.started event under a new
-            // journal id.
+
             return;
         }
         if (Strings.CS.equals("output.text", event)
@@ -1170,18 +941,6 @@ public final class MirrorHub {
         return frame;
     }
 
-    /**
-     * Delivers one frame to every subscriber, isolating each subscriber's failure.
-     *
-     * <p>A sink writes to one SSE lane, and it throws as soon as that lane's
-     * browser has gone: the exchange's output stream rejects the next write. The
-     * fan-out runs on whichever thread published — for a remote session that is
-     * the {@code session-link-client-reader} thread — so an escaping exception
-     * would end that reader and close the whole Session Link, failing every later
-     * forward to that TUI with {@code session-link connection closed} until the
-     * pool rediscovered it. One closed tab must not cost the gateway its link to a
-     * worker, and it must not starve the other subscribers of the same frame.
-     */
     private void fanOut(MirrorFrame frame) {
         for (Consumer<MirrorFrame> sink : sinks) {
             try {
@@ -1194,11 +953,6 @@ public final class MirrorHub {
         }
     }
 
-    /**
-     * Fans one live-stream frame out without journaling it: a reconnecting
-     * client resumes from the settled journal, never from a delta, and the
-     * deltas would otherwise evict the settled frames from the ring.
-     */
     private void publishTransient(String sessionId, String event, ObjectNode payload) {
         payload.put("session_id", sessionId);
         MirrorFrame frame = new MirrorFrame(TRANSIENT_ID, event, payload.toString());

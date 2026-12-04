@@ -133,7 +133,7 @@ public final class PluginMarketplaceAdapter implements PluginMarketplacePort {
     public void removeMarketplace(String name) {
         List<String> removedPluginIds = installedPlugins().stream()
             .map(InstalledPlugin::pluginId)
-            .filter(pluginId -> name.equals(PluginMarketplacePort.pluginMarketplace(pluginId)))
+            .filter(pluginId -> name.equals(PluginMarketplacePort.marketplaceOf(pluginId)))
             .toList();
         marketplaces.remove(name);
         removedPluginIds.forEach(this::deleteOptions);

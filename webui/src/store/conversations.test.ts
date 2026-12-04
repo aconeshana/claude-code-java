@@ -146,13 +146,6 @@ describe('conversations frame reduction', () => {
   })
 
   it('stamps the turn tail facts on every row, like the snapshot path', () => {
-    // The tail's anchor is the turn's last text-bearing step, NOT necessarily
-    // the closing row (a turn ending on a tool call anchors on an earlier
-    // step), so the facts must reach every row of the turn exactly as
-    // GatewayMessagesSnapshotHandler.assistantEntry stamps them. The single
-    // tail is the fold view's `tailAnchors` gate, not a stamping restriction
-    // — see turnProcess.test.ts. Stamping only the closing row left the
-    // anchor factless on the live path while a reload showed the tail.
     store().applyFrame(frame('turn.started', 1, { display_text: 'go', permission_mode: 'ask', origin: 'chat' }))
     store().applyFrame(frame('output.text', 2, { content: 'step one', message_id: 'm1' }))
     store().applyFrame(frame('output.text', 3, { content: 'step two', message_id: 'm2' }))
@@ -415,6 +408,34 @@ describe('conversations frame reduction', () => {
     expect(conversation.messages[0]).toMatchObject({ kind: 'assistant', open: false })
     expect(conversation.messages[1]).toMatchObject({ kind: 'user', text: 'again' })
     expect(conversation.messages[2]).toMatchObject({ kind: 'assistant', textBlocks: ['第二轮'], open: true })
+  })
+
+  it('closes a trailing open assistant row and stamps time when turn.started, session.idle, session.error, or turn.cancelled arrives', () => {
+    store().applyFrame(frame('turn.started', 1, { display_text: 'q1', permission_mode: 'ask', origin: 'chat', time: 100 }))
+    store().applyFrame(frame('output.text', 2, { content: '未结算输出', message_id: 'm1' }))
+    store().applyFrame(frame('turn.started', 3, { display_text: '继续', permission_mode: 'ask', origin: 'chat', time: 200 }))
+    let messages = useConversations.getState().conversations[SESSION].messages
+    expect(messages[1]).toMatchObject({ kind: 'assistant', open: false, time: 200 })
+
+    store().applyFrame(frame('output.text', 4, { content: '出错输出', message_id: 'm2' }))
+    store().applyFrame(frame('session.error', 5, { message: 'timeout' }))
+    messages = useConversations.getState().conversations[SESSION].messages
+    expect(messages[3]).toMatchObject({ kind: 'assistant', open: false })
+    expect((messages[3] as Extract<typeof messages[number], { kind: 'assistant' }>).time).toBeTypeOf('number')
+
+    store().applyFrame(frame('turn.started', 6, { display_text: 'q3', permission_mode: 'ask', origin: 'chat', time: 300 }))
+    store().applyFrame(frame('output.text', 7, { content: '空闲输出', message_id: 'm3' }))
+    store().applyFrame(frame('session.idle', 8, {}))
+    messages = useConversations.getState().conversations[SESSION].messages
+    expect(messages[5]).toMatchObject({ kind: 'assistant', open: false })
+    expect((messages[5] as Extract<typeof messages[number], { kind: 'assistant' }>).time).toBeTypeOf('number')
+
+    store().applyFrame(frame('turn.started', 9, { display_text: 'q4', permission_mode: 'ask', origin: 'chat', time: 400 }))
+    store().applyFrame(frame('output.text', 10, { content: '取消输出', message_id: 'm4' }))
+    store().applyFrame(frame('turn.cancelled', 11, {}))
+    messages = useConversations.getState().conversations[SESSION].messages
+    expect(messages[7]).toMatchObject({ kind: 'assistant', open: false })
+    expect((messages[7] as Extract<typeof messages[number], { kind: 'assistant' }>).time).toBeTypeOf('number')
   })
 
   it('threads a tool.completed result\'s locations into the tool call', () => {
