@@ -530,17 +530,31 @@ final class CliHeadlessSessionFactory {
         return original != null ? original : Path.of(System.getProperty("user.dir", "."));
     }
 
-    private static Optional<String> resolveResumedModel(List<Message> priorMessages) {
+    private Optional<String> resolveResumedModel(List<Message> priorMessages) {
         if (priorMessages == null || priorMessages.isEmpty()) return Optional.empty();
         for (int i = priorMessages.size() - 1; i >= 0; i--) {
             Message msg = priorMessages.get(i);
             if (msg instanceof com.claudecode.core.message.AssistantMessage assistant
                     && assistant.message() != null
                     && StringUtils.isNotBlank(assistant.message().model())) {
-                return Optional.of(assistant.message().model().strip());
+                String candidate = assistant.message().model().strip();
+                if (isResumableModel(candidate)) {
+                    return Optional.of(candidate);
+                }
             }
         }
         return Optional.empty();
+    }
+
+    private boolean isResumableModel(String candidate) {
+        if (StringUtils.isBlank(candidate) || Strings.CS.equals("<synthetic>", candidate)) {
+            return false;
+        }
+        if (customModels != null && customModels.find(candidate).isPresent()) {
+            return true;
+        }
+        return showBuiltInModelFamilies
+            && com.claudecode.core.model.ModelCatalog.isBuiltInSelection(candidate);
     }
 
     private static String loadClaudeMd(Path cwd) {

@@ -183,4 +183,49 @@ class CliHeadlessSessionModelTest {
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("not available");
     }
+
+    @Test
+    void resumingIgnoresUnconfiguredUpstreamAliasModelAndFallsBackToDefault() {
+        CliHeadlessSessionFactory factory = new CliHeadlessSessionFactory(
+            new EmptyStreamingClient(), new ToolRegistry(), new DefaultQuerySessionFactory(),
+            new PermissionGate(ToolPermissionContext.of(project)),
+            "anthropic.claude-sonnet-5", new FixedCatalog(List.of(SHADOWING_CUSTOM)), false);
+        var proxyReply = new com.claudecode.core.message.AssistantMessage(
+            "a-1",
+            com.claudecode.core.message.AssistantContent.apiResponse(
+                "msg-1", List.of(new com.claudecode.core.message.TextBlock("hi")),
+                com.claudecode.core.message.Usage.EMPTY, "ks-llm-v2", "end_turn", null));
+        var syntheticReply = new com.claudecode.core.message.AssistantMessage(
+            "a-2",
+            com.claudecode.core.message.AssistantContent.apiResponse(
+                "msg-2", List.of(new com.claudecode.core.message.TextBlock("err")),
+                com.claudecode.core.message.Usage.EMPTY, "<synthetic>", "end_turn", null));
+
+        var assembled = factory.assemble("resumed-alias", project.toString(),
+            List.of(proxyReply, syntheticReply));
+
+        assertThat(assembled.host().models().get().current())
+            .as("unconfigured upstream alias ks-llm-v2 or <synthetic> must not override defaultModel")
+            .isEqualTo("anthropic.claude-sonnet-5");
+    }
+
+    @Test
+    void resumingRestoresConfiguredCustomModel() {
+        CustomModelConfig glm = new CustomModelConfig(
+            "glm-5.3", SHADOWING_CUSTOM.protocol(),
+            "https://example.invalid/v1", "k", java.util.Map.of());
+        CliHeadlessSessionFactory factory = new CliHeadlessSessionFactory(
+            new EmptyStreamingClient(), new ToolRegistry(), new DefaultQuerySessionFactory(),
+            new PermissionGate(ToolPermissionContext.of(project)),
+            "anthropic.claude-sonnet-5", new FixedCatalog(List.of(SHADOWING_CUSTOM, glm)), false);
+        var reply = new com.claudecode.core.message.AssistantMessage(
+            "a-1",
+            com.claudecode.core.message.AssistantContent.apiResponse(
+                "msg-1", List.of(new com.claudecode.core.message.TextBlock("hi")),
+                com.claudecode.core.message.Usage.EMPTY, "glm-5.3", "end_turn", null));
+
+        var assembled = factory.assemble("resumed-glm", project.toString(), List.of(reply));
+
+        assertThat(assembled.host().models().get().current()).isEqualTo("glm-5.3");
+    }
 }
