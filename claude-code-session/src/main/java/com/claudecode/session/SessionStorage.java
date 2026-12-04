@@ -1093,6 +1093,9 @@ public class SessionStorage {
                                     if (prompt != null) metaLastPrompt = prompt;
                                     String candidate = JsonUtils.textOrNull(metaNode, "leafUuid");
                                     if (candidate != null) metaLeafUuid = candidate;
+                                    if (metaNode.path("rewound").asBoolean(false)) {
+                                        applyRewindAnchor(messages, candidate);
+                                    }
                                 }
                                 case "file-history-snapshot" -> {
                                     String messageId = JsonUtils.textOrNull(metaNode, "messageId");
@@ -1385,7 +1388,21 @@ public class SessionStorage {
             String line = lines.get(i).trim();
             if (line.isEmpty()) continue;
             // Skip metadata-only entries (type: custom-title, ai-title, last-prompt, etc.)
-            if (isMetadataEntry(line)) continue;
+            if (isMetadataEntry(line)) {
+                if (Strings.CS.contains(line, "\"last-prompt\"")
+                        && Strings.CS.contains(line, "\"rewound\":true")) {
+                    try {
+                        JsonNode meta = mapper.readTree(line);
+                        if (Strings.CS.equals("last-prompt", meta.path("type").asText())
+                                && meta.path("rewound").asBoolean(false)) {
+                            applyRewindAnchor(messages, JsonUtils.textOrNull(meta, "leafUuid"));
+                        }
+                    } catch (JsonProcessingException _) {
+                        // ignore malformed metadata row
+                    }
+                }
+                continue;
+            }
             try {
                 Message msg = readTranscriptMessage(line);
                 messages.add(msg);
@@ -1396,6 +1413,21 @@ public class SessionStorage {
             }
         }
         return messages;
+    }
+
+    private static void applyRewindAnchor(List<Message> messages, String leafUuid) {
+        if (StringUtils.isBlank(leafUuid)) {
+            messages.clear();
+            return;
+        }
+        for (int i = messages.size() - 1; i >= 0; i--) {
+            if (Strings.CS.equals(messages.get(i).uuid(), leafUuid)) {
+                if (i + 1 < messages.size()) {
+                    messages.subList(i + 1, messages.size()).clear();
+                }
+                return;
+            }
+        }
     }
 
 

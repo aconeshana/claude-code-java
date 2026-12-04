@@ -350,8 +350,11 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
         // Skill listing); derive them from the registry rather than leaving the
         // list empty and accidentally suppressing those attachments.
         String resolvedCwd = cwdOverride != null ? cwdOverride : resolveWorkingDirectory(request);
-        SessionIdentity effectiveSessionIdentity = sessionIdentity != null
-            ? sessionIdentity : SessionIdentity.newRandom();
+        String parentSessionId = request.parentContext() != null
+            ? request.parentContext().sessionId() : null;
+        SessionIdentity effectiveSessionIdentity = StringUtils.isNotBlank(parentSessionId)
+            ? SessionIdentity.of(parentSessionId)
+            : (sessionIdentity != null ? sessionIdentity : SessionIdentity.newRandom());
         boolean sdkSubAgent = request.async()
             || Boolean.parseBoolean(System.getProperty("claude.code.nonInteractive", "false"));
         List<String> effectiveToolNames = effectiveToolNames(request);
@@ -669,15 +672,18 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
                 sidechainRecorder.setTeamInfoResolver(_ -> teamInfo);
             }
             subEngine.execution().setTranscriptSink(sidechainRecorder);
-            if (sessionIdentity != null) {
+            String effectiveSid = StringUtils.isNotBlank(parentSessionId)
+                ? parentSessionId
+                : (sessionIdentity != null ? sessionIdentity.get() : null);
+            if (StringUtils.isNotBlank(effectiveSid)) {
 
                 // query() starts.  The child dispatcher is created before the
                 // first transcript write, so establish the sidechain turn id
                 // here as well; SubagentStop and the child user JSONL row then
                 // share the exact same UUID.
-                sidechainRecorder.recordPromptStart(sessionIdentity.get(), null);
+                sidechainRecorder.recordPromptStart(effectiveSid, null);
             }
-            if (effectiveRequest.fork() && sessionIdentity != null
+            if (effectiveRequest.fork() && StringUtils.isNotBlank(effectiveSid)
                     && effectiveRequest.parentContext() != null
                     && effectiveRequest.priorMessages() != null) {
                 List<Message> parentContextMessages =
@@ -687,7 +693,7 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
                             >= parentContextMessages.size()) {
                     Message parentLast = parentContextMessages.getLast();
                     sidechainRecorder.recordForkContextRef(
-                        sessionIdentity.get(), agentId, sessionIdentity.get(),
+                        effectiveSid, agentId, effectiveSid,
                         parentLast.uuid(), parentContextMessages.size());
                     // submitPrepared receives parent-prefix + fork directive as
                     // one prepared list and therefore does not run the ordinary

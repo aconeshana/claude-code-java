@@ -245,10 +245,12 @@ export function ChatView(
           const collapsed = role === 'member' && memberTurn !== undefined
             && !foldView.expandedTurns.has(memberTurn)
           let lastUserPrompt: string | undefined
+          let lastUserMessageId: string | undefined
           for (let i = index - 1; i >= 0; i -= 1) {
             const prev = rendered[i]
             if (prev?.kind === 'user' && prev.text.trim() !== '') {
               lastUserPrompt = prev.text
+              lastUserMessageId = prev.id
               break
             }
           }
@@ -272,6 +274,7 @@ export function ChatView(
                   : undefined}
                 sessionId={sessionId}
                 retryPrompt={lastUserPrompt}
+                retryUserMessageId={lastUserMessageId}
               />
             </div>,
           )

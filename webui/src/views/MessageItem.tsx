@@ -10,9 +10,9 @@ import { MarkdownText } from '@vendor/ui-primitives/markdown/MarkdownText'
 import type { MarkdownLabels } from '@vendor/ui-primitives/markdown/MarkdownText'
 import css from '@chat-styles/MessageItem.module.css'
 import actionCss from '@chat-styles/MessageIconActions.module.css'
-import { forkSession, submitTurn } from '../api/client'
+import { executeRewind, fetchSnapshot, forkSession, submitTurn } from '../api/client'
 import { toast } from '../store/toast'
-import type { MessageState } from '../store/conversations'
+import { toMessageState, useConversations, type MessageState } from '../store/conversations'
 import { useTranscriptView } from '../store/transcriptView'
 import { useTranslate } from '../i18n/useTranslate'
 import { STATS_NS, statsDicts } from '../i18n/dictionaries/stats'
@@ -44,7 +44,7 @@ import turnTailCss from '@chat-styles/TurnTailNodeView.module.css'
  * row of each turn carries it — never one per step.
  */
 export function MessageItem({ message, hideReasoning = false, showTail = false,
-  changesTurn, sessionId = null, inSubagentTranscript = false, retryPrompt, part = 'all' }: {
+  changesTurn, sessionId = null, inSubagentTranscript = false, retryPrompt, retryUserMessageId, part = 'all' }: {
   message: MessageState
   hideReasoning?: boolean
   showTail?: boolean
@@ -53,6 +53,8 @@ export function MessageItem({ message, hideReasoning = false, showTail = false,
   inSubagentTranscript?: boolean
   /** Preceding user prompt text for the assistant turn's Retry action. */
   retryPrompt?: string | undefined
+  /** Preceding user message id so Retry rewinds the failed/previous turn instead of duplicating it. */
+  retryUserMessageId?: string | undefined
   /** When split across a step-process group: `process`/`reasoning`/`tools` render process slices, `response` renders prose/tail. */
   part?: 'all' | 'process' | 'reasoning' | 'tools' | 'response'
 }) {
@@ -77,6 +79,7 @@ export function MessageItem({ message, hideReasoning = false, showTail = false,
       sessionId={sessionId}
       inSubagentTranscript={inSubagentTranscript}
       retryPrompt={retryPrompt}
+      retryUserMessageId={retryUserMessageId}
       part={part}
     />
   )
@@ -232,7 +235,7 @@ function UserItem({
 }
 
 function AssistantItem({ message, t, hideReasoning, showTail, changesTurn, sessionId,
-  inSubagentTranscript, retryPrompt, part = 'all' }: {
+  inSubagentTranscript, retryPrompt, retryUserMessageId, part = 'all' }: {
   message: Extract<MessageState, { kind: 'assistant' }>
   t: ReturnType<typeof useTranslate>
   hideReasoning: boolean
@@ -241,6 +244,7 @@ function AssistantItem({ message, t, hideReasoning, showTail, changesTurn, sessi
   sessionId: string | null
   inSubagentTranscript: boolean
   retryPrompt?: string | undefined
+  retryUserMessageId?: string | undefined
   part?: 'all' | 'process' | 'reasoning' | 'tools' | 'response'
 }) {
   const showReasoning = part === 'all' || part === 'process' || part === 'reasoning'
@@ -335,7 +339,34 @@ function AssistantItem({ message, t, hideReasoning, showTail, changesTurn, sessi
                     onClick={() => {
                       if (retrying) return
                       setRetrying(true)
-                      void submitTurn(addressedSessionId, retryPrompt).finally(() => { setRetrying(false) })
+                      const runRetry = async (): Promise<void> => {
+                        if (retryUserMessageId != null && retryUserMessageId !== '') {
+                          let targetId = retryUserMessageId
+                          if (targetId.startsWith('live-user-')) {
+                            const prevMessages = useConversations.getState().conversations[addressedSessionId]?.messages ?? []
+                            const prevUsers = prevMessages.filter((m) => m.kind === 'user')
+                            const ordinal = prevUsers.findIndex((m) => m.id === targetId)
+                            const snap = await fetchSnapshot(addressedSessionId)
+                            const snapUsers = snap.messages
+                              .map(toMessageState)
+                              .filter((m): m is Extract<typeof m, { kind: 'user' }> => m.kind === 'user')
+                            const resolved = (ordinal >= 0 ? snapUsers[ordinal]?.id : undefined)
+                              ?? [...snapUsers].reverse().find((m) => m.text === retryPrompt)?.id
+                            if (resolved != null && resolved !== '' && !resolved.startsWith('live-user-')) {
+                              targetId = resolved
+                            }
+                          }
+                          try {
+                            await executeRewind(addressedSessionId, targetId, 'conversation_only')
+                            await useConversations.getState().loadSnapshot(addressedSessionId)
+                            await useSessions.getState().refresh()
+                          } catch {
+                            // Fall back to plain submit if rewind is unsupported for this session.
+                          }
+                        }
+                        await submitTurn(addressedSessionId, retryPrompt)
+                      }
+                      void runRetry().finally(() => { setRetrying(false) })
                     }}
                   >
                     <IconRefreshOutline16 />

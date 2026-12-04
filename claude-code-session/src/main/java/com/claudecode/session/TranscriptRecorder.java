@@ -352,16 +352,20 @@ public class TranscriptRecorder implements TranscriptSink {
      * without it a resumed session has no durable boundary and reads the orphan branch.
      */
     private void writeRewindAnchor(String sessionId, Path sessionFile, String anchorUuid) {
-        if (StringUtils.isBlank(anchorUuid)) return;
+        String normalizedAnchor = StringUtils.defaultString(anchorUuid);
         ObjectNode entry = JsonUtils.getMapper().createObjectNode();
         entry.put("type", "last-prompt");
-        entry.put("leafUuid", anchorUuid);
+        entry.put("leafUuid", normalizedAnchor);
         entry.put("explicit", true);
         entry.put("rewound", true);
         entry.put("sessionId", sessionId);
         writeCustom(sessionId, sessionFile, entry);
-        currentLeaves.put(sessionFile.toString(),
-            new LeafState(anchorUuid, Instant.now()));
+        if (StringUtils.isNotBlank(normalizedAnchor)) {
+            currentLeaves.put(sessionFile.toString(),
+                new LeafState(normalizedAnchor, Instant.now()));
+        } else {
+            currentLeaves.remove(sessionFile.toString());
+        }
     }
 
     @Override
