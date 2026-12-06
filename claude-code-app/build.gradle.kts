@@ -111,9 +111,11 @@ val moduleArchitectureInputs = rootProject.fileTree(rootProject.projectDir) {
     include("claude-code-*/src/test/java/**/*.java")
 }
 
-// GuideOwnershipTest reads the agent guides and every source tree they cite from disk.
+// GuideOwnershipTest reads the agent guides and every source tree they cite from disk;
+// VerificationMapStructureTest reads the verify-poco feature map.
 val agentGuideInputs = rootProject.fileTree(rootProject.projectDir) {
     include("settings.gradle.kts", "CLAUDE.md", "docs/*.md", "webui/UPSTREAM.md")
+    include(".claude/skills/verify-poco/features/*.md")
     include("claude-code-*/**/README.md", "claude-code-*/src/**/*.kt")
     include("formal/**/*.lean", "buildSrc/**/*.kt", "build-recipes/**/*.java")
     include("webui/src/**/*.ts", "webui/src/**/*.tsx", "webui/vendor/**/*.ts", "webui/vendor/**/*.tsx")
