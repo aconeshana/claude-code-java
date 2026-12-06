@@ -4,7 +4,7 @@ import com.claudecode.core.constants.AnsiStyle;
 
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 import com.claudecode.ui.lanterna.theme.RgbColor;
-import com.claudecode.ui.lanterna.features.settings.UiSettings;
+import com.claudecode.ui.settings.UiSettings;
 import com.claudecode.ui.syntax.ScopeColorMap;
 import com.claudecode.ui.syntax.TmTokenizer;
 import java.util.EnumSet;

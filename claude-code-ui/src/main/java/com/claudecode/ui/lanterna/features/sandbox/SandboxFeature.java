@@ -2,7 +2,7 @@ package com.claudecode.ui.lanterna.features.sandbox;
 
 import com.claudecode.ui.lanterna.dialog.SandboxSettingsDialog;
 import com.claudecode.core.engine.SandboxConfig;
-import com.claudecode.ui.lanterna.features.settings.UiSettings;
+import com.claudecode.ui.settings.UiSettings;
 import com.googlecode.lanterna.gui2.Component;
 import com.googlecode.lanterna.gui2.WindowBasedTextGUI;
 import java.util.List;

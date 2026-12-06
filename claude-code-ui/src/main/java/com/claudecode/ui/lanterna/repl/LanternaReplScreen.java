@@ -45,7 +45,7 @@ import com.claudecode.ui.lanterna.features.projects.ProjectPanel;
 import com.claudecode.ui.lanterna.features.projects.ProjectPanelController;
 import com.claudecode.ui.lanterna.features.settings.AutoModeEntryWarningController;
 import com.claudecode.ui.lanterna.features.settings.BypassPermissionsStartupGate;
-import com.claudecode.ui.lanterna.features.settings.UiSettings;
+import com.claudecode.ui.settings.UiSettings;
 import com.claudecode.ui.lanterna.features.web.WebGatewayFeature;
 import com.claudecode.ui.lanterna.input.InputActions;
 import com.claudecode.ui.lanterna.input.InputPanel;

@@ -11,7 +11,7 @@ import com.claudecode.commands.CommandRegistry;
 import com.claudecode.ui.lanterna.input.InputPanel;
 import com.claudecode.tools.skills.Skill;
 import com.claudecode.core.prompt.ArgumentSubstitutor;
-import com.claudecode.ui.lanterna.features.settings.UiSettings;
+import com.claudecode.ui.settings.UiSettings;
 import com.googlecode.lanterna.gui2.WindowBasedTextGUI;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;

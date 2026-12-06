@@ -26,6 +26,7 @@ import com.claudecode.ui.lanterna.repl.ReplCommandUiBridge;
 import com.claudecode.ui.lanterna.repl.ReplTranscriptSink;
 import com.claudecode.ui.lanterna.status.StatusDiagnostics;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
+import com.claudecode.ui.settings.UiSettings;
 import com.googlecode.lanterna.gui2.Component;
 import com.googlecode.lanterna.gui2.WindowBasedTextGUI;
 import java.util.ArrayList;

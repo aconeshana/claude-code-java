@@ -8,7 +8,7 @@ import com.claudecode.core.pokemon.PokemonRoster;
 import com.claudecode.core.pokemon.PokemonEvolution;
 import com.claudecode.core.text.FormatUtils;
 import com.claudecode.ui.ProductName;
-import com.claudecode.ui.lanterna.features.settings.UiSettings;
+import com.claudecode.ui.settings.UiSettings;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 import com.claudecode.ui.lanterna.transcript.MessagePanel;
 import com.googlecode.lanterna.SGR;

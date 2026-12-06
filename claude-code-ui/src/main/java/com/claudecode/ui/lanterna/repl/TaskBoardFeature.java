@@ -3,7 +3,7 @@ package com.claudecode.ui.lanterna.repl;
 import com.claudecode.core.io.IoUtils;
 import com.claudecode.runtime.tasks.TaskBoardPort;
 import com.claudecode.ui.lanterna.components.SpinnerComponent;
-import com.claudecode.ui.lanterna.features.settings.UiSettings;
+import com.claudecode.ui.settings.UiSettings;
 import com.claudecode.ui.lanterna.features.tasks.TaskBoardPresentationState;
 import com.claudecode.ui.lanterna.features.tasks.TaskBoardProjection;
 import com.claudecode.ui.lanterna.features.tasks.TaskListPanel;

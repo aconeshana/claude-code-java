@@ -1,4 +1,4 @@
-package com.claudecode.ui.lanterna.features.settings;
+package com.claudecode.ui.settings;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;

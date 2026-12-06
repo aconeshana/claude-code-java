@@ -1,4 +1,4 @@
-package com.claudecode.ui.lanterna.features.help;
+package com.claudecode.ui.lanterna.features.conversation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -6,9 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.claudecode.keybindings.KeybindingResolver;
 import com.claudecode.keybindings.KeystrokeParser;
-import com.claudecode.ui.lanterna.features.help.HelpPanel.CommandEntry;
-import com.claudecode.ui.lanterna.features.help.HelpPanel.ShortcutLabels;
-import com.claudecode.ui.lanterna.features.help.HelpPanel.Tab;
+import com.claudecode.ui.lanterna.features.conversation.HelpPanel.CommandEntry;
+import com.claudecode.ui.lanterna.features.conversation.HelpPanel.ShortcutLabels;
+import com.claudecode.ui.lanterna.features.conversation.HelpPanel.Tab;
 import com.googlecode.lanterna.TerminalSize;
 import com.googlecode.lanterna.graphics.BasicTextImage;
 import com.googlecode.lanterna.gui2.TextGUIGraphicsBridge;

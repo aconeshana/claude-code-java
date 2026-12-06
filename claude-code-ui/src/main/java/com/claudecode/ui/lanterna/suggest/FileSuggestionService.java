@@ -6,7 +6,7 @@ import org.apache.commons.lang3.Strings;
 import com.claudecode.core.io.FileUtils;
 import com.claudecode.core.process.ProcessResult;
 import com.claudecode.core.process.ProcessRunner;
-import com.claudecode.ui.lanterna.features.settings.UiSettings;
+import com.claudecode.ui.settings.UiSettings;
 import com.claudecode.ui.lanterna.input.InputPanel;
 import com.claudecode.tools.files.RipGrepUtil;
 import com.claudecode.tools.files.WorkspaceFileSearch;

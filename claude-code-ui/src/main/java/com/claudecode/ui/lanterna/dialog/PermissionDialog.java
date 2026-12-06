@@ -14,7 +14,7 @@ import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.core.text.FormatUtils;
 import com.claudecode.keybindings.UserKeybindingsStore;
 import com.claudecode.ui.DiffRenderer;
-import com.claudecode.ui.lanterna.features.settings.UiSettings;
+import com.claudecode.ui.settings.UiSettings;
 import com.claudecode.ui.lanterna.input.ContextKeybindingDispatcher;
 import com.claudecode.ui.lanterna.input.ExternalEditorLauncher;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;

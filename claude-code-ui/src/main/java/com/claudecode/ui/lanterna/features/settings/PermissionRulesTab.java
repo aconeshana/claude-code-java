@@ -39,6 +39,7 @@ import com.claudecode.ui.lanterna.components.LanternaDraw;
 import com.claudecode.ui.lanterna.input.ContextKeybindingDispatcher;
 import com.claudecode.ui.lanterna.overlay.InlineOverlay;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
+import com.claudecode.ui.settings.UiSettings;
 
 /**
  * One Allow/Ask/Deny tab body for {@link PermissionsPanel} — a searchable rule list with

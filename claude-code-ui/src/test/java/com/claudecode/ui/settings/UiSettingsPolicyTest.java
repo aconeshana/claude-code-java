@@ -1,4 +1,4 @@
-package com.claudecode.ui.lanterna.features.settings;
+package com.claudecode.ui.settings;
 
 import com.claudecode.core.engine.PermissionUpdate;
 import com.claudecode.core.engine.SandboxConfig;

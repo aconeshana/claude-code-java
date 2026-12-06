@@ -12,6 +12,7 @@ import com.claudecode.permissions.RuleSource;
 import com.claudecode.permissions.ToolPermissionContext;
 import com.claudecode.core.engine.SandboxConfig;
 import com.claudecode.core.serialization.JsonUtils;
+import com.claudecode.ui.settings.UiSettings;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.googlecode.lanterna.TextColor;

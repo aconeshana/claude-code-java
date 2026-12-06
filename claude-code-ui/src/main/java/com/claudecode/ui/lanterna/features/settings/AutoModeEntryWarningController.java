@@ -1,6 +1,7 @@
 package com.claudecode.ui.lanterna.features.settings;
 
 import com.claudecode.core.message.SystemMessage;
+import com.claudecode.ui.settings.UiSettings;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Executors;

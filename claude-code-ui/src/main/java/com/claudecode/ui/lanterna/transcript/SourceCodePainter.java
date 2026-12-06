@@ -5,7 +5,7 @@ import com.claudecode.core.constants.Figures;
 import com.claudecode.core.diff.StructuredPatchHunk;
 import com.claudecode.tools.plan.PlanFiles;
 import com.claudecode.ui.DiffRenderer;
-import com.claudecode.ui.lanterna.features.settings.UiSettings;
+import com.claudecode.ui.settings.UiSettings;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 import com.claudecode.ui.syntax.ScopeColorMap;
 import com.claudecode.ui.syntax.TmTokenizer;

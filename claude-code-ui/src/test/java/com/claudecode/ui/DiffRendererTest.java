@@ -8,7 +8,7 @@ import com.claudecode.permissions.RuleSource;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.BooleanNode;
-import com.claudecode.ui.lanterna.features.settings.UiSettings;
+import com.claudecode.ui.settings.UiSettings;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

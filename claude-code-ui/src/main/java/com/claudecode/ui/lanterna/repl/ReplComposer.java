@@ -43,7 +43,7 @@ import com.claudecode.ui.lanterna.features.settings.HooksController;
 import com.claudecode.ui.lanterna.features.settings.MCPController;
 import com.claudecode.ui.lanterna.features.settings.PermissionsFeature;
 import com.claudecode.ui.lanterna.features.settings.PreferencesFeature;
-import com.claudecode.ui.lanterna.features.settings.UiSettings;
+import com.claudecode.ui.settings.UiSettings;
 import com.claudecode.ui.lanterna.features.tasks.BackgroundTasksFeature;
 import com.claudecode.ui.lanterna.features.web.WebGatewayFeature;
 import com.claudecode.ui.lanterna.input.CoordinatorNavigationController;

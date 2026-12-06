@@ -18,8 +18,6 @@ import com.claudecode.ui.lanterna.dialog.CopyPickerDialog;
 import com.claudecode.ui.lanterna.dialog.DiffDialog;
 import com.claudecode.ui.lanterna.dialog.ExportDialog;
 import com.claudecode.ui.lanterna.dialog.TagRemovalDialog;
-import com.claudecode.ui.lanterna.features.help.HelpCommandCatalog;
-import com.claudecode.ui.lanterna.features.help.HelpPanel;
 import com.claudecode.ui.lanterna.input.InputPanel;
 import com.claudecode.ui.lanterna.features.ReplFeature;
 import com.claudecode.ui.lanterna.overlay.InlineOverlay;

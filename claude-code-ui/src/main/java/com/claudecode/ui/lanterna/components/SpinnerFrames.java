@@ -8,7 +8,7 @@ import java.util.List;
 
 import com.claudecode.core.platform.Platform;
 import com.claudecode.core.process.SubprocessEnvironment;
-import com.claudecode.ui.lanterna.features.settings.UiSettings;
+import com.claudecode.ui.settings.UiSettings;
 
 /** Spinner glyph frame sets and timing constants. */
 public final class SpinnerFrames {

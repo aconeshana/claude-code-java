@@ -5,7 +5,7 @@ import com.claudecode.core.constants.AnsiColor;
 import com.claudecode.core.constants.AnsiStyle;
 import com.claudecode.core.constants.Figures;
 import com.claudecode.core.text.FormatUtils;
-import com.claudecode.ui.lanterna.features.settings.UiSettings;
+import com.claudecode.ui.settings.UiSettings;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 import com.claudecode.ui.lanterna.theme.RgbColor;
 import com.github.benmanes.caffeine.cache.Cache;

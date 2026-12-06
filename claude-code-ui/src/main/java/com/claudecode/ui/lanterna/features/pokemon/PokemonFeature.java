@@ -9,7 +9,7 @@ import com.claudecode.ui.lanterna.components.PokemonCardRenderer;
 import com.claudecode.ui.lanterna.components.PokemonEvolutionOverlay;
 import com.claudecode.ui.lanterna.components.WelcomeBlockHolder;
 import com.claudecode.ui.lanterna.dialog.PokemonHatchDialog;
-import com.claudecode.ui.lanterna.features.settings.UiSettings;
+import com.claudecode.ui.settings.UiSettings;
 import com.claudecode.ui.lanterna.input.InputPanel;
 import com.claudecode.ui.lanterna.features.ReplFeature;
 import com.claudecode.ui.lanterna.overlay.InlineOverlay;

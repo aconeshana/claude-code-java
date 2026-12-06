@@ -1,4 +1,4 @@
-package com.claudecode.ui.lanterna.features.help;
+package com.claudecode.ui.lanterna.features.conversation;
 
 import com.claudecode.keybindings.DefaultBindings;
 import com.claudecode.keybindings.KeybindingResolver;

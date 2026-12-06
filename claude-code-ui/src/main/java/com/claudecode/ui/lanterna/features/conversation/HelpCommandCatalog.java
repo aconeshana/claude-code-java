@@ -1,4 +1,4 @@
-package com.claudecode.ui.lanterna.features.help;
+package com.claudecode.ui.lanterna.features.conversation;
 
 import com.claudecode.commands.Command;
 import com.claudecode.commands.CommandContext;

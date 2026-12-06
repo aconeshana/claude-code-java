@@ -7,7 +7,7 @@ import com.claudecode.core.model.ModelNames;
 import com.claudecode.core.model.PermissionModeKind;
 import com.claudecode.permissions.PermissionGate;
 import com.claudecode.runtime.query.QuerySession;
-import com.claudecode.ui.lanterna.features.settings.UiSettings;
+import com.claudecode.ui.settings.UiSettings;
 import com.claudecode.ui.lanterna.statusline.StatusLineInputBuilder;
 import java.nio.file.Path;
 import java.util.List;

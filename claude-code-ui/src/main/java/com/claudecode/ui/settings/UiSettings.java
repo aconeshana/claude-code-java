@@ -1,4 +1,4 @@
-package com.claudecode.ui.lanterna.features.settings;
+package com.claudecode.ui.settings;
 
 import com.claudecode.core.annotation.Explanation;
 import com.claudecode.core.config.ClaudePaths;
@@ -241,18 +241,18 @@ public final class UiSettings {
     }
 
     /** Reads {@code disableAllHooks} from  top-level field. */
-    static boolean readDisableAllHooks() {
+    public static boolean readDisableAllHooks() {
         JsonNode node = backend.effectiveSetting("disableAllHooks");
         return node != null && node.isBoolean() && node.booleanValue();
     }
 
     /** Reads {@code disableAllHooks} from the policy-managed settings file. */
-    static boolean readDisableAllHooksByPolicy() {
+    public static boolean readDisableAllHooksByPolicy() {
         return readPolicyBooleanFlag("disableAllHooks");
     }
 
     /** Reads {@code allowManagedHooksOnly} from the policy-managed settings file. */
-    static boolean readAllowManagedHooksOnlyByPolicy() {
+    public static boolean readAllowManagedHooksOnlyByPolicy() {
         return readPolicyBooleanFlag("allowManagedHooksOnly");
     }
 
@@ -325,7 +325,7 @@ public final class UiSettings {
         return backend.skillUsageScores();
     }
 
-    static boolean readSkipAutoPermissionPrompt() {
+    public static boolean readSkipAutoPermissionPrompt() {
         return backend.skipAutoPermissionPrompt();
     }
 
@@ -369,7 +369,7 @@ public final class UiSettings {
             allowUnsandboxedCommands);
     }
 
-    static CompletableFuture<Void> addPermissionRuleAsync(String cwd,
+    public static CompletableFuture<Void> addPermissionRuleAsync(String cwd,
             PermissionBehavior behavior, String ruleString, RuleSource tier) {
         Backend target = backend;
         return CompletableFuture.runAsync(
@@ -377,7 +377,7 @@ public final class UiSettings {
             USER_SETTINGS_WRITER);
     }
 
-    static CompletableFuture<Void> removePermissionRuleAsync(String cwd,
+    public static CompletableFuture<Void> removePermissionRuleAsync(String cwd,
             PermissionBehavior behavior, String ruleString, RuleSource tier) {
         Backend target = backend;
         return CompletableFuture.runAsync(

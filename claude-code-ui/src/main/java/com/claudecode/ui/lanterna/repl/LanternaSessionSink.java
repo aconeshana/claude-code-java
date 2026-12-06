@@ -53,7 +53,7 @@ import com.claudecode.ui.lanterna.components.ChipSegments;
 import com.claudecode.ui.lanterna.components.SpinnerComponent;
 import com.claudecode.ui.lanterna.components.SpinnerStateMachine;
 import com.claudecode.ui.lanterna.components.SpinnerVerbs;
-import com.claudecode.ui.lanterna.features.settings.UiSettings;
+import com.claudecode.ui.settings.UiSettings;
 import com.claudecode.ui.lanterna.input.InputPanel;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 import com.claudecode.ui.lanterna.transcript.BackgroundTaskPill;

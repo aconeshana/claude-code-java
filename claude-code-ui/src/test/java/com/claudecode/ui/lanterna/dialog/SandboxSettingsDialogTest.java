@@ -6,7 +6,7 @@ import com.claudecode.core.engine.SandboxConfig.SandboxFilesystemConfig;
 import com.claudecode.core.engine.SandboxConfig.SandboxNetworkConfig;
 import com.claudecode.permissions.PermissionBehavior;
 import com.claudecode.permissions.RuleSource;
-import com.claudecode.ui.lanterna.features.settings.UiSettings;
+import com.claudecode.ui.settings.UiSettings;
 import com.googlecode.lanterna.TerminalSize;
 import com.googlecode.lanterna.input.KeyStroke;
 import com.googlecode.lanterna.input.KeyType;

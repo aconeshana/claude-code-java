@@ -1,7 +1,7 @@
 package com.claudecode.ui.lanterna.input;
 
 import com.claudecode.core.message.PastedContent;
-import com.claudecode.ui.lanterna.features.settings.UiSettings;
+import com.claudecode.ui.settings.UiSettings;
 import com.claudecode.ui.lanterna.input.InputPanel.Mode;
 import java.util.Map;
 import java.util.function.BooleanSupplier;

@@ -16,6 +16,7 @@ import com.claudecode.ui.lanterna.dialog.HooksConfigMenuDialog;
 import com.claudecode.ui.lanterna.input.InputPanel;
 import com.claudecode.ui.lanterna.repl.ReplCommandUiBridge;
 import com.claudecode.ui.lanterna.repl.ReplTranscriptSink;
+import com.claudecode.ui.settings.UiSettings;
 
 /**
  * Drives the inline {@code /hooks} configuration browser: loads the merged hook snapshot, shows the

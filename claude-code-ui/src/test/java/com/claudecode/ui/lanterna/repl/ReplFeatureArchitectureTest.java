@@ -7,7 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /** Executable ownership rules for the Lanterna REPL feature boundary. */
@@ -16,7 +19,7 @@ class ReplFeatureArchitectureTest {
     private static final Path SCREEN = Path.of(
         "src/main/java/com/claudecode/ui/lanterna/repl/LanternaReplScreen.java");
     private static final Path UI_SETTINGS = Path.of(
-        "src/main/java/com/claudecode/ui/lanterna/features/settings/UiSettings.java");
+        "src/main/java/com/claudecode/ui/settings/UiSettings.java");
     private static final Path POKEMON_FEATURE = Path.of(
         "src/main/java/com/claudecode/ui/lanterna/features/pokemon/PokemonFeature.java");
     private static final Path SESSION_HOST_PUBLISHER = Path.of(
@@ -25,6 +28,37 @@ class ReplFeatureArchitectureTest {
         "src/main/java/com/claudecode/ui/lanterna/repl/ReplComposer.java");
     private static final Path LAYOUT = Path.of(
         "src/main/java/com/claudecode/ui/lanterna/repl/ReplSceneLayout.java");
+    private static final Path FEATURES = Path.of(
+        "src/main/java/com/claudecode/ui/lanterna/features");
+
+    @Test
+    void featuresNeverReachIntoASiblingFeature() throws IOException {
+        Pattern featureRef = Pattern.compile("\\bcom\\.claudecode\\.ui\\.lanterna\\.features\\.([a-z]\\w*)\\.");
+        List<String> offenders = new ArrayList<>();
+        try (var paths = Files.walk(FEATURES)) {
+            for (Path source : paths.filter(p -> Strings.CS.endsWith(p.toString(), ".java")).toList()) {
+                Path relative = FEATURES.relativize(source);
+                if (relative.getNameCount() < 2) continue;
+                String owner = relative.getName(0).toString();
+                List<String> lines = Files.readAllLines(source);
+                for (int i = 0; i < lines.size(); i++) {
+                    String line = lines.get(i).strip();
+                    if (Strings.CS.startsWithAny(line, "package ", "*", "/*", "//")) continue;
+                    Matcher matcher = featureRef.matcher(line);
+                    while (matcher.find()) {
+                        if (!Strings.CS.equals(owner, matcher.group(1))) {
+                            offenders.add(relative + ":" + (i + 1) + " -> features." + matcher.group(1));
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(offenders.isEmpty(), () -> """
+            a feature package must not import a sibling feature. Move what both need into the \
+            features package root (next to ReplFeature) or a neutral package such as \
+            com.claudecode.ui.settings, or route it through a ReplCommandUiBridge capability:
+            """ + String.join("\n", offenders));
+    }
 
     @Test
     void screenDependsOnFeatureFacadesInsteadOfConcreteFeatureViews() throws IOException {

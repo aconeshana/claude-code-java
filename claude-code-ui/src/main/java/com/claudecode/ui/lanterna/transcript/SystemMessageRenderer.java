@@ -16,7 +16,7 @@ import com.claudecode.core.text.FormatUtils;
 import com.claudecode.tools.tasks.PendingBackgroundWork;
 import com.claudecode.ui.Ansi;
 import com.claudecode.ui.lanterna.components.SpinnerVerbs;
-import com.claudecode.ui.lanterna.features.settings.UiSettings;
+import com.claudecode.ui.settings.UiSettings;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.googlecode.lanterna.SGR;
