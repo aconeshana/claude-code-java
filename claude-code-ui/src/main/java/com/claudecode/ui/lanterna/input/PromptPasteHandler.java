@@ -4,6 +4,7 @@ import com.claudecode.core.imagestore.ImageStore;
 import com.claudecode.core.message.PastedContent;
 import com.claudecode.core.paste.ImagePaste;
 import com.claudecode.core.paste.PastedRefParser;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -30,17 +31,43 @@ final class PromptPasteHandler {
         void submitDeferred();
     }
 
+    /** System clipboard and filesystem probes; replaceable so tests never touch the real clipboard. */
+    interface Clipboard {
+        ImagePaste.ImageWithDimensions image();
+        String text();
+        ImagePaste.ImageWithDimensions imageAtPath(String text);
+
+        Clipboard SYSTEM = new Clipboard() {
+            @Override public ImagePaste.ImageWithDimensions image() {
+                return ImagePaste.getImageFromClipboard();
+            }
+            @Override public String text() { return ImagePaste.getClipboardText(); }
+            @Override public ImagePaste.ImageWithDimensions imageAtPath(String text) {
+                return ImagePaste.tryReadImageFromPath(text);
+            }
+        };
+    }
+
     private static final ExecutorService PASTE_EXECUTOR =
         Executors.newSingleThreadExecutor(Thread.ofVirtual().name("clipboard-paste").factory());
 
     private final Host host;
     private final PromptPastedContentController pastedContent;
+    private final Executor executor;
+    private final Clipboard clipboard;
     private final AtomicInteger pending = new AtomicInteger();
     private final AtomicBoolean deferredSubmit = new AtomicBoolean();
 
     PromptPasteHandler(Host host, PromptPastedContentController pastedContent) {
+        this(host, pastedContent, PASTE_EXECUTOR, Clipboard.SYSTEM);
+    }
+
+    PromptPasteHandler(Host host, PromptPastedContentController pastedContent,
+                       Executor executor, Clipboard clipboard) {
         this.host = host;
         this.pastedContent = pastedContent;
+        this.executor = executor;
+        this.clipboard = clipboard;
     }
 
     boolean isPending() { return pending.get() > 0; }
@@ -90,10 +117,10 @@ final class PromptPasteHandler {
     void handleBracketedPaste(String pastedText) {
         begin();
         final int rows = host.terminalRows(); // captured on the GUI thread
-        PASTE_EXECUTOR.execute(() -> {
+        executor.execute(() -> {
             try {
                 if (StringUtils.isEmpty(pastedText)) {
-                    ImagePaste.ImageWithDimensions img = ImagePaste.getImageFromClipboard();
+                    ImagePaste.ImageWithDimensions img = clipboard.image();
                     if (img != null) insertClipboardImage(img, false);
                     return;
                 }
@@ -108,14 +135,14 @@ final class PromptPasteHandler {
     void handleClipboardPaste() {
         begin();
         final int rows = host.terminalRows(); // captured on the GUI thread
-        PASTE_EXECUTOR.execute(() -> {
+        executor.execute(() -> {
             try {
-                ImagePaste.ImageWithDimensions img = ImagePaste.getImageFromClipboard();
+                ImagePaste.ImageWithDimensions img = clipboard.image();
                 if (img != null) {
                     insertClipboardImage(img, true);
                     return;
                 }
-                String text = ImagePaste.getClipboardText();
+                String text = clipboard.text();
                 if (text == null) return;
                 classifyText(text, rows);
             } finally {
@@ -124,8 +151,13 @@ final class PromptPasteHandler {
         });
     }
 
+    /**
+     * Mirrors 2.1.311 {@code onTextPaste}: a paste under both fold thresholds
+     * is inserted verbatim, newlines included, exactly like the unbracketed
+     * flood path; only the chip path hides the content.
+     */
     private void classifyText(String text, int rows) {
-        ImagePaste.ImageWithDimensions fromPath = ImagePaste.tryReadImageFromPath(text);
+        ImagePaste.ImageWithDimensions fromPath = clipboard.imageAtPath(text);
         if (fromPath != null) {
             int pasteId = pastedContent.nextId();
             PastedContent content = imageContent(pasteId, fromPath, ImagePaste.asImageFilePath(text));
@@ -142,8 +174,7 @@ final class PromptPasteHandler {
             scheduleInsert(PastedRefParser.formatPastedTextRef(pasteId, numLines), false);
             return;
         }
-        String inline = stripped.replace('\n', ' ').stripTrailing();
-        if (!inline.isEmpty()) scheduleInsert(inline, false);
+        if (!stripped.isEmpty()) scheduleInsert(stripped, false);
     }
 
     private void insertClipboardImage(ImagePaste.ImageWithDimensions img, boolean cacheOnDisk) {

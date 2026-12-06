@@ -61,7 +61,7 @@ public class HighlightedTextBox extends TextBox {
      */
     @Override
     public synchronized HighlightedTextBox setText(String text) {
-        super.setText(text);
+        setTextRetainingTrailingNewlines(text);
         resetViewportIfOutOfBounds();
         return this;
     }
@@ -73,8 +73,26 @@ public class HighlightedTextBox extends TextBox {
      * for the renderer/theme/ancestor walk in {@link #setText(String)}.
      */
     public synchronized HighlightedTextBox setTextPreservingViewport(String text) {
-        super.setText(text);
+        setTextRetainingTrailingNewlines(text);
         return this;
+    }
+
+    /**
+     * Lanterna's {@link TextBox#setText} uses {@code text.split("\n")} (no limit), which
+     * silently drops trailing empty strings. A paste that ends with {@code \n} would lose
+     * that newline. This helper calls {@code super.setText} (which handles everything up to
+     * the last non-empty line) and then appends one empty line per trailing {@code \n} that
+     * the split discarded.
+     */
+    private void setTextRetainingTrailingNewlines(String text) {
+        super.setText(text);
+        if (text != null) {
+            int i = text.length();
+            while (i > 0 && text.charAt(i - 1) == '\n') {
+                addLine("");
+                i--;
+            }
+        }
     }
 
     private void resetViewportIfOutOfBounds() {

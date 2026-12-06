@@ -7,6 +7,7 @@ import com.googlecode.lanterna.input.KeyStroke;
 import com.googlecode.lanterna.input.KeyType;
 import com.googlecode.lanterna.input.MouseAction;
 import com.googlecode.lanterna.input.MouseActionType;
+import com.googlecode.lanterna.input.PasteKeyStroke;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PipedInputStream;
@@ -173,6 +174,136 @@ class EscapeSequenceInputStreamTest {
         }
     }
 
+    @Test
+    void splitBracketedPasteIsHeldUntilItsTerminator() throws Exception {
+        try (Fixture fixture = new Fixture(Duration.ofSeconds(1))) {
+            byte[] body = "first line\nsecond line\n".getBytes(StandardCharsets.UTF_8);
+            fixture.write("\033[200~");
+            fixture.write(body);
+            LockSupport.parkNanos(Duration.ofMillis(20).toNanos());
+
+            assertEquals(0, fixture.input.available());
+
+            fixture.write("\033[201~");
+            byte[] expected = concat(
+                "\033[200~".getBytes(StandardCharsets.UTF_8), body,
+                "\033[201~".getBytes(StandardCharsets.UTF_8));
+            assertArrayEquals(expected, fixture.input.readNBytes(expected.length));
+        }
+    }
+
+    @Test
+    void pasteSplitAcrossReadsStillDecodesAsOnePasteKeyStroke() throws Exception {
+        String payload = buildPastePayload(20);
+        byte[] bytes = ("\033[200~" + payload + "\033[201~").getBytes(StandardCharsets.UTF_8);
+        int splitAt = 1000;
+        try (PipedInputStream source = new PipedInputStream(16384);
+             PipedOutputStream writer = new PipedOutputStream(source)) {
+            EscapeSequenceInputStream framed =
+                new EscapeSequenceInputStream(source, Duration.ofSeconds(1));
+            FastTerminalInputDecoder decoder =
+                new FastTerminalInputDecoder(framed, StandardCharsets.UTF_8);
+            try {
+                // The GUI thread polls between the two PTY reads, exactly as it does
+                // when one paste lands in several read() chunks.
+                writer.write(bytes, 0, splitAt);
+                writer.flush();
+                assertNull(decoder.pollInput());
+
+                writer.write(bytes, splitAt, bytes.length - splitAt);
+                writer.flush();
+
+                KeyStroke key = awaitDecodedKey(decoder, Duration.ofMillis(500));
+                PasteKeyStroke paste = assertInstanceOf(PasteKeyStroke.class, key);
+                assertEquals(payload, paste.getPastedText());
+                assertNull(decoder.pollInput(),
+                    "the paste prefix must not leak back out as ordinary keys");
+            } finally {
+                framed.close();
+            }
+        }
+    }
+
+    @Test
+    void bracketedPasteLargerThanTheEscapeCeilingPreservesEveryByte() throws Exception {
+        try (Fixture fixture = new Fixture(Duration.ofSeconds(1))) {
+            String payload = buildPastePayload(1200);
+            byte[] body = payload.getBytes(StandardCharsets.UTF_8);
+            assertTrue(body.length > 10_000, () -> "payload was only " + body.length + " bytes");
+
+            fixture.write("\033[200~");
+            fixture.write(body);
+            fixture.write("\033[201~");
+
+            byte[] expected = concat(
+                "\033[200~".getBytes(StandardCharsets.UTF_8), body,
+                "\033[201~".getBytes(StandardCharsets.UTF_8));
+            assertArrayEquals(expected, fixture.input.readNBytes(expected.length));
+        }
+    }
+
+    @Test
+    void pasteBodyEndingLikeAPartialTerminatorIsNotPublishedEarly() throws Exception {
+        try (Fixture fixture = new Fixture(Duration.ofSeconds(1))) {
+            byte[] body = "tail \033[20".getBytes(StandardCharsets.UTF_8);
+            fixture.write("\033[200~");
+            fixture.write(body);
+            LockSupport.parkNanos(Duration.ofMillis(20).toNanos());
+
+            assertEquals(0, fixture.input.available());
+
+            fixture.write("\033[201~");
+            byte[] expected = concat(
+                "\033[200~".getBytes(StandardCharsets.UTF_8), body,
+                "\033[201~".getBytes(StandardCharsets.UTF_8));
+            assertArrayEquals(expected, fixture.input.readNBytes(expected.length));
+        }
+    }
+
+    @Test
+    void unterminatedPasteDegradesToPlainBytesAfterTheIdleWindow() throws Exception {
+        try (Fixture fixture = new Fixture(Duration.ofSeconds(1),
+                EscapeSequenceInputStream.DEFAULT_LONE_ESCAPE_TIMEOUT,
+                Duration.ofMillis(40))) {
+            byte[] torn = "\033[200~unterminated body".getBytes(StandardCharsets.UTF_8);
+            fixture.write(torn);
+
+            assertArrayEquals(torn, fixture.input.readNBytes(torn.length));
+        }
+    }
+
+    private static byte[] concat(byte[]... parts) {
+        int length = 0;
+        for (byte[] part : parts) length += part.length;
+        byte[] result = new byte[length];
+        int offset = 0;
+        for (byte[] part : parts) {
+            System.arraycopy(part, 0, result, offset, part.length);
+            offset += part.length;
+        }
+        return result;
+    }
+
+    private static String buildPastePayload(int lines) {
+        StringBuilder payload = new StringBuilder();
+        for (int line = 0; line < lines; line++) {
+            payload.append("audit line ").append(line)
+                .append(": replace prose with executable checks\n");
+        }
+        return payload.toString();
+    }
+
+    private static KeyStroke awaitDecodedKey(FastTerminalInputDecoder decoder, Duration timeout)
+            throws Exception {
+        long deadline = System.nanoTime() + timeout.toNanos();
+        KeyStroke key;
+        while ((key = decoder.pollInput()) == null && System.nanoTime() < deadline) {
+            LockSupport.parkNanos(Duration.ofMillis(1).toNanos());
+        }
+        assertTrue(key != null, () -> "no key decoded within " + timeout);
+        return key;
+    }
+
     private static final class Fixture implements AutoCloseable {
         private final PipedInputStream source = new PipedInputStream(4096);
         private final PipedOutputStream writer;
@@ -187,8 +318,14 @@ class EscapeSequenceInputStreamTest {
         }
 
         private Fixture(Duration timeout, Duration loneEscapeTimeout) throws IOException {
+            this(timeout, loneEscapeTimeout, EscapeSequenceInputStream.DEFAULT_PASTE_IDLE_TIMEOUT);
+        }
+
+        private Fixture(Duration timeout, Duration loneEscapeTimeout, Duration pasteIdleTimeout)
+                throws IOException {
             writer = new PipedOutputStream(source);
-            input = new EscapeSequenceInputStream(source, timeout, loneEscapeTimeout);
+            input = new EscapeSequenceInputStream(
+                source, timeout, loneEscapeTimeout, pasteIdleTimeout);
             decoder = new InputDecoder(new InputStreamReader(input, StandardCharsets.UTF_8));
             decoder.addProfile(new DefaultKeyDecodingProfile());
         }

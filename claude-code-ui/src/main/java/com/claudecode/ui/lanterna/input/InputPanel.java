@@ -35,6 +35,7 @@ import com.googlecode.lanterna.input.MouseActionType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -267,8 +268,7 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
             return t;
         });
 
-    private final PromptPasteHandler paste =
-        new PromptPasteHandler(new PasteHost(), pastedContent);
+    private final PromptPasteHandler paste;
 
     private boolean suppressed = false;
 
@@ -294,6 +294,19 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
     }
 
     public InputPanel(String initialPermissionMode) {
+        this(initialPermissionMode, null, PromptPasteHandler.Clipboard.SYSTEM);
+    }
+
+    /** Test seam: runs paste classification on {@code pasteExecutor} against {@code clipboard}. */
+    InputPanel(Executor pasteExecutor, PromptPasteHandler.Clipboard clipboard) {
+        this("default", pasteExecutor, clipboard);
+    }
+
+    private InputPanel(String initialPermissionMode, Executor pasteExecutor,
+                       PromptPasteHandler.Clipboard clipboard) {
+        this.paste = pasteExecutor == null
+            ? new PromptPasteHandler(new PasteHost(), pastedContent)
+            : new PromptPasteHandler(new PasteHost(), pastedContent, pasteExecutor, clipboard);
         this.permMode = StringUtils.isBlank(initialPermissionMode)
             ? "default" : initialPermissionMode;
         setLayoutManager(new LinearLayout(Direction.VERTICAL));
@@ -1174,8 +1187,8 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
         super.onRemoved(container);
     }
 
-    // Test hooks — package-private, no GUI thread needed.
-    TextBox.Result handleKeyForTest(KeyStroke key) { return textBox.handleKeyStroke(key); }
+    // Test hooks — no GUI thread needed.
+    public TextBox.Result handleKeyForTest(KeyStroke key) { return textBox.handleKeyStroke(key); }
     void setCaretOffsetForTest(int offset) { TextBoxOffsetAdapter.setOffset(textBox, offset); }
     String queuedPreviewTextForTest() { return String.join("\n", queuedPreviewLines); }
     boolean isTasksPillSelected() { return footer.isTasksPillSelected(); }
@@ -1198,7 +1211,8 @@ public class InputPanel extends Panel implements SlashHost.PermissionModeSink {
     }
     boolean isHistorySearchingForTest() { return historyController.isSearching(); }
     String historySearchDraftForTest() { return historyController.searchDraftForTest(); }
-    boolean isPastingForTest() { return paste.isPending(); }
+    public boolean isPastingForTest() { return paste.isPending(); }
+    PromptPasteHandler pasteHandlerForTest() { return paste; }
     void completePasteForTest(String insertedText) {
         paste.complete(insertedText == null ? null : () -> chips.insertAtCursor(insertedText));
     }

@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.locks.LockSupport;
@@ -20,12 +21,26 @@ final class EscapeSequenceInputStream extends InputStream {
         + "terminals, and restores the full 50 ms after any sequence continuation arrives")
     static final Duration DEFAULT_LONE_ESCAPE_TIMEOUT = Duration.ofMillis(12);
     static final Duration DEFAULT_REMOTE_LONE_ESCAPE_TIMEOUT = Duration.ofMillis(45);
+    @Explanation("A bracketed paste body has no self-delimiting structure, so it must be held "
+        + "until ESC[201~ arrives; the idle window only bounds a torn paste (a terminal that "
+        + "drops its terminator) so the UI degrades to plain text instead of hanging")
+    static final Duration DEFAULT_PASTE_IDLE_TIMEOUT = Duration.ofMillis(500);
     static final int INPUT_READER_PRIORITY = Math.min(Thread.MAX_PRIORITY,
         Thread.NORM_PRIORITY + 1);
 
     private static final int READ_BUFFER_SIZE = 8192;
     private static final int INITIAL_READY_CAPACITY = 1024;
     private static final int MAX_ESCAPE_SEQUENCE_BYTES = 4096;
+    @Explanation("Bracketed-paste bodies are user content and routinely exceed the escape "
+        + "sequence ceiling; the cap only exists so a terminal that never sends ESC[201~ "
+        + "cannot grow the buffer without bound")
+    private static final int MAX_PASTE_SEQUENCE_BYTES = 8 * 1024 * 1024;
+    private static final byte[] BRACKETED_PASTE_START = {
+        (byte) 0x1b, '[', '2', '0', '0', '~'
+    };
+    private static final byte[] BRACKETED_PASTE_END = {
+        (byte) 0x1b, '[', '2', '0', '1', '~'
+    };
 
     private static final long DEADLINE_POLL_NANOS = 250_000L;
     private static final int ESC = 0x1b;
@@ -37,8 +52,9 @@ final class EscapeSequenceInputStream extends InputStream {
     private final InputStream source;
     private final long escapeTimeoutNanos;
     private final long loneEscapeTimeoutNanos;
+    private final long pasteIdleTimeoutNanos;
     private final ByteQueue ready = new ByteQueue(INITIAL_READY_CAPACITY);
-    private final byte[] pending = new byte[MAX_ESCAPE_SEQUENCE_BYTES];
+    private byte[] pending = new byte[MAX_ESCAPE_SEQUENCE_BYTES];
     private final Thread readerThread;
 
     private SequenceState state = SequenceState.GROUND;
@@ -61,17 +77,27 @@ final class EscapeSequenceInputStream extends InputStream {
 
     EscapeSequenceInputStream(InputStream source, Duration escapeTimeout,
                               Duration loneEscapeTimeout) {
+        this(source, escapeTimeout, loneEscapeTimeout, DEFAULT_PASTE_IDLE_TIMEOUT);
+    }
+
+    EscapeSequenceInputStream(InputStream source, Duration escapeTimeout,
+                              Duration loneEscapeTimeout, Duration pasteIdleTimeout) {
         this.source = Objects.requireNonNull(source, "source");
         Objects.requireNonNull(escapeTimeout, "escapeTimeout");
         Objects.requireNonNull(loneEscapeTimeout, "loneEscapeTimeout");
+        Objects.requireNonNull(pasteIdleTimeout, "pasteIdleTimeout");
         if (escapeTimeout.isNegative() || escapeTimeout.isZero()) {
             throw new IllegalArgumentException("escapeTimeout must be positive");
         }
         if (loneEscapeTimeout.isNegative() || loneEscapeTimeout.isZero()) {
             throw new IllegalArgumentException("loneEscapeTimeout must be positive");
         }
+        if (pasteIdleTimeout.isNegative() || pasteIdleTimeout.isZero()) {
+            throw new IllegalArgumentException("pasteIdleTimeout must be positive");
+        }
         escapeTimeoutNanos = escapeTimeout.toNanos();
         loneEscapeTimeoutNanos = loneEscapeTimeout.toNanos();
+        pasteIdleTimeoutNanos = pasteIdleTimeout.toNanos();
         readerThread = Thread.ofPlatform()
             .daemon(true)
             .name("claude-terminal-input-reader")
@@ -242,23 +268,33 @@ final class EscapeSequenceInputStream extends InputStream {
         }
 
         if (pendingLength == pending.length) {
-            publishPending();
-            accept(value);
-            return;
+            if (state == SequenceState.PASTE && pending.length < MAX_PASTE_SEQUENCE_BYTES) {
+                pending = Arrays.copyOf(pending,
+                    Math.min(MAX_PASTE_SEQUENCE_BYTES, pending.length * 2));
+            } else {
+                publishPending();
+                accept(value);
+                return;
+            }
         }
         pending[pendingLength++] = (byte) value;
-        deadlineNanos = System.nanoTime() + escapeTimeoutNanos;
+        deadlineNanos = System.nanoTime() + interByteTimeoutNanos();
 
         switch (state) {
             case ESCAPE -> acceptAfterEscape(value);
             case ESCAPE_INTERMEDIATE -> acceptEscapeIntermediate(value);
             case CSI -> acceptCsi(value);
+            case PASTE -> acceptPaste(value);
             case X10_MOUSE -> acceptX10Payload();
             case SS3 -> acceptSs3(value);
             case OSC -> acceptStringSequence(value, true);
             case DCS, APC -> acceptStringSequence(value, false);
             case GROUND -> throw new IllegalStateException("ground state cannot own pending bytes");
         }
+    }
+
+    private long interByteTimeoutNanos() {
+        return state == SequenceState.PASTE ? pasteIdleTimeoutNanos : escapeTimeoutNanos;
     }
 
     private void startEscape() {
@@ -306,10 +342,38 @@ final class EscapeSequenceInputStream extends InputStream {
             return;
         }
         if (isCsiFinal(value)) {
+            if (pendingLength == BRACKETED_PASTE_START.length
+                    && endsWith(BRACKETED_PASTE_START)) {
+                state = SequenceState.PASTE;
+                return;
+            }
             publishPending();
             return;
         }
         if (!isCsiParameter(value) && !isIntermediate(value)) publishPending();
+    }
+
+    /**
+     * Bracketed paste body. {@code ESC[200~} and {@code ESC[201~} are separate
+     * CSI sequences, so the generic framer would publish the opener as soon as
+     * its terminator arrived and leave the body to be decoded as ordinary keys.
+     * The body is content, not structure: hold it until the closing marker.
+     */
+    private void acceptPaste(int value) {
+        if (value != BRACKETED_PASTE_END[BRACKETED_PASTE_END.length - 1]
+                || pendingLength < BRACKETED_PASTE_END.length
+                || !endsWith(BRACKETED_PASTE_END)) {
+            return;
+        }
+        publishPending();
+    }
+
+    private boolean endsWith(byte[] suffix) {
+        int start = pendingLength - suffix.length;
+        for (int index = 0; index < suffix.length; index++) {
+            if (pending[start + index] != suffix[index]) return false;
+        }
+        return true;
     }
 
     private void acceptX10Payload() {
@@ -363,6 +427,7 @@ final class EscapeSequenceInputStream extends InputStream {
         ESCAPE,
         ESCAPE_INTERMEDIATE,
         CSI,
+        PASTE,
         X10_MOUSE,
         SS3,
         OSC,
