@@ -6,11 +6,13 @@ import static com.claudecode.gateway.GatewayResponses.respondJson;
 import com.claudecode.core.annotation.Explanation;
 import com.claudecode.core.message.AssistantContent;
 import com.claudecode.core.message.AssistantMessage;
+import com.claudecode.core.message.CompactMetadata;
 import com.claudecode.core.message.ContentBlock;
 import com.claudecode.core.message.ImageBlock;
 import com.claudecode.core.message.Message;
 import com.claudecode.core.message.MessageContent;
 import com.claudecode.core.message.SummarizeMetadata;
+import com.claudecode.core.message.SystemMessage;
 import com.claudecode.core.message.TextBlock;
 import com.claudecode.core.message.ThinkingBlock;
 import com.claudecode.core.message.ToolResultBlock;
@@ -30,12 +32,15 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import com.sun.net.httpserver.HttpExchange;
@@ -190,9 +195,11 @@ final class GatewayMessagesSnapshotHandler {
                 if (numbered && opensTurn(user)) openTurn += 1;
                 ObjectNode entry = userEntry(user);
                 if (entry != null) messagesNode.add(entry);
+            } else if (row instanceof SystemMessage system) {
+                ObjectNode entry = systemEntry(system);
+                if (entry != null) messagesNode.add(entry);
             }
-            // system/progress/attachment rows are display bookkeeping; the
-            // snapshot serves the conversation, not the render log.
+            // progress/attachment/bookkeeping rows stay out of the conversation snapshot.
         }
         return body;
     }
@@ -293,6 +300,21 @@ final class GatewayMessagesSnapshotHandler {
         }
 
         if (!images.isEmpty()) text = stripImageChipTokens(text);
+        if (images.isEmpty() && text != null) {
+            String localStdout = extractTag(LOCAL_COMMAND_STDOUT_TAG, text);
+            if (localStdout != null) {
+                if (StringUtils.isBlank(localStdout)) return null;
+                return syntheticNoticeEntry(message.uuid(), message.timestamp().orElse(null),
+                    localStdout.trim());
+            }
+            String commandName = extractTag(COMMAND_NAME_TAG, text);
+            if (commandName != null) {
+                String commandArgs = extractTag(COMMAND_ARGS_TAG, text);
+                text = StringUtils.isBlank(commandArgs)
+                    ? commandName.trim()
+                    : commandName.trim() + " " + commandArgs.trim();
+            }
+        }
         if (StringUtils.isBlank(text) && images.isEmpty()) return null;
         ObjectNode entry = JsonUtils.getMapper().createObjectNode();
         if (message.uuid() != null) entry.put("id", message.uuid());
@@ -305,6 +327,64 @@ final class GatewayMessagesSnapshotHandler {
         if (StringUtils.isNotBlank(text)) entry.put("text", text);
         if (!images.isEmpty()) entry.set("images", images);
         return entry;
+    }
+
+    private static final Pattern COMMAND_NAME_TAG = Pattern.compile(
+        "<command-name>(.*?)</command-name>", Pattern.DOTALL);
+    private static final Pattern COMMAND_ARGS_TAG = Pattern.compile(
+        "<command-args>(.*?)</command-args>", Pattern.DOTALL);
+    private static final Pattern LOCAL_COMMAND_STDOUT_TAG = Pattern.compile(
+        "<local-command-stdout>(.*?)</local-command-stdout>", Pattern.DOTALL);
+
+    private static ObjectNode systemEntry(SystemMessage system) {
+        String subtype = system.subtype();
+        if (Strings.CS.equals("local_command", subtype)) {
+            if (StringUtils.isBlank(system.content())) return null;
+            return syntheticNoticeEntry(system.uuid(), system.timestamp().orElse(null),
+                system.content());
+        }
+        if (Strings.CS.equals("compact_boundary", subtype)) {
+            String text = formatCompactBoundaryText(system);
+            return syntheticNoticeEntry(system.uuid(), system.timestamp().orElse(null), text);
+        }
+        return null;
+    }
+
+    private static String formatCompactBoundaryText(SystemMessage system) {
+        String base = StringUtils.defaultIfBlank(system.content(), "Conversation compacted");
+        CompactMetadata meta = system.compactMetadata();
+        if (meta != null && meta.preTokens() != null && meta.postTokens() != null) {
+            return base + " (" + formatTokenCount(meta.preTokens())
+                + " \u2192 " + formatTokenCount(meta.postTokens()) + " tokens)";
+        }
+        return base;
+    }
+
+    private static String formatTokenCount(long tokens) {
+        if (tokens >= 1_000_000L) {
+            return String.format(Locale.ROOT, "%.1fM", tokens / 1_000_000.0);
+        }
+        if (tokens >= 1_000L) {
+            return String.format(Locale.ROOT, "%.1fk", tokens / 1_000.0);
+        }
+        return Long.toString(tokens);
+    }
+
+    private static ObjectNode syntheticNoticeEntry(String uuid, Instant timestamp, String text) {
+        ObjectNode entry = JsonUtils.getMapper().createObjectNode();
+        if (uuid != null) entry.put("id", uuid);
+        entry.put("role", "assistant");
+        entry.put("complete", true);
+        entry.put("synthetic", true);
+        if (timestamp != null) entry.put("time", timestamp.toEpochMilli());
+        ArrayNode content = entry.putArray("content");
+        content.add(objectOf("type", "text", "text", text));
+        return entry;
+    }
+
+    private static String extractTag(Pattern pattern, String text) {
+        Matcher matcher = pattern.matcher(text);
+        return matcher.find() ? matcher.group(1) : null;
     }
 
     private static ObjectNode compactSummaryEntry(UserMessage message) {

@@ -198,4 +198,32 @@ class LiveSessionMergeTest {
         assertEquals(List.of("open-1"), idsOf(merged.getFirst()));
         assertEquals(1, merged.getFirst().sessionCount());
     }
+
+    @Test
+    void overlaysLiveSummaryWhenCatalogRowHasNoCustomTitle() {
+        SessionEntry untitled = new SessionEntry(
+            "sess-1", "", 1, 1_000L, "main", "/repo", null, "initial prompt");
+        SessionHostInfo liveTitled = new SessionHostInfo(
+            "sess-1", "/repo", "Fix WebUI auto naming", 2, Instant.ofEpochMilli(9_000), "main");
+
+        List<ProjectEntry> merged = LiveSessionMerge.merge(
+            List.of(project("/repo", untitled)), List.of(liveTitled), IDENTITY);
+
+        SessionEntry overlaid = merged.getFirst().sessions().getFirst();
+        assertEquals("Fix WebUI auto naming", overlaid.summary());
+    }
+
+    @Test
+    void preservesCatalogSummaryWhenLiveSummaryIsBlank() {
+        SessionEntry cataloged = new SessionEntry(
+            "sess-1", "Stored AI title", 1, 1_000L, "main", "/repo", null, "initial prompt");
+        SessionHostInfo liveBlank = new SessionHostInfo(
+            "sess-1", "/repo", "", 2, Instant.ofEpochMilli(9_000), "main");
+
+        List<ProjectEntry> merged = LiveSessionMerge.merge(
+            List.of(project("/repo", cataloged)), List.of(liveBlank), IDENTITY);
+
+        SessionEntry overlaid = merged.getFirst().sessions().getFirst();
+        assertEquals("Stored AI title", overlaid.summary());
+    }
 }

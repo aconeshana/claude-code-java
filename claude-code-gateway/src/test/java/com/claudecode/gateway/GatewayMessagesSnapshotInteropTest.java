@@ -5,10 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.claudecode.core.diff.FileChangeResult;
 import com.claudecode.core.message.AssistantContent;
 import com.claudecode.core.message.AssistantMessage;
+import com.claudecode.core.message.CompactMetadata;
 import com.claudecode.core.message.ImageBlock;
 import com.claudecode.core.message.Message;
 import com.claudecode.core.message.MessageContent;
 import com.claudecode.core.message.MessageOrigin;
+import com.claudecode.core.message.SystemMessage;
 import com.claudecode.core.message.TextBlock;
 import com.claudecode.core.message.ThinkingBlock;
 import com.claudecode.core.message.ToolResultBlock;
@@ -409,6 +411,51 @@ class GatewayMessagesSnapshotInteropTest {
                 .doesNotContain("filler")
                 .doesNotContain("Compact summary");
             assertThat(body).contains("what changed while I was away?");
+        }
+    }
+
+    @Test
+    @Timeout(20)
+    void snapshotProjectsLocalCommandNoticesCompactBoundaryAndFormattedSlashTags() throws Exception {
+        SystemMessage compactBoundary = new SystemMessage(
+            UUID.randomUUID().toString(),
+            "compact_boundary",
+            "info",
+            "Conversation compacted",
+            null,
+            Instant.now(),
+            new CompactMetadata("manual", 282_000L).withCompletion(4_200L, 17_800L, 264_200L));
+        UserMessage commandInput = userText(
+            "<command-message>compact</command-message>\n<command-name>/compact</command-name>\n<command-args>focus on tests</command-args>");
+        UserMessage commandStdout = userText(
+            "<local-command-stdout>Compacted (ctrl+o to see full summary)</local-command-stdout>");
+        SystemMessage localCommandError = new SystemMessage(
+            UUID.randomUUID().toString(),
+            "local_command",
+            "info",
+            "Error during compaction: API Error: upstream timeout");
+
+        startServer(fixedMessages(List.of(
+            compactBoundary,
+            commandInput,
+            commandStdout,
+            localCommandError)));
+
+        try (Response response = client.newCall(new Request.Builder()
+                .url(url("/api/sessions/" + sessionId + "/messages?token=" + TOKEN))
+                .build()).execute()) {
+            assertThat(response.code()).isEqualTo(200);
+            String body = response.body().string();
+            assertThat(body)
+                .contains("Conversation compacted")
+                .contains("282.0k")
+                .contains("17.8k")
+                .contains("\"synthetic\":true")
+                .contains("\"/compact focus on tests\"")
+                .doesNotContain("<command-name>")
+                .doesNotContain("<local-command-stdout>")
+                .contains("Compacted (ctrl+o to see full summary)")
+                .contains("Error during compaction: API Error: upstream timeout");
         }
     }
 

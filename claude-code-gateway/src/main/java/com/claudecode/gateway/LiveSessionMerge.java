@@ -92,9 +92,13 @@ final class LiveSessionMerge {
                     continue;
                 }
                 changed = true;
+                String summary = StringUtils.isBlank(row.customTitle())
+                        && StringUtils.isNotBlank(live.summary())
+                    ? live.summary()
+                    : row.summary();
                 rows.add(new SessionEntry(
                     row.id(),
-                    row.summary(),
+                    summary,
                     live.messageCount(),
                     live.lastModifiedMs(),
                     row.gitBranch(),

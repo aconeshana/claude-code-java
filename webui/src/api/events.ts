@@ -5,6 +5,7 @@ import { currentToken } from './token'
 
 const TRANSIENT_EVENTS: ReadonlySet<string> = new Set([
   'output.text.delta', 'output.thinking.delta', 'sessions.changed', 'cc_connect.changed',
+  'status.changed',
 ])
 
 export interface MirrorConnection {

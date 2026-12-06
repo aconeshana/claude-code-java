@@ -8,6 +8,7 @@ import com.claudecode.core.message.AssistantMessage;
 import com.claudecode.core.message.Message;
 import com.claudecode.core.message.MessageFactory;
 import com.claudecode.core.message.SDKMessage;
+import com.claudecode.core.message.SystemMessage;
 import com.claudecode.core.message.TextBlock;
 import com.claudecode.runtime.query.QuerySession;
 import com.claudecode.runtime.sessionhost.SessionHostSubmission;
@@ -20,10 +21,12 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -200,5 +203,148 @@ class HeadlessTurnDriverTest {
                 if (called.getName().equals(method)) return answer;
                 throw new UnsupportedOperationException(called.getName());
             }));
+    }
+
+    @Test
+    @Timeout(10)
+    void firstPromptUpdatesLiveSummaryImmediatelyAndThenWithGeneratedAiTitle() throws Exception {
+        List<SDKMessage> emitted = new CopyOnWriteArrayList<>();
+        SessionEventHub events = new SessionEventHub(new SessionSink() {
+            @Override public void onTurnStart(UserInput input) { }
+            @Override public void onMessage(SDKMessage msg) { emitted.add(msg); }
+            @Override public void onError(Throwable error, boolean userCancel) { }
+            @Override public void onTurnComplete(TurnOutcome outcome) { }
+            @Override public void onIdle() { }
+        }, null);
+        List<String> recordedAiTitles = new CopyOnWriteArrayList<>();
+        TranscriptSink sink = new TranscriptSink() {
+            @Override public void record(String sid, Message message) { }
+            @Override public void recordAiTitle(String sid, String title) {
+                recordedAiTitles.add(sid + ":" + title);
+            }
+        };
+        QuerySession engine = engineForTitleTest("sess-auto-title", sink);
+        CompletableFuture<String> asyncTitle = new CompletableFuture<>();
+        HeadlessSessionTitleCoordinator coordinator = new HeadlessSessionTitleCoordinator(
+            engine, Map.of(), () -> null, _ -> asyncTitle);
+        AtomicReference<String> liveSummary = new AtomicReference<>("");
+
+        HeadlessTurnDriver driver = new HeadlessTurnDriver(
+            engine, events, null, () -> "default", sink, "sess-auto-title",
+            null, null, null, coordinator, liveSummary::set);
+
+        driver.submit(new SessionHostSubmission("Investigate why webui sessions lack auto titles", null, null, null))
+            .toCompletableFuture()
+            .get(5, TimeUnit.SECONDS);
+
+        // Immediate first-prompt fallback before LLM title resolves
+        assertThat(liveSummary.get()).isEqualTo("Investigate why webui sessions lack auto titles");
+
+        // Async AI title resolves and supersedes fallback
+        asyncTitle.complete("WebUI Auto Session Naming");
+        assertThat(liveSummary.get()).isEqualTo("WebUI Auto Session Naming");
+        assertThat(recordedAiTitles).containsExactly("sess-auto-title:WebUI Auto Session Naming");
+        assertThat(emitted).anySatisfy(msg -> {
+            assertThat(msg).isInstanceOf(SDKMessage.System.class);
+            SystemMessage sys = ((SDKMessage.System) msg).message();
+            assertThat(sys.subtype()).isEqualTo("ai_title");
+            assertThat(sys.content()).isEqualTo("WebUI Auto Session Naming");
+        });
+    }
+
+    @Test
+    @Timeout(10)
+    void slashCommandDoesNotOverwriteLiveSummaryOrGenerateTitle() throws Exception {
+        SessionEventHub events = new SessionEventHub(new SessionSink() {
+            @Override public void onTurnStart(UserInput input) { }
+            @Override public void onMessage(SDKMessage msg) { }
+            @Override public void onError(Throwable error, boolean userCancel) { }
+            @Override public void onTurnComplete(TurnOutcome outcome) { }
+            @Override public void onIdle() { }
+        }, null);
+        TranscriptSink sink = (_, _) -> { };
+        QuerySession engine = engineForTitleTest("sess-slash", sink);
+        List<String> titleRequests = new CopyOnWriteArrayList<>();
+        HeadlessSessionTitleCoordinator coordinator = new HeadlessSessionTitleCoordinator(
+            engine, Map.of(), () -> null, desc -> {
+                titleRequests.add(desc);
+                return CompletableFuture.completedFuture("Should Not Run");
+            });
+        AtomicReference<String> liveSummary = new AtomicReference<>("");
+
+        HeadlessTurnDriver driver = new HeadlessTurnDriver(
+            engine, events, null, () -> "default", sink, "sess-slash",
+            null, null, null, coordinator, liveSummary::set);
+
+        driver.submit(new SessionHostSubmission("/compact", null, null, null))
+            .toCompletableFuture()
+            .get(5, TimeUnit.SECONDS);
+
+        assertThat(liveSummary.get()).isEmpty();
+        assertThat(titleRequests).isEmpty();
+    }
+
+    @Test
+    @Timeout(10)
+    void resumedSessionDoesNotOverwriteLiveSummaryWithFollowUpPrompt() throws Exception {
+        SessionEventHub events = new SessionEventHub(new SessionSink() {
+            @Override public void onTurnStart(UserInput input) { }
+            @Override public void onMessage(SDKMessage msg) { }
+            @Override public void onError(Throwable error, boolean userCancel) { }
+            @Override public void onTurnComplete(TurnOutcome outcome) { }
+            @Override public void onIdle() { }
+        }, null);
+        TranscriptSink sink = (_, _) -> { };
+        Message priorUser = MessageFactory.createUserMessage("Original session topic");
+        QuerySession engine = engineForTitleTest("sess-resumed", sink, List.of(priorUser));
+        AtomicReference<String> liveSummary = new AtomicReference<>("");
+
+        HeadlessTurnDriver driver = new HeadlessTurnDriver(
+            engine, events, null, () -> "default", sink, "sess-resumed",
+            null, null, null, null, liveSummary::set);
+
+        driver.submit(new SessionHostSubmission("继续", null, null, null))
+            .toCompletableFuture()
+            .get(5, TimeUnit.SECONDS);
+
+        assertThat(liveSummary.get())
+            .as("resumed session must keep its catalog title instead of replacing it with '继续'")
+            .isEmpty();
+    }
+
+    private static QuerySession engineForTitleTest(String sessionId, TranscriptSink sink) {
+        return engineForTitleTest(sessionId, sink, List.of());
+    }
+
+    private static QuerySession engineForTitleTest(
+            String sessionId, TranscriptSink sink, List<Message> priorMessages) {
+        AbortController abort = new AbortController();
+        QuerySession.Submission submission = proxy(QuerySession.Submission.class,
+            "submitMessage", List.<SDKMessage>of().iterator());
+        QuerySession.Conversation conversation = (QuerySession.Conversation) Proxy.newProxyInstance(
+            QuerySession.class.getClassLoader(),
+            new Class<?>[] {QuerySession.Conversation.class},
+            (_, called, _) -> switch (called.getName()) {
+                case "getSessionId" -> sessionId;
+                case "getMessages" -> priorMessages;
+                default -> throw new UnsupportedOperationException(called.getName());
+            });
+        QuerySession.Execution execution = (QuerySession.Execution) Proxy.newProxyInstance(
+            QuerySession.class.getClassLoader(),
+            new Class<?>[] {QuerySession.Execution.class},
+            (_, called, _) -> switch (called.getName()) {
+                case "getAbortController" -> abort;
+                case "getTranscriptSink" -> sink;
+                default -> throw new UnsupportedOperationException(called.getName());
+            });
+        return (QuerySession) Proxy.newProxyInstance(
+            QuerySession.class.getClassLoader(),
+            new Class<?>[] {QuerySession.class},
+            (_, called, _) -> switch (called.getName()) {
+                case "submission" -> submission;
+                case "conversation" -> conversation;
+                case "execution" -> execution;
+                default -> throw new UnsupportedOperationException(called.getName());
+            });
     }
 }

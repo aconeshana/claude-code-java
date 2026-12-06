@@ -124,6 +124,8 @@ export interface SnapshotAssistantMessage {
   readonly role: 'assistant'
   readonly complete: boolean
   readonly content: readonly SnapshotContent[]
+  /** True for system / local-command / compaction notices projected into the timeline. */
+  readonly synthetic?: boolean
   /** Durable transcript timestamp, epoch ms — the turn-tail clock label. */
   readonly time?: number
   /** 1-based turn number; absent for rows before the first human prompt. */
@@ -318,6 +320,11 @@ export type MirrorFrame =
   /** CC Connector status changed (attached/detached/setup/sidecar exit); re-read /api/cc-connect. */
   | { readonly event: 'cc_connect.changed'; readonly id: number; readonly data: {
       readonly session_id: string
+    } }
+  /** Transient session status transition (e.g. `compacting` during auto/manual /compact). */
+  | { readonly event: 'status.changed'; readonly id: number; readonly data: {
+      readonly session_id: string
+      readonly status: string | null
     } }
   | { readonly event: 'turn.completed'; readonly id: number; readonly data: {
       readonly session_id: string

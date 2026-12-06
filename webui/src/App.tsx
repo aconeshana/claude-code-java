@@ -13,6 +13,7 @@ import { useAgentTranscript } from './store/agentTranscript'
 import { useContextTimeline, useSessionAgents } from './store/contextTimeline'
 import { dropForeignSubagentFocus, useSubagentFocus } from './store/subagentFocus'
 import { useConversations } from './store/conversations'
+import { useQueuedMessages } from './store/queuedMessages'
 import { useConversationView } from './store/conversationView'
 import { usePermissionMode } from './store/permissionMode'
 import { isInteractive as sessionIsInteractive, useSessions } from './store/sessions'
@@ -106,6 +107,24 @@ export function App() {
       useTrajectory.getState().applyFrame(frame)
       if (frame.event === 'turn.completed' || frame.event === 'tool.started' || frame.event === 'tool.completed') {
         void useShells.getState().refresh()
+      }
+      const frameSessionId = frame.data.session_id
+      if (frameSessionId != null && frameSessionId !== '') {
+        if (frame.event === 'turn.started') {
+          useQueuedMessages.getState().clearCancelPause(frameSessionId)
+        } else if (frame.event === 'turn.cancelled') {
+          useQueuedMessages.getState().markCancelled(frameSessionId)
+        } else if (frame.event === 'turn.completed' || frame.event === 'session.idle') {
+          void useQueuedMessages.getState().flush(
+            frameSessionId,
+            (content, options) => useSessions.getState().ensureHost(frameSessionId)
+              .then(() => submitTurn(frameSessionId, content, options)),
+            {
+              respectCancelPause: true,
+              isBusy: () => useConversations.getState().conversations[frameSessionId]?.turnRunning === true,
+            },
+          )
+        }
       }
     }, setConnected)
 

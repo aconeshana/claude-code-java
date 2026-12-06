@@ -490,11 +490,24 @@ public final class MirrorHub {
             // A retried request streams its blocks again from the start.
             case SDKMessage.ApiRetry _ -> drafts.remove(sessionId);
             case SDKMessage.System system -> {
+                if (Strings.CS.equals("ai_title", system.message().subtype())) {
+                    publishSessionsChanged();
+                    break;
+                }
                 if (!isChatNotice(system)) break;
                 ObjectNode payload = object();
                 payload.put("content", system.message().content());
                 payload.put("synthetic", true);
                 publish(sessionId, "output.text", payload);
+            }
+            case SDKMessage.Status status -> {
+                ObjectNode payload = object();
+                if (StringUtils.isNotBlank(status.status())) {
+                    payload.put("status", status.status());
+                } else {
+                    payload.putNull("status");
+                }
+                publishTransient(sessionId, "status.changed", payload);
             }
             default -> { /* Control-only messages are not chat output. */ }
         }
@@ -516,7 +529,8 @@ public final class MirrorHub {
 
     private static boolean isNonChatSystemSubtype(String subtype) {
         return Strings.CS.equalsAny(
-            subtype, "system_init", "api_metrics", "thinking", "model_refusal_no_fallback");
+            subtype, "system_init", "api_metrics", "thinking", "model_refusal_no_fallback",
+            "ai_title");
     }
 
     private static String deltaKind(String eventType) {

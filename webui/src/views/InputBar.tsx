@@ -25,7 +25,7 @@ import {
   IconStopFill16,
   IconTrashOutline16,
 } from '@primitives'
-import { ApiError, type FileCandidate, type UserContentBlock } from '../api/types'
+import type { FileCandidate, UserContentBlock } from '../api/types'
 import {
   AttachmentError,
   buildContentBlocks,
@@ -38,8 +38,6 @@ import { AttachmentStrip } from './AttachmentStrip'
 import {
   extractQueuedPreview,
   mergeQueuedContents,
-  readQueuedItems,
-  storeQueuedItems,
   type QueuedItem,
 } from './composerQueue'
 import queueCss from './QueueDock.module.css'
@@ -65,6 +63,8 @@ import {
   type SlashToken,
 } from './slashCommand'
 import { useComposerCommands } from '../store/commands'
+import { useComposerDrafts } from '../store/composerDrafts'
+import { useQueuedMessages } from '../store/queuedMessages'
 import { useFileSuggestions } from '../store/fileSuggestions'
 import { ComposerMenu } from '../../vendor/dsh-composer-menu/ComposerMenu'
 import { menuReduce, MENU_CLOSED, type MenuCandidate, type MenuState } from '../../vendor/dsh-composer-menu/menuCore'
@@ -143,13 +143,27 @@ export function InputBar({
   draftPermissionState?: Parameters<typeof PermissionModeSelect>[0]['state'] | undefined
   onDraftSelectPermissionMode?: ((mode: string) => Promise<string | null>) | undefined
 }) {
-  const [attachments, setAttachments] = useState<readonly DraftAttachment[]>([])
+  const [attachments, setAttachments] = useState<readonly DraftAttachment[]>(() =>
+    useComposerDrafts.getState().getDraft(sessionId).attachments,
+  )
   const [attachmentError, setAttachmentError] = useState<string | null>(null)
-  const [draftText, setDraftText] = useState('')
-  // The parked submissions (composerQueue) re-rendered into state so the
-  // composer-docked queue card and the flush effect both react to them;
-  // localStorage stays the source of truth (it survives a reload mid-turn).
-  const [queuedItems, setQueuedItems] = useState<readonly QueuedItem[]>([])
+  const [draftText, setDraftText] = useState(() =>
+    useComposerDrafts.getState().getDraft(sessionId).text,
+  )
+  const draftTextRef = useRef(draftText)
+  draftTextRef.current = draftText
+  const attachmentsRef = useRef(attachments)
+  attachmentsRef.current = attachments
+  const activeSessionRef = useRef(sessionId)
+  const isSwitchingSessionRef = useRef(false)
+  // Parked submissions live in `useQueuedMessages` (backed by localStorage) so
+  // background sessions auto-flush as soon as their turn completes. When no
+  // `sessionId` is addressed (e.g. a sub-agent composer), fall back to local state.
+  const storeQueuedItems = useQueuedMessages((state) =>
+    sessionId != null ? state.itemsBySession[sessionId] : undefined,
+  )
+  const [localQueuedItems, setLocalQueuedItems] = useState<readonly QueuedItem[]>([])
+  const queuedItems = sessionId != null ? (storeQueuedItems ?? []) : localQueuedItems
   // "+" and typed "/" menu: the vendored reducer state over the /api/commands
   // catalogue. Both entry points share one menu shell (`menuMode` distinguishes
   // the "+" button's Add+Commands pick list from a typed `/` fuzzy-ranked list).
@@ -198,96 +212,74 @@ export function InputBar({
   const wasBusyRef = useRef(busy)
   const busyRef = useRef(busy)
   busyRef.current = busy
-  const queuedItemsRef = useRef(queuedItems)
-  queuedItemsRef.current = queuedItems
   // The session the current queue state was read for: a queue row parked
   // under another session must never flush through this composer.
   const queuedSessionRef = useRef(sessionId)
-  const flushingRef = useRef(false)
-  const retryTimerRef = useRef<number | undefined>(undefined)
-  const retryAttemptRef = useRef(0)
 
-  const clearRetryTimer = useCallback(() => {
-    if (retryTimerRef.current !== undefined) {
-      window.clearTimeout(retryTimerRef.current)
-      retryTimerRef.current = undefined
-    }
-  }, [])
-
-  useEffect(() => clearRetryTimer, [clearRetryTimer])
-
-  // A session switch (or mount) re-bases the composer's queue view onto the
-  // addressed session: its own parked row rehydrates (a reload mid-turn loses
-  // component state; localStorage keeps the row), any other session's row
-  // drops from view (it stays in storage for its own session's next mount),
-  // and the busy-edge baseline resets so the switch itself never flushes.
+  // A session switch (or mount) isolates both unsent drafts and queued rows
+  // onto the addressed session: unsent text/attachments never bleed across
+  // sessions, and each session restores its own draft when revisited.
   useEffect(() => {
-    clearRetryTimer()
-    flushingRef.current = false
-    retryAttemptRef.current = 0
-    queuedSessionRef.current = sessionId
-    wasBusyRef.current = busy
-    setQueuedItems(sessionId == null ? [] : readQueuedItems(sessionId))
-  }, [sessionId, clearRetryTimer]) // busy is the edge baseline, read once per re-base
+    activeSessionRef.current = sessionId
+    const saved = useComposerDrafts.getState().getDraft(sessionId)
+    draftTextRef.current = saved.text
+    attachmentsRef.current = saved.attachments
+    setDraftText(saved.text)
+    setAttachments(saved.attachments)
+    setAttachmentError(null)
+    setMenuMode(null)
+    setMenu(MENU_CLOSED)
+    setSlashToken(null)
+    setAtToken(null)
+    setFileMenu(MENU_CLOSED)
 
-  const flushQueued = useCallback((itemsToFlush: readonly QueuedItem[]) => {
-    if (flushingRef.current || itemsToFlush.length === 0 || queuedSessionRef.current !== sessionId) return
-    clearRetryTimer()
-    flushingRef.current = true
-    const targetSession = sessionId
-    const flushedIds = new Set(itemsToFlush.map((item) => item.id))
-    const merged = mergeQueuedContents(itemsToFlush.map((item) => item.content))
-    setQueuedItems((prev) => {
-      const remaining = prev.filter((item) => !flushedIds.has(item.id))
-      if (targetSession != null) storeQueuedItems(targetSession, remaining)
-      return remaining
-    })
-    void Promise.resolve(onSubmit(merged, { fromQueue: true }))
-      .then(() => {
-        retryAttemptRef.current = 0
-      })
-      .catch((failure: unknown) => {
-        if (failure instanceof ApiError && failure.status === 429) {
-          // Another tab won the turn slot right after busy→idle: re-queue the
-          // items instead of dropping them, and schedule a short backoff retry
-          // in case the winning turn finishes before `busy` cycles in this tab.
-          if (targetSession != null) {
-            const existing = readQueuedItems(targetSession)
-            const restored = [...itemsToFlush, ...existing.filter((item) => !flushedIds.has(item.id))]
-            storeQueuedItems(targetSession, restored)
-          }
-          if (queuedSessionRef.current === targetSession) {
-            setQueuedItems((prev) => [
-              ...itemsToFlush,
-              ...prev.filter((item) => !flushedIds.has(item.id)),
-            ])
-            const attempt = retryAttemptRef.current
-            retryAttemptRef.current = attempt + 1
-            const delayMs = Math.min(2000, 250 * (2 ** Math.min(attempt, 4))) + Math.floor(Math.random() * 100)
-            retryTimerRef.current = window.setTimeout(() => {
-              retryTimerRef.current = undefined
-              if (!busyRef.current && queuedSessionRef.current === targetSession && queuedItemsRef.current.length > 0) {
-                flushQueued(queuedItemsRef.current)
-              }
-            }, delayMs)
+    isSwitchingSessionRef.current = true
+    const editor = editorRef.current
+    if (editor != null) {
+      editor.update(() => {
+        const root = $getRoot()
+        root.clear()
+        if (saved.text !== '') {
+          for (const line of saved.text.split('\n')) {
+            const p = $createParagraphNode()
+            if (line !== '') p.append($createTextNode(line))
+            root.append(p)
           }
         }
+      }, {
+        onUpdate: () => {
+          isSwitchingSessionRef.current = false
+        },
       })
-      .finally(() => {
-        flushingRef.current = false
-      })
-  }, [clearRetryTimer, onSubmit, sessionId])
+    } else {
+      isSwitchingSessionRef.current = false
+    }
 
-  // The flush: only the session the rows were queued under, only on its own
-  // busy→idle edge. A session switch resets the baseline above, so parked
-  // rows can never ride another session's edge out.
+    queuedSessionRef.current = sessionId
+    wasBusyRef.current = busy
+    if (sessionId != null) {
+      useQueuedMessages.getState().hydrate(sessionId)
+    }
+  }, [sessionId]) // busy is the edge baseline, read once per re-base
+
+  // Auto-flush parked queued messages once the addressed session is idle
+  // (covers both live busy→idle transitions and returning to a session whose
+  // turn completed while away). Respects explicit user cancellation pause.
   useEffect(() => {
-    if (wasBusyRef.current && !busy
-        && queuedItems.length > 0 && queuedSessionRef.current === sessionId) {
-      flushQueued(queuedItems)
+    if (sessionId != null) {
+      if (!busy && queuedItems.length > 0 && queuedSessionRef.current === sessionId) {
+        void useQueuedMessages.getState().flush(sessionId, onSubmit, {
+          respectCancelPause: true,
+          isBusy: () => busyRef.current,
+        })
+      }
+    } else if (wasBusyRef.current && !busy && localQueuedItems.length > 0) {
+      const merged = mergeQueuedContents(localQueuedItems.map((item) => item.content))
+      setLocalQueuedItems([])
+      void Promise.resolve(onSubmit(merged, { fromQueue: true }))
     }
     wasBusyRef.current = busy
-  }, [busy, queuedItems, flushQueued, sessionId])
+  }, [busy, queuedItems, localQueuedItems, onSubmit, sessionId])
 
   // Model seat + context meter: refreshed on mount, on every conversation
   // switch (the addressed session moves), after every settled turn (the
@@ -318,7 +310,12 @@ export function InputBar({
           added.push(draft)
           runningBytes += draft.bytes
         }
-        setAttachments((current) => [...current, ...added])
+        setAttachments((current) => {
+          const next = [...current, ...added]
+          attachmentsRef.current = next
+          useComposerDrafts.getState().setDraft(activeSessionRef.current, draftTextRef.current, next)
+          return next
+        })
         setAttachmentError(null)
       } catch (failure) {
         // Validation failures surface as a notice; earlier files stay added.
@@ -331,7 +328,12 @@ export function InputBar({
   }
 
   const removeAttachment = (id: number): void => {
-    setAttachments((current) => current.filter((a) => a.id !== id))
+    setAttachments((current) => {
+      const next = current.filter((a) => a.id !== id)
+      attachmentsRef.current = next
+      useComposerDrafts.getState().setDraft(activeSessionRef.current, draftTextRef.current, next)
+      return next
+    })
   }
 
   // --- "+" and "/" menu (vendored dsh ComposerMenu over /api/commands) ---
@@ -701,8 +703,11 @@ export function InputBar({
   }, [menu.open, menu.highlight, menuMode, closeMenu, pickMenuItem])
 
   const updateQueuedItems = useCallback((next: readonly QueuedItem[]): void => {
-    setQueuedItems(next)
-    if (sessionId != null) storeQueuedItems(sessionId, next)
+    if (sessionId != null) {
+      useQueuedMessages.getState().setItems(sessionId, next)
+    } else {
+      setLocalQueuedItems(next)
+    }
   }, [sessionId])
 
   const removeQueuedItem = useCallback((id: string): void => {
@@ -715,7 +720,9 @@ export function InputBar({
     updateQueuedItems(queuedItems.filter((item) => item.id !== id))
     const text = extractQueuedPreview(target.content)
     const nextText = draftText.trim() === '' ? text : `${draftText}\n${text}`
+    draftTextRef.current = nextText
     setDraftText(nextText)
+    useComposerDrafts.getState().setDraft(activeSessionRef.current, nextText, attachmentsRef.current)
     editorRef.current?.update(() => {
       const root = $getRoot()
       root.clear()
@@ -749,15 +756,20 @@ export function InputBar({
     }
     const text = draftText.trim()
     if (attachments.length === 0 && onClientCommand?.(text) === true) {
+      draftTextRef.current = ''
       setDraftText('')
+      useComposerDrafts.getState().clearDraft(sessionId)
       editorRef.current?.dispatchCommand(CLEAR_EDITOR_COMMAND, undefined)
       return
     }
     const content = attachments.length === 0
       ? text
       : buildContentBlocks(text, attachments)
+    draftTextRef.current = ''
+    attachmentsRef.current = []
     setDraftText('')
     setAttachments([])
+    useComposerDrafts.getState().clearDraft(sessionId)
     editorRef.current?.dispatchCommand(CLEAR_EDITOR_COMMAND, undefined)
     if (busy && (forceSteer || enterBehavior === 'steer')) {
       if (queuedItems.length > 0) {
@@ -772,15 +784,19 @@ export function InputBar({
     if (busy && enterBehavior === 'queue') {
       // Append under the addressed session only; another session's composer
       // never reads it back.
-      const nextItem: QueuedItem = {
-        id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        content,
+      if (sessionId != null) {
+        useQueuedMessages.getState().enqueue(sessionId, content)
+      } else {
+        const nextItem: QueuedItem = {
+          id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          content,
+        }
+        setLocalQueuedItems((prev) => [...prev, nextItem])
       }
-      updateQueuedItems([...queuedItems, nextItem])
       return
     }
     onSubmit(content)
-  }, [disabled, draftText, attachments, onSubmit, busy, enterBehavior, onClientCommand, queuedItems, updateQueuedItems])
+  }, [disabled, draftText, attachments, onSubmit, busy, enterBehavior, onClientCommand, queuedItems, updateQueuedItems, sessionId])
 
   // Stop is offered only where a cancellation callback is wired; a composer
   // with no onStop never renders a stop affordance whose click does nothing.
@@ -791,8 +807,12 @@ export function InputBar({
   })
 
   const onChange = useCallback((state: EditorState) => {
+    if (isSwitchingSessionRef.current) return
     state.read(() => {
-      setDraftText($getRoot().getTextContent())
+      const nextText = $getRoot().getTextContent()
+      draftTextRef.current = nextText
+      setDraftText(nextText)
+      useComposerDrafts.getState().setDraft(activeSessionRef.current, nextText, attachmentsRef.current)
     })
   }, [])
 

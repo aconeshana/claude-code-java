@@ -1,13 +1,15 @@
 package com.claudecode.cli;
 
+import com.claudecode.api.LlmClient;
+import com.claudecode.core.engine.StreamingClient;
 import com.claudecode.runtime.interaction.InteractionCoordinator;
 import com.claudecode.runtime.query.DefaultQuerySessionFactory;
 import com.claudecode.services.plugins.marketplace.InstalledPluginsStore;
 import com.claudecode.services.plugins.marketplace.PluginDirectories;
 import com.claudecode.services.plugins.marketplace.PluginSettingsStore;
 import com.claudecode.services.plugins.runtime.PluginRuntimeLoader;
+import com.claudecode.services.titles.TerminalSessionTitleGenerator;
 import com.claudecode.tools.mcp.ManagedMcpRuntime;
-import java.time.Duration;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -20,9 +22,16 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 final class WebHeadlessSessions {
 
-    private static final Duration HEADLESS_STREAM_CONNECT_TIMEOUT = Duration.ofSeconds(60);
-
     private WebHeadlessSessions() {
+    }
+
+    /**
+     * Wraps the shared {@link LlmClient} without overriding the stream-connect (TTFB) deadline:
+     * large-context compaction and long turns routinely exceed 60s before the first response header
+     * and must defer to {@code ApiTimeouts.apiTimeout()} (default 10m / {@code API_TIMEOUT_MS}).
+     */
+    static StreamingClient newHeadlessStreamingClient(LlmClient llmClient) {
+        return new LlmClientAdapter(llmClient);
     }
 
     static CliHeadlessGatewaySessions create(ManagedMcpRuntime mcpRuntime, CliResourceScope resources,
@@ -45,15 +54,21 @@ final class WebHeadlessSessions {
         pluginRuntimeRef.set(pluginRuntime);
         // Asked per session, not frozen at daemon launch: see currentDefaultModel.
         String projectRoot = workspace.cwd();
+        TerminalSessionTitleGenerator titleGenerator = toolchain.llmClient() != null
+            ? new TerminalSessionTitleGenerator(
+                toolchain.llmClient(),
+                CliWorkspaceBootstrap.currentDefaultModel(workspace.configLoader(), projectRoot))
+            : null;
         CliHeadlessSessionFactory factory = new CliHeadlessSessionFactory(
-            new LlmClientAdapter(toolchain.llmClient(), HEADLESS_STREAM_CONNECT_TIMEOUT),
+            newHeadlessStreamingClient(toolchain.llmClient()),
             toolchain.toolRegistry(), new DefaultQuerySessionFactory(),
             toolchain.permissionGate(),
             () -> CliWorkspaceBootstrap.currentDefaultModel(workspace.configLoader(), projectRoot),
             toolchain.customModelCatalog(), toolchain.modelAvailability().showBuiltInModelFamilies(),
             interactions,
             toolchain.capabilityService(),
-            toolchain.skillToolProvider().getSkillLoader());
+            toolchain.skillToolProvider().getSkillLoader(),
+            titleGenerator);
         CliLanProxyAdapter lanProxy = new CliLanProxyAdapter(
             toolchain.customModelCatalog(),
             toolchain.llmClient(),

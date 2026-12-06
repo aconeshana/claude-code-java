@@ -85,4 +85,23 @@ describe('ChatView live streaming', () => {
     expect(userIndex).toBeGreaterThanOrEqual(0)
     expect(turnProcessIndex).toBeGreaterThan(userIndex)
   })
+
+  it('shows compacting status during /compact and keeps the compact result visible after completion', async () => {
+    await apply(
+      frame('turn.started', 1, { display_text: '/compact', permission_mode: 'ask', origin: 'web' }),
+      frame('status.changed', 0, { status: 'compacting' }),
+    )
+    const running = container.querySelector('[data-chat-running]')
+    expect(running).not.toBeNull()
+    expect(running?.textContent).toMatch(/正在压缩对话|Compacting conversation/)
+
+    await apply(
+      frame('status.changed', 0, { status: null }),
+      frame('output.text', 2, { content: 'Conversation compacted (282.0k → 17.8k tokens)', synthetic: true }),
+      frame('turn.completed', 3, { done: true, elapsed_ms: 4200, user_cancel: false }),
+    )
+    expect(container.querySelector('[data-chat-running]')).toBeNull()
+    expect(container.textContent).toContain('/compact')
+    expect(container.textContent).toContain('Conversation compacted (282.0k → 17.8k tokens)')
+  })
 })

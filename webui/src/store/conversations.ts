@@ -95,6 +95,8 @@ export interface ConversationState {
    * `streaming` seed for a page opened mid-block). Absent between blocks.
    */
   readonly streaming?: StreamingDraft
+  /** Transient live status (e.g. `compacting` during auto or manual /compact). */
+  readonly status?: string | null
   readonly lastError: string | null
 }
 
@@ -219,6 +221,7 @@ export function toMessageState(message: SnapshotMessage): MessageState {
     thinkingBlocks,
     toolCalls,
     open: false,
+    ...(message.synthetic === true ? { synthetic: true } : {}),
     ...(message.time !== undefined ? { time: message.time } : {}),
     ...(message.turn !== undefined ? { turn: message.turn } : {}),
     ...(message.turn_usage !== undefined ? { turnUsage: message.turn_usage } : {}),
@@ -381,6 +384,9 @@ function reduceFrame(state: ConversationState, frame: MirrorFrame): Conversation
       })
       return { ...state, messages }
     }
+    case 'status.changed': {
+      return { ...state, status: frame.data.status }
+    }
     case 'session.error': {
       const messages = closeAssistant(
         state.messages,
@@ -422,7 +428,7 @@ function reduceFrame(state: ConversationState, frame: MirrorFrame): Conversation
 
 /** The state with no turn running: the spinner, its start clock and any draft clear. */
 function idle(state: ConversationState): ConversationState {
-  const { turnStartedAt: _cleared, ...rest } = settleDraft(state)
+  const { turnStartedAt: _cleared, status: _clearedStatus, ...rest } = settleDraft(state)
   return { ...rest, turnRunning: false }
 }
 

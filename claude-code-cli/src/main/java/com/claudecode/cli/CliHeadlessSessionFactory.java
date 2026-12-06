@@ -19,6 +19,7 @@ import com.claudecode.core.attachment.SkillListingAttachmentProvider;
 import com.claudecode.core.config.ClaudePaths;
 import com.claudecode.core.effort.EffortHelpers;
 import com.claudecode.core.engine.AbortController;
+import com.claudecode.core.engine.CompactProgressEvent;
 import com.claudecode.core.engine.CostCalculator;
 import com.claudecode.core.engine.SessionCostState;
 import com.claudecode.core.engine.SessionIdentity;
@@ -67,6 +68,7 @@ import com.claudecode.services.config.RuntimeSettings;
 import com.claudecode.services.config.WorkspaceSettings;
 import com.claudecode.services.cost.CostStatePersistence;
 import com.claudecode.services.session.SessionFileHistorySink;
+import com.claudecode.services.titles.TerminalSessionTitleGenerator;
 import com.claudecode.session.SessionManager;
 import com.claudecode.session.SessionStorage;
 import com.claudecode.session.TranscriptRecorder;
@@ -126,6 +128,7 @@ final class CliHeadlessSessionFactory {
     private final InteractionCoordinator interactions;
     private final CliSessionCapabilityService capabilityService;
     private final SkillLoader skillLoader;
+    private final TerminalSessionTitleGenerator titleGenerator;
 
     CliHeadlessSessionFactory(
             StreamingClient client,
@@ -185,6 +188,23 @@ final class CliHeadlessSessionFactory {
             InteractionCoordinator interactions,
             CliSessionCapabilityService capabilityService,
             SkillLoader skillLoader) {
+        this(client, toolRegistry, querySessionFactory, sharedGate, defaultModel,
+            customModels, showBuiltInModelFamilies, interactions, capabilityService, skillLoader,
+            null);
+    }
+
+    CliHeadlessSessionFactory(
+            StreamingClient client,
+            ToolRegistry toolRegistry,
+            QuerySessionFactory querySessionFactory,
+            PermissionGate sharedGate,
+            Supplier<String> defaultModel,
+            CustomModelCatalog customModels,
+            boolean showBuiltInModelFamilies,
+            InteractionCoordinator interactions,
+            CliSessionCapabilityService capabilityService,
+            SkillLoader skillLoader,
+            TerminalSessionTitleGenerator titleGenerator) {
         this.client = client;
         this.toolRegistry = toolRegistry;
         this.querySessionFactory = querySessionFactory;
@@ -195,6 +215,7 @@ final class CliHeadlessSessionFactory {
         this.interactions = interactions;
         this.capabilityService = capabilityService;
         this.skillLoader = skillLoader;
+        this.titleGenerator = titleGenerator;
     }
 
     /** One assembled headless session: the host record plus its engine. */
@@ -202,7 +223,18 @@ final class CliHeadlessSessionFactory {
             SessionHostSession host,
             QuerySession engine,
             AbortController abort,
-            String projectPath) {}
+            String projectPath,
+            Supplier<String> liveSummary) {
+
+        Assembled(SessionHostSession host, QuerySession engine, AbortController abort,
+                String projectPath) {
+            this(host, engine, abort, projectPath, () -> "");
+        }
+
+        String currentSummary() {
+            return liveSummary != null ? StringUtils.defaultString(liveSummary.get()) : "";
+        }
+    }
 
     /** Tool registry shared by headless sessions assembled by this factory. */
     ToolRegistry toolRegistry() {
@@ -440,11 +472,22 @@ final class CliHeadlessSessionFactory {
             .capabilities(capabilityService)
             .transcriptRecorder(message -> recorder.record(sessionId, message))
             .postCompactCallback(postCompact)
+            .onCompactProgress(event -> {
+                if (event instanceof CompactProgressEvent.CompactStart) {
+                    events.onMessage(new SDKMessage.Status("compacting", null, null));
+                } else if (event instanceof CompactProgressEvent.CompactEnd) {
+                    events.onMessage(new SDKMessage.Status(null, null, null));
+                }
+            })
             .messageAppender(engine.conversation()::appendTranscriptMessage)
             .nonInteractive(true)
             .workflowsEnabledSupplier(CliEngineAssembler::workflowsEnabled)
             .build();
 
+        AtomicReference<String> liveSummary = new AtomicReference<>("");
+        HeadlessSessionTitleCoordinator titleCoordinator = titleGenerator != null
+            ? HeadlessSessionTitleCoordinator.create(engine, titleGenerator, projectPath, null)
+            : null;
         SessionHostInfo info = new SessionHostInfo(
             sessionId, projectPath, "", 0, Instant.now(), "");
         HeadlessTurnDriver driver = new HeadlessTurnDriver(engine, events,
@@ -455,7 +498,9 @@ final class CliHeadlessSessionFactory {
             sessionId,
             costState,
             commandRegistry,
-            commandContext);
+            commandContext,
+            titleCoordinator,
+            liveSummary::set);
         SessionHostCompactController compactController = instructions ->
             CompletableFuture.supplyAsync(() -> {
                 try {
@@ -549,7 +594,7 @@ final class CliHeadlessSessionFactory {
             // headless turn already ended.
             () -> engine.submission().interrupt(),
             new QuerySessionRewindService(engine, recorder, null));
-        return new Assembled(host, engine, abort, projectPath);
+        return new Assembled(host, engine, abort, projectPath, liveSummary::get);
     }
 
     private SessionHostModelState modelState(QuerySession engine) {

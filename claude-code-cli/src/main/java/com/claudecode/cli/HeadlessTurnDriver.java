@@ -25,9 +25,12 @@ import com.claudecode.runtime.turn.UserInput;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
@@ -36,6 +39,7 @@ import org.apache.commons.lang3.Strings;
 final class HeadlessTurnDriver {
 
     private static final long ERROR_FLUSH_TIMEOUT_MS = 2_000L;
+    private static final int FALLBACK_SUMMARY_MAX_CHARS = 80;
 
     private final QuerySession engine;
     private final SessionEventHub events;
@@ -46,6 +50,9 @@ final class HeadlessTurnDriver {
     private final SessionCostState costState;
     private final CommandRegistry commandRegistry;
     private final CommandContext commandContext;
+    private final HeadlessSessionTitleCoordinator titleCoordinator;
+    private final Consumer<String> onSummaryChanged;
+    private final AtomicBoolean fallbackSummaryApplied;
 
     HeadlessTurnDriver(QuerySession engine, SessionEventHub events,
             RemoteSubmissionPrompt.FilePersister persister) {
@@ -75,6 +82,20 @@ final class HeadlessTurnDriver {
             SessionCostState costState,
             CommandRegistry commandRegistry,
             CommandContext commandContext) {
+        this(engine, events, persister, permissionModeSupplier, transcriptSink, sessionId,
+            costState, commandRegistry, commandContext, null, null);
+    }
+
+    HeadlessTurnDriver(QuerySession engine, SessionEventHub events,
+            RemoteSubmissionPrompt.FilePersister persister,
+            Supplier<String> permissionModeSupplier,
+            TranscriptSink transcriptSink,
+            String sessionId,
+            SessionCostState costState,
+            CommandRegistry commandRegistry,
+            CommandContext commandContext,
+            HeadlessSessionTitleCoordinator titleCoordinator,
+            Consumer<String> onSummaryChanged) {
         this.engine = engine;
         this.events = events;
         this.persister = persister;
@@ -85,6 +106,21 @@ final class HeadlessTurnDriver {
         this.costState = costState;
         this.commandRegistry = commandRegistry;
         this.commandContext = commandContext;
+        this.titleCoordinator = titleCoordinator;
+        this.onSummaryChanged = onSummaryChanged;
+        this.fallbackSummaryApplied = new AtomicBoolean(hasPriorConversation(engine));
+    }
+
+    private static boolean hasPriorConversation(QuerySession engine) {
+        if (engine == null) return false;
+        try {
+            var conversation = engine.conversation();
+            if (conversation == null || conversation.getMessages() == null) return false;
+            return conversation.getMessages().stream()
+                .anyMatch(message -> !(message instanceof SystemMessage));
+        } catch (UnsupportedOperationException _) {
+            return false;
+        }
     }
 
     /** Runs one turn; the returned stage completes when the turn ends. */
@@ -100,10 +136,44 @@ final class HeadlessTurnDriver {
         events.onTurnStart(UserInput.of(prompt, prompt,
             assembled.pasted().isEmpty() ? null : assembled.pasted(), mode)
             .withInputOrigin("web"));
+        triggerSessionTitling(prompt);
         Thread.ofVirtual().name("headless-turn", 0).start(() ->
             SessionCostState.runWith(costState, () -> runTurn(
                 prompt, assembled, startedNanos, done)));
         return done;
+    }
+
+    private void triggerSessionTitling(String prompt) {
+        if (StringUtils.isBlank(prompt)) return;
+        String stripped = prompt.stripLeading();
+        if (Strings.CS.startsWith(stripped, "/") || Strings.CS.startsWith(stripped, "<")) return;
+        if (onSummaryChanged != null && fallbackSummaryApplied.compareAndSet(false, true)) {
+            String fallback = collapseToFallbackSummary(stripped);
+            if (StringUtils.isNotBlank(fallback)) {
+                onSummaryChanged.accept(fallback);
+                emitTitleUpdated(fallback);
+            }
+        }
+        if (titleCoordinator != null) {
+            titleCoordinator.maybeGenerate(prompt).thenAccept(title -> {
+                if (StringUtils.isBlank(title)) return;
+                if (onSummaryChanged != null) {
+                    onSummaryChanged.accept(title);
+                }
+                emitTitleUpdated(title);
+            });
+        }
+    }
+
+    private void emitTitleUpdated(String title) {
+        events.onMessage(new SDKMessage.System(
+            new SystemMessage(UUID.randomUUID().toString(), "ai_title", "info", title)));
+    }
+
+    private static String collapseToFallbackSummary(String prompt) {
+        String singleLine = StringUtils.normalizeSpace(prompt);
+        if (singleLine.length() <= FALLBACK_SUMMARY_MAX_CHARS) return singleLine;
+        return singleLine.substring(0, FALLBACK_SUMMARY_MAX_CHARS - 1) + "\u2026";
     }
 
     private void runTurn(
@@ -128,11 +198,18 @@ final class HeadlessTurnDriver {
                 CommandResult cmdResult = commandRegistry.dispatch(prompt.strip(), commandContext);
                 if (!cmdResult.shouldQuery()) {
                     if (!cmdResult.silent() && StringUtils.isNotEmpty(cmdResult.output())) {
+                        String displayOutput = Strings.CI.equals("compact", cmdName)
+                            ? StringUtils.remove(cmdResult.output(), " (ctrl+o to see full summary)")
+                            : cmdResult.output();
                         SystemMessage notice = MessageFactory.createCommandInputMessage(
-                            cmdResult.output());
+                            displayOutput);
                         events.onMessage(new SDKMessage.System(notice));
                         boolean isClear = Strings.CI.equalsAny(cmdName, "clear", "reset", "new");
-                        if (cmdResult.persist() && !isClear
+                        // CompactCommand records compact_boundary + <local-command-stdout> on success;
+                        // only persist local_command here when compact failed or for other commands.
+                        boolean alreadyPersistedByCompact = Strings.CI.equals("compact", cmdName)
+                            && cmdResult.outputChannel() != com.claudecode.commands.CommandOutputChannel.STDERR;
+                        if (cmdResult.persist() && !isClear && !alreadyPersistedByCompact
                                 && transcriptSink != null && StringUtils.isNotBlank(sessionId)) {
                             transcriptSink.record(sessionId, notice);
                         }

@@ -258,7 +258,9 @@ export function ChatView(
             key="running"
             startTime={conversation.turnStartedAt}
             paused={false}
-            verb={runningVerb(verbs, messages, conversation.turnStartedAt)}
+            verb={conversation.status === 'compacting'
+              ? chatT('chat.compacting')
+              : runningVerb(verbs, messages, conversation.turnStartedAt)}
             t={chatT}
           />
         )}
