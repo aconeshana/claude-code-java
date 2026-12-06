@@ -301,15 +301,15 @@ final class GatewayMessagesSnapshotHandler {
 
         if (!images.isEmpty()) text = stripImageChipTokens(text);
         if (images.isEmpty() && text != null) {
-            String localStdout = extractTag(LOCAL_COMMAND_STDOUT_TAG, text);
+            String localStdout = firstTagBody(LOCAL_COMMAND_STDOUT_TAG, text);
             if (localStdout != null) {
                 if (StringUtils.isBlank(localStdout)) return null;
                 return syntheticNoticeEntry(message.uuid(), message.timestamp().orElse(null),
                     localStdout.trim());
             }
-            String commandName = extractTag(COMMAND_NAME_TAG, text);
+            String commandName = firstTagBody(COMMAND_NAME_TAG, text);
             if (commandName != null) {
-                String commandArgs = extractTag(COMMAND_ARGS_TAG, text);
+                String commandArgs = firstTagBody(COMMAND_ARGS_TAG, text);
                 text = StringUtils.isBlank(commandArgs)
                     ? commandName.trim()
                     : commandName.trim() + " " + commandArgs.trim();
@@ -382,7 +382,14 @@ final class GatewayMessagesSnapshotHandler {
         return entry;
     }
 
-    private static String extractTag(Pattern pattern, String text) {
+    /**
+     * Returns the first match's group 1, or null when the tag is absent. Unlike {@code
+     * XmlTagUtils.extractTag} this does not treat an empty body as absent: {@code
+     * <local-command-stdout></local-command-stdout>} is a real signal here (it means the
+     * local command produced no output and the row must be hidden), which an empty
+     * {@link Optional} could not express.
+     */
+    private static String firstTagBody(Pattern pattern, String text) {
         Matcher matcher = pattern.matcher(text);
         return matcher.find() ? matcher.group(1) : null;
     }

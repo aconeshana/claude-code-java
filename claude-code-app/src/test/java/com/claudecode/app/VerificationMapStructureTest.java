@@ -1,5 +1,6 @@
 package com.claudecode.app;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.apache.commons.lang3.Strings;
@@ -108,7 +109,7 @@ class VerificationMapStructureTest {
                 .filter(path -> !Strings.CS.equals(path.getFileName().toString(), "README.md"))
                 .sorted()
                 .toList();
-            assertTrue(!found.isEmpty(), () -> "no feature files under " + features);
+            assertFalse(found.isEmpty(), () -> "no feature files under " + features);
             return found;
         }
     }

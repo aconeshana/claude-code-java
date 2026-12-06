@@ -1,6 +1,7 @@
 package com.claudecode.cli;
 
 import com.claudecode.commands.CommandContext;
+import com.claudecode.commands.CommandOutputChannel;
 import com.claudecode.commands.CommandRegistry;
 import com.claudecode.commands.CommandResult;
 import com.claudecode.commands.parsing.ParsedSlashCommand;
@@ -208,7 +209,7 @@ final class HeadlessTurnDriver {
                         // CompactCommand records compact_boundary + <local-command-stdout> on success;
                         // only persist local_command here when compact failed or for other commands.
                         boolean alreadyPersistedByCompact = Strings.CI.equals("compact", cmdName)
-                            && cmdResult.outputChannel() != com.claudecode.commands.CommandOutputChannel.STDERR;
+                            && cmdResult.outputChannel() != CommandOutputChannel.STDERR;
                         if (cmdResult.persist() && !isClear && !alreadyPersistedByCompact
                                 && transcriptSink != null && StringUtils.isNotBlank(sessionId)) {
                             transcriptSink.record(sessionId, notice);
