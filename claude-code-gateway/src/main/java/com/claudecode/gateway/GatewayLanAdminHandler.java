@@ -5,6 +5,10 @@ import static com.claudecode.gateway.GatewayResponses.errorBody;
 import static com.claudecode.gateway.GatewayResponses.respondJson;
 
 import com.claudecode.core.serialization.JsonUtils;
+import com.claudecode.gateway.lan.GatewayLanProxyPort;
+import com.claudecode.gateway.lan.LanAddressDetector;
+import com.claudecode.gateway.lan.LanGatewayConfigStore;
+import com.claudecode.gateway.lan.LanModelProxyHandler;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;

@@ -12,7 +12,7 @@ import com.claudecode.core.model.CustomModelCatalog;
 import com.claudecode.core.model.CustomModelConfig;
 import com.claudecode.core.model.ModelApiProtocol;
 import com.claudecode.core.model.ModelContextWindows;
-import com.claudecode.gateway.GatewayLanProxyPort;
+import com.claudecode.gateway.lan.GatewayLanProxyPort;
 import com.claudecode.services.config.RuntimeSettings;
 import java.util.ArrayList;
 import java.util.Iterator;

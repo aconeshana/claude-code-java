@@ -12,6 +12,8 @@ import com.claudecode.api.LlmClient;
 import com.claudecode.api.MockGeminiServer;
 import com.claudecode.core.model.ModelApiProtocol;
 import com.claudecode.core.serialization.JsonUtils;
+import com.claudecode.gateway.lan.GatewayLanProxyPort;
+import com.claudecode.gateway.lan.LanGatewayConfigStore;
 import com.claudecode.runtime.sessionhost.SessionHostInfo;
 import com.claudecode.runtime.sessionhost.SessionHostRegistry;
 import com.claudecode.runtime.sessionhost.SessionHostSession;

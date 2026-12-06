@@ -5,6 +5,8 @@ import com.claudecode.core.annotation.Explanation;
 import com.claudecode.core.config.ClaudePaths;
 import com.claudecode.core.config.VersionInfo;
 import com.claudecode.gateway.*;
+import com.claudecode.gateway.lan.GatewayLanProxyPort;
+import com.claudecode.gateway.lan.LanGatewayConfigStore;
 import com.claudecode.runtime.gateway.GatewaySupervisorPort;
 import com.claudecode.runtime.interaction.InteractionCoordinator;
 import com.claudecode.runtime.sessionhost.SessionHostRegistry;

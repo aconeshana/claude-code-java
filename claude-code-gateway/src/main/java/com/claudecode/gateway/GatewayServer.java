@@ -1,6 +1,9 @@
 package com.claudecode.gateway;
 
 import com.claudecode.core.message.Message;
+import com.claudecode.gateway.lan.GatewayLanProxyPort;
+import com.claudecode.gateway.lan.LanGatewayConfigStore;
+import com.claudecode.gateway.lan.LanModelProxyHandler;
 import com.claudecode.runtime.capabilities.SessionCapabilityPort;
 import com.claudecode.runtime.interaction.InteractionCoordinator;
 import com.claudecode.runtime.interaction.InteractionFeatures;

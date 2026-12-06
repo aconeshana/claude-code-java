@@ -1,5 +1,6 @@
 package com.claudecode.gateway;
 
+import com.claudecode.gateway.lan.LanModelProxyHandler;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.nio.file.Files;

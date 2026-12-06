@@ -1,4 +1,4 @@
-package com.claudecode.gateway;
+package com.claudecode.gateway.lan;
 
 import com.claudecode.api.ApiException;
 import com.claudecode.api.ApiMessage;
@@ -52,7 +52,7 @@ import org.slf4j.LoggerFactory;
  * cancellation, and records call telemetry in a bounded ring buffer.
  */
 @Explanation("Stateless cross-machine 4x4 LLM proxy plane inspired by yetone/magpie")
-final class LanModelProxyHandler {
+public final class LanModelProxyHandler {
 
     private static final Logger log = LoggerFactory.getLogger(LanModelProxyHandler.class);
 
@@ -70,7 +70,7 @@ final class LanModelProxyHandler {
         "True-Client-IP", "Tailscale-User-Login");
 
     /** Telemetry snapshot of one completed or failed LAN proxy call. */
-    record RecentCall(
+    public record RecentCall(
             long id,
             String timestamp,
             String keyId,
@@ -97,7 +97,7 @@ final class LanModelProxyHandler {
     private final Deque<RecentCall> recentCalls = new ArrayDeque<>(MAX_RECENT_CALLS);
     private final ConcurrentHashMap<String, AuthFailWindow> authFailures = new ConcurrentHashMap<>();
 
-    LanModelProxyHandler(LanGatewayConfigStore configStore, GatewayLanProxyPort proxyPort) {
+    public LanModelProxyHandler(LanGatewayConfigStore configStore, GatewayLanProxyPort proxyPort) {
         this.configStore = configStore;
         this.proxyPort = proxyPort;
     }
@@ -115,7 +115,7 @@ final class LanModelProxyHandler {
     }
 
     /** True when the exchange originates directly from loopback without reverse-proxy headers. */
-    static boolean isDirectLoopback(HttpExchange exchange) {
+    public static boolean isDirectLoopback(HttpExchange exchange) {
         InetSocketAddress remote = exchange.getRemoteAddress();
         if (remote == null || remote.getAddress() == null || !remote.getAddress().isLoopbackAddress()) {
             return false;
@@ -130,7 +130,7 @@ final class LanModelProxyHandler {
     /**
  * True when a loopback browser request exhibits DNS-rebinding indicators (foreign Host header).
  */
-    static boolean isDnsRebindingAttempt(HttpExchange exchange, String localHostName) {
+    public static boolean isDnsRebindingAttempt(HttpExchange exchange, String localHostName) {
         Headers headers = exchange.getRequestHeaders();
         boolean fromBrowser = StringUtils.isNotBlank(headers.getFirst("Origin"))
             || StringUtils.isNotBlank(headers.getFirst("Sec-Fetch-Site"))
@@ -157,7 +157,7 @@ final class LanModelProxyHandler {
     }
 
     /** True if any credential header or {@code ?key=} parameter carries a {@code sk-poco-...} key. */
-    static boolean carriesGatewayKey(HttpExchange exchange) {
+    public static boolean carriesGatewayKey(HttpExchange exchange) {
         for (String candidate : extractCandidateKeys(exchange)) {
             if (LanGatewayConfigStore.looksLikeGatewayKey(candidate)) return true;
         }
@@ -193,20 +193,20 @@ final class LanModelProxyHandler {
         return keys;
     }
 
-    List<RecentCall> recentCallsSnapshot() {
+    public List<RecentCall> recentCallsSnapshot() {
         synchronized (recentCalls) {
             return List.copyOf(recentCalls);
         }
     }
 
-    void clearRecentCalls() {
+    public void clearRecentCalls() {
         synchronized (recentCalls) {
             recentCalls.clear();
         }
     }
 
     /** Handles one inbound LAN or {@code sk-poco-...}-authenticated exchange. */
-    void handle(HttpExchange exchange) throws IOException {
+    public void handle(HttpExchange exchange) throws IOException {
         String method = exchange.getRequestMethod();
         String path = exchange.getRequestURI().getPath();
         boolean directLoopback = isDirectLoopback(exchange);

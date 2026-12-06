@@ -1,4 +1,4 @@
-package com.claudecode.gateway;
+package com.claudecode.gateway.lan;
 
 import com.claudecode.api.LlmClient;
 import com.claudecode.core.model.ModelApiProtocol;

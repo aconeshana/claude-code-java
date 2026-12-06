@@ -5,7 +5,7 @@ import com.claudecode.core.config.ClaudePaths;
 import com.claudecode.core.message.Message;
 import com.claudecode.core.model.CustomModelCatalog;
 import com.claudecode.gateway.GatewayHeadlessSessions;
-import com.claudecode.gateway.GatewayLanProxyPort;
+import com.claudecode.gateway.lan.GatewayLanProxyPort;
 import com.claudecode.gateway.GatewaySessionMessagesPort;
 import com.claudecode.runtime.capabilities.SessionCapabilityPort;
 import com.claudecode.runtime.interaction.InteractionCoordinator;

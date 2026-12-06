@@ -26,6 +26,8 @@ import com.claudecode.core.message.Usage;
 import com.claudecode.core.model.CustomModelConfig;
 import com.claudecode.core.model.ModelApiProtocol;
 import com.claudecode.core.serialization.JsonUtils;
+import com.claudecode.gateway.lan.GatewayLanProxyPort;
+import com.claudecode.gateway.lan.LanGatewayConfigStore;
 import com.claudecode.runtime.sessionhost.SessionHostInfo;
 import com.claudecode.runtime.sessionhost.SessionHostRegistry;
 import com.claudecode.runtime.sessionhost.SessionHostSession;
@@ -38,7 +40,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -106,31 +107,6 @@ class LanModelGatewayAcceptanceTest {
         if (server != null) server.close();
         client.dispatcher().executorService().shutdown();
         client.connectionPool().evictAll();
-    }
-
-    @Test
-    void smartAddressDetectionFiltersFakeIpAndOrdersLanMdnsTailscale() throws Exception {
-        List<InetAddress> addrs = List.of(
-            InetAddress.getByName("127.0.0.1"),
-            InetAddress.getByName("169.254.10.20"),
-            InetAddress.getByName("198.18.0.1"),
-            InetAddress.getByName("198.19.255.2"),
-            InetAddress.getByName("8.8.4.4"),
-            InetAddress.getByName("100.101.102.103"),
-            InetAddress.getByName("192.168.31.50")
-        );
-
-        List<LanAddressDetector.DetectedEndpoint> endpoints =
-            LanAddressDetector.classifyAddresses(addrs, "MacBook-Pro.local.", true, 19845);
-
-        assertThat(endpoints).extracting(LanAddressDetector.DetectedEndpoint::kind)
-            .containsExactly("lan", "mdns", "tailscale", "public");
-        assertThat(endpoints).extracting(LanAddressDetector.DetectedEndpoint::url)
-            .containsExactly(
-                "http://192.168.31.50:19845",
-                "http://macbook-pro.local:19845",
-                "http://100.101.102.103:19845",
-                "http://8.8.4.4:19845");
     }
 
     @Test

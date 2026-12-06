@@ -4,6 +4,7 @@ import static com.claudecode.gateway.GatewayResponses.errorBody;
 import static com.claudecode.gateway.GatewayResponses.rejectIfUnauthenticated;
 import static com.claudecode.gateway.GatewayResponses.respondJson;
 
+import com.claudecode.gateway.lan.LanModelProxyHandler;
 import com.sun.net.httpserver.HttpExchange;
 import java.io.IOException;
 import java.io.OutputStream;
