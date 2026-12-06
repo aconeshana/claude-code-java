@@ -17,6 +17,7 @@ import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.apache.commons.lang3.StringUtils;
+import com.claudecode.core.process.ExecutableFinder;
 
 /**
  * Reads one file out of one workspace root, in the shape the file-preview tab
@@ -141,13 +142,13 @@ public final class GatewayWorkspaceFiles {
             }
         } else if (Platform.IS_WINDOWS) {
             pb = reveal
-                ? new ProcessBuilder("explorer.exe", "/select," + target)
-                : new ProcessBuilder("cmd.exe", "/c", "start", "", target.toString());
+                ? new ProcessBuilder(ExecutableFinder.pathOrName("explorer.exe"), "/select," + target)
+                : new ProcessBuilder(ExecutableFinder.pathOrName("cmd.exe"), "/c", "start", "", target.toString());
         } else {
             Path toOpen = reveal && Files.isRegularFile(target) && target.getParent() != null
                 ? target.getParent()
                 : target;
-            pb = new ProcessBuilder("xdg-open", toOpen.toString());
+            pb = new ProcessBuilder(ExecutableFinder.pathOrName("xdg-open"), toOpen.toString());
         }
         pb.redirectErrorStream(true);
         try {

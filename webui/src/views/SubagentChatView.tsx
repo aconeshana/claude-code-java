@@ -110,8 +110,8 @@ export function SubagentChatView({
               style={{
                 padding: '8px 12px',
                 borderRadius: 10,
-                background: 'var(--dsw-alias-bg-secondary)',
-                color: 'var(--dsw-alias-state-error, #d93025)',
+                background: 'var(--dsw-alias-bg-module-platform)',
+                color: 'var(--dsw-alias-state-error-primary)',
                 fontSize: 13,
               }}
             >

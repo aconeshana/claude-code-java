@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import com.claudecode.core.process.ExecutableFinder;
 
 /** Session-scoped nested skill discovery used by Read/Write/Edit. */
 public final class DynamicSkillDiscovery {
@@ -76,7 +77,7 @@ public final class DynamicSkillDiscovery {
     private static boolean isGitIgnored(Path path, Path cwd) {
         Process process = null;
         try {
-            process = new ProcessBuilder("git", "check-ignore", path.toString())
+            process = new ProcessBuilder(ExecutableFinder.pathOrName("git"), "check-ignore", path.toString())
                 .directory(cwd.toFile())
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                 .redirectError(ProcessBuilder.Redirect.DISCARD)

@@ -27,6 +27,16 @@ body {
 }
 
 /*
+ * Token shim for the vendored dsh-context modal: modal.css consumes
+ * --dsw-font-family-mono, which bowenliang123/dsh-context never defines and
+ * ui-theme does not ship. Bound to the markdown code family so the version
+ * readout matches inline code on both themes. Remove when upstream defines it.
+ */
+body {
+  --dsw-font-family-mono: var(--dsw-font-markdown-code-font-family);
+}
+
+/*
  * Token shim for the vendored ui-primitives: overlay-top-margin.ts reads
  * --dsh-frame-top-clearance off the root element to keep portalled overlays
  * clear of the desktop frame's reserved top strip, and HoverCard's preview

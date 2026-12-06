@@ -75,6 +75,15 @@ public final class ExecutableFinder {
         return Optional.empty();
     }
 
+    /**
+     * The absolute path of {@code command} under the subprocess environment, or the bare name when
+     * it is not found. Pass this to {@link ProcessBuilder} instead of a bare name, which the JDK
+     * resolves against the JVM's startup PATH regardless of {@code settings.env}.
+     */
+    public static String pathOrName(String command) {
+        return find(command).map(Path::toString).orElse(command);
+    }
+
     public static Command resolve(String executable, List<String> args) {
         return new Command(find(executable).map(Path::toString).orElse(executable), List.copyOf(args));
     }

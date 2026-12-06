@@ -149,7 +149,7 @@ function UserItem({
               width: '100%',
               padding: '14px 16px 12px',
               borderRadius: 16,
-              background: 'var(--dsw-alias-bg-secondary, #f4f4f5)',
+              background: 'var(--dsw-alias-bg-module-platform)',
               border: '1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.06))',
               boxShadow: 'none',
               boxSizing: 'border-box',

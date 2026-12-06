@@ -123,7 +123,7 @@
 }
 
 .iconBtn:hover {
-  background: var(--dsw-alias-state-hover-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-primary);
 }
 

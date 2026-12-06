@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import com.claudecode.core.process.ExecutableFinder;
 
 /** Services implementation of the runtime plugin-marketplace port. */
 public final class PluginMarketplaceAdapter implements PluginMarketplacePort {
@@ -311,7 +312,7 @@ public final class PluginMarketplaceAdapter implements PluginMarketplacePort {
 
     private static boolean gitAvailable() {
         try {
-            return new ProcessBuilder("git", "--version").start().waitFor() == 0;
+            return new ProcessBuilder(ExecutableFinder.pathOrName("git"), "--version").start().waitFor() == 0;
         } catch (Exception _) {
             return false;
         }

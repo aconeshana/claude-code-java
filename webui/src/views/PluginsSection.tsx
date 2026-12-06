@@ -440,7 +440,7 @@ function PluginOptionsEditor({
   }
 
   return (
-    <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--dsw-alias-border-def)' }}>
+    <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--dsw-alias-border-l2)' }}>
       {Object.entries(plugin.user_config).map(([key, field]) => (
         <SettingsRow key={key} title={field.title || key} description={field.description}>
           {field.type === 'boolean' ? (

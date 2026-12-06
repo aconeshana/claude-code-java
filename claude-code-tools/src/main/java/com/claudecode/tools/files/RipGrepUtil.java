@@ -145,7 +145,7 @@ public final class RipGrepUtil {
 
     private static boolean codesignIsLinkerSigned(Path p) {
         try {
-            Process proc = new ProcessBuilder("codesign", "-vv", "-d", p.toString())
+            Process proc = new ProcessBuilder(ExecutableFinder.pathOrName("codesign"), "-vv", "-d", p.toString())
                 .redirectErrorStream(true).start();
             String out;
             try (var in = proc.getInputStream()) {

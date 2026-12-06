@@ -64,7 +64,7 @@ final class SecurityReviewPromptRenderer {
         Process process = null;
         try {
             process = new ProcessBuilder(
-                "git", "-C", cwd.toString(), "rev-parse", "--is-inside-work-tree")
+                ExecutableFinder.pathOrName("git"), "-C", cwd.toString(), "rev-parse", "--is-inside-work-tree")
                 .redirectErrorStream(true)
                 .start();
             boolean finished = process.waitFor(GIT_PROBE_TIMEOUT_SECONDS, TimeUnit.SECONDS);

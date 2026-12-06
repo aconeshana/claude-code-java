@@ -42,5 +42,8 @@ export default defineConfig({
     // Vendor-tree unit tests (the dsh adaptation view models) run in the same
     // suite as app tests; upstream sources themselves stay test-free.
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'vendor/**/*.test.ts', 'vendor/**/*.test.tsx'],
+    // Stylesheets stay stubbed for component tests; only explicit `?raw` imports (the
+    // static invariant scans) receive the real text.
+    css: { include: [/\.css\?raw$/] },
   },
 })

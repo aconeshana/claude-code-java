@@ -23,6 +23,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
+import com.claudecode.core.process.ExecutableFinder;
 
 /**
  * Resident scheduled-task daemon hosted inside the {@code claude web} process.
@@ -257,7 +258,7 @@ final class CliWebCronDaemon implements AutoCloseable {
         String body = sanitizeAppleScript(status + "：" + headline);
         String script = "display notification \"" + body + "\" with title \"Poco 定时任务\"";
         try {
-            new ProcessBuilder("osascript", "-e", script).start();
+            new ProcessBuilder(ExecutableFinder.pathOrName("osascript"), "-e", script).start();
         } catch (IOException failure) {
             log.log(Level.FINE, "Failed to send macOS notification for cron task " + task.id(), failure);
         }

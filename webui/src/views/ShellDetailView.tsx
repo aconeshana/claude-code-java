@@ -73,7 +73,7 @@ export function ShellDetailView({ taskId }: { taskId: string }) {
             padding: '10px 14px',
             borderRadius: 12,
             border: '1px solid var(--dsw-alias-border-l2)',
-            background: 'var(--dsw-alias-bg-secondary)',
+            background: 'var(--dsw-alias-bg-module-platform)',
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
               <StateDot state={running ? 'ongoing' : detail?.status === 'failed' ? 'error' : 'done'} />
@@ -116,9 +116,9 @@ export function ShellDetailView({ taskId }: { taskId: string }) {
                     gap: 4,
                     padding: '4px 10px',
                     borderRadius: 8,
-                    border: '1px solid var(--dsw-alias-state-error, #d93025)',
+                    border: '1px solid var(--dsw-alias-state-error-primary)',
                     background: 'transparent',
-                    color: 'var(--dsw-alias-state-error, #d93025)',
+                    color: 'var(--dsw-alias-state-error-primary)',
                     cursor: 'pointer',
                     fontSize: 12,
                   }}
@@ -131,7 +131,7 @@ export function ShellDetailView({ taskId }: { taskId: string }) {
           </div>
 
           {error != null && (
-            <div role="alert" style={{ fontSize: 13, color: 'var(--dsw-alias-state-error, #d93025)' }}>
+            <div role="alert" style={{ fontSize: 13, color: 'var(--dsw-alias-state-error-primary)' }}>
               无法加载终端输出：{error}
             </div>
           )}

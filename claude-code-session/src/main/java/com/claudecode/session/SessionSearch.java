@@ -21,6 +21,7 @@ import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import com.claudecode.core.process.ExecutableFinder;
 
 /** Worktree-aware session lookup shared by commands and the interactive picker. */
 public final class SessionSearch {
@@ -161,7 +162,7 @@ public final class SessionSearch {
         if (StringUtils.isBlank(cwd)) return List.of();
         Process process = null;
         try {
-            process = new ProcessBuilder("git", "worktree", "list", "--porcelain")
+            process = new ProcessBuilder(ExecutableFinder.pathOrName("git"), "worktree", "list", "--porcelain")
                 .directory(new File(cwd))
                 .redirectErrorStream(true)
                 .start();

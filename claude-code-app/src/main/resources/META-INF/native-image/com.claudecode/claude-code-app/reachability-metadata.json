@@ -1303,6 +1303,15 @@
       "allDeclaredConstructors": true
     },
     {
+      "type": "com.fasterxml.jackson.databind.PropertyNamingStrategies$SnakeCaseStrategy",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "com.fasterxml.jackson.databind.deser.BeanDeserializerModifier[]"
     },
     {

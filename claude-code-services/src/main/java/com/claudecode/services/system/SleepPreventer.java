@@ -7,6 +7,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.claudecode.core.process.ExecutableFinder;
 
 /** SleepPreventer — prevents system sleep while Claude is actively working. */
 public class SleepPreventer {
@@ -53,7 +54,7 @@ public class SleepPreventer {
         try {
             // systemd-inhibit blocks sleep while running
             process = new ProcessBuilder(
-                    "systemd-inhibit", "--what=idle",
+                    ExecutableFinder.pathOrName("systemd-inhibit"), "--what=idle",
                     "--who=claude-code", "--why=Long operation in progress",
                     "sleep", "infinity")
                     .redirectErrorStream(true)
@@ -78,7 +79,7 @@ public class SleepPreventer {
             // -t: self-expiry in seconds — self-healing if this JVM is SIGKILLed
             // before allowSleep/cleanup can run.
             process = new ProcessBuilder(
-                    "caffeinate", "-i", "-t", String.valueOf(CAFFEINATE_TIMEOUT_SECONDS))
+                    ExecutableFinder.pathOrName("caffeinate"), "-i", "-t", String.valueOf(CAFFEINATE_TIMEOUT_SECONDS))
                     .redirectErrorStream(true)
                     .start();
             try { process.getOutputStream().close(); } catch (IOException _) {}

@@ -13,6 +13,8 @@ import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.lang.annotation.Annotation;
+import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
@@ -26,7 +28,9 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
@@ -264,6 +268,109 @@ class NativeReachabilityMetadataTest {
             (allDeclaredConstructors + allPublicMethods):
 
             %s""".formatted(String.join("\n", offenders)));
+    }
+
+    /**
+     * Jackson instantiates the class named in an annotation attribute ({@code @JsonNaming},
+     * {@code valueFilter}, {@code contentUsing}, ...) through its no-arg constructor. GraalVM does
+     * not discover those references, so each one needs an explicit constructor registration.
+     */
+    @Test
+    void everyClassNamedInAJacksonAnnotationAllowsReflectiveConstruction() throws IOException {
+        Set<String> constructible = typesWithReflectiveConstructor();
+        Set<String> offenders = new TreeSet<>();
+        Path root = repositoryRoot();
+        for (Path module : moduleSourceRoots(root)) {
+            try (var paths = Files.walk(module)) {
+                for (Path source : paths.filter(Files::isRegularFile)
+                        .filter(path -> Strings.CS.endsWith(path.toString(), ".java"))
+                        .toList()) {
+                    String body = Files.readString(source);
+                    if (!Strings.CS.contains(body, "com.fasterxml.jackson.")) continue;
+                    Class<?> topLevel = resolveTopLevelClass(source, body);
+                    if (topLevel != null) collectAnnotationClassLiterals(topLevel, constructible, offenders);
+                }
+            }
+        }
+        assertTrue(offenders.isEmpty(), () -> """
+            classes named in Jackson annotation attributes are instantiated reflectively, and \
+            GraalVM does not follow annotation values, so the native image fails at runtime with \
+            "has no default (no arg) constructor". Register a no-arg constructor in %s:
+              {"type": "<name>", "methods": [{"name": "<init>", "parameterTypes": []}]}
+            or switch to a mechanism that needs no reflection (Optional + NON_ABSENT).
+
+            %s""".formatted(METADATA_PATH, String.join("\n", offenders)));
+    }
+
+    private static void collectAnnotationClassLiterals(
+            Class<?> type, Set<String> constructible, Set<String> offenders) {
+        List<AnnotatedElement> elements = new ArrayList<>();
+        elements.add(type);
+        elements.addAll(List.of(type.getDeclaredFields()));
+        elements.addAll(List.of(type.getDeclaredMethods()));
+        for (var ctor : type.getDeclaredConstructors()) {
+            elements.add(ctor);
+            elements.addAll(List.of(ctor.getParameters()));
+        }
+        if (type.isRecord()) elements.addAll(List.of(type.getRecordComponents()));
+        for (var element : elements) {
+            for (var annotation : element.getAnnotations()) {
+                for (Class<?> literal : nonDefaultClassValues(annotation)) {
+                    if (!constructible.contains(literal.getName())) {
+                        offenders.add(literal.getName() + " (@" + annotation.annotationType().getSimpleName()
+                            + " on " + type.getName() + ")");
+                    }
+                }
+            }
+        }
+        for (Class<?> nested : type.getDeclaredClasses()) {
+            collectAnnotationClassLiterals(nested, constructible, offenders);
+        }
+    }
+
+    private static List<Class<?>> nonDefaultClassValues(Annotation annotation) {
+        Class<?> annotationType = annotation.annotationType();
+        // @JsonSubTypes carries nested annotations and is covered by the closure walk above.
+        if (!Strings.CS.startsWith(annotationType.getName(), "com.fasterxml.jackson.")
+                || annotationType == JsonSubTypes.class) {
+            return List.of();
+        }
+        List<Class<?>> literals = new ArrayList<>();
+        for (var attribute : annotationType.getDeclaredMethods()) {
+            Class<?> returns = attribute.getReturnType();
+            if (returns != Class.class && returns != Class[].class) continue;
+            Object value;
+            try {
+                value = attribute.invoke(annotation);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(attribute.toString(), e);
+            }
+            // Defaults are Jackson's own sentinels (None, NoClass, Void), never instantiated.
+            if (Objects.deepEquals(value, attribute.getDefaultValue())) continue;
+            if (value instanceof Class<?> single) {
+                literals.add(single);
+            } else {
+                literals.addAll(List.of((Class<?>[]) value));
+            }
+        }
+        return literals;
+    }
+
+    private static Set<String> typesWithReflectiveConstructor() throws IOException {
+        Set<String> registered = new LinkedHashSet<>();
+        for (JsonNode entry : reflectionEntries(metadataFiles())) {
+            JsonNode type = entry.get("type");
+            if (type == null || !type.isTextual()) continue;
+            boolean noArgInit = false;
+            for (JsonNode method : entry.path("methods")) {
+                noArgInit |= Strings.CS.equals("<init>", method.path("name").asText())
+                    && method.path("parameterTypes").isEmpty();
+            }
+            if (noArgInit || entry.path("allDeclaredConstructors").asBoolean(false)) {
+                registered.add(type.asText());
+            }
+        }
+        return registered;
     }
 
     @Test

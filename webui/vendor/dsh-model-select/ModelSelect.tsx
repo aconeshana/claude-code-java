@@ -482,8 +482,8 @@ export function ModelSelect(
                                 gap: 4,
                                 padding: '5px 8px',
                                 borderRadius: 7,
-                                border: '1px solid var(--dsw-alias-border-def, rgba(128,128,128,0.18))',
-                                background: 'var(--dsw-alias-bg-subtle, rgba(128,128,128,0.06))',
+                                border: '1px solid var(--dsw-alias-border-l2)',
+                                background: 'var(--dsw-alias-interactive-bg-hover)',
                                 color: 'inherit',
                                 fontSize: 11,
                                 fontWeight: 500,
@@ -512,7 +512,7 @@ export function ModelSelect(
                     {groups.length > 0 && (
                       <>
                         {flat.length > 0 && (
-                          <div style={{ height: 1, background: 'var(--dsw-alias-border-def, rgba(128,128,128,0.14))', margin: '6px 8px' }} />
+                          <div style={{ height: 1, background: 'var(--dsw-alias-border-l2)', margin: '6px 8px' }} />
                         )}
                         <div style={{ fontSize: 10.5, fontWeight: 600, opacity: 0.5, padding: '3px 10px 3px', letterSpacing: '0.04em' }}>
                           PROVIDERS
@@ -538,7 +538,7 @@ export function ModelSelect(
                                       width: 18,
                                       height: 18,
                                       borderRadius: 5,
-                                      background: 'var(--dsw-alias-bg-subtle, rgba(128,128,128,0.12))',
+                                      background: 'var(--dsw-alias-interactive-bg-active)',
                                       display: 'inline-flex',
                                       alignItems: 'center',
                                       justifyContent: 'center',
@@ -558,7 +558,7 @@ export function ModelSelect(
                                       fontSize: 10.5,
                                       padding: '1px 6px',
                                       borderRadius: 999,
-                                      background: 'var(--dsw-alias-bg-subtle, rgba(128,128,128,0.12))',
+                                      background: 'var(--dsw-alias-interactive-bg-active)',
                                       opacity: 0.75,
                                       marginRight: 4,
                                     }}
@@ -582,8 +582,8 @@ export function ModelSelect(
                                       height: 26,
                                       padding: 0,
                                       borderRadius: 7,
-                                      border: '1px solid var(--dsw-alias-border-def, rgba(128,128,128,0.16))',
-                                      background: 'var(--dsw-alias-bg-subtle, rgba(128,128,128,0.06))',
+                                      border: '1px solid var(--dsw-alias-border-l2)',
+                                      background: 'var(--dsw-alias-interactive-bg-hover)',
                                       color: 'inherit',
                                       opacity: 0.72,
                                       display: 'inline-flex',

@@ -20,6 +20,8 @@ record SmokeTarget(String name, List<String> launch) {
      * @param jar            the fat jar, or {@code null} when the harness was run without one
      * @param buildDirectory this module's build directory, the only place native images appear
      */
+    // The harness itself always runs on a JVM, so java.home names the java that launches the jar.
+    @SuppressWarnings("PMD.JvmLauncherPropertiesStayInOwners")
     static List<SmokeTarget> discover(Path jar, Path buildDirectory) {
         List<SmokeTarget> targets = new ArrayList<>();
         if (jar != null && Files.isRegularFile(jar)) {

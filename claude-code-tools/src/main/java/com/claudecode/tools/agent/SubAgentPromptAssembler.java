@@ -25,6 +25,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.claudecode.core.process.ExecutableFinder;
 
 /**
  * Assembles sub-agent user prompts (including preloaded skills) and system prompts
@@ -323,7 +324,7 @@ final class SubAgentPromptAssembler {
     private static boolean isGitRepository(String cwd) {
         if (StringUtils.isBlank(cwd)) return false;
         try {
-            Process process = new ProcessBuilder("git", "rev-parse", "--is-inside-work-tree")
+            Process process = new ProcessBuilder(ExecutableFinder.pathOrName("git"), "rev-parse", "--is-inside-work-tree")
                 .directory(Path.of(cwd).toFile())
                 .redirectError(ProcessBuilder.Redirect.DISCARD)
                 .start();

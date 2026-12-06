@@ -36,6 +36,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.claudecode.core.process.ExecutableFinder;
 
 public class PromptHistory implements PromptHistoryView, AutoCloseable {
 
@@ -377,7 +378,7 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
                 Process process = null;
                 try {
                     process = new ProcessBuilder(
-                        "tmux", "show-environment", "-g", "CLAUDE_CODE_CHILD_SESSION")
+                        ExecutableFinder.pathOrName("tmux"), "show-environment", "-g", "CLAUDE_CODE_CHILD_SESSION")
                         .redirectError(ProcessBuilder.Redirect.DISCARD)
                         .start();
                     if (process.waitFor(250, TimeUnit.MILLISECONDS) && process.exitValue() == 0) {

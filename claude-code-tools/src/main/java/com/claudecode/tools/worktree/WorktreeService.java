@@ -33,6 +33,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.claudecode.core.process.ExecutableFinder;
 
 public final class WorktreeService {
 
@@ -855,7 +856,7 @@ public final class WorktreeService {
 
     private static void killTmuxSessionProcess(String name) {
         try {
-            Process process = new ProcessBuilder("tmux", "kill-session", "-t", name)
+            Process process = new ProcessBuilder(ExecutableFinder.pathOrName("tmux"), "kill-session", "-t", name)
                 .redirectErrorStream(true)
                 .start();
             String output = new String(process.getInputStream().readAllBytes());

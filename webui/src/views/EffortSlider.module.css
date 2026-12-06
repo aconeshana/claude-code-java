@@ -39,7 +39,7 @@
   position: relative;
   height: 28px;
   border-radius: 999px;
-  background: var(--dsw-alias-bg-tertiary, rgba(0, 0, 0, 0.065));
+  background: var(--dsw-alias-interactive-bg-hover);
   cursor: pointer;
   overflow: visible;
   outline: none;

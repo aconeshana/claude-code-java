@@ -17,7 +17,7 @@
   border: 0.5px solid var(--dsw-alias-border-l2);
   border-bottom: none;
   border-radius: 16px 16px 0 0;
-  background: var(--dsw-alias-bg-secondary, var(--dsw-specific-menu));
+  background: var(--dsw-specific-menu);
 }
 
 .row {

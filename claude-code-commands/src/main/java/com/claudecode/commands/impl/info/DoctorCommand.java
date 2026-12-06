@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 /** {@code /doctor} — diagnose and verify the Claude Code installation and settings. */
@@ -49,7 +50,10 @@ public class DoctorCommand implements AnnotatedCommand {
 
         sb.append("Java: ").append(System.getProperty("java.version")).append("\n");
         sb.append("Java Vendor: ").append(System.getProperty("java.vendor")).append("\n");
-        sb.append("Java Home: ").append(System.getProperty("java.home")).append("\n\n");
+        // The native image has no java.home; say so instead of printing "null".
+        sb.append("Java Home: ")
+            .append(Objects.requireNonNullElse(System.getProperty("java.home"), "(native image)"))
+            .append("\n\n");
 
         sb.append("OS: ").append(Platform.OS_NAME).append(" ");
         sb.append(System.getProperty("os.version")).append(" ");

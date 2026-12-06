@@ -692,4 +692,53 @@
       </property>
     </properties>
   </rule>
+  <rule name="ResolveExecutableThroughFinder"
+        language="java"
+        class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="Pass ExecutableFinder.pathOrName(name) instead of a bare command name: ProcessBuilder looks bare names up on the startup PATH of the JVM and ignores settings.env and pb.environment() overrides">
+    <priority>3</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+          //ConstructorCall[
+            pmd-java:typeIs('java.lang.ProcessBuilder')
+            and (
+              ArgumentList/*[1][self::StringLiteral]
+              or ArgumentList/*[1][self::MethodCall[@MethodName = ('of', 'asList')]]/ArgumentList/*[1][self::StringLiteral]
+            )
+            and not((ArgumentList/*[1] | ArgumentList/*[1]/ArgumentList/*[1])[self::StringLiteral][contains(@Image, '/') or contains(@Image, '\')])
+            and not(ancestor::*[(self::ClassDeclaration or self::RecordDeclaration or self::EnumDeclaration)
+              and (ends-with(@SimpleName, 'Test') or ends-with(@SimpleName, 'Tests')
+                   or ends-with(@SimpleName, 'Properties') or ends-with(@SimpleName, 'Smoke'))])
+          ]
+        ]]></value>
+      </property>
+    </properties>
+  </rule>
+  <rule name="JvmLauncherPropertiesStayInOwners"
+        language="java"
+        class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="java.home / sun.java.command / java.class.path are null or empty in the native image; relaunch the CLI through CurrentCliCommand instead of reading them inline">
+    <priority>3</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+          //MethodCall[
+            @MethodName = 'getProperty'
+            and (pmd-java:matchesSig('java.lang.System#getProperty(java.lang.String)')
+                 or pmd-java:matchesSig('java.lang.System#getProperty(java.lang.String,java.lang.String)'))
+            and ArgumentList/*[1][self::StringLiteral
+              and @Image = ('"java.home"', '"sun.java.command"', '"java.class.path"')]
+            and not(parent::ArgumentList/parent::MethodCall[
+              pmd-java:matchesSig('java.util.Objects#requireNonNullElse(_,_)')])
+            and not(ancestor::*[(self::ClassDeclaration or self::RecordDeclaration or self::EnumDeclaration)
+              and @SimpleName = ('CurrentCliCommand', 'ProcessCommand')])
+            and not(ancestor::*[(self::ClassDeclaration or self::RecordDeclaration or self::EnumDeclaration)
+              and (ends-with(@SimpleName, 'Test') or ends-with(@SimpleName, 'Tests')
+                   or ends-with(@SimpleName, 'Properties') or ends-with(@SimpleName, 'Smoke'))])
+          ]
+        ]]></value>
+      </property>
+    </properties>
+  </rule>
 </ruleset>

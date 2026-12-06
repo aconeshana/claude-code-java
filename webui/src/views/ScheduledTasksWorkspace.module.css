@@ -42,7 +42,7 @@
   gap: 2px;
   padding: 2px;
   border-radius: 8px;
-  background: var(--dsw-alias-bg-tertiary, rgba(0, 0, 0, 0.045));
+  background: var(--dsw-alias-interactive-bg-hover);
 }
 
 .segTab {
@@ -239,7 +239,7 @@
 }
 
 .runsToggle:hover {
-  background: var(--dsw-alias-bg-tertiary, rgba(0, 0, 0, 0.06));
+  background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-primary, #1f2329);
 }
 
@@ -394,7 +394,7 @@
   margin: 0 24px 10px 46px;
   padding: 10px 12px;
   border-radius: 8px;
-  background: var(--dsw-alias-bg-secondary, rgba(0, 0, 0, 0.025));
+  background: var(--dsw-alias-bg-module-platform);
   font-size: 12.5px;
   line-height: 1.55;
   color: var(--dsw-alias-label-secondary, #646a73);
@@ -486,7 +486,7 @@
   gap: 2px;
   padding: 2px;
   border-radius: 8px;
-  background: var(--dsw-alias-bg-tertiary, rgba(0, 0, 0, 0.05));
+  background: var(--dsw-alias-interactive-bg-hover);
   align-self: flex-start;
 }
 

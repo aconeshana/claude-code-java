@@ -81,6 +81,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
+import com.claudecode.core.process.ExecutableFinder;
 
 /**
  * Owns the conversation / session lifecycle for the REPL: resuming a past session into the view,
@@ -1410,7 +1411,7 @@ public final class SessionController implements ReplCommandUiBridge.Session, Rep
         try {
             String cwd = commandContext.session().workingDirectory();
             if (cwd == null) cwd = System.getProperty("user.dir");
-            Process p = new ProcessBuilder("git", "worktree", "list", "--porcelain")
+            Process p = new ProcessBuilder(ExecutableFinder.pathOrName("git"), "worktree", "list", "--porcelain")
                 .directory(new File(cwd))
                 .redirectErrorStream(true).start();
             try { p.getOutputStream().close(); } catch (IOException _) {}

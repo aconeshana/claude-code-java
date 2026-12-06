@@ -544,7 +544,7 @@ function DiscoverModelsForm({ existingNames, onDone }: {
       </div>
 
       {error != null && (
-        <div role="alert" style={{ fontSize: 12, color: 'var(--dsw-alias-state-error, #d93025)' }}>
+        <div role="alert" style={{ fontSize: 12, color: 'var(--dsw-alias-state-error-primary)' }}>
           {error}
         </div>
       )}

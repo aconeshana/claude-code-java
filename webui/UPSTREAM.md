@@ -50,4 +50,8 @@ Every directory under `webui/vendor/` is enforced against the table above by `sr
 
 - Upstream DeepSeek brand art (`FishLogo.tsx`, `BrandWordmark.tsx`) was removed from `vendor/ui-primitives/` in favor of `src/views/brand/*`.
 - `src/global.css` defines `--dsw-alias-separator-primary: var(--dsw-alias-label-caption)` to satisfy `StatsPills.module.css`'s upstream-undefined token.
+- `src/global.css` defines `--dsw-font-family-mono: var(--dsw-font-markdown-code-font-family)` for `dsh-context`'s `modal.css`, which consumes it without any upstream definition.
+- `vendor/theme/styles/design-platform.css` predates several upstream alias families; `--dsw-specific-guide-hero` and `--dsw-specific-sidebar-right-flash` (consumed by `vendor/chat-styles/GuideBody.module.css` and `SidebarRight.module.css`) were copied in verbatim from upstream.
+- Locally added code in `vendor/dsh-model-select/ModelSelect.tsx` and `vendor/chat-styles/ToolRow.module.css` referenced tokens that exist nowhere (`--dsw-alias-bg-subtle`, `--dsw-alias-border-def`, `--dsw-font-sm-13`); they now use `--dsw-alias-interactive-bg-{hover,active}`, `--dsw-alias-border-l2`, and `--dsw-font-xs-13`.
+- Every `var(--dsw-*)` must resolve to `vendor/theme/styles/*.css`, `src/global.css`, or a declaration in the same file (`staticAndVendorInvariants.test.ts`).
 - Refresh vendored files from pinned commits (`curl -sfL "https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/<commit>/<upstream-path>" -o <local-path>`), re-apply local shims above, and verify `pnpm exec tsc -b && pnpm test && pnpm build`.
