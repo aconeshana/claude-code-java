@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.locks.LockSupport;
+import org.apache.commons.lang3.Strings;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -69,7 +70,8 @@ class PasteEndToEndTest {
 
             // large paste folds into a chip
             String text = panel.getText();
-            assertTrue(text.startsWith("[Pasted text #1"), () -> "expected chip but got: " + text);
+            assertTrue(Strings.CS.startsWith(text, "[Pasted text #1"),
+                () -> "expected chip but got: " + text);
 
             Map<Integer, PastedContent> contents = panel.getPastedContents();
             assertEquals(1, contents.size(), () -> "expected 1 pasted content, got " + contents);
