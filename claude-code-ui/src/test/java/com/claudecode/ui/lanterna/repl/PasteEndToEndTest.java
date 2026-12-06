@@ -1,6 +1,7 @@
 package com.claudecode.ui.lanterna.repl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -191,7 +192,7 @@ class PasteEndToEndTest {
         while (panel.isPastingForTest() && System.nanoTime() < deadline) {
             LockSupport.parkNanos(Duration.ofMillis(1).toNanos());
         }
-        assertTrue(!panel.isPastingForTest(),
+        assertFalse(panel.isPastingForTest(),
             () -> "paste did not complete within " + timeout);
     }
 
