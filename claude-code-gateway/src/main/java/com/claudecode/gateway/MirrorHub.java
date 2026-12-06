@@ -4,6 +4,7 @@ import com.claudecode.core.message.AssistantContent;
 import com.claudecode.core.message.AssistantMessage;
 import com.claudecode.core.message.ContentBlock;
 import com.claudecode.core.message.Message;
+import com.claudecode.core.message.MessageConstants;
 import com.claudecode.core.message.MessageContent;
 import com.claudecode.core.message.PastedContent;
 import com.claudecode.core.message.ProgressMessage;
@@ -483,7 +484,10 @@ public final class MirrorHub {
                 drafts.remove(sessionId);
                 publishAssistant(sessionId, assistant);
             }
-            case SDKMessage.User user -> publishToolResults(sessionId, user);
+            case SDKMessage.User user -> {
+                publishToolResults(sessionId, user);
+                publishMidTurnUserInput(sessionId, user.message());
+            }
             case SDKMessage.Progress progress -> publishProgress(sessionId, progress);
             case SDKMessage.StreamEvent(String eventType, Object data) ->
                 onStreamEvent(sessionId, eventType, data);
@@ -749,6 +753,26 @@ public final class MirrorHub {
         if (stepId != null) payload.put("message_id", stepId);
     }
 
+    /**
+     * The host drains a prompt typed during a running turn into that same turn,
+     * so it never opens a turn of its own — no {@code turn.started} would put the
+     * row in the transcript. Publish that frame here, without disturbing the
+     * running turn's clocks, so every attached browser sees the insertion and
+     * not only the tab that submitted it (which shows its optimistic echo).
+     */
+    private void publishMidTurnUserInput(String sessionId, UserMessage message) {
+        if (!MessageConstants.isMidTurnUserInput(message)) return;
+        MessageContent content = message.message();
+        ObjectNode payload = object();
+        payload.put("display_text", content.blocks() == null
+            ? content.text() : textOf(content.blocks()));
+        payload.put("permission_mode",
+            message.permissionMode() == null ? "" : message.permissionMode());
+        payload.put("origin", "web");
+        payload.put("time", System.currentTimeMillis());
+        publish(sessionId, "turn.started", payload);
+    }
+
     private void publishToolResults(String sessionId, SDKMessage.User user) {
         if (user.message() == null || user.message().message() == null) return;
         List<ContentBlock> blocks =
@@ -829,6 +853,15 @@ public final class MirrorHub {
             node.put("errorCode", "tool_error");
         }
         return node;
+    }
+
+    private static String textOf(List<ContentBlock> blocks) {
+        if (blocks == null || blocks.isEmpty()) return "";
+        StringBuilder body = new StringBuilder();
+        for (ContentBlock block : blocks) {
+            if (block instanceof TextBlock(String text)) body.append(text);
+        }
+        return body.toString();
     }
 
     private static String toolResultText(ToolResultBlock result) {

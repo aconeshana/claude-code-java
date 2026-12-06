@@ -6,6 +6,8 @@ import com.claudecode.core.message.AssistantContent;
 import com.claudecode.core.message.AssistantMessage;
 import com.claudecode.core.message.ContentBlock;
 import com.claudecode.core.message.Message;
+import com.claudecode.core.message.MessageConstants;
+import com.claudecode.core.message.MessageContent;
 import com.claudecode.core.message.ProgressMessage;
 import com.claudecode.core.message.SDKMessage;
 import com.claudecode.core.message.TextBlock;
@@ -59,9 +61,11 @@ public final class SessionLinkEventSink implements SessionSink {
     public void onMessage(SDKMessage msg) {
         switch (msg) {
             case SDKMessage.Assistant assistant -> publishAssistant(assistant);
-            case SDKMessage.User user -> publishToolResults(
-                user.message().message() == null ? List.of()
+            case SDKMessage.User user -> {
+                publishToolResults(user.message().message() == null ? List.of()
                     : user.message().message().blocks());
+                publishMidTurnUserInput(user.message());
+            }
             case SDKMessage.System system -> {
                 ObjectNode payload = object();
                 payload.put("content", system.message().content());
@@ -80,6 +84,26 @@ public final class SessionLinkEventSink implements SessionSink {
             case SDKMessage.Progress progress -> publishProgress(progress);
             default -> { /* Raw/control-only messages are not chat output. */ }
         }
+    }
+
+    /**
+     * A prompt drained into the already-running turn starts no turn of its own,
+     * and cc-connect only learns about a person's prompt from {@code turn.started}
+     * — so without this projection a mid-turn insertion stays invisible in every
+     * attached IM thread. The origin is deliberately not {@code remote}:
+     * cc-connect suppresses its echo only for input the IM endpoint displayed
+     * itself, and this row came from a TUI or Web submission.
+     */
+    private void publishMidTurnUserInput(UserMessage message) {
+        if (!MessageConstants.isMidTurnUserInput(message)) return;
+        ObjectNode payload = object();
+        MessageContent content = message.message();
+        payload.put("display_text", content.blocks() == null
+            ? content.text() : textOf(content.blocks()));
+        payload.put("permission_mode",
+            message.permissionMode() == null ? "" : message.permissionMode());
+        payload.put("origin", "web");
+        publish("turn.started", payload);
     }
 
     private void publishProgress(SDKMessage.Progress progress) {
@@ -189,7 +213,9 @@ public final class SessionLinkEventSink implements SessionSink {
                 case ThinkingBlock thinking -> {
                     ObjectNode payload = object();
                     payload.put("content", thinking.thinking());
-                    putStepId(payload, stepId);
+                    // No step id here: the Go client's outputThinkingPayload declares only
+                    // `content`, and it decodes with DisallowUnknownFields — an extra field
+                    // tears down the whole Session Link, not just this event.
                     publish("output.thinking", payload);
                 }
                 case ToolUseBlock tool -> {
@@ -200,10 +226,8 @@ public final class SessionLinkEventSink implements SessionSink {
                         payload.put("input", tool.input().toString());
                         payload.set("input_raw", tool.input());
                     }
-                    putStepId(payload, stepId);
-                    if (tool.id() != null) {
-                        payload.withObject("metadata").put("tool_use_id", tool.id());
-                    }
+                    // toolStartedPayload is closed as well (no metadata map), and cc-connect
+                    // correlates a result with its call by name rather than by id.
                     publish("tool.started", payload);
                 }
                 default -> { /* Unsupported rich blocks stay in the local renderer. */ }
@@ -226,7 +250,8 @@ public final class SessionLinkEventSink implements SessionSink {
         for (ContentBlock block : blocks) {
             if (!(block instanceof ToolResultBlock result)) continue;
             ObjectNode payload = object();
-            if (result.toolUseId() != null) payload.put("tool_use_id", result.toolUseId());
+            // The id only resolves the tool name locally: toolCompletedPayload declares no
+            // tool_use_id, and cc-connect matches the result to its call by name.
             payload.put("name", toolNames.getOrDefault(result.toolUseId(), "Tool"));
             payload.put("result", textOf(result.content()));
             payload.put("status", result.isError() ? "failed" : "completed");

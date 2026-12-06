@@ -2,8 +2,11 @@ package com.claudecode.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claudecode.core.message.MessageContent;
+import com.claudecode.core.message.MessageOrigin;
 import com.claudecode.core.message.SDKMessage;
 import com.claudecode.core.message.SystemMessage;
+import com.claudecode.core.message.UserMessage;
 import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.runtime.sessionhost.SessionHostInfo;
 import com.claudecode.runtime.sessionhost.SessionHostRegistry;
@@ -62,6 +65,32 @@ class MirrorHubSystemEventsTest {
 
         assertThat(frames).extracting(MirrorHub.MirrorFrame::event)
             .containsExactly("sessions.changed");
+    }
+
+    @Test
+    void midTurnDrainedPromptPublishesTurnStartedWithoutADroneRow() throws Exception {
+        SessionEventHub events = new SessionEventHub(NOOP_SINK, null);
+        MirrorHub hub = hubWithAttachedSession("sess-mid-turn", events);
+        List<MirrorHub.MirrorFrame> frames = new ArrayList<>();
+        hub.subscribe(frames::add);
+
+        events.onMessage(new SDKMessage.User(new UserMessage(
+            UUID.randomUUID().toString(), MessageContent.ofText("also check the logs"),
+            false, false, null, MessageOrigin.SYSTEM, null, Instant.now(), null, "default",
+            "sess-mid-turn", null)));
+        // A background notification rides the same origin and stays out of the transcript.
+        events.onMessage(new SDKMessage.User(new UserMessage(
+            UUID.randomUUID().toString(), MessageContent.ofText("background task finished"),
+            true, false, null, MessageOrigin.SYSTEM, null, Instant.now(), null, null,
+            "sess-mid-turn", null)));
+
+        assertThat(frames).extracting(MirrorHub.MirrorFrame::event)
+            .containsExactly("turn.started");
+        JsonNode data = JsonUtils.getMapper().readTree(frames.getFirst().data());
+        assertThat(data.path("display_text").asText()).isEqualTo("also check the logs");
+        assertThat(data.path("origin").asText()).isEqualTo("web");
+        assertThat(data.path("permission_mode").asText()).isEqualTo("default");
+        assertThat(data.path("time").asLong()).isPositive();
     }
 
     @Test

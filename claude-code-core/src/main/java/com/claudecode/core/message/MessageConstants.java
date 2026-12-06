@@ -264,6 +264,32 @@ public final class MessageConstants {
         return !Boolean.TRUE.equals(um.isVisibleInTranscriptOnly()) || isTranscriptMode;
     }
 
+    /**
+     * A prompt the turn loop drained from the mid-turn command queue into the
+     * turn that was already running. {@link MessageOrigin#SYSTEM} is that
+     * drain's marker ({@code QueryHelpers.drainQueuedCommands}); the row is not
+     * meta and carries no tool result, so what remains is exactly the text a
+     * person typed while the previous step was still working. Such a row starts
+     * no turn of its own, so sinks that only learn about prompts from a turn
+     * boundary have to project it themselves.
+     */
+    public static boolean isMidTurnUserInput(UserMessage user) {
+        if (user == null || user.isMeta() || user.origin() != MessageOrigin.SYSTEM) {
+            return false;
+        }
+        MessageContent content = user.message();
+        if (content == null) return false;
+        if (content.blocks() == null) return StringUtils.isNotBlank(content.text());
+        boolean hasText = false;
+        for (ContentBlock block : content.blocks()) {
+            if (block instanceof ToolResultBlock) return false;
+            if (block instanceof TextBlock(var text) && StringUtils.isNotBlank(text)) {
+                hasText = true;
+            }
+        }
+        return hasText;
+    }
+
     public static boolean isThinkingMessage(Message message) {
         if (!(message instanceof AssistantMessage am)) return false;
         AssistantContent ac = am.message();

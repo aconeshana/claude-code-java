@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.claudecode.core.message.AssistantContent;
 import com.claudecode.core.message.AssistantMessage;
 import com.claudecode.core.message.MessageContent;
+import com.claudecode.core.message.MessageOrigin;
 import com.claudecode.core.message.SDKMessage;
 import com.claudecode.core.message.TextBlock;
 import com.claudecode.core.message.ThinkingBlock;
@@ -17,9 +18,13 @@ import com.claudecode.core.message.Usage;
 import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.runtime.turn.TurnOutcome;
 import com.claudecode.runtime.turn.UserInput;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.apache.commons.lang3.Strings;
 
@@ -48,22 +53,102 @@ class SessionLinkEventSinkTest {
         assertEquals("tui", frames.getFirst().payload().path("origin").asText());
         assertEquals("default", frames.getFirst().payload().path("permission_mode").asText());
         assertEquals("claude-opus-4-6", frames.get(1).payload().path("model").asText());
+        assertEquals("checking", frames.get(2).payload().path("content").asText());
+        // Go cc-connect's outputThinkingPayload declares only `content` and decodes with
+        // DisallowUnknownFields, so any extra field (message_id or metadata) kills the link.
+        assertEquals(Set.of("content"), fieldNames(frames.get(2)), "output.thinking");
         assertEquals("Bash", frames.get(4).payload().path("name").asText());
-        // Go cc-connect's toolStartedPayload uses DisallowUnknownFields and has no top-level
-        // tool_use_id; it must ride in metadata so session resume replay never fails.
-        assertTrue(frames.get(4).payload().path("tool_use_id").isMissingNode(),
-            "tool_use_id must not sit at top level of tool.started");
-        assertEquals("tool-1", frames.get(4).payload().path("metadata").path("tool_use_id").asText());
-        // The step id rides in metadata: the Go client rejects unknown top-level
-        // payload fields, and its event payloads declare no message_id. A
-        // top-level placement here is what broke the cross-language interop test.
-        assertEquals("a1", frames.get(4).payload().path("metadata").path("message_id").asText());
-        assertTrue(frames.get(4).payload().path("message_id").isMissingNode(),
-            "message_id must not sit at the top level of a Session Link event payload");
+        assertEquals(Set.of("name", "input", "input_raw"), fieldNames(frames.get(4)), "tool.started");
         assertEquals("pwd", frames.get(4).payload().path("input_raw").path("command").asText());
-        assertEquals("tool-1", frames.get(5).payload().path("tool_use_id").asText());
+        // toolCompletedPayload declares no tool_use_id either; cc-connect correlates a result
+        // with its call by name, and the Web UI falls back to its pending-call match.
+        assertEquals(Set.of("name", "result", "status", "success"), fieldNames(frames.get(5)),
+            "tool.completed");
         assertEquals("/project", frames.get(5).payload().path("result").asText());
         assertTrue(frames.get(5).payload().path("success").asBoolean());
+    }
+
+    /**
+     * Every event payload must fit the Go cc-connect struct it decodes into: that client decodes
+     * with {@code DisallowUnknownFields}, and the first unknown field tears down the whole link
+     * (every attached IM session with it). Only {@code output.text} and {@code turn.completed}
+     * declare an open {@code metadata} map; the rest are closed.
+     */
+    @Test
+    void payloadsFitTheGoSessionHostSchema() {
+        List<SessionLinkFrame> frames = new ArrayList<>();
+        SessionLinkEventSink sink = new SessionLinkEventSink("session-schema", frames::add);
+        var input = JsonUtils.getMapper().createObjectNode().put("command", "pwd");
+
+        sink.onTurnStart(UserInput.of("hello", "hello", Map.of(), "default"));
+        sink.onMessage(new SDKMessage.StreamRequestStart("claude-opus-4-6", 3));
+        sink.onMessage(new SDKMessage.Assistant(new AssistantMessage("a1",
+            AssistantContent.of("m1", List.of(
+                new TextBlock("working"),
+                new ThinkingBlock("checking", null),
+                new ToolUseBlock("tool-1", "Bash", input)))), Usage.EMPTY));
+        sink.onMessage(new SDKMessage.User(new UserMessage("u1",
+            MessageContent.ofBlocks(List.of(new ToolResultBlock("tool-1",
+                List.of(new TextBlock("/project")), false))))));
+        sink.onMessage(result("done"));
+        sink.onError(new IllegalStateException("boom"), false);
+
+        Map<String, Set<String>> allowed = Map.of(
+            "turn.started", Set.of("display_text", "permission_mode", "origin",
+                "model_override", "effort_override"),
+            "turn.model", Set.of("model", "message_count"),
+            "output.text", Set.of("content", "synthetic", "metadata"),
+            "output.thinking", Set.of("content"),
+            "tool.started", Set.of("name", "input", "input_raw"),
+            "tool.completed", Set.of("name", "result", "status", "exit_code", "success"),
+            "turn.completed", Set.of("content", "done", "input_tokens", "output_tokens",
+                "cache_creation_input_tokens", "cache_read_input_tokens", "metadata"),
+            "session.error", Set.of("message"));
+        for (SessionLinkFrame frame : frames) {
+            Set<String> declared = allowed.get(frame.name());
+            if (declared == null) continue; // Events cc-connect does not know are ignored whole.
+            assertTrue(declared.containsAll(fieldNames(frame)),
+                frame.name() + " sends fields cc-connect rejects: " + fieldNames(frame));
+        }
+        // Guards the table above: every schema-bearing event is actually exercised here.
+        Set<String> emitted = new HashSet<>();
+        for (SessionLinkFrame frame : frames) emitted.add(frame.name());
+        emitted.retainAll(allowed.keySet());
+        assertEquals(allowed.keySet(), emitted);
+    }
+
+    private static Set<String> fieldNames(SessionLinkFrame frame) {
+        Set<String> names = new LinkedHashSet<>();
+        frame.payload().fieldNames().forEachRemaining(names::add);
+        return names;
+    }
+
+    @Test
+    void drainedMidTurnPromptReachesTheImAsUserInput() {
+        List<SessionLinkFrame> frames = new ArrayList<>();
+        SessionLinkEventSink sink = new SessionLinkEventSink("session-mid-turn", frames::add);
+
+        sink.onTurnStart(UserInput.of("long task", "long task", Map.of(), "default"));
+        sink.onMessage(new SDKMessage.User(new UserMessage("u-mid",
+            MessageContent.ofText("also check the logs"), false, false, null,
+            MessageOrigin.SYSTEM, null, Instant.now(), null, "default",
+            "session-mid-turn", null)));
+        // A background notification rides the same origin and must stay out of the IM.
+        sink.onMessage(new SDKMessage.User(new UserMessage("u-note",
+            MessageContent.ofText("background task finished"), true, false, null,
+            MessageOrigin.SYSTEM, null, Instant.now(), null, null,
+            "session-mid-turn", null)));
+
+        assertEquals(List.of("turn.started", "turn.started"),
+            frames.stream().map(SessionLinkFrame::name).toList());
+        SessionLinkFrame midTurn = frames.get(1);
+        assertEquals("also check the logs", midTurn.payload().path("display_text").asText());
+        assertEquals("default", midTurn.payload().path("permission_mode").asText());
+        // cc-connect echoes host input only when the origin is not "remote".
+        assertFalse(Strings.CS.equals("remote", midTurn.payload().path("origin").asText()),
+            "a TUI/Web insertion must be echoed into the IM thread");
+        assertEquals(Set.of("display_text", "permission_mode", "origin"),
+            fieldNames(midTurn), "mid-turn turn.started");
     }
 
     @Test
