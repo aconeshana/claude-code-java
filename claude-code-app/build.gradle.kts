@@ -111,6 +111,16 @@ val moduleArchitectureInputs = rootProject.fileTree(rootProject.projectDir) {
     include("claude-code-*/src/test/java/**/*.java")
 }
 
+// GuideOwnershipTest reads the agent guides and every source tree they cite from disk.
+val agentGuideInputs = rootProject.fileTree(rootProject.projectDir) {
+    include("settings.gradle.kts", "CLAUDE.md", "docs/*.md", "webui/UPSTREAM.md")
+    include("claude-code-*/**/README.md", "claude-code-*/src/**/*.kt")
+    include("formal/**/*.lean", "buildSrc/**/*.kt", "build-recipes/**/*.java")
+    include("webui/src/**/*.ts", "webui/src/**/*.tsx", "webui/vendor/**/*.ts", "webui/vendor/**/*.tsx")
+    include("webui/vendor/dsh-context/styles/tailwind.css")
+    exclude("docs/archive-*.md", "**/build/**", "**/node_modules/**", "formal/.lake/**")
+}
+
 // NativeReachabilityMetadataTest reads this file from the source tree rather than the
 // classpath, so edits to it are invisible to Gradle's up-to-date check without this.
 val nativeReachabilityMetadata = layout.projectDirectory.file(
@@ -163,7 +173,7 @@ val buildWebui = tasks.register<Exec>("buildWebui") {
             "tsconfig.json", "UPSTREAM.md")
         include("src/**")
         include("vendor/**")
-        // Brand assets (see docs/brand-assets.md). vite copies public/ verbatim
+        // Brand assets. vite copies public/ verbatim
         // into dist, so an icon edit changes the bundle without touching any
         // file listed above — without this the task stays up-to-date and the
         // JAR packages the previous icons.
@@ -202,7 +212,6 @@ val generateOwnedNativeMetadata = tasks.register<GenerateOwnedNativeMetadataTask
 }
 
 sourceSets.main {
-    resources.exclude("native/README.md")
     resources.srcDir(vendorRipgrep)
     vendorCcConnect?.let { resources.srcDir(it) }
     resources.srcDir(generateOwnedNativeMetadata)
@@ -271,6 +280,9 @@ tasks.named<Test>("test") {
     dependsOn(generateOwnedNativeMetadata)
     inputs.files(moduleArchitectureInputs)
         .withPropertyName("moduleArchitectureInputs")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(agentGuideInputs)
+        .withPropertyName("agentGuideInputs")
         .withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.file(nativeReachabilityMetadata)
         .withPropertyName("nativeReachabilityMetadata")

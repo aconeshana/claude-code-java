@@ -39,6 +39,12 @@ const THEME_TS = import.meta.glob('/src/theme.ts', {
   eager: true,
 }) as Record<string, string>
 
+const BRAND_SVGS = import.meta.glob('/public/*.svg', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>
+
 describe('WebUI static & vendor architecture invariants', () => {
   it('UPSTREAM.md "## Vendored trees" table documents every vendor/<dir> directory', () => {
     const vendorDirs = Array.from(
@@ -96,6 +102,18 @@ describe('WebUI static & vendor architecture invariants', () => {
   it('theme storage key stays synchronized between index.html inline bootstrap and src/theme.ts', () => {
     expect(INDEX_HTML['/index.html'] ?? '').toContain('webui-theme')
     expect(THEME_TS['/src/theme.ts'] ?? '').toContain("'webui-theme'")
+  })
+
+  it('brand SVGs stay flat and use only the adopted palette', () => {
+    const palette = new Set(['#EC3431', '#16181A', '#F6F6F4', '#FFFFFF'])
+    const svgs = Object.entries(BRAND_SVGS)
+    expect(svgs.length).toBeGreaterThan(0)
+    for (const [path, raw] of svgs) {
+      const markup = raw.replace(/<!--[\s\S]*?-->/g, '')
+      expect(markup, path).not.toMatch(/<(?:linearGradient|radialGradient|filter|fe[A-Z]\w*)\b/)
+      const colors = Array.from(markup.matchAll(/#[0-9a-fA-F]{3,8}\b/g), (m) => m[0].toUpperCase())
+      expect(colors.filter((c) => !palette.has(c)), path).toEqual([])
+    }
   })
 
   it('app views in src/ never call blocking browser dialogs (window.alert/confirm/prompt)', () => {

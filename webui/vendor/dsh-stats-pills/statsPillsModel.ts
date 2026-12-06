@@ -2,8 +2,8 @@
 // upstream JSX so the render gates and label composition are unit-testable
 // without a render harness. The rules mirror upstream StatsPills.tsx
 // exactly; the metrics arrive from the gateway's durable fold instead of
-// the upstream client-side window fold (docs/hud-metrics-specification.md
-// §6 forbids reconstructing whole-session metrics from visible messages).
+// the upstream client-side window fold, and are never reconstructed from
+// visible messages.
 
 import { formatTokens, formatExactTokens, formatCacheHitPercent } from './token-format.ts'
 import { formatTokensPerSecond } from './message-chrome.ts'

@@ -54,7 +54,7 @@ describe('sessionContext store', () => {
       selection: SNAPSHOT.selection, context: SNAPSHOT.context, metrics: null,
     })))
     await useSessionContext.getState().refresh()
-    // Incomplete coverage serves null (docs/hud-metrics-specification.md §6):
+    // Incomplete coverage serves null:
     // never display a partial fold as the session total.
     expect(useSessionContext.getState().metrics).toBeNull()
   })

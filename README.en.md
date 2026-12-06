@@ -136,7 +136,7 @@ actually *inside* the context window instead of showing you a single percentage:
 
 The project uses a layered **Java 25 + Gradle 9.7** architecture (16 product modules + React/Vite `webui/` + Lean 4 `formal/` proofs), backed by single-source-of-truth executable tests rather than duplicated tables:
 
-- **Canonical Module Map & Standards**: [`CLAUDE.md`](CLAUDE.md) (enforced by `ModuleArchitectureTest` and `GuideOwnershipTest`)
+- **Module Boundaries & Build Commands**: edges enforced by `ModuleArchitectureTest`; commands in [`CLAUDE.md`](CLAUDE.md)
 - **Runtime Process Topology**: [`docs/architecture.md`](docs/architecture.md) · [`docs/web-gateway-architecture.md`](docs/web-gateway-architecture.md)
 - **Dependency Versions**: [`gradle/libs.versions.toml`](gradle/libs.versions.toml)
 

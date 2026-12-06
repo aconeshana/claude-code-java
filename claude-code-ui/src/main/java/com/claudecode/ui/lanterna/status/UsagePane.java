@@ -1,6 +1,7 @@
 package com.claudecode.ui.lanterna.status;
 
 import com.claudecode.commands.impl.info.CostCommand;
+import com.claudecode.core.annotation.Explanation;
 import com.googlecode.lanterna.TerminalSize;
 import com.googlecode.lanterna.gui2.AbstractComponent;
 import com.googlecode.lanterna.gui2.ComponentRenderer;
@@ -9,6 +10,8 @@ import com.claudecode.ui.lanterna.features.settings.SettingsTabContainer;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
 
 /** Read-only "Usage" tab body for {@link SettingsTabContainer}. */
+@Explanation("Renders local token/cost metrics only; subscriber OAuth quota and overage upsells do not"
+    + " apply to the API-key / custom-router auth model.")
 public final class UsagePane extends AbstractComponent<UsagePane> {
 
     private static final int LEFT_PAD = 2;

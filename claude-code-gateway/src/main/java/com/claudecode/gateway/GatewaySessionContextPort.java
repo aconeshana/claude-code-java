@@ -163,8 +163,7 @@ public interface GatewaySessionContextPort {
      * contract mirrors {@link #messages}: the port only projects the fold
      * the engine already maintains; the gateway never recomputes it, and
      * {@code INCOMPLETE} coverage is reported as absent so a partial fold
-     * is never displayed as a session total
-     * ({@code docs/hud-metrics-specification.md} §6).
+     * is never displayed as a session total.
      */
     default Optional<SessionMetricsSnapshot> metrics(String sessionId) {
         return Optional.empty();

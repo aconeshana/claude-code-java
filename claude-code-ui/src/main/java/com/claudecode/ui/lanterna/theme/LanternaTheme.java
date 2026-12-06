@@ -2,9 +2,11 @@ package com.claudecode.ui.lanterna.theme;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.function.UnaryOperator;
 
 import org.apache.commons.lang3.Strings;
 
+import com.claudecode.core.annotation.Explanation;
 import com.claudecode.core.process.SubprocessEnvironment;
 import com.claudecode.permissions.PermissionMode;
 import com.googlecode.lanterna.TextColor;
@@ -290,28 +292,39 @@ public final class LanternaTheme {
     public static int chalkLevel() { return CHALK_LEVEL; }
 
     private static int resolveChalkLevel() {
-        String force = SubprocessEnvironment.get("FORCE_COLOR");
+        return resolveChalkLevel(SubprocessEnvironment::get, System::getenv);
+    }
+
+    /**
+     * Resolves the chalk-equivalent level. {@code overlayEnv} sees settings/SDK environment overlays
+     * ({@code FORCE_COLOR}, {@code NO_COLOR}, {@code CLAUDE_CODE_FORCE_TRUECOLOR}); terminal identity
+     * ({@code TERM}, {@code COLORTERM}, {@code TERM_PROGRAM}) comes from {@code processEnv}.
+     */
+    @Explanation("A normal terminal resolves to level 2 (xterm-256) instead of auto-detecting truecolor;"
+        + " truecolor needs CLAUDE_CODE_FORCE_TRUECOLOR=1 or FORCE_COLOR=3.")
+    static int resolveChalkLevel(UnaryOperator<String> overlayEnv, UnaryOperator<String> processEnv) {
+        String force = overlayEnv.apply("FORCE_COLOR");
         if (force != null) {
             try {
                 int n = Integer.parseInt(force);
                 if (n >= 0 && n <= 3) return n;
             } catch (NumberFormatException _) { /* fall through */ }
         }
-        if (SubprocessEnvironment.get("NO_COLOR") != null) return 0;
-        if (Strings.CS.equals("1", SubprocessEnvironment.get(
-                "CLAUDE_CODE_FORCE_TRUECOLOR"))) return 3;
+        if (overlayEnv.apply("NO_COLOR") != null) return 0;
+        if (Strings.CS.equals("1", overlayEnv.apply("CLAUDE_CODE_FORCE_TRUECOLOR"))) return 3;
 
-        String term = System.getenv("TERM");
+        String term = processEnv.apply("TERM");
         if (Strings.CS.equals("dumb", term)) return 1;
         if (term == null
-                && System.getenv("COLORTERM") == null
-                && System.getenv("TERM_PROGRAM") == null) {
+                && processEnv.apply("COLORTERM") == null
+                && processEnv.apply("TERM_PROGRAM") == null) {
             return 1;
         }
         return 2;
     }
 
-    private static int rgbToAnsi256(int r, int g, int b) {
+    /** Chalk 4.x {@code color-convert} rgb→ansi256; uses {@code round}, not truncation, at cube edges. */
+    static int rgbToAnsi256(int r, int g, int b) {
         if (r == g && g == b) {
             if (r < 8)   return 16;
             if (r > 248) return 231;

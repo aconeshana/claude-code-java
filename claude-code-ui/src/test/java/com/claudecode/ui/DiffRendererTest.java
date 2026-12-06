@@ -295,6 +295,31 @@ class DiffRendererTest {
     }
 
     @Test
+    void renderHunkRestartsTheGutterAtTheRemovalBlockStartForTheFollowingRow() {
+        var hunk = new StructuredPatchHunk(10, 3, 10, 1, List.of(
+                "-gone1",
+                "-gone2",
+                " kept"));
+        List<DiffRenderer.DiffLineView> out = DiffRenderer.renderHunk(hunk);
+        assertEquals(10, out.get(1).lineNo());
+        assertEquals(11, out.get(2).lineNo());
+        assertEquals(' ', out.get(3).marker());
+        assertEquals(10, out.get(3).lineNo());
+    }
+
+    @Test
+    void renderHunkFallsBackToWholeLineKindsWhenMostCharactersChanged() {
+        var hunk = new StructuredPatchHunk(1, 1, 1, 1, List.of(
+                "-a completely different sentence",
+                "+a"));
+        List<DiffRenderer.DiffLineView> out = DiffRenderer.renderHunk(hunk);
+        assertEquals(List.of(DiffRenderer.SegKind.REMOVED),
+                out.get(1).segments().stream().map(DiffRenderer.Segment::kind).distinct().toList());
+        assertEquals(List.of(DiffRenderer.SegKind.ADDED),
+                out.get(2).segments().stream().map(DiffRenderer.Segment::kind).distinct().toList());
+    }
+
+    @Test
     void renderHunkHeaderLineIsHunkKind() {
         // Defensive branch: a stray @@ header in the lines list. The canonical
         // synthesized header is produced first; the embedded one is skipped and

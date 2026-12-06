@@ -51,8 +51,7 @@ final class RemoteSessionContextPort implements GatewaySessionContextPort {
         /**
          * The whole-session metrics of {@code sessionId} as recorded under
          * {@code workDir}, or empty when the fold is unavailable or
-         * incomplete — a partial fold is never a total
-         * ({@code docs/hud-metrics-specification.md} §6).
+         * incomplete — a partial fold is never reported as a total.
          */
         Optional<SessionMetricsSnapshot> of(String sessionId, String workDir);
     }

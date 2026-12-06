@@ -18,7 +18,12 @@ import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Renders unified diff output. */
+/**
+ * Renders unified diff output through two paths that must not be mixed: the string API emits ANSI SGR for
+ * terminal text, while {@link #renderHunk} returns {@link DiffLineView}s for direct Lanterna drawing, which
+ * does not interpret ANSI escapes. Lanterna consumers map {@link SegKind} to backgrounds themselves and
+ * never parse ANSI output or re-implement word diffing.
+ */
 public final class DiffRenderer {
 
     private DiffRenderer() {}

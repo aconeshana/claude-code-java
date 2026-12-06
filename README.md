@@ -133,7 +133,7 @@ claude web stop      # 停止 Web 守护进程及其托管的 CC Connector sidec
 
 仓库采用 **Java 25 + Gradle 9.7** 多模块分层架构（16 个产品模块 + React/Vite `webui/` + Lean 4 `formal/` 形式化证明），完整模块清单、依赖图约束与构建门禁以单一事实源为准：
 
-- **模块地图与开发规范**：[`CLAUDE.md`](CLAUDE.md)（架构边界与依赖方向由 `ModuleArchitectureTest` / `GuideOwnershipTest` 自动守护）
+- **模块边界与构建命令**：边界由 `ModuleArchitectureTest` / `GuideOwnershipTest` 自动守护，常用命令见 [`CLAUDE.md`](CLAUDE.md)
 - **运行时多进程拓扑**：[`docs/architecture.md`](docs/architecture.md) · [`docs/web-gateway-architecture.md`](docs/web-gateway-architecture.md)
 - **精确依赖版本**：[`gradle/libs.versions.toml`](gradle/libs.versions.toml)
 

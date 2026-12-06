@@ -51,6 +51,47 @@ class SessionMetricsTrackerTest {
     }
 
     @Test
+    void resumeClosesTheStepAndTurnLeftOpenWithSyntheticEvents() {
+        AtomicLong now = new AtomicLong(0);
+        RecordingSink sink = new RecordingSink();
+        SessionMetricsTracker tracker = new SessionMetricsTracker("s", () -> sink, now::get);
+
+        // A process that died mid-step: the step is open and one tool never returned.
+        List<SessionMetricsEvent> persisted = List.of(
+            new SessionMetricsEvent(1, 0, 100, "s", SessionMetricsEvent.Kind.SESSION_START,
+                null, 0, 0, null, 0, 0, 0, 0, false),
+            new SessionMetricsEvent(1, 1, 200, "s", SessionMetricsEvent.Kind.TURN_START,
+                "user-1", 1, 0, null, 0, 0, 0, 0, false),
+            new SessionMetricsEvent(1, 2, 1_000, "s", SessionMetricsEvent.Kind.STEP_START,
+                "user-1", 1, 1, null, 0, 0, 0, 0, false),
+            new SessionMetricsEvent(1, 3, 1_800, "s", SessionMetricsEvent.Kind.ASSISTANT_FIRST_TOKEN,
+                "user-1", 1, 1, null, 0, 0, 0, 0, false),
+            new SessionMetricsEvent(1, 4, 3_100, "s", SessionMetricsEvent.Kind.TOOL_CALL,
+                "user-1", 1, 1, "call-1", 0, 0, 0, 0, false));
+
+        now.set(50_000);
+        tracker.restore("s", persisted, List.of("user-1"));
+
+        SessionMetricsSnapshot value = tracker.snapshot();
+        assertTrue(value.complete());
+        assertEquals(1, value.steps(), "the interrupted step still counts");
+        assertEquals(1, value.turns());
+        assertEquals(800, value.ttftMs());
+        assertEquals(0, value.toolMs(), "an unmatched tool contributes no tool time");
+
+        assertEquals(2, sink.events.size(), "resume closes the step and the turn");
+        SessionMetricsEvent stepEnd = sink.events.getFirst();
+        assertEquals(SessionMetricsEvent.Kind.STEP_END, stepEnd.kind());
+        assertTrue(stepEnd.synthetic());
+        assertEquals(5, stepEnd.seq(), "recovered events continue the durable sequence");
+        SessionMetricsEvent turnEnd = sink.events.get(1);
+        assertEquals(SessionMetricsEvent.Kind.TURN_END, turnEnd.kind());
+        assertTrue(turnEnd.synthetic());
+        assertEquals(6, turnEnd.seq());
+        assertEquals(1, turnEnd.turn());
+    }
+
+    @Test
     void legacyOrSequenceGapIsIncomplete() {
         SessionMetricsTracker tracker = new SessionMetricsTracker("old", () -> null,
             System::currentTimeMillis);

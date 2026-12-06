@@ -1,6 +1,6 @@
 # Architecture
 
-Canonical 16-module names live in [`CLAUDE.md`](../CLAUDE.md#module-map), exact dependency edges and `api` export exceptions are enforced by `ModuleArchitectureTest`, and tool/command module ownership is enforced by `GuideOwnershipTest`.
+The canonical 16 modules are declared in [`settings.gradle.kts`](../settings.gradle.kts), exact dependency edges and `api` export exceptions are enforced by `ModuleArchitectureTest`, and tool/command module ownership is enforced by `GuideOwnershipTest`.
 
 ## Module Layering Roles
 
@@ -24,6 +24,6 @@ At runtime the system splits into **0..N independent TUI processes** and **one s
 
 ## Core Runtime Seams
 
-- **Query & Turn Loop (`claude-code-runtime`)**: `QuerySession` (`DefaultQuerySessionFactory` wired only in `cli`) drives virtual-thread streaming, repeated `tool_use` turns, `@CacheTier`-classified side queries, `ScopedValue`-isolated `SessionCostState`, compaction, and presentation-neutral `InteractionCoordinator` prompts. Core state-machine transitions and termination are formally verified in [`formal/`](../formal/README.md).
+- **Query & Turn Loop (`claude-code-runtime`)**: `QuerySession` (`DefaultQuerySessionFactory` wired only in `cli`) drives virtual-thread streaming, repeated `tool_use` turns, `@CacheTier`-classified side queries, `ScopedValue`-isolated `SessionCostState`, compaction, and presentation-neutral `InteractionCoordinator` prompts. Core state-machine transitions and termination are formally verified in `formal/`.
 - **Dynamic Tool Assembly (`claude-code-tools` + `claude-code-cli`)**: Model-visible tools are assembled dynamically via `ToolBootstrap` and `CliToolchainAssembler` (never hardcode a fixed tool count; permission-engine coverage is verified by `PermissionToolCatalogContractTest`).
 - **Hooks & Compaction (`claude-code-services`)**: `HookEngine` dispatches shell, HTTP, prompt, and agent hooks across `HookEvent` lifecycles in parallel on virtual threads; `CompactService` coordinates micro, automatic, manual, and context-limit recovery compaction.

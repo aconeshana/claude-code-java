@@ -3526,11 +3526,11 @@ components:
             The addressed session's durable whole-session HUD fold. Null
             when the session has no live engine or its persisted event
             coverage is incomplete — a partial fold is never served as a
-            session total (docs/hud-metrics-specification.md §6).
+            session total.
     SessionMetrics:
       type: object
       description: |
-        The durable whole-log metrics fold (docs/hud-metrics-specification.md).
+        The durable whole-log metrics fold.
         Counts fold from the persisted event log; paging, compaction, and
         the visible window cannot change them. Raw integers — display
         formatting (compact tokens, percent, tok/s, durations) is

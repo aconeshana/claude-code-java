@@ -32,7 +32,7 @@
          glyph still clears the hub's pale ring by 0.34. Do NOT hand-tune these
          numbers — the earlier hand-cut slash leaned 1.44x the master's angle,
          which is what crushed those two wedges. Regenerate from the master
-         instead (see docs/brand-assets.md). -->
+         instead: rsvg-convert -w 16 -h 16 code-orb-master.svg -o favicon-16.png -->
     <path d="M6.9394 7.3599L6.2828 7.9491L6.9394 8.5384" stroke="#FFFFFF" stroke-width=".34" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="M8.3098 7.0569L7.7071 8.7404" stroke="#FFFFFF" stroke-width=".31" stroke-linecap="round"/>
     <path d="M9.0606 7.3599L9.7172 7.9491L9.0606 8.5384" stroke="#FFFFFF" stroke-width=".34" stroke-linecap="round" stroke-linejoin="round"/>
