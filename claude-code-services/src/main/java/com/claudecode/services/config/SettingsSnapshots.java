@@ -33,7 +33,7 @@ public final class SettingsSnapshots {
         // an external editor rewrites a file with a timestamp the filesystem cannot distinguish.
         invalidateForReload();
         SettingsSources.refreshFlagSettingsFileOnNextRead();
-        ObjectNode snapshot = buildWithSources(cwd);
+        ObjectNode snapshot = buildWithSources(cwd, null);
         EFFECTIVE_CACHE.put(cacheKey(cwd), snapshot.path("effective").deepCopy());
         return snapshot;
     }
@@ -45,11 +45,33 @@ public final class SettingsSnapshots {
      */
     public static ObjectNode effective(String cwd) {
         ObjectNode cached = EFFECTIVE_CACHE.computeIfAbsent(cacheKey(cwd), _ ->
-            buildWithSources(cwd).path("effective").deepCopy());
+            buildWithSources(cwd, null).path("effective").deepCopy());
         return cached.deepCopy();
     }
 
-    private static ObjectNode buildWithSources(String cwd) {
+    /**
+     * Returns the effective settings as seen from an explicitly named project root.
+     *
+     * <p>{@link #effective(String)} anchors project and local tiers at the process-wide session
+     * root (what a {@code cd} or worktree transition moves), which is what the terminal session
+     * wants. A caller that is serving a named project — a headless daemon hosting several
+     * workspaces — must instead read that project's own tiers, or every workspace inherits the
+     * daemon's launch directory.
+     */
+    public static ObjectNode effectiveForProject(Path projectRoot) {
+        Path normalized = projectRoot.toAbsolutePath().normalize();
+        ObjectNode cached = EFFECTIVE_CACHE.computeIfAbsent("project:" + normalized, _ ->
+            buildWithSources(normalized.toString(), normalized).path("effective").deepCopy());
+        return cached.deepCopy();
+    }
+
+    private static Path editablePathFor(RuleSource source, String cwd, Path explicitRoot) {
+        return explicitRoot == null
+            ? SettingsSources.editablePath(source, cwd)
+            : SettingsSources.editablePathAt(source, explicitRoot);
+    }
+
+    private static ObjectNode buildWithSources(String cwd, Path explicitRoot) {
         ObjectNode effective = SettingsSources.pluginSettingsBaseSnapshot();
         ArrayNode sources = JsonUtils.getMapper().createArrayNode();
         Set<Path> seenFilePaths = new HashSet<>();
@@ -57,7 +79,8 @@ public final class SettingsSnapshots {
             boolean mergeIntoEffective = true;
             if (source != RuleSource.POLICY_SETTINGS) {
                 Path sourcePath = source == RuleSource.FLAG_SETTINGS
-                    ? SettingsSources.flagSettingsPath() : SettingsSources.editablePath(source, cwd);
+                    ? SettingsSources.flagSettingsPath()
+                    : editablePathFor(source, cwd, explicitRoot);
                 if (sourcePath != null) {
                     mergeIntoEffective = seenFilePaths.add(sourcePath.toAbsolutePath().normalize());
                 }
@@ -66,7 +89,7 @@ public final class SettingsSnapshots {
                 case FLAG_SETTINGS -> SettingsSources.flagSettingsSnapshot();
                 case POLICY_SETTINGS -> policySnapshot();
                 default -> SettingsTreeReader.readAccepted(
-                    SettingsSources.editablePath(source, cwd), true);
+                    editablePathFor(source, cwd, explicitRoot), true);
             };
             if (settings == null || settings.isEmpty()) {
 

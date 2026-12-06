@@ -104,10 +104,14 @@ public final class PermissionSettings {
     /**
      * Returns the effective persisted permission mode for {@code projectRoot}, or {@code null}
      * when it is unset.
+     *
+     * <p>Anchored at {@code projectRoot} itself, not at the process-wide session root: a daemon
+     * hosting several workspaces must read each one's own tiers.
      */
     public static String loadDefaultPermissionMode(String projectRoot) {
         return SettingsTreeReader.nestedStringValue(
-            SettingsSnapshots.effective(projectRoot), "permissions", "defaultMode");
+            SettingsSnapshots.effectiveForProject(Path.of(projectRoot)),
+            "permissions", "defaultMode");
     }
 
     /** Returns whether the effective settings prohibit bypass-permissions mode. */
@@ -117,11 +121,12 @@ public final class PermissionSettings {
 
     /**
      * Returns whether the effective settings for {@code projectRoot} prohibit bypass-permissions
-     * mode.
+     * mode. Anchored at {@code projectRoot} itself, for the same reason as {@link
+     * #loadDefaultPermissionMode(String)}.
      */
     public static boolean isBypassPermissionsModeDisabled(String projectRoot) {
         return Strings.CS.equals("disable", SettingsTreeReader.nestedStringValue(
-            SettingsSnapshots.effective(projectRoot), "permissions",
+            SettingsSnapshots.effectiveForProject(Path.of(projectRoot)), "permissions",
             "disableBypassPermissionsMode"));
     }
 

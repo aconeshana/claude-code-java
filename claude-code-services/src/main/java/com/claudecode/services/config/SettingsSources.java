@@ -267,6 +267,20 @@ public final class SettingsSources {
         };
     }
 
+    /**
+     * Editable path anchored at an explicitly named project root rather than at the process-wide
+     * session root. A caller that already knows which project it is reading for (a headless daemon
+     * serving several workspaces at once) must not inherit the daemon's launch directory.
+     */
+    static Path editablePathAt(RuleSource source, Path projectRoot) {
+        return switch (source) {
+            case USER_SETTINGS -> SettingsPaths.userSettingsPath();
+            case PROJECT_SETTINGS -> SettingsPaths.projectSettingsPath(projectRoot.toString());
+            case LOCAL_SETTINGS -> SettingsPaths.localSettingsPath(projectRoot.toString());
+            default -> throw new IllegalArgumentException("Not an editable settings source: " + source);
+        };
+    }
+
     static List<String> sessionAdditionalDirectories() {
         return SettingsProcessState.sessionAdditionalDirectories;
     }

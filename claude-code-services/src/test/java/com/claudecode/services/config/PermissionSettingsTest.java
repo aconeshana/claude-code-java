@@ -10,6 +10,7 @@ import com.claudecode.permissions.PermissionRule;
 import com.claudecode.permissions.RuleSource;
 import com.claudecode.core.config.ClaudePaths;
 import com.claudecode.core.serialization.JsonUtils;
+import com.claudecode.core.state.CwdState;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -267,6 +268,31 @@ class PermissionSettingsTest {
         return StreamSupport.stream(array.spliterator(), false)
             .map(JsonNode::asText)
             .toList();
+    }
+
+    @Test
+    void explicitProjectRootReadsThatProjectEvenWhenTheSessionRootIsElsewhere() throws Exception {
+        Path daemonRoot = Files.createDirectories(tempDir.resolve("daemon-root"));
+        Path workspace = Files.createDirectories(tempDir.resolve("workspace"));
+        Files.createDirectories(daemonRoot.resolve(".claude"));
+        Files.createDirectories(workspace.resolve(".claude"));
+        Files.writeString(daemonRoot.resolve(".claude").resolve("settings.json"),
+            "{\"permissions\":{\"defaultMode\":\"plan\",\"disableBypassPermissionsMode\":\"disable\"}}");
+        Files.writeString(workspace.resolve(".claude").resolve("settings.json"),
+            "{\"permissions\":{\"defaultMode\":\"bypassPermissions\"}}");
+        // A daemon hosting several workspaces keeps one process-wide session root.
+        CwdState.setOriginalCwd(daemonRoot);
+        try {
+            assertEquals("bypassPermissions",
+                PermissionSettings.loadDefaultPermissionMode(workspace.toString()),
+                "an explicitly named project must not inherit the daemon's launch directory");
+            assertFalse(PermissionSettings.isBypassPermissionsModeDisabled(workspace.toString()),
+                "the workspace does not prohibit bypass mode even though the daemon root does");
+            assertEquals("plan",
+                PermissionSettings.loadDefaultPermissionMode(daemonRoot.toString()));
+        } finally {
+            CwdState.clearForTesting();
+        }
     }
 
     private static void restoreProperty(String key, String value) {
