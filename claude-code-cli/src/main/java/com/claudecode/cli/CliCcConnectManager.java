@@ -482,7 +482,9 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
     /**
      * Copies {@code sourceConfig} to {@code runtimeConfig} while disabling Feishu's
      * temporary progress/HUD card send-and-recall behavior ({@code progress_style = "card"}
-     * and {@code stream_preview}) so IM threads do not display recalled placeholder messages.
+     * and {@code stream_preview}) and defaulting {@code [display].mode} to {@code "quiet"}
+     * so IM threads receive only the final summary instead of intermediate thinking/tool steps
+     * or recalled placeholder messages.
      */
     static void prepareRuntimeConfig(Path sourceConfig, Path runtimeConfig) throws IOException {
         String content = Files.readString(sourceConfig, StandardCharsets.UTF_8);
@@ -494,6 +496,12 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
                 normalized += "\n";
             }
             normalized += "\n[stream_preview]\nenabled = false\n";
+        }
+        if (!Strings.CS.contains(normalized, "[display]")) {
+            if (!Strings.CS.endsWith(normalized, "\n")) {
+                normalized += "\n";
+            }
+            normalized += "\n[display]\nmode = \"quiet\"\n";
         }
         Files.writeString(runtimeConfig, normalized, StandardCharsets.UTF_8);
     }

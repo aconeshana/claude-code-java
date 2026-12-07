@@ -137,6 +137,21 @@ class CliSessionHostRuntimeTest {
         assertFalse(CliSessionHostRuntime.hasSavedFeishuCredentials(config));
         assertEquals(Set.of(PosixFilePermission.OWNER_READ,
             PosixFilePermission.OWNER_WRITE), Files.getPosixFilePermissions(config));
+        assertTrue(Strings.CS.contains(text, "[display]")
+                && Strings.CS.contains(text, "mode = \"quiet\""),
+            "starter config must default display.mode to quiet");
+    }
+
+    @Test
+    void supportStarterConfigDefaultsToQuietDisplayMode() throws Exception {
+        Path config = tempDir.resolve("support-cc-connect.toml");
+        CcConnectSupport.writeStarterConfig(config, "demo-project", tempDir.toString());
+
+        String text = Files.readString(config);
+        assertTrue(Strings.CS.contains(text, "[display]")
+                && Strings.CS.contains(text, "mode = \"quiet\""),
+            "CcConnectSupport starter config must default display.mode to quiet");
+        assertTrue(Strings.CS.contains(text, "progress_style = \"legacy\""));
     }
 
     @Test

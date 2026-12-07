@@ -157,5 +157,29 @@ class CliCcConnectManagerTest {
         assertTrue(Strings.CS.contains(rendered, "[stream_preview]")
                 && Strings.CS.contains(rendered, "enabled = false"),
             "runtime config must disable stream_preview to avoid preview message recall");
+        assertTrue(Strings.CS.contains(rendered, "[display]")
+                && Strings.CS.contains(rendered, "mode = \"quiet\""),
+            "runtime config must default display.mode to quiet so intermediate thinking/tool steps are not sent");
+    }
+
+    @Test
+    void runtimeConfigPreservesExplicitDisplaySection() throws Exception {
+        Path source = tempDir.resolve("cc-connect-explicit-display.toml");
+        Files.writeString(source, """
+            language = "en"
+
+            [display]
+            mode = "full"
+
+            [[projects]]
+            name = "demo"
+            """);
+        Path runtime = tempDir.resolve("runtime-explicit-display.toml");
+        CliCcConnectManager.prepareRuntimeConfig(source, runtime);
+        String rendered = Files.readString(runtime);
+        assertEquals(1, rendered.split("\\[display\\]", -1).length - 1,
+            "runtime config must not duplicate an explicit [display] section");
+        assertTrue(Strings.CS.contains(rendered, "mode = \"full\""),
+            "explicit user display.mode must be preserved");
     }
 }

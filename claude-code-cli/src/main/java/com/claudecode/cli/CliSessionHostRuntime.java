@@ -273,6 +273,9 @@ final class CliSessionHostRuntime implements AutoCloseable, CollaborationSetupPo
             thread_isolation = true
             enable_feishu_card = true
             progress_style = "legacy"
+
+            [display]
+            mode = "quiet"
             """.formatted(
                 toml(config.getParent().resolve("cc-connect-data").toString()),
                 toml(projectName), toml(workDir));
