@@ -1,9 +1,8 @@
-package com.claudecode.runtime.query;
+package com.claudecode.runtime.session;
 
-import com.claudecode.runtime.session.PreparedSessionResume;
-import com.claudecode.runtime.session.SessionLifecycle;
-import com.claudecode.runtime.session.SessionResumeRequest;
 import com.claudecode.core.engine.ToolResultBudget;
+import com.claudecode.runtime.query.DefaultQuerySession;
+import com.claudecode.runtime.query.QuerySessionSpec;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
