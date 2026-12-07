@@ -113,3 +113,5 @@ artwork/icon-512.png
 # Lean 4 / Lake build cache (formal/)
 formal/.lake/
 /.agents/skills/
+
+/web-articles/
