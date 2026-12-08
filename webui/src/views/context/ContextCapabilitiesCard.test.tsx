@@ -387,4 +387,47 @@ describe('ContextCapabilitiesCard', () => {
     expect(moveCalls).toHaveLength(0)
     expect(document.querySelector('[data-testid="caps-move-modal"]')).toBeNull()
   })
+
+  it('scopes search inside each expanded category instead of a full-width top bar and gives each list its own scroll container', async () => {
+    currentSnap = buildSnapshot('sess-cap-search', 'anthropic', 'claude-opus-5-5')
+    await act(async () => {
+      root.render(<Harness sessionId="sess-cap-search" />)
+    })
+    await flushAsync()
+
+    // No top-level full-width global search input when groups are collapsed
+    expect(container.querySelector('input')).toBeNull()
+
+    const setInput = (input: HTMLInputElement, value: string): void => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+
+    // Expand Skill group: has its own search input and scrollable list container
+    act(() => { getByTestId('caps-group-skill').click() })
+    const skillSearch = container.querySelector<HTMLInputElement>('[data-testid="caps-search-skill"] input')
+    expect(skillSearch).not.toBeNull()
+    expect(container.querySelector('[data-testid="caps-scroll-skill"]')).not.toBeNull()
+
+    // Filtering inside Skill does not affect Tool group
+    act(() => { if (skillSearch) setInput(skillSearch, 'nonexistent-skill') })
+    expect(container.querySelector('[data-testid="caps-skill-row-deploy-skill"]')).toBeNull()
+
+    // Expand Tool group: shows all tools independently and has its own search input + scroll container
+    act(() => { getByTestId('caps-group-tool').click() })
+    expect(container.querySelector('[data-testid="caps-tool-row-WebSearch"]')).not.toBeNull()
+    expect(container.querySelector('[data-testid="caps-scroll-tool"]')).not.toBeNull()
+    const toolSearch = container.querySelector<HTMLInputElement>('[data-testid="caps-search-tool"] input')
+    expect(toolSearch).not.toBeNull()
+    act(() => { if (toolSearch) setInput(toolSearch, 'WebSearch') })
+    expect(container.querySelector('[data-testid="caps-tool-row-WebSearch"]')).not.toBeNull()
+    expect(container.querySelector('[data-testid="caps-tool-row-ToolInvoke"]')).toBeNull()
+
+    // Expand MCP group: has its own search input and scroll container
+    act(() => { getByTestId('caps-group-mcp').click() })
+    expect(container.querySelector('[data-testid="caps-search-mcp"] input')).not.toBeNull()
+    expect(container.querySelector('[data-testid="caps-scroll-mcp"]')).not.toBeNull()
+  })
 })

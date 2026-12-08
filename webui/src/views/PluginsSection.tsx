@@ -1,17 +1,39 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Button, Input, Pill, Switch } from '@primitives'
+import {
+  Button,
+  IconChevronDownOutline14,
+  IconChevronRightOutline14,
+  IconSearchOutline16,
+  Input,
+  Pill,
+  Switch,
+} from '@primitives'
 import { usePlugins } from '../store/plugins'
 import { toast } from '../store/toast'
 import type { InstalledPluginItem, MarketplaceCatalogPlugin, PluginInstallScope } from '../api/types'
 import { MenuSelect, SettingsRow } from './SettingsPanel'
 import localCss from './SettingsPanel.module.css'
 import cardCss from './ModelsSection.module.css'
+import pluginCss from './PluginsSection.module.css'
+
+const DEFAULT_EXPAND_MAX_PLUGINS = 5
 
 const SCOPE_OPTIONS: readonly { id: PluginInstallScope; label: string }[] = [
   { id: 'user', label: 'user（全局）' },
   { id: 'project', label: 'project（项目共享）' },
   { id: 'local', label: 'local（仅本机项目）' },
 ]
+
+function matchesPluginQuery(entry: MarketplaceCatalogPlugin, query: string): boolean {
+  const q = query.trim().toLowerCase()
+  if (q === '') return true
+  if (entry.name.toLowerCase().includes(q)) return true
+  if (entry.plugin_id.toLowerCase().includes(q)) return true
+  if (entry.marketplace.toLowerCase().includes(q)) return true
+  if (entry.description.toLowerCase().includes(q)) return true
+  if (entry.category.toLowerCase().includes(q)) return true
+  return entry.tags.some((tag) => tag.toLowerCase().includes(q))
+}
 
 function primaryScopeOf(plugin: InstalledPluginItem): PluginInstallScope {
   const raw = plugin.installations[0]?.scope
@@ -37,6 +59,8 @@ export function PluginsSection() {
   const saveOptions = usePlugins((state) => state.saveOptions)
 
   const [marketplaceInput, setMarketplaceInput] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [expandedOverrides, setExpandedOverrides] = useState<Record<string, boolean>>({})
   const [installScope, setInstallScope] = useState<PluginInstallScope>('user')
   const [configuringId, setConfiguringId] = useState<string | null>(null)
   const [confirmUninstallId, setConfirmUninstallId] = useState<string | null>(null)
@@ -56,15 +80,59 @@ export function PluginsSection() {
     [installed],
   )
 
-  const catalogEntries = useMemo(() => {
-    const rows: MarketplaceCatalogPlugin[] = []
-    for (const mkt of marketplaces) {
-      for (const entry of mkt.plugins) {
-        rows.push(entry)
+  const trimmedQuery = searchQuery.trim()
+  const isSearching = trimmedQuery !== ''
+
+  const { totalCatalogCount, matchedCatalogCount, shelves } = useMemo(() => {
+    let total = 0
+    let matched = 0
+    const rows = marketplaces.map((mkt) => {
+      total += mkt.plugins.length
+      const visiblePlugins = isSearching
+        ? mkt.plugins.filter((entry) => matchesPluginQuery(entry, trimmedQuery))
+        : mkt.plugins
+      matched += visiblePlugins.length
+      const installedCount = mkt.plugins.reduce(
+        (acc, entry) => acc + (installedIds.has(entry.plugin_id) ? 1 : 0),
+        0,
+      )
+      return {
+        marketplace: mkt,
+        plugins: visiblePlugins,
+        totalCount: mkt.plugins.length,
+        installedCount,
       }
+    })
+    return {
+      totalCatalogCount: total,
+      matchedCatalogCount: matched,
+      shelves: isSearching ? rows.filter((row) => row.plugins.length > 0) : rows,
     }
-    return rows
-  }, [marketplaces])
+  }, [marketplaces, installedIds, isSearching, trimmedQuery])
+
+  function isShelfExpanded(marketplaceName: string, totalCount: number): boolean {
+    if (isSearching) return true
+    const override = expandedOverrides[marketplaceName]
+    if (override != null) return override
+    return totalCount <= DEFAULT_EXPAND_MAX_PLUGINS
+  }
+
+  function toggleShelf(marketplaceName: string, totalCount: number): void {
+    const currentlyExpanded = isShelfExpanded(marketplaceName, totalCount)
+    setExpandedOverrides((prev) => ({ ...prev, [marketplaceName]: !currentlyExpanded }))
+  }
+
+  const allShelvesExpanded = shelves.length > 0
+    && shelves.every((row) => isShelfExpanded(row.marketplace.name, row.totalCount))
+
+  function toggleAllShelves(): void {
+    const next = !allShelvesExpanded
+    const updated: Record<string, boolean> = {}
+    for (const row of shelves) {
+      updated[row.marketplace.name] = next
+    }
+    setExpandedOverrides((prev) => ({ ...prev, ...updated }))
+  }
 
   async function handleAddMarketplace() {
     const trimmed = marketplaceInput.trim()
@@ -257,56 +325,129 @@ export function PluginsSection() {
       </div>
 
       <div className={localCss.ruleGroup}>
-        <div className={localCss.ruleGroupTitle}>发现可安装插件（{catalogEntries.length}）</div>
-        {catalogEntries.length > 0 && (
-          <SettingsRow title="新插件默认安装层级">
-            <MenuSelect
-              value={installScope}
-              label={SCOPE_OPTIONS.find((opt) => opt.id === installScope)?.label ?? installScope}
-              options={SCOPE_OPTIONS}
-              onChange={(id) => { setInstallScope(id as PluginInstallScope) }}
-              ariaLabel="plugin install scope"
-            />
-          </SettingsRow>
+        <div className={localCss.ruleGroupTitle}>
+          {isSearching
+            ? `发现可安装插件（命中 ${matchedCatalogCount} / ${totalCatalogCount}）`
+            : `发现可安装插件（${totalCatalogCount}）`}
+        </div>
+        {totalCatalogCount > 0 && (
+          <>
+            <div className={pluginCss.catalogToolbar}>
+              <Input
+                icon={<IconSearchOutline16 />}
+                className={pluginCss.searchInput}
+                value={searchQuery}
+                placeholder="搜索插件名称、描述、分类、标签或市场…"
+                aria-label="search marketplace plugins"
+                onChange={(event) => { setSearchQuery(event.target.value) }}
+              />
+              {!isSearching && shelves.length > 1 && (
+                <button
+                  type="button"
+                  className={`${localCss.button} ${pluginCss.actionButton}`}
+                  onClick={toggleAllShelves}
+                >
+                  {allShelvesExpanded ? '全部收起' : '全部展开'}
+                </button>
+              )}
+            </div>
+            <SettingsRow title="新插件默认安装层级">
+              <MenuSelect
+                value={installScope}
+                label={SCOPE_OPTIONS.find((opt) => opt.id === installScope)?.label ?? installScope}
+                options={SCOPE_OPTIONS}
+                onChange={(id) => { setInstallScope(id as PluginInstallScope) }}
+                ariaLabel="plugin install scope"
+              />
+            </SettingsRow>
+          </>
         )}
-        <ul className={cardCss.entryList}>
-          {catalogEntries.length === 0 && (
-            <li className={localCss.empty}>（暂无市场目录条目，请先在下方添加插件市场，如 aconeshana/poco-plugins）</li>
+        <div className={pluginCss.shelfList}>
+          {totalCatalogCount === 0 && (
+            <div className={localCss.empty}>（暂无市场目录条目，请先在下方添加插件市场，如 aconeshana/poco-plugins）</div>
           )}
-          {catalogEntries.map((entry) => {
-            const alreadyInstalled = installedIds.has(entry.plugin_id)
-            const installingThis = busyKey === `plugin:install:${entry.plugin_id}`
+          {totalCatalogCount > 0 && shelves.length === 0 && (
+            <div className={localCss.empty}>（未找到匹配“{trimmedQuery}”的插件）</div>
+          )}
+          {shelves.map(({ marketplace, plugins, totalCount, installedCount }) => {
+            const expanded = isShelfExpanded(marketplace.name, totalCount)
+            const shelfId = `shelf-${marketplace.name}`
             return (
-              <li key={entry.plugin_id} className={cardCss.entryCard}>
-                <div className={cardCss.entryInfo}>
-                  <div className={cardCss.entryName}>
-                    {entry.name}
-                    <Pill>{`@${entry.marketplace}`}</Pill>
-                    {entry.version !== '' && <Pill>{`v${entry.version}`}</Pill>}
-                    {entry.category !== '' && <Pill>{entry.category}</Pill>}
+              <section key={marketplace.name} className={pluginCss.shelf}>
+                <button
+                  type="button"
+                  className={pluginCss.shelfHeader}
+                  aria-expanded={expanded}
+                  aria-controls={shelfId}
+                  onClick={() => { toggleShelf(marketplace.name, totalCount) }}
+                >
+                  <div className={pluginCss.shelfHeaderMain}>
+                    <span className={pluginCss.shelfChevron} aria-hidden="true">
+                      {expanded ? <IconChevronDownOutline14 /> : <IconChevronRightOutline14 />}
+                    </span>
+                    <span className={pluginCss.shelfTitle}>{marketplace.name}</span>
+                    {marketplace.source !== '' && (
+                      <span className={pluginCss.shelfSource} title={marketplace.source}>
+                        {marketplace.source}
+                      </span>
+                    )}
                   </div>
-                  <div className={cardCss.entryMeta}>{entry.description || entry.plugin_id}</div>
-                </div>
-                {alreadyInstalled ? (
-                  <Pill>已安装</Pill>
-                ) : (
-                  <button
-                    type="button"
-                    className={localCss.button}
-                    disabled={anyBusy}
-                    onClick={() => {
-                      void installPlugin(entry.name, entry.marketplace, installScope).then((ok) => {
-                        if (ok) toast.success(`已安装并启用 ${entry.plugin_id}`)
-                      })
-                    }}
-                  >
-                    {installingThis ? '安装中…' : '安装'}
-                  </button>
+                  <div className={pluginCss.shelfCounts}>
+                    <Pill className={pluginCss.metaPill}>
+                      {isSearching ? `命中 ${plugins.length} / ${totalCount}` : `${totalCount} 个插件`}
+                    </Pill>
+                    {installedCount > 0 && (
+                      <Pill className={pluginCss.metaPill}>{`已装 ${installedCount}`}</Pill>
+                    )}
+                  </div>
+                </button>
+                {expanded && (
+                  <div id={shelfId} className={pluginCss.shelfBody}>
+                    <ul className={pluginCss.shelfEntries}>
+                      {plugins.length === 0 && (
+                        <li className={localCss.empty}>（该市场暂无插件条目）</li>
+                      )}
+                      {plugins.map((entry) => {
+                        const alreadyInstalled = installedIds.has(entry.plugin_id)
+                        const installingThis = busyKey === `plugin:install:${entry.plugin_id}`
+                        return (
+                          <li key={entry.plugin_id} className={pluginCss.shelfEntryCard}>
+                            <div className={cardCss.entryInfo}>
+                              <div className={pluginCss.entryNameWrap}>
+                                <span>{entry.name}</span>
+                                {entry.version !== '' && <Pill className={pluginCss.metaPill}>{`v${entry.version}`}</Pill>}
+                                {entry.category !== '' && <Pill className={pluginCss.metaPill}>{entry.category}</Pill>}
+                              </div>
+                              <div className={cardCss.entryMeta}>{entry.description || entry.plugin_id}</div>
+                            </div>
+                            <div className={pluginCss.entryAction}>
+                              {alreadyInstalled ? (
+                                <Pill className={pluginCss.statusPill}>已安装</Pill>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className={`${localCss.button} ${pluginCss.actionButton}`}
+                                  disabled={anyBusy}
+                                  onClick={() => {
+                                    void installPlugin(entry.name, entry.marketplace, installScope).then((ok) => {
+                                      if (ok) toast.success(`已安装并启用 ${entry.plugin_id}`)
+                                    })
+                                  }}
+                                >
+                                  {installingThis ? '安装中…' : '安装'}
+                                </button>
+                              )}
+                            </div>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </div>
                 )}
-              </li>
+              </section>
             )
           })}
-        </ul>
+        </div>
       </div>
 
       <div className={localCss.ruleGroup}>

@@ -45,19 +45,48 @@
   }
 }
 
-/* The list owns its own scrollbar, and `.lc-root` is already a full-height
-   scroller around it. Without `overscroll-behavior: contain` a wheel event that
-   reaches this list's end chains to the outer scroller, which reads as "the
-   list cannot scroll at all" — the cursor moves and the outer pane jumps.
-   `contain` keeps the gesture here; the max-height only needs to stay under the
-   viewport so the list is a pane rather than the page. */
+/* Each category card stays unshrunk in the column; scrolling lives inside
+   each expanded category's `.groupScrollList` so `.lc-br-cat`'s
+   `overflow: hidden` never clips items or blocks mouse-wheel scrolling. */
 .leftTree {
   min-width: 0;
-  max-height: min(440px, 52vh);
+}
+
+.leftTree > * {
+  flex: 0 0 auto;
+}
+
+.groupSearchRow {
+  padding: 2px 2px 6px;
+}
+
+.groupSearchInput {
+  width: 100%;
+  height: 28px;
+  box-sizing: border-box;
+}
+
+.groupSearchInput input {
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.groupScrollList {
+  max-height: min(320px, 44vh);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   padding-right: 2px;
+}
+
+.groupEmpty {
+  padding: 10px 8px;
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary);
+  text-align: center;
 }
 
 .rightDetail {

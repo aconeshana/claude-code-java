@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type DragEvent, type ReactElement, type ReactNode } from 'react'
 import clsx from 'clsx'
-import { Button, Input, Switch, Tag } from '@primitives'
+import { Button, IconSearchOutline16, Input, Switch, Tag } from '@primitives'
 import { CAT_COLOR } from '@dsh-context/client/categories'
 import type { ViewKit } from '@dsh-context/client/viewkit'
 import type {
@@ -151,7 +151,11 @@ export function ContextCapabilitiesCard({
     void refresh(sessionId)
   }, [sessionId, activeSelectedModel, refresh])
 
-  const [query, setQuery] = useState('')
+  const [groupQueries, setGroupQueries] = useState<Readonly<Record<GroupId, string>>>({
+    tool: '',
+    skill: '',
+    mcp: '',
+  })
   const [openGroups, setOpenGroups] = useState<Readonly<Record<GroupId, boolean>>>({
     tool: false,
     skill: false,
@@ -163,35 +167,41 @@ export function ContextCapabilitiesCard({
   const [dropLane, setDropLane] = useState<string | null>(null)
   const [moveRequest, setMoveRequest] = useState<CapabilityMoveRequest | null>(null)
 
-  const needle = query.trim().toLowerCase()
+  const toolNeedle = groupQueries.tool.trim().toLowerCase()
+  const skillNeedle = groupQueries.skill.trim().toLowerCase()
+  const mcpNeedle = groupQueries.mcp.trim().toLowerCase()
+
+  const setGroupQuery = (g: GroupId, value: string): void => {
+    setGroupQueries((prev) => ({ ...prev, [g]: value }))
+  }
 
   const filteredTools = useMemo<readonly BuiltInToolCapability[]>(() => {
     if (capabilities === null) return []
-    if (needle === '') return capabilities.tools
+    if (toolNeedle === '') return capabilities.tools
     return capabilities.tools.filter((item) =>
-      item.name.toLowerCase().includes(needle) || item.description.toLowerCase().includes(needle))
-  }, [capabilities, needle])
+      item.name.toLowerCase().includes(toolNeedle) || item.description.toLowerCase().includes(toolNeedle))
+  }, [capabilities, toolNeedle])
 
   const filteredSkills = useMemo<readonly SkillCapability[]>(() => {
     if (capabilities === null) return []
-    if (needle === '') return capabilities.skills
+    if (skillNeedle === '') return capabilities.skills
     return capabilities.skills.filter((item) =>
-      item.name.toLowerCase().includes(needle)
-      || item.description.toLowerCase().includes(needle)
-      || item.source.toLowerCase().includes(needle))
-  }, [capabilities, needle])
+      item.name.toLowerCase().includes(skillNeedle)
+      || item.description.toLowerCase().includes(skillNeedle)
+      || item.source.toLowerCase().includes(skillNeedle))
+  }, [capabilities, skillNeedle])
 
   const filteredMcpServers = useMemo<readonly McpServerCapability[]>(() => {
     if (capabilities === null) return []
-    if (needle === '') return capabilities.mcp_servers
+    if (mcpNeedle === '') return capabilities.mcp_servers
     const out: McpServerCapability[] = []
     for (const srv of capabilities.mcp_servers) {
-      const serverMatch = srv.name.toLowerCase().includes(needle)
-        || srv.instructions.toLowerCase().includes(needle)
+      const serverMatch = srv.name.toLowerCase().includes(mcpNeedle)
+        || srv.instructions.toLowerCase().includes(mcpNeedle)
       const matchingTools = srv.tools.filter((mt) =>
-        mt.name.toLowerCase().includes(needle)
-        || mt.full_name.toLowerCase().includes(needle)
-        || mt.description.toLowerCase().includes(needle))
+        mt.name.toLowerCase().includes(mcpNeedle)
+        || mt.full_name.toLowerCase().includes(mcpNeedle)
+        || mt.description.toLowerCase().includes(mcpNeedle))
       if (serverMatch) {
         out.push(srv)
       } else if (matchingTools.length > 0) {
@@ -199,7 +209,7 @@ export function ContextCapabilitiesCard({
       }
     }
     return out
-  }, [capabilities, needle])
+  }, [capabilities, mcpNeedle])
 
   // Auto-select the first available item once capabilities load if nothing is selected yet.
   useEffect(() => {
@@ -559,9 +569,9 @@ export function ContextCapabilitiesCard({
     )
   }
 
-  const toolGroupOpen = openGroups.tool || needle !== ''
-  const skillGroupOpen = openGroups.skill || needle !== ''
-  const mcpGroupOpen = openGroups.mcp || needle !== ''
+  const toolGroupOpen = openGroups.tool
+  const skillGroupOpen = openGroups.skill
+  const mcpGroupOpen = openGroups.mcp
 
   return (
     <div className={clsx('lc-card', css.card)} data-testid="context-capabilities-card">
@@ -578,20 +588,10 @@ export function ContextCapabilitiesCard({
 
       {lastError !== null ? <div className={css.errorBanner}>{lastError}</div> : null}
 
-      <div className={css.toolbarRow}>
-        <Input
-          className={css.searchInput}
-          value={query}
-          placeholder={t('caps.search')}
-          aria-label={t('caps.search')}
-          onChange={(ev: ChangeEvent<HTMLInputElement>) => { setQuery(ev.target.value) }}
-        />
-      </div>
-
       <div className={css.splitPane}>
         <div className={clsx('lc-br-cats', css.leftTree)} style={{ marginTop: 0 }}>
           {/* 1. Built-in Tools Group */}
-          <div className={clsx('lc-br-cat', filteredTools.length === 0 && 'lc-br-cat-empty')}>
+          <div className={clsx('lc-br-cat', capabilities.tools.length === 0 && 'lc-br-cat-empty')}>
             <button
               type="button"
               className={clsx('lc-br-cat-row', toolGroupOpen && 'lc-br-cat-open')}
@@ -606,9 +606,22 @@ export function ContextCapabilitiesCard({
               </span>
               <span className="lc-br-tokens">~{fmt(toolTotalTokens)}</span>
             </button>
-            {toolGroupOpen && filteredTools.length > 0 ? (
+            {toolGroupOpen ? (
               <div className="lc-br-body">
-                {filteredTools.map((tool) => {
+                <div className={css.groupSearchRow} data-testid="caps-search-tool">
+                  <Input
+                    icon={<IconSearchOutline16 size={14} />}
+                    className={css.groupSearchInput}
+                    value={groupQueries.tool}
+                    placeholder={t('caps.search.tool')}
+                    aria-label={t('caps.search.tool')}
+                    onChange={(ev: ChangeEvent<HTMLInputElement>) => { setGroupQuery('tool', ev.target.value) }}
+                  />
+                </div>
+                <div className={css.groupScrollList} data-testid="caps-scroll-tool">
+                {filteredTools.length === 0 ? (
+                  <div className={css.groupEmpty}>{t('caps.lane.empty')}</div>
+                ) : filteredTools.map((tool) => {
                   const isSel = selected?.kind === 'tool' && selected.name === tool.name
                   const checked = tool.session_enabled
                   const overridden = tool.session_enabled !== tool.default_enabled
@@ -645,12 +658,13 @@ export function ContextCapabilitiesCard({
                     </div>
                   )
                 })}
+                </div>
               </div>
             ) : null}
           </div>
 
           {/* 2. Skills Group */}
-          <div className={clsx('lc-br-cat', filteredSkills.length === 0 && 'lc-br-cat-empty')}>
+          <div className={clsx('lc-br-cat', capabilities.skills.length === 0 && 'lc-br-cat-empty')}>
             <button
               type="button"
               className={clsx('lc-br-cat-row', skillGroupOpen && 'lc-br-cat-open')}
@@ -667,8 +681,19 @@ export function ContextCapabilitiesCard({
             </button>
             {skillGroupOpen ? (
               <div className="lc-br-body">
+                <div className={css.groupSearchRow} data-testid="caps-search-skill">
+                  <Input
+                    icon={<IconSearchOutline16 size={14} />}
+                    className={css.groupSearchInput}
+                    value={groupQueries.skill}
+                    placeholder={t('caps.search.skill')}
+                    aria-label={t('caps.search.skill')}
+                    onChange={(ev: ChangeEvent<HTMLInputElement>) => { setGroupQuery('skill', ev.target.value) }}
+                  />
+                </div>
+                <div className={css.groupScrollList} data-testid="caps-scroll-skill">
                 {intoLanes('skill', filteredSkills, (sk) => sk.source)
-                  .filter((l) => l.items.length > 0 || needle === '' || dragging !== null)
+                  .filter((l) => l.items.length > 0 || skillNeedle === '' || dragging !== null)
                   .map(({ lane, items }) => renderLane('skill', lane, items.length, items.map((sk) => {
                   const isSel = selected?.kind === 'skill' && selected.name === sk.name
                   const checked = sk.session_enabled
@@ -707,12 +732,13 @@ export function ContextCapabilitiesCard({
                     </div>
                   )
                 })))}
+                </div>
               </div>
             ) : null}
           </div>
 
           {/* 3. MCP Servers & Tools Group */}
-          <div className={clsx('lc-br-cat', filteredMcpServers.length === 0 && 'lc-br-cat-empty')}>
+          <div className={clsx('lc-br-cat', capabilities.mcp_servers.length === 0 && 'lc-br-cat-empty')}>
             <button
               type="button"
               className={clsx('lc-br-cat-row', mcpGroupOpen && 'lc-br-cat-open')}
@@ -729,8 +755,19 @@ export function ContextCapabilitiesCard({
             </button>
             {mcpGroupOpen ? (
               <div className="lc-br-body">
+                <div className={css.groupSearchRow} data-testid="caps-search-mcp">
+                  <Input
+                    icon={<IconSearchOutline16 size={14} />}
+                    className={css.groupSearchInput}
+                    value={groupQueries.mcp}
+                    placeholder={t('caps.search.mcp')}
+                    aria-label={t('caps.search.mcp')}
+                    onChange={(ev: ChangeEvent<HTMLInputElement>) => { setGroupQuery('mcp', ev.target.value) }}
+                  />
+                </div>
+                <div className={css.groupScrollList} data-testid="caps-scroll-mcp">
                 {intoLanes('mcp', filteredMcpServers, (srv) => srv.scope)
-                  .filter((l) => l.items.length > 0 || needle === '' || dragging !== null)
+                  .filter((l) => l.items.length > 0 || mcpNeedle === '' || dragging !== null)
                   .map(({ lane, items }) => renderLane('mcp', lane, items.length, items.map((srv) => {
                   const isSrvSel = selected?.kind === 'mcp_server' && selected.name === srv.name
                   const srvChecked = srv.session_enabled
@@ -853,6 +890,7 @@ export function ContextCapabilitiesCard({
                     </div>
                   )
                 })))}
+                </div>
               </div>
             ) : null}
           </div>

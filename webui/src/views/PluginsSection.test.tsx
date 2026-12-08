@@ -190,4 +190,79 @@ describe('PluginsSection', () => {
     await flushPromises()
     expect(addMktMock).toHaveBeenCalledWith('aconeshana/poco-plugins')
   })
+
+  it('groups catalog into collapsible marketplace shelves, collapses large marketplaces by default, supports search, and keeps installed pill nowrap', async () => {
+    const largePlugins = Array.from({ length: 8 }, (_, idx) => ({
+      name: `official-plugin-${idx + 1}`,
+      plugin_id: `official-plugin-${idx + 1}@claude-plugins-official`,
+      marketplace: 'claude-plugins-official',
+      description: `Official plugin description number ${idx + 1}`,
+      version: '1.0.0',
+      author: 'anthropic',
+      category: idx === 3 ? 'testing' : 'development',
+      homepage: '',
+      repository: '',
+      tags: idx === 3 ? ['qa-special'] : ['dev'],
+    }))
+    fetchMock.mockResolvedValue({
+      ...SAMPLE_SNAPSHOT,
+      marketplaces: [
+        ...SAMPLE_SNAPSHOT.marketplaces,
+        {
+          name: 'claude-plugins-official',
+          source: 'anthropics/claude-plugins-official',
+          install_location: '/tmp/marketplaces/claude-plugins-official',
+          last_updated: '2026-11-26T00:00:00Z',
+          auto_update: true,
+          plugins: largePlugins,
+        },
+      ],
+    })
+
+    await act(async () => {
+      root.render(<PluginsSection />)
+    })
+    await flushPromises()
+
+    // Small marketplace (<= 5 plugins) is expanded by default; large marketplace (> 5) is collapsed by default
+    const pocoToggle = container.querySelector('button[aria-controls="shelf-poco-plugins"]') as HTMLButtonElement | null
+    const officialToggle = container.querySelector('button[aria-controls="shelf-claude-plugins-official"]') as HTMLButtonElement | null
+    expect(pocoToggle).not.toBeNull()
+    expect(officialToggle).not.toBeNull()
+    expect(pocoToggle?.getAttribute('aria-expanded')).toBe('true')
+    expect(officialToggle?.getAttribute('aria-expanded')).toBe('false')
+    expect(container.textContent).toContain('extra-helper')
+    expect(container.textContent).not.toContain('official-plugin-1')
+
+    // Installed status pill in catalog must have nowrap class so it never wraps vertically
+    const installedPill = Array.from(container.querySelectorAll('span')).find(
+      (el) => el.textContent?.trim() === '已安装',
+    ) ?? null
+    expect(installedPill).not.toBeNull()
+    expect(installedPill?.className).toMatch(/statusPill/)
+
+    // Expanding large marketplace reveals its plugins
+    await act(async () => {
+      officialToggle?.click()
+    })
+    expect(officialToggle?.getAttribute('aria-expanded')).toBe('true')
+    expect(container.textContent).toContain('official-plugin-1')
+
+    // Collapsing it hides its plugins again
+    await act(async () => {
+      officialToggle?.click()
+    })
+    expect(officialToggle?.getAttribute('aria-expanded')).toBe('false')
+    expect(container.textContent).not.toContain('official-plugin-1')
+
+    // Searching auto-expands matching shelf and filters non-matching shelves out
+    const searchInput = container.querySelector('input[aria-label="search marketplace plugins"]') as HTMLInputElement | null
+    expect(searchInput).not.toBeNull()
+    await act(async () => {
+      if (searchInput) setInputValue(searchInput, 'qa-special')
+    })
+    expect(container.textContent).toContain('official-plugin-4')
+    expect(container.textContent).not.toContain('official-plugin-1')
+    expect(container.textContent).not.toContain('extra-helper')
+  })
 })
