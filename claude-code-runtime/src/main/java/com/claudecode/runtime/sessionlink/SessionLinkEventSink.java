@@ -273,7 +273,8 @@ public final class SessionLinkEventSink implements SessionSink {
         payload.putObject("metadata")
             .put("result_type", result.resultType())
             .put("is_error", result.isError())
-            .put("stop_reason", result.stopReason());
+            .put("stop_reason", result.stopReason())
+            .put("elapsed_ms", Math.max(0L, result.durationMs()));
         publish("turn.completed", payload);
     }
 

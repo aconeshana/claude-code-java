@@ -957,17 +957,35 @@ public final class MirrorHub {
         // Normalize remote TUI turn.completed payload to include turn_usage and elapsed_ms.
         if (Strings.CS.equals("turn.completed", event)) {
             if (!copy.has("turn_usage")
-                    && (copy.has("input_tokens") || copy.has("output_tokens"))) {
+                    && (copy.has("input_tokens") || copy.has("output_tokens")
+                        || copy.has("cache_creation_input_tokens")
+                        || copy.has("cache_read_input_tokens"))) {
+                long uncachedInput = Math.max(0L, copy.path("input_tokens").asLong(0));
+                long output = Math.max(0L, copy.path("output_tokens").asLong(0));
+                long cacheWrite = Math.max(0L, copy.path("cache_creation_input_tokens").asLong(0));
+                long cacheRead = Math.max(0L, copy.path("cache_read_input_tokens").asLong(0));
                 ObjectNode usage = copy.putObject("turn_usage");
-                usage.put("input_tokens", copy.path("input_tokens").asLong(0));
-                usage.put("output_tokens", copy.path("output_tokens").asLong(0));
-                usage.put("cache_creation_input_tokens",
-                    copy.path("cache_creation_input_tokens").asLong(0));
-                usage.put("cache_read_input_tokens",
-                    copy.path("cache_read_input_tokens").asLong(0));
+                String model = copy.path("model").asText("");
+                if (StringUtils.isBlank(model)) {
+                    model = copy.path("metadata").path("model").asText("");
+                }
+                if (StringUtils.isNotBlank(model)) {
+                    usage.put("model", model);
+                }
+                usage.put("uncached_input_tokens", uncachedInput);
+                usage.put("output_tokens", output);
+                usage.put("cache_write_tokens", cacheWrite);
+                usage.put("cache_read_tokens", cacheRead);
+                usage.put("total_tokens", uncachedInput + output + cacheWrite + cacheRead);
             }
             if (!copy.has("elapsed_ms")) {
-                copy.put("elapsed_ms", copy.path("duration_ms").asLong(0));
+                long elapsed = copy.has("duration_ms")
+                    ? copy.path("duration_ms").asLong(0)
+                    : copy.path("metadata").path("elapsed_ms").asLong(0);
+                copy.put("elapsed_ms", Math.max(0L, elapsed));
+            }
+            if (!copy.has("user_cancel")) {
+                copy.put("user_cancel", copy.path("metadata").path("user_cancel").asBoolean(false));
             }
             if (!copy.has("stop_reason") && copy.path("metadata").path("stop_reason").isTextual()) {
                 copy.put("stop_reason", copy.path("metadata").path("stop_reason").asText());

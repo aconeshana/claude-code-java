@@ -208,6 +208,22 @@ class SessionLinkEventSinkTest {
         assertTrue(frames.getLast().payload().path("metadata").path("user_cancel").asBoolean());
     }
 
+    @Test
+    void resultTurnCompletedCarriesDurationMsInMetadata() {
+        List<SessionLinkFrame> frames = new ArrayList<>();
+        SessionLinkEventSink sink = new SessionLinkEventSink("session-duration", frames::add);
+        sink.onTurnStart(UserInput.of("hello", "hello", Map.of(), "default"));
+        sink.onMessage(new SDKMessage.Result("success", List.of(),
+            new Usage(120, 733, 45, 800), Map.of(), Map.of(),
+            "session-duration", 0, List.of(), "off", null, 4321L, 4000L, 1, 1, 1, 1,
+            "end_turn", "r-dur", "done", false, List.of()));
+
+        SessionLinkFrame completed = frames.stream()
+            .filter(frame -> Strings.CS.equals("turn.completed", frame.name()))
+            .findFirst().orElseThrow();
+        assertEquals(4321L, completed.payload().path("metadata").path("elapsed_ms").asLong(-1));
+    }
+
     private static SDKMessage.Result result(String text) {
         return new SDKMessage.Result("success", List.of(), Usage.EMPTY, Map.of(), Map.of(),
             "session-8", 0, List.of(), "off", null, 1, 1, 1, 1, 1, 1,
