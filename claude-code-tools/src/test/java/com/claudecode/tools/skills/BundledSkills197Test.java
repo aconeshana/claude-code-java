@@ -56,13 +56,14 @@ class BundledSkills197Test {
                 "loop",
                 "claude-api",
                 "run",
+                "workflow-authoring",
                 "init",
                 "review",
                 "security-review"),
             skills.stream().map(Skill::name).toList());
-        assertTrue(skills.subList(0, 10).stream()
+        assertTrue(skills.subList(0, 11).stream()
             .allMatch(s -> s.source() == Skill.SkillSource.BUNDLED));
-        assertTrue(skills.subList(10, 13).stream()
+        assertTrue(skills.subList(11, 14).stream()
             .allMatch(s -> s.source() == Skill.SkillSource.BUILTIN));
         assertEquals(
             "Verify that a code change actually does what it's supposed to by running the app and observing behavior. Use when asked to verify a PR, confirm a fix works, test a change manually, check that a feature works, or validate local changes before pushing.",
@@ -87,6 +88,23 @@ class BundledSkills197Test {
             "Complete a security review of the pending changes on the current branch",
             skills.stream().filter(s -> Strings.CS.equals(s.name(), "security-review")).findFirst().orElseThrow().description());
         assertTrue(skills.stream().allMatch(s -> StringUtils.isNotBlank(s.content())));
+    }
+
+    @Test
+    void workflowAuthoringSkillProvidesProgressiveDisclosureReference() {
+        List<Skill> skills = BundledSkillCatalog.load();
+        Skill authoring = skills.stream()
+            .filter(s -> Strings.CS.equals(s.name(), "workflow-authoring"))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("Expected bundled workflow-authoring skill"));
+
+        assertEquals(Skill.SkillSource.BUNDLED, authoring.source());
+        assertTrue(Strings.CS.contains(authoring.description(), "Reference for writing a Workflow tool script"));
+        assertTrue(Strings.CS.contains(authoring.content(), "# Workflow authoring reference"));
+        assertTrue(Strings.CS.contains(authoring.content(), "Script body hooks:"));
+        assertTrue(Strings.CS.contains(authoring.content(), "## Resume"));
+        assertTrue(authoring.content().length() > 10_000,
+            "Authoring reference skill should hold the full workflow guide");
     }
 
     @Test

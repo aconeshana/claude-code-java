@@ -66,7 +66,8 @@ class SkillToolProviderTest {
             "managed-command", "user-command", "root-command", "nested-command",
             "deep-research", "update-config", "keybindings-help", "verify",
             "code-review", "simplify",
-            "fewer-permission-prompts", "loop", "claude-api", "run", "init",
+            "fewer-permission-prompts", "loop", "claude-api", "run",
+            "workflow-authoring", "init",
             "review", "security-review"), names);
     }
 

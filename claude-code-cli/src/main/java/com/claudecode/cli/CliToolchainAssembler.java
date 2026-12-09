@@ -116,6 +116,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -383,8 +384,14 @@ final class CliToolchainAssembler {
         workflowSubAgents.setUnrestricted(workspace.launch().request().model().unrestricted());
         WorkflowRuntime workflowRuntime = new WorkflowRuntime(
             new SubAgentWorkflowExecutor(workflowSubAgents, permissionGate), workflowCatalog);
+        BooleanSupplier workflowAuthoringSkillAvailable = () -> workflowsEnabled
+            && !workspaceOptions.disableSlashCommands()
+            && toolRegistry.get("Skill") != null
+            && sessionSkillLoader.loadEnabled(workspace.sessionIdentity().get()).stream()
+                .anyMatch(skill -> Strings.CS.equals("workflow-authoring", skill.name()));
         toolRegistry.register(new WorkflowTool(workflowRuntime, workflowCatalog, TaskRegistry.global(),
-            WorkflowRunStore.global(), ClaudePaths.CLAUDE_HOME, workflowsEnabled, workflowManagedDisabled));
+            WorkflowRunStore.global(), ClaudePaths.CLAUDE_HOME, workflowsEnabled, workflowManagedDisabled,
+            workflowAuthoringSkillAvailable));
 
         try {
             AskUserQuestionTool.setPreviewFormat(resolveQuestionPreviewFormat(

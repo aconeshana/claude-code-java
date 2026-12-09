@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import com.claudecode.tools.AnnotatedTool;
 import com.claudecode.tools.BuiltInTool;
 import com.claudecode.tools.ToolTexts;
@@ -57,16 +58,25 @@ public final class WorkflowTool extends AnnotatedTool<JsonNode, Object> {
     private final Path claudeHome;
     private final boolean enabled;
     private final boolean managedDisabled;
+    private final BooleanSupplier authoringSkillAvailable;
 
     public WorkflowTool(WorkflowRuntime runtime, WorkflowCatalog catalog,
                         TaskRegistry taskRegistry, WorkflowRunStore runStore,
                         Path claudeHome, boolean enabled) {
-        this(runtime, catalog, taskRegistry, runStore, claudeHome, enabled, false);
+        this(runtime, catalog, taskRegistry, runStore, claudeHome, enabled, false, () -> false);
     }
 
     public WorkflowTool(WorkflowRuntime runtime, WorkflowCatalog catalog,
                         TaskRegistry taskRegistry, WorkflowRunStore runStore,
                         Path claudeHome, boolean enabled, boolean managedDisabled) {
+        this(runtime, catalog, taskRegistry, runStore, claudeHome, enabled, managedDisabled,
+            () -> false);
+    }
+
+    public WorkflowTool(WorkflowRuntime runtime, WorkflowCatalog catalog,
+                        TaskRegistry taskRegistry, WorkflowRunStore runStore,
+                        Path claudeHome, boolean enabled, boolean managedDisabled,
+                        BooleanSupplier authoringSkillAvailable) {
         this.runtime = Objects.requireNonNull(runtime, "runtime");
         this.catalog = Objects.requireNonNull(catalog, "catalog");
         this.taskRegistry = Objects.requireNonNull(taskRegistry, "taskRegistry");
@@ -74,9 +84,15 @@ public final class WorkflowTool extends AnnotatedTool<JsonNode, Object> {
         this.claudeHome = Objects.requireNonNull(claudeHome, "claudeHome");
         this.enabled = enabled;
         this.managedDisabled = managedDisabled;
+        this.authoringSkillAvailable = authoringSkillAvailable != null
+            ? authoringSkillAvailable : () -> false;
     }
+
     @Override
     public String description() {
+        if (authoringSkillAvailable.getAsBoolean()) {
+            return ToolTexts.prompt("Workflow", "short");
+        }
         return ToolTexts.description("Workflow");
     }
 

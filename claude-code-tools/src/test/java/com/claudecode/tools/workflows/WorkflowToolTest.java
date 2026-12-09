@@ -36,6 +36,36 @@ class WorkflowToolTest {
     @TempDir Path temp;
 
     @Test
+    void progressiveDisclosureUsesShortPromptWithSkillPointerWhenAuthoringSkillAvailable() {
+        WorkflowCatalog catalog = new WorkflowCatalog(temp.resolve("user-workflows"), List.of(), List::of);
+        WorkflowRuntime runtime = new WorkflowRuntime(
+            _ -> WorkflowAgentResult.of("unused"), catalog, 2);
+        WorkflowTool shortTool = new WorkflowTool(
+            runtime, catalog, new TaskRegistry(TaskStore.inMemory()), new WorkflowRunStore(),
+            temp.resolve("claude-home"), true, false, () -> true);
+        WorkflowTool fallbackTool = new WorkflowTool(
+            runtime, catalog, new TaskRegistry(TaskStore.inMemory()), new WorkflowRunStore(),
+            temp.resolve("claude-home"), true, false, () -> false);
+
+        String shortDesc = shortTool.description();
+        String fullDesc = fallbackTool.description();
+
+        assertTrue(shortDesc.length() < 4_000,
+            "Short progressive-disclosure description must stay compact, got " + shortDesc.length());
+        assertTrue(Strings.CS.contains(shortDesc, "workflow-authoring"),
+            "Short description must point to the workflow-authoring skill");
+        assertFalse(Strings.CS.contains(shortDesc, "Script body hooks:"),
+            "Short description must not inline the full authoring reference");
+        assertFalse(Strings.CS.contains(shortDesc, "## Resume"),
+            "Short description must not inline the Resume reference section");
+
+        assertTrue(fullDesc.length() > 15_000,
+            "Fallback description without Skill tool must retain the full reference, got " + fullDesc.length());
+        assertTrue(Strings.CS.contains(fullDesc, "Script body hooks:"));
+        assertTrue(Strings.CS.contains(fullDesc, "## Resume"));
+    }
+
+    @Test
     void exposesReleased197SchemaAndAlias() {
         WorkflowTool tool = tool(new TaskRegistry(TaskStore.inMemory()), new WorkflowRunStore());
         JsonNode schema = tool.inputSchema();
