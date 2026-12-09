@@ -5,7 +5,7 @@ import {
   type PointerEvent,
 } from 'react'
 import { Tooltip } from '@primitives'
-import type { TrajectoryTurnModel } from './shim-types.ts'
+import type { TrajectoryTurnModel } from '../../src/adapters/trajectoryShimTypes.ts'
 import type { TrajectoryTranslate } from './locales.ts'
 import type { AssistantMetricDetail, TrajectoryCellKind, TrajectoryCellProps } from './trajectory-record.ts'
 import {

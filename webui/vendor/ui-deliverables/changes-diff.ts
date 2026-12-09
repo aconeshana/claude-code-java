@@ -9,7 +9,7 @@
  * asymmetry that makes a failed read the one state a later request replaces
  * while a decoded comparison and a `missing` answer are both kept.
  */
-import { changesDiffUrl, isChangesDiff, type ChangesDiff } from './changes.ts'
+import { changesDiffUrl, isChangesDiff, type ChangesDiff } from '../../src/adapters/changesContract.ts'
 import { HostReadStore } from './host-read-store.ts'
 
 /**

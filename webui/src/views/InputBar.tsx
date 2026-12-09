@@ -71,7 +71,7 @@ import { menuReduce, MENU_CLOSED, type MenuCandidate, type MenuState } from '../
 import { ModelSelect, type ModelSeatSelection } from '../../vendor/dsh-model-select/ModelSelect'
 import { ContextMeter } from '../../vendor/dsh-context-meter/ContextMeter'
 import { StatsPills } from '../../vendor/dsh-stats-pills/StatsPills'
-import { PermissionModeSelect } from '../../vendor/dsh-permission-select/PermissionModeSelect'
+import { PermissionModeSelect } from './PermissionModeSelect'
 import { useSessionContext } from '../store/sessionContext'
 import { usePermissionMode } from '../store/permissionMode'
 import { useModels } from '../store/models'

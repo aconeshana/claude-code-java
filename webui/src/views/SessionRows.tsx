@@ -34,7 +34,7 @@ import type { CatalogSession } from '../api/types'
 import type { PendingInteraction } from '../store/approvals'
 import type { SessionActivity } from '../store/sessions'
 import { ccTargetKey, useCcConnect } from '../store/ccConnect'
-import css from '@chat-styles/WorkspaceRows.module.css'
+import css from './WorkspaceRows.module.css'
 import localCss from './Sidebar.module.css'
 
 export type RowTranslate = (key: string, params?: Readonly<Record<string, string | number>>) => string

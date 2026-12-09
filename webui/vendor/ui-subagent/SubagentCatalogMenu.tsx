@@ -45,7 +45,10 @@ import type { AgentRecord } from '@dsh-context/shared/types'
 import { useTranslate } from '../../src/i18n/useTranslate'
 import { SUBAGENT_NS, subagentDicts } from '../../src/i18n/dictionaries/subagent'
 import { IconUsersOutline } from './IconUsersOutline'
-import css from './SubagentCatalogMenu.module.css'
+import vendorCss from './SubagentCatalogMenu.module.css'
+import localCss from '../../src/styles/SubagentCatalogMenu.local.module.css'
+
+const css = { ...vendorCss, ...localCss }
 
 type Translate = ReturnType<typeof useTranslate>
 

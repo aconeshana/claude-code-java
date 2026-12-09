@@ -4,7 +4,10 @@ import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import { IconCheckOutline16 } from './icons/index.tsx'
 import { usePointerGrace } from './pointer-grace.ts'
-import css from './Menu.module.css'
+import vendorCss from './Menu.module.css'
+import localCss from '../../src/styles/Menu.local.module.css'
+
+const css = { ...vendorCss, ...localCss }
 
 /** Selectable row (optionally with a nested submenu). */
 export interface MenuItem {

@@ -1,0 +1,3013 @@
+{
+  "schemaVersion": 2,
+  "thresholds": {
+    "cssMinContainment": 0.8,
+    "codeMinContainment": 0.5
+  },
+  "excludedVendorDirs": [
+    "dsh-context"
+  ],
+  "files": {
+    "chat-styles/AppFrame.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-layout/src/client/AppFrame.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "centerCol",
+        "frame",
+        "handle",
+        "overlayLayer",
+        "rightbarCol",
+        "sidebarCol"
+      ]
+    },
+    "chat-styles/AppearanceRow.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-theme/src/client/AppearanceRow.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "cubeRow",
+        "group",
+        "selected",
+        "themeCube",
+        "title"
+      ]
+    },
+    "chat-styles/ApprovalPanel.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-approval/src/client/ApprovalPanel.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "actionRow",
+        "body",
+        "card",
+        "command",
+        "dot",
+        "headline",
+        "reject",
+        "root",
+        "strip"
+      ]
+    },
+    "chat-styles/AssistantMarkdown.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/AssistantMarkdown.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "actions",
+        "body",
+        "md-table-wide",
+        "root",
+        "stopped"
+      ]
+    },
+    "chat-styles/ChatView.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/ChatView.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "asideSlot",
+        "callRow",
+        "column",
+        "flowItem",
+        "frame",
+        "hint",
+        "historyHidden",
+        "modalAction",
+        "older",
+        "openError",
+        "root",
+        "running",
+        "runningContent",
+        "runningDivider",
+        "runningIcon",
+        "runningText",
+        "runningWhaleAnimated",
+        "runningWhaleStill",
+        "scroll",
+        "textInteraction",
+        "toBottom",
+        "toBottomSlot",
+        "turnSpacer"
+      ]
+    },
+    "chat-styles/ConversationRoot.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "body",
+        "composerHero",
+        "composerSeat",
+        "composerStack",
+        "crumb",
+        "crumbCurrent",
+        "crumbSeg",
+        "crumbSep",
+        "crumbSubagent",
+        "crumbs",
+        "header",
+        "headerActions",
+        "headerCorner",
+        "headerHidden",
+        "headerUtilities",
+        "heroWorkspaceRow",
+        "root",
+        "scrollBody",
+        "tab",
+        "tabActive",
+        "tabs",
+        "titleCluster",
+        "titleRow",
+        "viewArea",
+        "widthHandle"
+      ]
+    },
+    "chat-styles/ExpandButton.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-sidebar-right/src/client/shell/ExpandButton.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "button",
+        "expanded",
+        "icon"
+      ]
+    },
+    "chat-styles/FontSizeRow.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-theme/src/client/FontSizeRow.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "arrow",
+        "arrows",
+        "control",
+        "desc",
+        "row",
+        "rowText",
+        "stepper",
+        "title",
+        "unit",
+        "value"
+      ]
+    },
+    "chat-styles/GeneralSection.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-settings-general/src/client/GeneralSection.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "section"
+      ]
+    },
+    "chat-styles/GuideBody.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "entry",
+        "entryCell",
+        "entryDescription",
+        "entryIcon",
+        "entryText",
+        "entryTitle",
+        "guide",
+        "hero",
+        "moreAnchor",
+        "moreMenu",
+        "placeholderInk",
+        "titleIcon"
+      ]
+    },
+    "chat-styles/HeroShell.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-conversation/src/client/skeleton/HeroShell.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "body",
+        "chevron",
+        "fish",
+        "fishHitbox",
+        "folder",
+        "headline",
+        "modalAction",
+        "modalError",
+        "modalInput",
+        "previewBadge",
+        "root",
+        "stack",
+        "titleGroup",
+        "workspace",
+        "workspaceLabel",
+        "workspaceRow"
+      ]
+    },
+    "chat-styles/InputBar.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "accessory",
+        "add",
+        "card",
+        "cardWorkspaceTrigger",
+        "grow",
+        "hero",
+        "input",
+        "inputDisabled",
+        "modes",
+        "notice",
+        "overlayAnchor",
+        "pending",
+        "placeholder",
+        "primary",
+        "retry",
+        "root",
+        "row",
+        "scroll",
+        "select",
+        "tools",
+        "trailing"
+      ]
+    },
+    "chat-styles/MessageIconActions.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/MessageIconActions.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "action",
+        "actions",
+        "timeEnd",
+        "timeStart",
+        "visuallyHidden"
+      ]
+    },
+    "chat-styles/MessageItem.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/MessageItem.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "attachmentRow",
+        "bubble",
+        "compactionBody",
+        "compactionButton",
+        "compactionContextIcon",
+        "compactionDisclosureIcon",
+        "compactionLeading",
+        "compactionRow",
+        "compactionSep",
+        "compactionSummary",
+        "compactionTitle",
+        "contextRow",
+        "fileCard",
+        "fileContent",
+        "fileIcon",
+        "fileMeta",
+        "fileName",
+        "maxTokensTitle",
+        "referenceSummary",
+        "retryDetailLabel",
+        "retryDetails",
+        "retryRow",
+        "retrySummary",
+        "retryText",
+        "turnErrorCode",
+        "turnErrorCopy",
+        "turnErrorDot",
+        "turnErrorMessage",
+        "turnErrorRow",
+        "turnErrorTitle",
+        "userRow",
+        "userStack"
+      ]
+    },
+    "chat-styles/PermissionRow.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-permission-presets/src/client/PermissionRow.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "chevron",
+        "desc",
+        "row",
+        "rowText",
+        "selector",
+        "title"
+      ]
+    },
+    "chat-styles/ReasoningRow.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/ReasoningRow.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "chevron",
+        "leading",
+        "root",
+        "row",
+        "separator",
+        "summary",
+        "summaryText",
+        "thinkBody",
+        "title"
+      ]
+    },
+    "chat-styles/ScheduleCatalogAction.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-schedule/src/client/ScheduleCatalogAction.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "count",
+        "menu",
+        "metadata",
+        "prompt",
+        "relativeOverdue",
+        "root",
+        "row",
+        "rowOverdue",
+        "status",
+        "statusDot",
+        "trigger",
+        "triggerOpen"
+      ]
+    },
+    "chat-styles/SettingsRoot.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-settings-general/src/client/SettingsRoot.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "actions",
+        "close",
+        "content",
+        "header",
+        "hiddenLabel",
+        "mask",
+        "nav",
+        "navCell",
+        "navIcon",
+        "navLabel",
+        "navList",
+        "navTitle",
+        "options",
+        "overlay",
+        "panel",
+        "trigger",
+        "triggerLabel",
+        "triggerRow"
+      ]
+    },
+    "chat-styles/SidebarRight.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "collapseGlyph",
+        "iconButton",
+        "panel",
+        "panelBody",
+        "session",
+        "tabBody",
+        "tabTitle",
+        "unavailable"
+      ]
+    },
+    "chat-styles/SidebarRoot.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-sidebar/src/client/SidebarRoot.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "brand",
+        "brandIdentity",
+        "brandMark",
+        "brandName",
+        "buildVersion",
+        "collapsed",
+        "fading",
+        "fallbackBrandName",
+        "footArea",
+        "footerActions",
+        "iconButton",
+        "localBuildBrand",
+        "localBuildTitle",
+        "logoRow",
+        "newSession",
+        "newSessionLabel",
+        "panelIcon",
+        "railIn",
+        "railMark",
+        "regionArea",
+        "root",
+        "settingsArea",
+        "toggle",
+        "wide"
+      ]
+    },
+    "chat-styles/StatsPills.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/StatsPills.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "anchor",
+        "label",
+        "pill",
+        "root",
+        "sep"
+      ]
+    },
+    "chat-styles/ToolRow.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-tool/src/client/tool/components/ToolRow.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "bodyScroll",
+        "bodyWrap",
+        "chevron",
+        "codeBody",
+        "diffBody",
+        "diffStat",
+        "errorSummary",
+        "fileLink",
+        "imageBody",
+        "imageLabel",
+        "imageMeta",
+        "inspectButton",
+        "ioCard",
+        "ioDivider",
+        "ioLabel",
+        "ioSection",
+        "ioText",
+        "leading",
+        "readBody",
+        "root",
+        "row",
+        "searchBody",
+        "searchRecovery",
+        "sep",
+        "summary",
+        "summarySuffix",
+        "terminalBody",
+        "title",
+        "visuallyHidden",
+        "webBody"
+      ]
+    },
+    "chat-styles/TurnProcessNodeView.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "chevron",
+        "label",
+        "root"
+      ]
+    },
+    "chat-styles/TurnTailNodeView.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/TurnTailNodeView.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "actions",
+        "root"
+      ]
+    },
+    "chat-styles/TurnUsagePanel.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/TurnUsagePanel.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "label",
+        "root",
+        "trigger"
+      ]
+    },
+    "chat-styles/WorkspaceBrowser.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "clearButton",
+        "deleteAction",
+        "deleteStatus",
+        "empty",
+        "fade",
+        "flatList",
+        "groupSection",
+        "headerActions",
+        "headerActionsHidden",
+        "iconButton",
+        "list",
+        "listArea",
+        "listTopDropActive",
+        "listTopDropIndicator",
+        "rail",
+        "renameError",
+        "renameInput",
+        "root",
+        "search",
+        "searchButton",
+        "searchExpanded",
+        "searchInput",
+        "searchSlot",
+        "searchSlotExpanded",
+        "searchStatus",
+        "searchTree",
+        "searchWarning",
+        "sectionHeader",
+        "sectionLabel",
+        "sectionLabelHidden",
+        "sessionOverflowButton",
+        "treeBody",
+        "wide",
+        "workspaceDropAfter",
+        "workspaceDropBefore"
+      ]
+    },
+    "chat-styles/stat-dialog.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/stat-dialog.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "details",
+        "panel",
+        "reasoning",
+        "route",
+        "title",
+        "titleLabel",
+        "titleRule",
+        "titleValue"
+      ]
+    },
+    "dsh-composer-menu/ComposerMenu.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-input-trigger/src/client/MenuView.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "crumb",
+        "crumbCurrent",
+        "crumbSeparator",
+        "crumbs",
+        "drill",
+        "drillHint",
+        "drillHintText",
+        "groupTitle",
+        "item",
+        "itemDescription",
+        "itemIcon",
+        "itemName",
+        "menu",
+        "sectionTitle",
+        "skeletonBar",
+        "skeletonRow",
+        "trailing",
+        "viewport"
+      ]
+    },
+    "dsh-composer-menu/ComposerMenu.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-input-trigger/src/client/MenuView.tsx"
+      ],
+      "kind": "code"
+    },
+    "dsh-composer-menu/menuCore.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-input-trigger/src/core/menu.ts"
+      ],
+      "kind": "code"
+    },
+    "dsh-context-meter/ContextMeter.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-conversation/src/client/skeleton/ContextMeter.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "bar",
+        "colorMessages",
+        "colorSystem",
+        "colorTools",
+        "figures",
+        "fill",
+        "header",
+        "headline",
+        "panel",
+        "percent",
+        "root",
+        "row",
+        "rows",
+        "segment",
+        "swatch",
+        "track",
+        "trigger"
+      ]
+    },
+    "dsh-context-meter/ContextMeter.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx"
+      ],
+      "kind": "code"
+    },
+    "dsh-model-select/ModelSelect.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-model-selection/src/client/ModelSelect.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "cell",
+        "cellChevron",
+        "cellLabel",
+        "cellValue",
+        "check",
+        "chevron",
+        "chevronOpen",
+        "empty",
+        "error",
+        "group",
+        "groupTitle",
+        "groups",
+        "menu",
+        "modelName",
+        "option",
+        "optionCopy",
+        "retry",
+        "root",
+        "selected",
+        "status",
+        "trigger",
+        "triggerEffort",
+        "triggerIcon",
+        "triggerLabel",
+        "warning"
+      ]
+    },
+    "dsh-model-select/ModelSelect.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-model-selection/src/client/ModelSelect.tsx"
+      ],
+      "kind": "code"
+    },
+    "dsh-running-status/RunningStatus.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/RunningStatus.tsx"
+      ],
+      "kind": "code"
+    },
+    "dsh-running-status/accessibility.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/accessibility.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "visuallyHidden"
+      ]
+    },
+    "dsh-running-status/run-duration.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/message-chrome.ts"
+      ],
+      "kind": "code"
+    },
+    "dsh-stats-pills/MessageIconActions.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/MessageIconActions.tsx"
+      ],
+      "kind": "code"
+    },
+    "dsh-stats-pills/StatsPills.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/StatsPills.tsx"
+      ],
+      "kind": "code"
+    },
+    "dsh-stats-pills/TurnUsagePanel.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/TurnUsagePanel.tsx"
+      ],
+      "kind": "code"
+    },
+    "dsh-stats-pills/message-chrome-runtime.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/message-chrome.ts"
+      ],
+      "kind": "code"
+    },
+    "dsh-stats-pills/message-chrome.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/message-chrome.ts"
+      ],
+      "kind": "code"
+    },
+    "dsh-stats-pills/stat-dialog.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts"
+      ],
+      "kind": "code"
+    },
+    "dsh-stats-pills/token-format.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/token-format.ts"
+      ],
+      "kind": "code"
+    },
+    "dsh-stats-pills/use-calendar-day.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/use-calendar-day.ts"
+      ],
+      "kind": "code"
+    },
+    "dsh-step-process/ChatGroupSeat.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/ChatGroupSeat.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "activityIcon",
+        "body",
+        "chevron",
+        "content",
+        "expandedBody",
+        "fadeBottom",
+        "fadeTop",
+        "label",
+        "leading",
+        "root",
+        "title"
+      ]
+    },
+    "dsh-step-process/locales.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/locale.ts"
+      ],
+      "kind": "code"
+    },
+    "dsh-step-process/useProcessScroll.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/use-process-scroll.ts"
+      ],
+      "kind": "code"
+    },
+    "dsh-step-process/useScrollFollow.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/chat/use-scroll-follow.ts"
+      ],
+      "kind": "code"
+    },
+    "dsh-turn-process/turnProcessRules.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-chat/src/client/contract/turn-process.ts",
+        "packages/client/ui-chat/src/client/contract/assistant-content.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/turn-process.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/turn-process-presentation.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/turn-tail.ts"
+      ],
+      "kind": "code"
+    },
+    "dsh-user-questions/QuestionComposer.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-user-questions/src/client/QuestionComposer.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "badge",
+        "body",
+        "card",
+        "cardMinimized",
+        "checkbox",
+        "checkboxChecked",
+        "customBlock",
+        "customInline",
+        "customRow",
+        "customRowActive",
+        "description",
+        "detail",
+        "eyebrow",
+        "feedback",
+        "field",
+        "fieldInput",
+        "fieldMirror",
+        "footer",
+        "footerActions",
+        "frame",
+        "header",
+        "headerActions",
+        "headingBlock",
+        "iconButton",
+        "number",
+        "option",
+        "optionCopy",
+        "optionLabel",
+        "optionLine",
+        "optionSelected",
+        "options",
+        "pager",
+        "progress",
+        "title"
+      ]
+    },
+    "resources/resources.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/resources/src/client/resources.ts"
+      ],
+      "kind": "code"
+    },
+    "store/index.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/store/src/index.ts"
+      ],
+      "kind": "code"
+    },
+    "theme/styles/base.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-theme/src/styles/base.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": []
+    },
+    "theme/styles/corner-shape.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-theme/src/styles/corner-shape.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": []
+    },
+    "theme/styles/design-platform.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-theme/src/styles/design-platform.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": []
+    },
+    "theme/styles/gradient-shadow-text.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-theme/src/styles/gradient-shadow-text.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": []
+    },
+    "theme/styles/scrollbar.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-theme/src/styles/scrollbar.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": []
+    },
+    "theme/styles/shiki.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-theme/src/styles/shiki.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": []
+    },
+    "ui-deliverables/ChangedFiles.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-deliverables/src/client/ChangedFiles.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "added",
+        "card",
+        "counts",
+        "deleted",
+        "header",
+        "list",
+        "path",
+        "preview",
+        "previewHint",
+        "previewPath",
+        "row",
+        "stat",
+        "statCounts",
+        "tile",
+        "title",
+        "titles",
+        "toggle"
+      ]
+    },
+    "ui-deliverables/ChangedFiles.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-deliverables/src/client/ChangedFiles.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-deliverables/Deliverables.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-deliverables/src/client/Deliverables.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "actions",
+        "cardPreview",
+        "description",
+        "details",
+        "file",
+        "fileBody",
+        "fileIcon",
+        "fileName",
+        "hostStatus",
+        "presented",
+        "previewHint",
+        "root",
+        "secondaryText",
+        "toggle"
+      ]
+    },
+    "ui-deliverables/FileDiff.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-deliverables/src/client/FileDiff.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "add",
+        "body",
+        "cell",
+        "column",
+        "columns",
+        "context",
+        "del",
+        "empty",
+        "header",
+        "hunk",
+        "hunkHeader",
+        "line",
+        "note",
+        "number",
+        "root",
+        "sideLine",
+        "sign",
+        "splitLine",
+        "status",
+        "text"
+      ]
+    },
+    "ui-deliverables/FileDiff.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-deliverables/src/client/FileDiff.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-deliverables/ReviewTab.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-deliverables/src/client/ReviewTab.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "added",
+        "compareIcon",
+        "counts",
+        "deleted",
+        "item",
+        "itemCounts",
+        "itemPath",
+        "label",
+        "root",
+        "selector",
+        "selectorButton",
+        "selectorLabel",
+        "tool",
+        "tools"
+      ]
+    },
+    "ui-deliverables/ReviewTab.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-deliverables/src/client/ReviewTab.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-deliverables/changes-diff.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-deliverables/src/client/changes-diff.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-deliverables/changes-summary.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-deliverables/src/client/changes-summary.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-deliverables/host-read-store.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-deliverables/src/client/host-read-store.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-deliverables/review-store.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-deliverables/src/client/review-store.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-directory-picker-browse/DirectoryBrowser.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "column",
+        "content",
+        "createActions",
+        "createBody",
+        "createDialog",
+        "createIn",
+        "createInput",
+        "createTitle",
+        "crumb",
+        "crumbBar",
+        "crumbChevron",
+        "crumbEditGlyph",
+        "crumbEditZone",
+        "crumbSeat",
+        "crumbTrail",
+        "dialog",
+        "divider",
+        "editorScope",
+        "error",
+        "footerAction",
+        "footerBar",
+        "footerGap",
+        "header",
+        "loadingFloat",
+        "millerRow",
+        "pathInput",
+        "row",
+        "rowChevron",
+        "rowIcon",
+        "rowIconSelected",
+        "rowName",
+        "rowSeat",
+        "rowSelected",
+        "showHiddenToggle",
+        "showHiddenToggleActive",
+        "status",
+        "title"
+      ]
+    },
+    "ui-directory-picker-browse/DirectoryBrowser.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-directory-picker-browse/types.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/host/directory-picker/src/types.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/components/DockSurface.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/components/DockSurface.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/components/FloatLayer.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/components/FloatLayer.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/components/PaneTree.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/components/PaneTree.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/components/TabBody.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/components/TabBody.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/components/TabLayout.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/components/TabLayout.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/components/TabMenu.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/components/TabMenu.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/components/TabPanel.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/components/TabPanel.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/components/TabTitle.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/components/TabTitle.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/components/dockkit.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/components/dockkit.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "addTab",
+        "divider",
+        "dockGlyph",
+        "dockHint",
+        "dockHintCard",
+        "dockHintLabel",
+        "dockScrim",
+        "empty",
+        "emptyTabHost",
+        "float",
+        "floatBody",
+        "floatHeader",
+        "floatResize",
+        "floatTitle",
+        "floatingCell",
+        "iconButton",
+        "menu",
+        "menuItem",
+        "pane",
+        "paneBody",
+        "slot",
+        "slotCaret",
+        "split",
+        "splitCell",
+        "splitColumn",
+        "splitRow",
+        "stripChrome",
+        "stripFill",
+        "stripTabs",
+        "surface",
+        "tab",
+        "tabActive",
+        "tabCell",
+        "tabClose",
+        "tabDragging",
+        "tabHost",
+        "tabHostBody",
+        "tabHostHeader",
+        "tabLayout",
+        "tabLayoutDivider",
+        "tabQuiet",
+        "tabStrip",
+        "tabTitle"
+      ]
+    },
+    "ui-dockkit/components/measure.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/components/measure.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/components/pointer.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/components/pointer.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/components/render.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/components/render.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/contract/adapter.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/contract/adapter.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/contract/types.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/contract/types.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/css-modules.d.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/css-modules.d.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/engine/constraints.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/engine/constraints.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/engine/controller.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/engine/controller.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/engine/geometry.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/engine/geometry.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/engine/initial.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/engine/initial.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/engine/operations.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/engine/operations.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/engine/planner.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/engine/planner.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/engine/sequence.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/engine/sequence.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/engine/spring.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/engine/spring.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/engine/tree.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/engine/tree.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-dockkit/index.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-dockkit/src/index.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-layout/columns.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-layout/src/client/columns.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-layout/stores.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-layout/src/client/stores.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-open-in-app/OpenTargetButton.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-open-in-app/src/client/OpenTargetButton.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "appIcon",
+        "chevron",
+        "main",
+        "menuAnchor",
+        "skeleton",
+        "split"
+      ]
+    },
+    "ui-open-in-app/OpenTargetButton.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-open-in-app/src/client/OpenTargetButton.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/Button.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/Button.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "button",
+        "ghost",
+        "icon",
+        "md",
+        "outline",
+        "primary",
+        "sm",
+        "toolbar"
+      ]
+    },
+    "ui-primitives/Button.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/Button.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/CodeFileIcon.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/CodeFileIcon.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/ConnectionIndicator.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/ConnectionIndicator.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "dots",
+        "hoverLabel",
+        "icon",
+        "indicator",
+        "label",
+        "secondDot",
+        "sizeLabel",
+        "stateLabel",
+        "success",
+        "thirdDot",
+        "warning"
+      ]
+    },
+    "ui-primitives/ConnectionIndicator.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/ConnectionIndicator.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/DiffBlock.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/DiffBlock.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "add",
+        "block",
+        "body",
+        "copyButton",
+        "del",
+        "expand",
+        "footer",
+        "gap",
+        "line",
+        "path"
+      ]
+    },
+    "ui-primitives/DiffBlock.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/DiffBlock.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/DisclosureRow.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/DisclosureRow.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "chevronHover",
+        "iconIdle",
+        "leading",
+        "root",
+        "row",
+        "title"
+      ]
+    },
+    "ui-primitives/DisclosureRow.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/DisclosureRow.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/DocumentFileIcon.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/DocumentFileIcon.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/FileTypeIcon.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/FileTypeIcon.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "code",
+        "excel",
+        "folder",
+        "html",
+        "icon",
+        "image",
+        "markdown",
+        "other",
+        "pdf",
+        "ppt",
+        "video",
+        "word"
+      ]
+    },
+    "ui-primitives/FileTypeIcon.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/FileTypeIcon.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/FoldToggle.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/FoldToggle.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/HoverCard.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/HoverCard.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "bridge",
+        "card",
+        "compact",
+        "copied",
+        "copyable",
+        "feedback",
+        "fitContent",
+        "inline",
+        "media",
+        "portal",
+        "preview",
+        "root",
+        "status"
+      ]
+    },
+    "ui-primitives/HoverCard.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/HoverCard.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/HoverCardGroup.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/HoverCardGroup.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/Input.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/Input.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "icon",
+        "input",
+        "wrap"
+      ]
+    },
+    "ui-primitives/Input.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/Input.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/JsonTree.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/JsonTree.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "children",
+        "clickableLabel",
+        "collapseIcon",
+        "collapsedContent",
+        "container",
+        "copyAnchor",
+        "copyButton",
+        "expandedTopLevel",
+        "expandedTopLevelContainer",
+        "expander",
+        "keywordValue",
+        "label",
+        "numberValue",
+        "otherValue",
+        "preview",
+        "previewEllipsis",
+        "previewProperty",
+        "punctuation",
+        "root",
+        "row",
+        "stringValue",
+        "topLevelBracket"
+      ]
+    },
+    "ui-primitives/JsonTree.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/JsonTree.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/LinkIcon.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/LinkIcon.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/Marquee.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/Marquee.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "text",
+        "travel"
+      ]
+    },
+    "ui-primitives/Marquee.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/Marquee.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/Menu.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/Menu.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "alignEnd",
+        "check",
+        "compactList",
+        "danger",
+        "denseList",
+        "footer",
+        "item",
+        "itemIcon",
+        "itemLabel",
+        "itemWrap",
+        "label",
+        "list",
+        "portal",
+        "root",
+        "scrollable",
+        "selected",
+        "selectedFill",
+        "separator",
+        "sideTop",
+        "submenu",
+        "viewport"
+      ]
+    },
+    "ui-primitives/Menu.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/Menu.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/Modal.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/Modal.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "body",
+        "close",
+        "content",
+        "description",
+        "dialog",
+        "footer",
+        "header",
+        "mask",
+        "root",
+        "title"
+      ]
+    },
+    "ui-primitives/Modal.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/Modal.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/OnboardingSurface.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/OnboardingSurface.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "onboardingMask",
+        "onboardingOverlay",
+        "onboardingStage"
+      ]
+    },
+    "ui-primitives/OnboardingSurface.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/OnboardingSurface.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/PathLabel.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/PathLabel.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "directory",
+        "name",
+        "path",
+        "text"
+      ]
+    },
+    "ui-primitives/PathLabel.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/PathLabel.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/Pill.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/Pill.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "active",
+        "interactive",
+        "pill"
+      ]
+    },
+    "ui-primitives/Pill.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/Pill.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/ReadBlock.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/ReadBlock.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "action",
+        "banner",
+        "block",
+        "body",
+        "content",
+        "copyButton",
+        "count",
+        "expand",
+        "gutter",
+        "label",
+        "lang",
+        "line"
+      ]
+    },
+    "ui-primitives/ReadBlock.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/ReadBlock.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/ReferenceIcon.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/ReferenceIcon.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/RiskConfirmation.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/RiskConfirmation.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "acknowledgement",
+        "confirmAction",
+        "confirmation",
+        "confirmationContent",
+        "modalAction",
+        "warning",
+        "warningIcon"
+      ]
+    },
+    "ui-primitives/RiskConfirmation.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/RiskConfirmation.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/SearchBlock.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/SearchBlock.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "block",
+        "body",
+        "copyButton",
+        "empty",
+        "expand",
+        "fileCount",
+        "fileHeader",
+        "filePath",
+        "header",
+        "line",
+        "lineNumber",
+        "summary"
+      ]
+    },
+    "ui-primitives/SearchBlock.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/SearchBlock.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/StateDot.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/StateDot.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "cell",
+        "dot",
+        "matrix"
+      ]
+    },
+    "ui-primitives/StateDot.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/StateDot.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/Switch.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/Switch.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "switch",
+        "thumb"
+      ]
+    },
+    "ui-primitives/Switch.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/Switch.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/Tag.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/Tag.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "tag"
+      ]
+    },
+    "ui-primitives/Tag.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/Tag.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/TerminalBlock.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/TerminalBlock.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "block",
+        "command",
+        "copyButton",
+        "cwd",
+        "empty",
+        "expand",
+        "header",
+        "line",
+        "output",
+        "prompt",
+        "promptLine",
+        "runState",
+        "runStateLabel",
+        "status"
+      ]
+    },
+    "ui-primitives/TerminalBlock.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/TerminalBlock.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/TextShimmer.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/TextShimmer.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "content",
+        "decoration",
+        "highlight",
+        "root",
+        "sweep",
+        "text"
+      ]
+    },
+    "ui-primitives/TextShimmer.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/TextShimmer.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/Toast.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/Toast.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "icon",
+        "text",
+        "toast"
+      ]
+    },
+    "ui-primitives/Toast.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/Toast.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/Tooltip.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/Tooltip.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "bubble"
+      ]
+    },
+    "ui-primitives/Tooltip.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/Tooltip.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/WebBlock.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/WebBlock.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "answer",
+        "block",
+        "empty",
+        "fetch",
+        "fetchMeta",
+        "fetchUrl",
+        "linkIcon",
+        "published",
+        "snippet",
+        "source",
+        "sourceLink",
+        "sources",
+        "status",
+        "truncated"
+      ]
+    },
+    "ui-primitives/WebBlock.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/WebBlock.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/ansi.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/ansi.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/clipboard.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/clipboard.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/code-file-icon-artwork.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/code-file-icon-artwork.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/code-file-types.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/code-file-types.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/css-modules.d.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/css-modules.d.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/file-size.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/file-size.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/head-tail-cap.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/head-tail-cap.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/icons/index.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/icons/index.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/icons/props.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/icons/props.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/index.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/index.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/markdown/CodeBlock.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/markdown/CodeBlock.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "action",
+        "banner",
+        "bannerWrap",
+        "block",
+        "copyButton",
+        "infostring",
+        "plain"
+      ]
+    },
+    "ui-primitives/markdown/CodeBlock.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/markdown/CodeBlock.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/markdown/JsonBlock.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/markdown/JsonBlock.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "body",
+        "root",
+        "toggle"
+      ]
+    },
+    "ui-primitives/markdown/JsonBlock.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/markdown/JsonBlock.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/markdown/MarkdownText.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/markdown/MarkdownText.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "fileMention",
+        "image",
+        "imageAlt",
+        "katex-display",
+        "linkIcon",
+        "markdown",
+        "md-code-block",
+        "md-table-wide",
+        "tableFill",
+        "tableScroll"
+      ]
+    },
+    "ui-primitives/markdown/MarkdownText.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/markdown/MarkdownText.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/markdown/cjkFriendlyStrong.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/markdown/cjkFriendlyStrong.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/markdown/highlight.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/markdown/highlight.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/markdown/incremental.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/markdown/incremental.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/markdown/katex.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/markdown/katex.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/markdown/mathCompatibility.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/markdown/mathCompatibility.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/markdown/parse.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/markdown/parse.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/markdown/plain-text.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/markdown/plain-text.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/markdown/render.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/markdown/render.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/markdown/useViewportHighlighting.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/markdown/useViewportHighlighting.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/overlay-top-margin.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/overlay-top-margin.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/pointer-grace.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/pointer-grace.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/rank-by-name.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/rank-by-name.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/relative-time.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/relative-time.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/use-copy-feedback.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/use-copy-feedback.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/useAnchoredMaxHeight.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/useAnchoredMaxHeight.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/useAnchoredPosition.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/useAnchoredPosition.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/useDismissOnOutsidePointer.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-primitives/user-text.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/user-text.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "plainRun",
+        "refChip",
+        "refIcon",
+        "slashChip"
+      ]
+    },
+    "ui-primitives/user-text.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/user-text.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-subagent/IconUsersOutline.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-primitives/src/icons/index.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-subagent/SubagentCatalogMenu.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-subagent/src/client/SubagentHeaderLineage.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "activitySlot",
+        "ancestorSwitcherTrigger",
+        "children",
+        "clickarea",
+        "content",
+        "currentLabel",
+        "disabled",
+        "disclosure",
+        "disclosureOpen",
+        "disclosureSpace",
+        "error",
+        "label",
+        "loadingRow",
+        "menu",
+        "metricDuration",
+        "metricToken",
+        "metrics",
+        "node",
+        "notice",
+        "refresh",
+        "root",
+        "row",
+        "separator",
+        "summary",
+        "switcherRoot",
+        "switcherTitle",
+        "switcherTrigger",
+        "trigger",
+        "triggerOpen"
+      ]
+    },
+    "ui-subagent/SubagentCatalogMenu.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-subagent/src/client/SubagentHeaderLineage.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-trajectory/TrajectoryCell.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-trajectory/src/client/TrajectoryCell.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "index",
+        "metric",
+        "root",
+        "selected",
+        "tag",
+        "tagContext",
+        "tagMessage",
+        "tagSlot",
+        "tagSubtool",
+        "tagSystem",
+        "tagTool",
+        "tagUser",
+        "text",
+        "time",
+        "trailing"
+      ]
+    },
+    "ui-trajectory/TrajectoryCell.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-trajectory/src/client/TrajectoryCell.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-trajectory/TrajectoryGroupHeader.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-trajectory/src/client/TrajectoryGroupHeader.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "description",
+        "root",
+        "title"
+      ]
+    },
+    "ui-trajectory/TrajectoryGroupHeader.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-trajectory/src/client/TrajectoryGroupHeader.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-trajectory/TrajectoryTable.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-trajectory/src/client/TrajectoryTable.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "arrow",
+        "assistantContent",
+        "assistantContentRendered",
+        "assistantOutput",
+        "assistantToolCallArgs",
+        "assistantToolCallButton",
+        "assistantToolCallIcon",
+        "assistantToolCallName",
+        "assistantToolCallText",
+        "assistantToolCalls",
+        "assistantToolCallsPreview",
+        "assistantVioletBright",
+        "attachmentDisclosure",
+        "attachmentIcon",
+        "attachmentInfo",
+        "attachmentMetadata",
+        "attachmentName",
+        "attachmentRow",
+        "attachments",
+        "attachmentsPreview",
+        "close",
+        "collapsedTurnContent",
+        "collapsedTurnEllipsis",
+        "collapsedTurnText",
+        "compacted",
+        "compactedSummary",
+        "content",
+        "contentColumn",
+        "contentText",
+        "contextGreen",
+        "detailBody",
+        "detailBodyProgram",
+        "detailBodySummary",
+        "detailTab",
+        "detailTabActive",
+        "detailTabs",
+        "details",
+        "detailsHeader",
+        "detailsLocation",
+        "detailsResizeHandle",
+        "detailsTitle",
+        "error",
+        "errorPayload",
+        "event",
+        "eventColumn",
+        "eventHeader",
+        "eventInner",
+        "historyLoadButton",
+        "historyLoadRow",
+        "historyLoading",
+        "historyLoadingBar",
+        "inlineResult",
+        "inlineResultText",
+        "jsonPayload",
+        "jsonPreview",
+        "kindSlot",
+        "kindTag",
+        "kindTagIcon",
+        "kindTagLabel",
+        "line",
+        "markdownPayload",
+        "markdownPreview",
+        "md-code-block",
+        "message",
+        "messageImages",
+        "noOutputText",
+        "noPayload",
+        "overview",
+        "overviewHeading",
+        "overviewHierarchyJumpIconTight",
+        "overviewHierarchyNavLink",
+        "overviewParentLinks",
+        "overviewPreview",
+        "overviewSection",
+        "overviewSections",
+        "overviewTitle",
+        "overviewTitleIcon",
+        "payload",
+        "payloadPreview",
+        "programAction",
+        "programActions",
+        "programContent",
+        "programDescription",
+        "programError",
+        "programIcon",
+        "programLanguage",
+        "programOutput",
+        "programPanel",
+        "programSource",
+        "programSummary",
+        "promptDiff",
+        "promptDiffLineadded",
+        "promptDiffLinecontext",
+        "promptDiffLinemeta",
+        "promptDiffLineremoved",
+        "promptDiffSection",
+        "promptDiffSections",
+        "promptDiffTitle",
+        "requestBoundaryControl",
+        "requestBoundaryControlActive",
+        "requestDetailsDot",
+        "requestDetailsName",
+        "requestTokenDetail",
+        "resultBlockText",
+        "resultBlocks",
+        "resultBlocksPreview",
+        "resultPreview",
+        "resultRequest",
+        "resultSection",
+        "resultSections",
+        "resultTitle",
+        "schema",
+        "schemaDescription",
+        "schemaIntro",
+        "schemaName",
+        "schemaParameters",
+        "schemaParametersTitle",
+        "schemaPreview",
+        "schemaTree",
+        "selectionRail",
+        "sourceBlock",
+        "sourceBlockContent",
+        "sourceBlockHeader",
+        "sourceBlockJumpIcon",
+        "sourceBlockJumpTarget",
+        "sourceBlockLabel",
+        "sourceBlocks",
+        "split",
+        "subtoolAmber",
+        "summaryScrollRegion",
+        "systemNeutral",
+        "systemPrompt",
+        "table",
+        "tablePane",
+        "thinkingChevron",
+        "thinkingQuote",
+        "thinkingQuoteOnlyPreview",
+        "thinkingToggle",
+        "timestampToggle",
+        "toolAmber",
+        "toolCallNameTypeface",
+        "toolCallOnly",
+        "toolCallPayload",
+        "toolCatalog",
+        "toolCatalogChevron",
+        "toolCatalogDefinition",
+        "toolCatalogDescription",
+        "toolCatalogFullDescription",
+        "toolCatalogIcon",
+        "toolCatalogItem",
+        "toolCatalogName",
+        "toolCatalogSummary",
+        "toolCatalogTree",
+        "toolUpdatePayload",
+        "turnLabel",
+        "turnLabelActive",
+        "turnLabelCompact",
+        "turnLabelFull",
+        "turnRail",
+        "usageGroup",
+        "usageHeading",
+        "usagePanel",
+        "user",
+        "virtualSpacer",
+        "visuallyHidden"
+      ]
+    },
+    "ui-trajectory/TrajectoryTable.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-trajectory/src/client/TrajectoryTable.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-trajectory/TrajectoryTimeline.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-trajectory/src/client/TrajectoryTimeline.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "earlierHistory",
+        "empty",
+        "hoverLine",
+        "labels",
+        "lanes",
+        "plot",
+        "root",
+        "selection",
+        "selectionEdges",
+        "span",
+        "track",
+        "turnBoundaries",
+        "turnBoundary"
+      ]
+    },
+    "ui-trajectory/TrajectoryTimeline.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-trajectory/src/client/TrajectoryTimeline.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-trajectory/TrajectoryToolbar.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-trajectory/src/client/TrajectoryToolbar.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "action",
+        "actionIcon",
+        "actions",
+        "control",
+        "controlThumb",
+        "controlTrack",
+        "inner",
+        "root",
+        "search",
+        "searchIcon",
+        "searchInput",
+        "toggle",
+        "toggleIcon"
+      ]
+    },
+    "ui-trajectory/TrajectoryToolbar.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-trajectory/src/client/TrajectoryToolbar.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-trajectory/TrajectoryTurn.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-trajectory/src/client/TrajectoryTurn.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "body",
+        "root"
+      ]
+    },
+    "ui-trajectory/TrajectoryTurn.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-trajectory/src/client/TrajectoryTurn.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-trajectory/TrajectoryTurnHeader.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-trajectory/src/client/TrajectoryTurnHeader.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "column",
+        "columns",
+        "inner",
+        "root",
+        "title"
+      ]
+    },
+    "ui-trajectory/TrajectoryTurnHeader.tsx": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-trajectory/src/client/TrajectoryTurnHeader.tsx"
+      ],
+      "kind": "code"
+    },
+    "ui-trajectory/code-program.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-trajectory/src/client/code-program.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-trajectory/copy-codes.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-trajectory/src/client/copy-codes.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-trajectory/locales.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-trajectory/src/client/locales.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-trajectory/timeline.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-trajectory/src/client/timeline.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-trajectory/trajectory-preview.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-trajectory/src/client/trajectory-preview.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-trajectory/trajectory-record.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-trajectory/src/client/trajectory-record.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-trajectory/trajectory-search-index.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "upstreamPaths": [
+        "packages/client/ui-trajectory/src/client/trajectory-search-index.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-trajectory/trajectory-virtual-rows.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-trajectory/src/client/trajectory-virtual-rows.ts"
+      ],
+      "kind": "code"
+    },
+    "ui-trajectory/views.module.css": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/client/ui-trajectory/src/client/views.module.css"
+      ],
+      "kind": "css",
+      "upstreamClasses": [
+        "ledger",
+        "root"
+      ]
+    },
+    "workspace-path/file-address.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/util/workspace-path/src/file-address.ts"
+      ],
+      "kind": "code"
+    },
+    "workspace-path/index.ts": {
+      "upstreamRepo": "deepseek-ai/deepseek-harness",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "upstreamPaths": [
+        "packages/util/workspace-path/src/index.ts"
+      ],
+      "kind": "code"
+    }
+  }
+}

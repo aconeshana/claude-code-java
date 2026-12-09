@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { ChangesDiffStore, type ChangesDiffState } from '@vendor/ui-deliverables/changes-diff'
 import { ChangesSummaryStore, type ChangesSummaryState } from '@vendor/ui-deliverables/changes-summary'
 import type { HostReadStore } from '@vendor/ui-deliverables/host-read-store'
-import { changesDiffUrl, changesSummaryUrl } from '@vendor/ui-deliverables/changes'
+import { changesDiffUrl, changesSummaryUrl } from '../adapters/changesContract'
 
 /** The one comparison store. Upstream's is per client context; this app has one host. */
 export const changesDiffStore = new ChangesDiffStore()
@@ -47,4 +47,4 @@ export function useChangesSummary(sessionId: string, turn: number): ChangesSumma
 // a state is filed under. Re-exported so a consumer importing this module for
 // its hooks does not also have to reach into the vendor tree.
 export { changesDiffUrl, changesSummaryUrl }
-export type { ChangesDiff, ChangesSummary, ChangesSummaryFile } from '@vendor/ui-deliverables/changes'
+export type { ChangesDiff, ChangesSummary, ChangesSummaryFile } from '../adapters/changesContract'

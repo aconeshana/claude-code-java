@@ -6,7 +6,7 @@ import type { MessageState } from './conversations'
 import {
   summarizeProcessSteps,
   type ProcessActivitySummary,
-} from '@vendor/dsh-step-process/stepProcess'
+} from '../adapters/stepProcess'
 
 export type AssistantMessageRow = Extract<MessageState, { kind: 'assistant' }>
 

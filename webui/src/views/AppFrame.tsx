@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import {
   CENTER_MIN, RIGHTBAR_DEFAULT_RATIO, RIGHTBAR_MAX_RATIO, RIGHTBAR_MIN,
   SIDEBAR_DEFAULT, clampWidth, computeColumns, layoutActions, useLayout,
-} from '@vendor/ui-layout'
+} from '../adapters/layout'
 import css from '@chat-styles/AppFrame.module.css'
 
 /** Default wide-sidebar track width; Sidebar.tsx tracks live store width while expanded. */

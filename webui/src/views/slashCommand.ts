@@ -26,7 +26,7 @@ import {
 } from '@primitives'
 import type { ComposerCommandEntry } from '../api/types'
 import type { MenuCandidate, MenuIconComponent } from '../../vendor/dsh-composer-menu/menuCore'
-import { sectionRows } from '../../vendor/dsh-composer-menu/sectionRows'
+import { sectionRows } from '../adapters/composerSectionRows'
 
 /** The active `/` token under the caret, or null when there is none. */
 export interface SlashToken {

@@ -29,7 +29,7 @@ import { useReviewSeat } from '../store/review'
 import { DELIVERABLES_NS, deliverablesDicts } from '../i18n/dictionaries/deliverables'
 import { MessageIconActions } from '../../vendor/dsh-stats-pills/MessageIconActions'
 import { TurnTimePanel, TurnUsagePanel } from '../../vendor/dsh-stats-pills/TurnUsagePanel'
-import { ImageGallery } from '../../vendor/ui-attachment/MessageImages'
+import { ImageGallery } from './MessageImages'
 import turnTailCss from '@chat-styles/TurnTailNodeView.module.css'
 
 /**

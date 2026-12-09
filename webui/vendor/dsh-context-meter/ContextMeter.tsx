@@ -14,7 +14,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Tooltip } from '../../vendor/ui-primitives/Tooltip'
-import { contextOccupancy, type ContextPressureSample } from './contextOccupancy.ts'
+import { contextOccupancy, type ContextPressureSample } from '../../src/adapters/contextOccupancy.ts'
 import css from './ContextMeter.module.css'
 
 /** Ring geometry: 14px viewBox, 2px stroke. */

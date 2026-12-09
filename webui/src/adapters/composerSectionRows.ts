@@ -12,7 +12,7 @@
  * and commands interleaved, exactly as dsh merges host commands with
  * client contributions into one list.
  */
-import type { MenuCandidate } from './menuCore'
+import type { MenuCandidate } from '@vendor/dsh-composer-menu/menuCore'
 
 /** Arrange the menu: the Add section first, then the Commands section. */
 export function sectionRows(

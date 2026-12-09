@@ -5,8 +5,8 @@
 // the upstream client-side window fold, and are never reconstructed from
 // visible messages.
 
-import { formatTokens, formatExactTokens, formatCacheHitPercent } from './token-format.ts'
-import { formatTokensPerSecond } from './message-chrome.ts'
+import { formatTokens, formatExactTokens, formatCacheHitPercent } from '@vendor/dsh-stats-pills/token-format.ts'
+import { formatTokensPerSecond } from '@vendor/dsh-stats-pills/message-chrome.ts'
 
 /** The gateway's durable metrics fold (raw integers; display formatting is here). */
 export interface SessionStatsMetrics {

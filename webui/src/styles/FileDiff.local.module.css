@@ -1,0 +1,14 @@
+/* Local retry button style for FileDiff (split out of vendor/ui-deliverables/FileDiff.module.css). */
+.retry {
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  padding: 3px 10px;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.retry:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}

@@ -20,7 +20,7 @@
  *
  * Recorded in `webui/UPSTREAM.md`.
  */
-import { changesSummaryUrl, isChangesSummary, type ChangesSummary } from './changes.ts'
+import { changesSummaryUrl, isChangesSummary, type ChangesSummary } from '../../src/adapters/changesContract.ts'
 import { HostReadStore } from './host-read-store.ts'
 
 /** A summary, `'missing'` once the client no longer serves it, `'error'` for a failed read, or `'loading'` while the request runs. */

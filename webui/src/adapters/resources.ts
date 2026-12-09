@@ -12,10 +12,10 @@
  * written against upstream's `useResource(address)` reads the same value here.
  */
 import { useSyncExternalStore } from 'react'
-import { ResourceRegistry } from './resources.ts'
-import type { ResourceSnapshot } from './contract.ts'
+import { ResourceRegistry } from '@vendor/resources/resources.ts'
+import type { ResourceSnapshot } from './resourcesContract.ts'
 
-export { ResourceRegistry, RESOURCE_SCHEME, protocolOf } from './resources.ts'
+export { ResourceRegistry, RESOURCE_SCHEME, protocolOf } from '@vendor/resources/resources.ts'
 export type {
   ObservableResourceSource,
   ResourceFailure,
@@ -25,7 +25,7 @@ export type {
   ResourceSnapshot,
   ResourceStatus,
   Resources,
-} from './contract.ts'
+} from './resourcesContract.ts'
 
 /**
  * The one registry. Upstream's is per client context; this app has one, built

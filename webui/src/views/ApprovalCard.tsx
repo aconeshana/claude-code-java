@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { Button } from '@primitives'
-import css from '@chat-styles/ApprovalPanel.module.css'
+import vendorCss from '@chat-styles/ApprovalPanel.module.css'
+import localCss from '../styles/ApprovalPanel.local.module.css'
+
+const css = { ...vendorCss, ...localCss }
 import type { PermissionAsk } from '../api/types'
 
 /**

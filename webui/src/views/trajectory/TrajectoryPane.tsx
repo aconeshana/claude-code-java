@@ -21,7 +21,7 @@ import type {
   TrajectoryGroupModel,
   TrajectoryImageSlotProps,
   TrajectoryTurnModel,
-} from '@vendor/ui-trajectory/shim-types.ts'
+} from '../../adapters/trajectoryShimTypes.ts'
 import type { TrajectoryTranslate } from '@vendor/ui-trajectory/locales.ts'
 import viewsCss from '@vendor/ui-trajectory/views.module.css'
 

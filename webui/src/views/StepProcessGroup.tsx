@@ -30,15 +30,15 @@ import {
   IconWarningOutline16,
   TextShimmer,
 } from '@primitives'
-import css from './ChatGroupSeat.module.css'
+import css from '@vendor/dsh-step-process/ChatGroupSeat.module.css'
 import {
   processTitle,
   type ProcessActivity,
   type ProcessActivitySummary,
   type RunningProcessActivity,
   type StepProcessTranslate,
-} from './stepProcess'
-import { useProcessScroll } from './useProcessScroll'
+} from '../adapters/stepProcess'
+import { useProcessScroll } from '@vendor/dsh-step-process/useProcessScroll'
 
 const PROCESS_TITLE_MINIMUM_MS = 150
 

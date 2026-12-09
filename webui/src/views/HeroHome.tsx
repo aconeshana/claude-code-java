@@ -11,11 +11,11 @@ import { DirectoryBrowser } from '@vendor/ui-directory-picker-browse/DirectoryBr
 import {
   DIRECTORY_BROWSER_NS,
   directoryBrowserDicts,
-} from '@vendor/ui-directory-picker-browse/locales'
+} from '../i18n/dictionaries/directoryBrowser'
 import {
   buildStaticPermissionModeState,
   normalizePermissionMode,
-} from '../../vendor/dsh-permission-select/PermissionModeSelect'
+} from './PermissionModeSelect'
 import type { ModelSeatSelection } from '../../vendor/dsh-model-select/ModelSelect'
 import {
   createDirectory,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { deriveTrajectoryTimeline } from '@vendor/ui-trajectory/timeline.ts'
-import type { TrajectoryTurnModel } from '@vendor/ui-trajectory/shim-types.ts'
+import type { TrajectoryTurnModel } from '../../adapters/trajectoryShimTypes.ts'
 
 describe('deriveTrajectoryTimeline parallel tool sublanes', () => {
   const sampleTurns: readonly TrajectoryTurnModel[] = [

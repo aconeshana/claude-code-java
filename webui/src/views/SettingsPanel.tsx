@@ -41,7 +41,7 @@ import {
   PermissionModeSelect,
   buildStaticPermissionModeState,
   normalizePermissionMode,
-} from '../../vendor/dsh-permission-select/PermissionModeSelect'
+} from './PermissionModeSelect'
 import type { PermissionBehaviorKind, SettingsTier } from '../api/types'
 import localCss from './SettingsPanel.module.css'
 import { ContextSettingsSection } from './context/ContextSettingsSection'

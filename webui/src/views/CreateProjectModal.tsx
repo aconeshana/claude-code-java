@@ -13,7 +13,7 @@ import { useTranslate } from '../i18n/useTranslate'
 import {
   DIRECTORY_BROWSER_NS,
   directoryBrowserDicts,
-} from '@vendor/ui-directory-picker-browse/locales'
+} from '../i18n/dictionaries/directoryBrowser'
 import { basenameOf, useProjects } from '../store/projects'
 import css from './CreateProjectModal.module.css'
 

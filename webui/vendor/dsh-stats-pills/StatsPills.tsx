@@ -16,7 +16,7 @@ import {
   statsPillsViewModel,
   type SessionStatsMetrics,
   type StatsTranslate,
-} from './statsPillsModel.ts'
+} from '../../src/adapters/statsPillsModel.ts'
 import css from '@chat-styles/StatsPills.module.css'
 import dialogCss from '@chat-styles/stat-dialog.module.css'
 

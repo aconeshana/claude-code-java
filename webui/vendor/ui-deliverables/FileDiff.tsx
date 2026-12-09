@@ -21,8 +21,9 @@ import { useMemo, useRef, useSyncExternalStore } from 'react'
 import type { ReactNode, UIEvent } from 'react'
 import { grammarLoadCount, highlightLines, subscribeGrammarLoaded } from '@primitives'
 import type { HighlightSpan } from '@primitives'
-import type { ChangesDiff, WorkspaceDiffHunk } from './changes.ts'
+import type { ChangesDiff, WorkspaceDiffHunk } from '../../src/adapters/changesContract.ts'
 import css from './FileDiff.module.css'
+import localCss from '../../src/styles/FileDiff.local.module.css'
 
 /** Maximum rendered lines per comparison. */
 export const MAX_RENDERED_LINES = 5000
@@ -183,7 +184,7 @@ export function FileDiff({ state, split, wrap, retry, t }: {
   if (state === undefined || state === 'loading') return <p className={css.status} role="status">{t('diff.loading')}</p>
   if (state === 'missing') return <p className={css.status}>{t('diff.missing')}</p>
   if (state === 'error') {
-    return <div className={css.status}><span>{t('diff.error')}</span><button type="button" className={css.retry} onClick={retry}>{t('presented.retry')}</button></div>
+    return <div className={css.status}><span>{t('diff.error')}</span><button type="button" className={localCss.retry} onClick={retry}>{t('presented.retry')}</button></div>
   }
   if (state.kind === 'binary') return <p className={css.status}>{t('diff.binary')}</p>
   if (state.kind === 'oversized') return <p className={css.status}>{t('diff.oversized')}</p>

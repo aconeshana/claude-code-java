@@ -2,7 +2,7 @@
 // duration formatter the turn-time pill consumes; the clock/calendar-day and
 // latency helpers serve upstream chrome this app renders differently.
 
-import type { StatsTranslate } from './statsPillsModel.ts'
+import type { StatsTranslate } from '../../src/adapters/statsPillsModel.ts'
 
 /**
  * Localized elapsed-time label shared by running and settled turn chrome.

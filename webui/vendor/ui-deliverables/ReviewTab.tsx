@@ -46,10 +46,10 @@ import {
   IconChevronDownOutlineRegular, IconCompareSplitOutlineRegular, IconInspectOutlineRegular,
   IconNowrapFillRegular, IconWrapFillRegular, Menu, PathLabel, Tooltip,
 } from '@primitives'
-import { changesDiffUrl, changesSummaryUrl } from './changes.ts'
+import { changesDiffUrl, changesSummaryUrl } from '../../src/adapters/changesContract.ts'
 import type { ChangesDiffState } from './changes-diff.ts'
 import type { ChangesSummaryState } from './changes-summary.ts'
-import type { ChangesSummaryFile } from './changes.ts'
+import type { ChangesSummaryFile } from '../../src/adapters/changesContract.ts'
 import type { ReviewTabState, createReviewStore } from './review-store.ts'
 import { FileDiff } from './FileDiff.tsx'
 import diffCss from './FileDiff.module.css'

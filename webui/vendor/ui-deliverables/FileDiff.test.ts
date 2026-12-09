@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { hunkRows, MAX_RENDERED_LINES, renderedHunks, splitRows } from './FileDiff.tsx'
-import { changesReviewAddress, isChangesDiff, isHunk } from './changes.ts'
-import type { ChangesDiff, WorkspaceDiffHunk } from './changes.ts'
+import { changesReviewAddress, isChangesDiff, isHunk } from '../../src/adapters/changesContract.ts'
+import type { ChangesDiff, WorkspaceDiffHunk } from '../../src/adapters/changesContract.ts'
 
 /**
  * The vendored comparison's pure drawing logic. The assertions are upstream's

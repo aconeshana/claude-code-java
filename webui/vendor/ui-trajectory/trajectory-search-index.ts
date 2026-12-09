@@ -1,6 +1,6 @@
 /** Incremental full-text index for the trajectory ledger. */
 
-import type { TrajectoryTurnModel } from './shim-types.ts'
+import type { TrajectoryTurnModel } from '../../src/adapters/trajectoryShimTypes.ts'
 import type { TrajectoryCellProps } from './trajectory-record.ts'
 import { trajectoryRecordId } from './trajectory-record.ts'
 import { trajectoryPreviewText } from './trajectory-preview.ts'

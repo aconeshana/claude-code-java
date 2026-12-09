@@ -6,6 +6,11 @@
  * set. Without it, the frame collapses to its content height and the
  * viewport below shows bare body background.
  */
+:root {
+  --dsw-focus-ring-width: 2px;
+  --dsw-focus-ring-color: var(--dsw-alias-state-business-primary);
+}
+
 html,
 body,
 #root {

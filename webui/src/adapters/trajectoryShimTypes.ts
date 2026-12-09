@@ -3,7 +3,7 @@
  * (same pattern as `vendor/dsh-context/client/narrow.ts` and `vendor/ui-deliverables`).
  */
 import type { ReactNode } from 'react'
-import type { TrajectoryCellProps } from './trajectory-record.ts'
+import type { TrajectoryCellProps } from '@vendor/ui-trajectory/trajectory-record.ts'
 
 export type JsonValue =
   | string

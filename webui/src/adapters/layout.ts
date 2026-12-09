@@ -14,17 +14,17 @@
  * (`stores.ts`) — the two pieces the right column actually needs.
  */
 import { useSyncExternalStore } from 'react'
-import { createLayoutStore } from './stores.ts'
-import type { LayoutState } from './stores.ts'
+import { createLayoutStore } from '@vendor/ui-layout/stores.ts'
+import type { LayoutState } from '@vendor/ui-layout/stores.ts'
 
 export {
   CENTER_MIN, RIGHTBAR_DEFAULT_RATIO, RIGHTBAR_MAX_RATIO, RIGHTBAR_MIN,
   SIDEBAR_AUTO_COLLAPSE, SIDEBAR_COLLAPSED, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN,
   clampWidth, computeColumns,
-} from './columns.ts'
-export type { Columns } from './columns.ts'
-export { createLayoutStore } from './stores.ts'
-export type { LayoutActions, LayoutState } from './stores.ts'
+} from '@vendor/ui-layout/columns.ts'
+export type { Columns } from '@vendor/ui-layout/columns.ts'
+export { createLayoutStore } from '@vendor/ui-layout/stores.ts'
+export type { LayoutActions, LayoutState } from '@vendor/ui-layout/stores.ts'
 
 /**
  * The one layout instance. Upstream builds its store per registration and

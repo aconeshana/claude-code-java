@@ -3,7 +3,10 @@ import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import { IconCheckOutline16, IconRefreshOutline14, StateDot, Tooltip } from '@primitives'
 import type { ShellEntry } from '../api/types'
-import css from '../../vendor/ui-subagent/SubagentCatalogMenu.module.css'
+import vendorCss from '../../vendor/ui-subagent/SubagentCatalogMenu.module.css'
+import localCss from '../styles/SubagentCatalogMenu.local.module.css'
+
+const css = { ...vendorCss, ...localCss }
 
 /**
  * Header background-shell catalog: paired beside `SubagentCatalogMenu` in

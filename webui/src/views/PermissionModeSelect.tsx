@@ -62,9 +62,9 @@ import {
   SHIELD_OUTLINE_PATH, SHIELD_OUTLINE_STROKE,
 } from '@primitives'
 import type { MenuEntry } from '@primitives'
-import type { PermissionModeChoice, PermissionModeValue, SessionPermissionMode } from '../../src/api/types'
-import { useTranslate } from '../../src/i18n/useTranslate'
-import { PERMISSION_MODE_NS, permissionModeDicts } from '../../src/i18n/dictionaries/permissionMode'
+import type { PermissionModeChoice, PermissionModeValue, SessionPermissionMode } from '../api/types'
+import { useTranslate } from '../i18n/useTranslate'
+import { PERMISSION_MODE_NS, permissionModeDicts } from '../i18n/dictionaries/permissionMode'
 import css from './PermissionModeSelect.module.css'
 
 /** The two modes that auto-approve every tool call — gated behind RiskConfirmation. */

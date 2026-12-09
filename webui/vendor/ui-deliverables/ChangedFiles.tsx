@@ -35,7 +35,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { classifyLinkPath, HoverCard, IconChevronDownOutline14, IconChevronUpOutline14, LinkIcon } from '@primitives'
 import type { ChangesDiffState } from './changes-diff.ts'
-import { changesDiffUrl, type ChangesSummary } from './changes.ts'
+import { changesDiffUrl, type ChangesSummary } from '../../src/adapters/changesContract.ts'
 import { FileDiff } from './FileDiff.tsx'
 import diffCss from './FileDiff.module.css'
 import css from './ChangedFiles.module.css'

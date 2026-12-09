@@ -1,4 +1,4 @@
-import type { LocaleDict, LocaleId } from '../../src/i18n/types'
+import type { LocaleDict, LocaleId } from '../types'
 
 /** Locale namespace owning the vendored DirectoryBrowser copy (verbatim from upstream). */
 export const DIRECTORY_BROWSER_NS = 'directory-browser'

@@ -1,0 +1,38 @@
+/* Local extension styles split out of vendor/ui-primitives/Menu.module.css */
+.search {
+  flex: none;
+  padding: 4px 4px 6px;
+}
+
+.searchInput {
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding: 4px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+  outline: none;
+}
+
+.searchInput::placeholder {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.searchInput:focus {
+  border-color: var(--dsw-alias-state-business-primary);
+}
+
+.searchStatus {
+  box-sizing: border-box;
+  min-height: var(--dsh-menu-row-height);
+  display: flex;
+  align-items: center;
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+}

@@ -8,7 +8,7 @@ import {
   type DockLabels,
   type TabRecord,
 } from '@vendor/ui-dockkit'
-import { layoutActions } from '@vendor/ui-layout'
+import { layoutActions } from '../adapters/layout'
 import {
   IconFullscreenOutline16,
   IconPanelLeftOutline16,

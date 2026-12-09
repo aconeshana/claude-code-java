@@ -11,7 +11,7 @@ import {
   type PropsRenderSlots,
   type TrajectoryTurnModel,
   type WatchToolResult,
-} from './shim-types.ts'
+} from '../../src/adapters/trajectoryShimTypes.ts'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
   CodeBlock,
@@ -46,7 +46,10 @@ import { trajectoryPreviewText } from './trajectory-preview.ts'
 import type { TrajectoryKey, TrajectoryTranslate } from './locales.ts'
 import { COMPACTION_INTERRUPTED_ERROR } from './copy-codes.ts'
 import { codeProgram, isProgramTool, type CodeProgram } from './code-program.ts'
-import css from './TrajectoryTable.module.css'
+import vendorCss from './TrajectoryTable.module.css'
+import localCss from '../../src/styles/TrajectoryTable.local.module.css'
+
+const css = { ...vendorCss, ...localCss }
 
 const BOTTOM_FOLLOW_THRESHOLD_PX = 2
 const OLDER_LOAD_THRESHOLD_PX = 48

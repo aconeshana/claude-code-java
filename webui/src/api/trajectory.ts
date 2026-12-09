@@ -1,6 +1,6 @@
 import { readAuthorized } from './client'
 import { ApiError } from './types'
-import type { AssistantRequestConfig, JsonValue } from '@vendor/ui-trajectory/shim-types.ts'
+import type { AssistantRequestConfig, JsonValue } from '../adapters/trajectoryShimTypes.ts'
 import type { TrajectoryCellProps } from '@vendor/ui-trajectory/trajectory-record.ts'
 import type { TrajectoryUsage } from '@vendor/ui-trajectory/TrajectoryTable.tsx'
 

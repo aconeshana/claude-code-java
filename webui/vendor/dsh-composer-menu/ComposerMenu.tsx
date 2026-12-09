@@ -23,7 +23,10 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } f
 import clsx from 'clsx'
 import { ReferenceIcon, useAnchoredMaxHeight } from '@primitives'
 import type { MenuCandidate, MenuState } from './menuCore'
-import css from './ComposerMenu.module.css'
+import vendorCss from './ComposerMenu.module.css'
+import localCss from '../../src/styles/ComposerMenu.local.module.css'
+
+const css = { ...vendorCss, ...localCss }
 
 /** Height cap that fits the two headings and eight built-in command rows. */
 const MAX_HEIGHT = 400

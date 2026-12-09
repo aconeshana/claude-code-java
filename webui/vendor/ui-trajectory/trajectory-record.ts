@@ -5,7 +5,7 @@ import type {
   ConversationPromptSnapshot,
   FileAttachmentRef,
   ImageAttachmentRef,
-} from './shim-types.ts'
+} from '../../src/adapters/trajectoryShimTypes.ts'
 import type { TrajectoryTranslate } from './locales.ts'
 
 /** Closed set of trajectory record kinds. */

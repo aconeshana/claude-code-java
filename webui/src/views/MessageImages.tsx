@@ -13,8 +13,8 @@
  */
 
 import { useState } from 'react'
-import type { MessageImageAttachment } from '../../src/api/types'
-import { AttachmentLightbox } from '../dsh-context/client/components/images'
+import type { MessageImageAttachment } from '../api/types'
+import { AttachmentLightbox } from '@dsh-context/client/components/images'
 import css from './MessageImages.module.css'
 
 function dataUrlOf(image: MessageImageAttachment): string {

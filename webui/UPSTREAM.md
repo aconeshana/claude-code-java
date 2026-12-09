@@ -30,8 +30,6 @@
 | `vendor/ui-trajectory/` | `packages/client/ui-trajectory/src/client/` | Trajectory (`运行轨迹`) waterfall & inspector (`GET /api/sessions/{id}/trajectory`, pin `4b399c39a6`) |
 | `vendor/dsh-context-meter/` | `packages/client/ui-conversation/src/client/` | Composer context-occupancy ring and breakdown popover |
 | `vendor/dsh-model-select/` | `packages/client/ui-model-select/src/client/` | Composer model & reasoning-effort selector (`GET/POST /api/session/context`) |
-| `vendor/dsh-permission-select/` | `packages/client/ui-permission-presets/src/client/` | Composer permission-mode pill & dropdown (`GET/POST /api/session/permission-mode`) |
-| `vendor/ui-attachment/` | `packages/client/ui-attachment/src/client/` | Composer & transcript image/PDF tiles and lightbox preview |
 | `vendor/ui-dockkit/` | `packages/client/ui-dockkit/src/client/` | Right-column multi-tab dock shell and fullscreen controller (`RightPanel.tsx`) |
 | `vendor/ui-open-in-app/` | `packages/client/ui-open-in-app/src/client/` | Split-button "Open in application" control (`GET/POST /api/workspace-open`) |
 

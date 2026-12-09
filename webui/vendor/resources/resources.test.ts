@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { protocolOf, ResourceRegistry, RESOURCE_SCHEME } from './resources.ts'
-import type { ResourceFrame, ResourceProvider } from './contract.ts'
+import type { ResourceFrame, ResourceProvider } from '../../src/adapters/resourcesContract.ts'
 
 /**
  * The resource model: addressing, the holder refcount, and the frame contract.

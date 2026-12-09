@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { useConversations, type MessageState, type ToolCallState } from './conversations'
 import { buildChatFlowEntries } from './stepGroups'
-import { processTitle } from '@vendor/dsh-step-process/stepProcess'
+import { processTitle } from '../adapters/stepProcess'
 import { stepProcessZh, stepProcessEn } from '@vendor/dsh-step-process/locales'
 
 function makeT(dict: Record<string, string>) {

@@ -1,0 +1,171 @@
+/* Local extension styles split out of vendor/ui-subagent/SubagentCatalogMenu.module.css */
+.compactIcon {
+  display: none;
+}
+
+/* The title-row container drops passive preset text at 540px; this action yields later. */
+@container (max-width: 460px) {
+  .compactIcon {
+    display: block;
+  }
+
+  .textModeActivity {
+    display: none;
+  }
+
+  .count {
+    display: none;
+  }
+
+  .trigger {
+    box-sizing: border-box;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    justify-content: center;
+    color: var(--dsw-alias-label-secondary);
+  }
+
+  .trigger .activitySlot,
+  .trigger .activitySlot > svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .trigger:focus-visible {
+    color: var(--dsw-alias-label-secondary);
+  }
+
+  .trigger:active {
+    background: var(--dsw-alias-interactive-bg-active);
+  }
+
+  @media (hover: hover) {
+    .trigger:hover {
+      color: var(--dsw-alias-label-secondary);
+      background: var(--dsw-alias-interactive-bg-hover);
+    }
+  }
+}
+
+.menuBody {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  --dsh-scrollbar-track-margin: 6px;
+}
+
+/* Keep the shared WebKit scrollbar in the menu's right inset, not its content column. */
+@supports selector(::-webkit-scrollbar) {
+  .menuBody {
+    margin-right: calc(-1 * var(--dsh-scrollbar-width));
+  }
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 4px 7px 8px;
+}
+
+.sectionIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 24px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.sectionTitle {
+  flex: none;
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.sectionProgress {
+  margin-inline-start: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-top: 2px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.sectionEmpty {
+  margin: 0;
+  padding: 0 7px 8px 28px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+}
+.menuBody > [role="tree"] > [role="treeitem"] {
+  margin-left: -2px;
+}
+
+.rowActivitySlot {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 17px;
+}
+
+.label,
+.secondaryLabel,
+.summary {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.secondaryLabel {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.sidebarButton,
+.sidebarSpace {
+  box-sizing: border-box;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: 4px 0;
+}
+
+.currentCheck {
+  display: grid;
+  place-items: center;
+  color: var(--dsw-alias-label-primary);
+}
+
+.sidebarButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+}
+
+.sidebarButton:focus-visible {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+@media (hover: hover) {
+  .sidebarButton:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+}

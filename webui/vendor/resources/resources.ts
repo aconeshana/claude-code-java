@@ -34,7 +34,7 @@ import type {
   ResourceProvider,
   Resources,
   ResourceSnapshot,
-} from './contract.ts'
+} from '../../src/adapters/resourcesContract.ts'
 import { createSnapshotStore, type SnapshotStore } from '@vendor/store'
 
 /** A provider with its value type erased, so one map holds every protocol. */

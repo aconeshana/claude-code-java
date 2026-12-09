@@ -15,7 +15,7 @@
 import { createPortal } from 'react-dom'
 import { IconClockOutline16, IconDatabaseOutline16 } from '@primitives'
 import type { TurnUsage } from '../../src/api/types'
-import type { StatsTranslate } from './statsPillsModel.ts'
+import type { StatsTranslate } from '../../src/adapters/statsPillsModel.ts'
 import { formatRunDuration } from './message-chrome-runtime.ts'
 import { formatTokensPerSecond } from './message-chrome.ts'
 import { formatCacheHitPercent, formatExactTokens, formatTokens } from './token-format.ts'
