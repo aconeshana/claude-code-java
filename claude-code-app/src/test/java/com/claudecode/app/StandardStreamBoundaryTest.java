@@ -37,7 +37,8 @@ class StandardStreamBoundaryTest {
 
         "claude-code-cli/src/main/java/com/claudecode/cli/WebCliCommand.java",
         "claude-code-cli/src/main/java/com/claudecode/cli/WebCliStopCommand.java",
-        "claude-code-cli/src/main/java/com/claudecode/cli/WebCliStatusCommand.java"
+        "claude-code-cli/src/main/java/com/claudecode/cli/WebCliStatusCommand.java",
+        "claude-code-cli/src/main/java/com/claudecode/cli/WebCliRestartCommand.java"
     );
 
     @Test

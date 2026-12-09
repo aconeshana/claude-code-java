@@ -124,7 +124,8 @@ final class WebCliLifecycle {
         out.println();
         out.println("This process did NOT start a gateway, and is exiting; the running one"
             + " keeps serving, so a browser already open on it is running that version's code.");
-        out.println("Run 'claude web stop' to replace it, or 'claude web status' for details.");
+        out.println("Run 'claude web restart' to replace it, 'claude web stop' to end it,"
+            + " or 'claude web status' for details.");
     }
 
     /**
@@ -146,6 +147,21 @@ final class WebCliLifecycle {
         out.println("claude web is running in the background; its output goes to " + logFile + ".");
         out.println("Run 'claude web stop' to end it, or 'claude web status' to inspect it.");
         return 0;
+    }
+
+    /**
+     * Restarts the gateway in the background: stops any running instance first,
+     * then launches a fresh detached gateway.
+     *
+     * @return 0 when the fresh gateway is serving, 1 when stop or start failed
+     */
+    static int restart(Path recordFile, GatewaySupervisorPort gateway, Path logFile,
+                       CliOutput out, CliOutput err) {
+        int stopped = stop(recordFile, out, err);
+        if (stopped != 0) {
+            return stopped;
+        }
+        return detach(gateway, logFile, out, err);
     }
 
     // ------------------------------------------------------------- internals

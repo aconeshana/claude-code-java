@@ -45,7 +45,7 @@ import picocli.CommandLine.Option;
     name = "web",
     description = "Run the global web gateway that lists every running Claude Code session",
     mixinStandardHelpOptions = true,
-    subcommands = {WebCliStopCommand.class, WebCliStatusCommand.class}
+    subcommands = {WebCliStopCommand.class, WebCliStatusCommand.class, WebCliRestartCommand.class}
 )
 public class WebCliCommand implements Callable<Integer> {
 

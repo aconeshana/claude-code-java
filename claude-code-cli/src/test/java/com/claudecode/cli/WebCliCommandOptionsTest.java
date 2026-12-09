@@ -31,4 +31,11 @@ class WebCliCommandOptionsTest {
 
         assertThat(command.detach).isTrue();
     }
+
+    @Test
+    void registersRestartSubcommand() {
+        CommandLine cli = new CommandLine(new WebCliCommand());
+
+        assertThat(cli.getSubcommands()).containsKey("restart");
+    }
 }

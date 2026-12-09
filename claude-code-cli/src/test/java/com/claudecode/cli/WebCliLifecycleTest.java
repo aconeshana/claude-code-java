@@ -281,6 +281,57 @@ class WebCliLifecycleTest {
         }
     }
 
+    // --------------------------------------------------------------- restart
+
+    @Test
+    @Timeout(30)
+    void restartStopsRunningGatewayAndStartsAFreshOne() throws Exception {
+        Process child = new ProcessBuilder("sleep", "300").start();
+        Path logFile = home.resolve("web-gateway.log");
+        String freshUrl = "http://127.0.0.1:19845/?token=fresh";
+        try {
+            writeRecord(child.pid(), GATEWAY_VERSION);
+
+            int code = WebCliLifecycle.restart(
+                recordFile(), () -> new GatewaySupervisorPort.Started(freshUrl), logFile, out, err);
+
+            assertThat(code).isZero();
+            assertThat(child.isAlive()).isFalse();
+            assertThat(recordFile()).doesNotExist();
+            assertThat(captured.toString())
+                .contains("Stopped claude web (pid " + child.pid() + ").")
+                .contains(freshUrl)
+                .contains("running in the background");
+        } finally {
+            child.destroyForcibly();
+        }
+    }
+
+    @Test
+    void restartStartsGatewayEvenWhenNoneWasRunning() {
+        Path logFile = home.resolve("web-gateway.log");
+        String freshUrl = "http://127.0.0.1:19845/?token=fresh";
+
+        int code = WebCliLifecycle.restart(
+            recordFile(), () -> new GatewaySupervisorPort.Started(freshUrl), logFile, out, err);
+
+        assertThat(code).isZero();
+        assertThat(captured.toString())
+            .contains("No claude web gateway is running.")
+            .contains(freshUrl);
+    }
+
+    @Test
+    void restartReturnsFailureWhenFreshGatewayCannotStart() {
+        Path logFile = home.resolve("web-gateway.log");
+
+        int code = WebCliLifecycle.restart(
+            recordFile(), () -> { throw new IllegalStateException("port busy"); }, logFile, out, err);
+
+        assertThat(code).isEqualTo(1);
+        assertThat(capturedErr.toString()).contains("port busy");
+    }
+
     // -------------------------------------------------------------- redaction
 
     @Test
