@@ -430,4 +430,38 @@ describe('ContextCapabilitiesCard', () => {
     expect(container.querySelector('[data-testid="caps-search-mcp"] input')).not.toBeNull()
     expect(container.querySelector('[data-testid="caps-scroll-mcp"]')).not.toBeNull()
   })
+
+  it('renders empty state feedback when skill or mcp search yields zero matches', async () => {
+    currentSnap = buildSnapshot('sess-cap-empty-search', 'anthropic', 'claude-opus-5-5')
+    await act(async () => {
+      root.render(<Harness sessionId="sess-cap-empty-search" />)
+    })
+    await flushAsync()
+
+    const setInput = (input: HTMLInputElement, value: string): void => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+
+    // Check Tool group empty state text as baseline reference
+    act(() => { getByTestId('caps-group-tool').click() })
+    const toolSearch = container.querySelector<HTMLInputElement>('[data-testid="caps-search-tool"] input')
+    act(() => { if (toolSearch) setInput(toolSearch, 'no-such-item-xyz') })
+    const expectedEmptyText = getByTestId('caps-scroll-tool').textContent?.trim() ?? ''
+    expect(expectedEmptyText.length).toBeGreaterThan(0)
+
+    // Skill search with zero matches must render the same empty state instead of blank region
+    act(() => { getByTestId('caps-group-skill').click() })
+    const skillSearch = container.querySelector<HTMLInputElement>('[data-testid="caps-search-skill"] input')
+    act(() => { if (skillSearch) setInput(skillSearch, 'no-such-item-xyz') })
+    expect(getByTestId('caps-scroll-skill').textContent?.trim()).toBe(expectedEmptyText)
+
+    // MCP search with zero matches must render the same empty state instead of blank region
+    act(() => { getByTestId('caps-group-mcp').click() })
+    const mcpSearch = container.querySelector<HTMLInputElement>('[data-testid="caps-search-mcp"] input')
+    act(() => { if (mcpSearch) setInput(mcpSearch, 'no-such-item-xyz') })
+    expect(getByTestId('caps-scroll-mcp').textContent?.trim()).toBe(expectedEmptyText)
+  })
 })

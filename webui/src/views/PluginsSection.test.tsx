@@ -265,4 +265,34 @@ describe('PluginsSection', () => {
     expect(container.textContent).not.toContain('official-plugin-1')
     expect(container.textContent).not.toContain('extra-helper')
   })
+
+  it('does not corrupt shelf collapse state when clicking a shelf header during search', async () => {
+    await act(async () => {
+      root.render(<PluginsSection />)
+    })
+    await flushPromises()
+
+    const pocoToggleBefore = container.querySelector('button[aria-controls="shelf-poco-plugins"]') as HTMLButtonElement | null
+    expect(pocoToggleBefore?.getAttribute('aria-expanded')).toBe('true')
+
+    const searchInput = container.querySelector('input[aria-label="search marketplace plugins"]') as HTMLInputElement | null
+    expect(searchInput).not.toBeNull()
+    await act(async () => {
+      if (searchInput) setInputValue(searchInput, 'extra')
+    })
+
+    const pocoToggleDuringSearch = container.querySelector('button[aria-controls="shelf-poco-plugins"]') as HTMLButtonElement | null
+    expect(pocoToggleDuringSearch?.getAttribute('aria-expanded')).toBe('true')
+    await act(async () => {
+      pocoToggleDuringSearch?.click()
+    })
+
+    // Clearing search must preserve the pre-search expanded state instead of unexpectedly collapsing.
+    await act(async () => {
+      if (searchInput) setInputValue(searchInput, '')
+    })
+    const pocoToggleAfter = container.querySelector('button[aria-controls="shelf-poco-plugins"]') as HTMLButtonElement | null
+    expect(pocoToggleAfter?.getAttribute('aria-expanded')).toBe('true')
+    expect(container.textContent).toContain('extra-helper')
+  })
 })

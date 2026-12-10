@@ -118,6 +118,7 @@ export function PluginsSection() {
   }
 
   function toggleShelf(marketplaceName: string, totalCount: number): void {
+    if (isSearching) return
     const currentlyExpanded = isShelfExpanded(marketplaceName, totalCount)
     setExpandedOverrides((prev) => ({ ...prev, [marketplaceName]: !currentlyExpanded }))
   }
@@ -126,6 +127,7 @@ export function PluginsSection() {
     && shelves.every((row) => isShelfExpanded(row.marketplace.name, row.totalCount))
 
   function toggleAllShelves(): void {
+    if (isSearching) return
     const next = !allShelvesExpanded
     const updated: Record<string, boolean> = {}
     for (const row of shelves) {

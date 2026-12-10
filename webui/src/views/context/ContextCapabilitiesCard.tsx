@@ -692,9 +692,13 @@ export function ContextCapabilitiesCard({
                   />
                 </div>
                 <div className={css.groupScrollList} data-testid="caps-scroll-skill">
-                {intoLanes('skill', filteredSkills, (sk) => sk.source)
-                  .filter((l) => l.items.length > 0 || skillNeedle === '' || dragging !== null)
-                  .map(({ lane, items }) => renderLane('skill', lane, items.length, items.map((sk) => {
+                {(() => {
+                  const visibleSkillLanes = intoLanes('skill', filteredSkills, (sk) => sk.source)
+                    .filter((l) => l.items.length > 0 || skillNeedle === '' || dragging !== null)
+                  if (visibleSkillLanes.length === 0) {
+                    return <div className={css.groupEmpty}>{t('caps.lane.empty')}</div>
+                  }
+                  return visibleSkillLanes.map(({ lane, items }) => renderLane('skill', lane, items.length, items.map((sk) => {
                   const isSel = selected?.kind === 'skill' && selected.name === sk.name
                   const checked = sk.session_enabled
                   const overridden = sk.session_enabled !== sk.default_enabled
@@ -731,7 +735,8 @@ export function ContextCapabilitiesCard({
                       </span>
                     </div>
                   )
-                })))}
+                })))
+                })()}
                 </div>
               </div>
             ) : null}
@@ -766,9 +771,13 @@ export function ContextCapabilitiesCard({
                   />
                 </div>
                 <div className={css.groupScrollList} data-testid="caps-scroll-mcp">
-                {intoLanes('mcp', filteredMcpServers, (srv) => srv.scope)
-                  .filter((l) => l.items.length > 0 || mcpNeedle === '' || dragging !== null)
-                  .map(({ lane, items }) => renderLane('mcp', lane, items.length, items.map((srv) => {
+                {(() => {
+                  const visibleMcpLanes = intoLanes('mcp', filteredMcpServers, (srv) => srv.scope)
+                    .filter((l) => l.items.length > 0 || mcpNeedle === '' || dragging !== null)
+                  if (visibleMcpLanes.length === 0) {
+                    return <div className={css.groupEmpty}>{t('caps.lane.empty')}</div>
+                  }
+                  return visibleMcpLanes.map(({ lane, items }) => renderLane('mcp', lane, items.length, items.map((srv) => {
                   const isSrvSel = selected?.kind === 'mcp_server' && selected.name === srv.name
                   const srvChecked = srv.session_enabled
                   const srvOverridden = srv.session_enabled !== srv.default_enabled
@@ -889,7 +898,8 @@ export function ContextCapabilitiesCard({
                       ) : null}
                     </div>
                   )
-                })))}
+                })))
+                })()}
                 </div>
               </div>
             ) : null}
