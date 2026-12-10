@@ -54,10 +54,7 @@ graalvmNative {
                 ?.let { buildArgs.add("--parallelism=$it") }
             providers.gradleProperty("nativeQuickMaxHeap").orNull?.trim()
                 ?.takeIf { it.isNotEmpty() }
-                ?.let {
-                    buildArgs.add("-J-Xmx$it")
-                    buildArgs.add("-J-XX:+UseParallelGC")
-                }
+                ?.let { buildArgs.add("-J-Xmx$it") }
         }
         create("release") {
             imageName = "poco"
