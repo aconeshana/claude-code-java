@@ -45,6 +45,19 @@ graalvmNative {
             sharedLibrary = false
             classpath.setFrom(sourceSets.main.get().output, configurations.runtimeClasspath)
             buildArgs.add("-Ob")
+            // Local quick builds skip CycloneDX SBOM scanning/embedding; release keeps it.
+            buildArgs.add("--enable-sbom=false")
+            // Optional local resource caps (e.g. from scripts/build-native-local.sh) to keep
+            // 16 GB developer machines responsive and avoid swap thrashing.
+            providers.gradleProperty("nativeQuickParallelism").orNull?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { buildArgs.add("--parallelism=$it") }
+            providers.gradleProperty("nativeQuickMaxHeap").orNull?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?.let {
+                    buildArgs.add("-J-Xmx$it")
+                    buildArgs.add("-J-XX:+UseParallelGC")
+                }
         }
         create("release") {
             imageName = "poco"
