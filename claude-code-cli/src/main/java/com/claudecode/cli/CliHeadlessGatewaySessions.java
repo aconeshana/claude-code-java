@@ -4,6 +4,8 @@ import com.claudecode.api.CustomModelJsonStore;
 import com.claudecode.core.config.ClaudePaths;
 import com.claudecode.core.message.Message;
 import com.claudecode.core.model.CustomModelCatalog;
+import com.claudecode.core.telemetry.TelemetryBridge;
+import com.claudecode.core.telemetry.TelemetryContext;
 import com.claudecode.gateway.GatewayHeadlessSessions;
 import com.claudecode.gateway.lan.GatewayLanProxyPort;
 import com.claudecode.gateway.GatewaySessionMessagesPort;
@@ -31,9 +33,11 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.atomic.AtomicReference;
 import org.apache.commons.lang3.Strings;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -65,13 +69,16 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
     private record CachedRestore(long mtimeMs, long size, SessionStorage.RestoreSnapshot snapshot) {}
     private final ConcurrentMap<Path, CachedRestore> restoreCache = new ConcurrentHashMap<>();
 
+    private record ActivitySnapshot(int messageCount, String tailUuid, Instant modifiedAt) {}
+
     private record Entry(
             SessionHostSession host,
             CliHeadlessSessionFactory.Assembled assembled,
             String taskId,
             Instant openedAt,
             boolean locallyOwned,
-            HeadlessSessionLink link) {}
+            HeadlessSessionLink link,
+            AtomicReference<ActivitySnapshot> activity) {}
 
     CliHeadlessGatewaySessions(CliHeadlessSessionFactory factory, String defaultProjectPath) {
         this(factory, defaultProjectPath, CliLanProxyAdapter.catalogOnly(new CustomModelJsonStore()));
@@ -152,21 +159,61 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
     private static SessionHostSession livingHost(Entry entry) {
         SessionHostSession host = entry.host();
         SessionHostInfo frozen = host.info();
-        int messages = entry.assembled().engine().conversation().getMessages().size();
+        List<Message> currentMessages = entry.assembled().engine().conversation().getMessages();
+        int messages = currentMessages.size();
+        String tailUuid = tailMessageUuid(currentMessages);
+        Instant modifiedAt = resolveStableModifiedAt(entry, currentMessages, messages, tailUuid);
         String summary = StringUtils.defaultIfBlank(
             entry.assembled().currentSummary(), frozen.summary());
-        if (messages == frozen.messageCount() && Strings.CS.equals(summary, frozen.summary())) {
+        if (messages == frozen.messageCount()
+                && Strings.CS.equals(summary, frozen.summary())
+                && Objects.equals(modifiedAt, frozen.modifiedAt())) {
             return host;
         }
-        Instant modifiedAt = messages > frozen.messageCount()
-            ? Instant.now()
-            : frozen.modifiedAt();
         return new SessionHostSession(
             new SessionHostInfo(frozen.id(), frozen.workDir(), summary, messages,
                 modifiedAt, frozen.gitBranch()),
             host.events(), host.submitter(),
             host.models(), host.efforts(), host.compacts(),
             host.permissions(), host.cancels(), host.rewinds());
+    }
+
+    private static Instant resolveStableModifiedAt(
+            Entry entry, List<Message> messages, int count, String tailUuid) {
+        ActivitySnapshot current = entry.activity().get();
+        if (count == current.messageCount() && Strings.CS.equals(tailUuid, current.tailUuid())) {
+            return current.modifiedAt();
+        }
+        Instant candidate = latestMessageTimestamp(messages);
+        Instant previous = current.modifiedAt();
+        Instant nextModifiedAt;
+        if (candidate != null && (previous == null || !candidate.isBefore(previous))) {
+            nextModifiedAt = candidate;
+        } else {
+            Instant now = Instant.now();
+            nextModifiedAt = previous != null && now.isBefore(previous) ? previous : now;
+        }
+        ActivitySnapshot updated = new ActivitySnapshot(count, tailUuid, nextModifiedAt);
+        entry.activity().compareAndSet(current, updated);
+        return entry.activity().get().modifiedAt();
+    }
+
+    private static String tailMessageUuid(List<Message> messages) {
+        return messages == null || messages.isEmpty() ? null : messages.getLast().uuid();
+    }
+
+    private static Instant latestMessageTimestamp(List<Message> messages) {
+        if (messages == null || messages.isEmpty()) {
+            return null;
+        }
+        Instant latest = null;
+        for (Message msg : messages) {
+            Optional<Instant> ts = msg != null ? msg.timestamp() : Optional.empty();
+            if (ts.isPresent() && (latest == null || ts.get().isAfter(latest))) {
+                latest = ts.get();
+            }
+        }
+        return latest;
     }
 
     /**
@@ -232,11 +279,18 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
         TaskState task = TaskRegistry.global().store()
             .create(TaskType.WEB_SESSION, webSessionLabel(projectPath));
         TaskRegistry.global().store().updateStatus(task.id(), TaskStatus.RUNNING);
+        List<Message> initialMessages = assembled.engine().conversation().getMessages();
+        ActivitySnapshot initialActivity = new ActivitySnapshot(
+            initialMessages.size(),
+            tailMessageUuid(initialMessages),
+            assembled.host().info().modifiedAt());
         sessions.put(id, new Entry(assembled.host(), assembled, task.id(), Instant.now(), true,
-            publishForCollaboration(id, assembled)));
+            publishForCollaboration(id, assembled), new AtomicReference<>(initialActivity)));
         // The tasks dialog's kill stops the session through this action; the
         // entry is removed by then, so close() re-runs harmlessly as a no-op.
         TaskRegistry.global().registerWebSession(task.id(), () -> close(id));
+        TelemetryBridge.runWithContext(TelemetryContext.forSession(id), () ->
+            TelemetryBridge.recordSessionStart(resumed ? "resume" : "startup"));
         return new Opened(assembled.host(), projectPath, resumed);
     }
 

@@ -25,6 +25,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -492,5 +493,44 @@ class CliHeadlessGatewaySessionsTest {
         } finally {
             Files.deleteIfExists(transcript);
         }
+    }
+
+    @Test
+    void findKeepsModifiedAtStableAcrossPollsAfterNewMessagesAndCompaction() throws InterruptedException {
+        CliHeadlessGatewaySessions sessions = sessions();
+        String sessionId = "ws-stable-ts-" + UUID.randomUUID();
+        sessions.open(new GatewayHeadlessSessions.OpenRequest(sessionId, mainProject.toString()));
+
+        var engine = sessions.liveEngine(sessionId).orElseThrow();
+        Instant msgTime = Instant.now().plusSeconds(1);
+        engine.conversation().appendInMemoryMessage(new UserMessage(
+            "u-ts-1", new MessageContent("hello", null),
+            false, false, null, MessageOrigin.USER, null, msgTime, null, null, null, null));
+
+        Instant firstPoll = sessions.find(sessionId).orElseThrow().info().modifiedAt();
+        Thread.sleep(30L);
+        Instant secondPoll = sessions.find(sessionId).orElseThrow().info().modifiedAt();
+
+        assertThat(secondPoll)
+            .as("Polling an idle headless session after a message must not advance modifiedAt with Instant.now()")
+            .isEqualTo(firstPoll);
+
+        // Also test a message with no timestamp: modifiedAt advances once and stays frozen on subsequent polls.
+        engine.conversation().appendInMemoryMessage(new UserMessage("u-ts-2", new MessageContent("no timestamp", null)));
+        Instant thirdPoll = sessions.find(sessionId).orElseThrow().info().modifiedAt();
+        Thread.sleep(30L);
+        Instant fourthPoll = sessions.find(sessionId).orElseThrow().info().modifiedAt();
+        assertThat(fourthPoll)
+            .as("Polling after a timestamp-less message must remain stable")
+            .isEqualTo(thirdPoll);
+
+        // Simulate /compact shrinking message count back to 1: modifiedAt must not regress before thirdPoll.
+        engine.conversation().loadCompactedMessages(List.of(
+            new UserMessage("u-compact-1", new MessageContent("compacted", null))));
+        Instant afterCompact1 = sessions.find(sessionId).orElseThrow().info().modifiedAt();
+        Thread.sleep(30L);
+        Instant afterCompact2 = sessions.find(sessionId).orElseThrow().info().modifiedAt();
+        assertThat(afterCompact1).isAfterOrEqualTo(thirdPoll);
+        assertThat(afterCompact2).isEqualTo(afterCompact1);
     }
 }
