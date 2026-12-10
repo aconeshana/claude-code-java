@@ -14,6 +14,8 @@ import com.claudecode.core.engine.HookDispatcher;
 import com.claudecode.core.engine.MidConversationSystemSupport;
 import com.claudecode.core.engine.RequestMessageNormalizer;
 import com.claudecode.core.engine.SandboxConfig;
+import com.claudecode.core.engine.SessionCapabilityFilter;
+import com.claudecode.core.engine.SessionIdentity;
 import com.claudecode.core.engine.StreamingClient;
 import com.claudecode.core.engine.SubAgentLifecycleListener;
 import com.claudecode.core.engine.ToolSearchGate;
@@ -384,11 +386,13 @@ final class CliToolchainAssembler {
         workflowSubAgents.setUnrestricted(workspace.launch().request().model().unrestricted());
         WorkflowRuntime workflowRuntime = new WorkflowRuntime(
             new SubAgentWorkflowExecutor(workflowSubAgents, permissionGate), workflowCatalog);
-        BooleanSupplier workflowAuthoringSkillAvailable = () -> workflowsEnabled
-            && !workspaceOptions.disableSlashCommands()
-            && toolRegistry.get("Skill") != null
-            && sessionSkillLoader.loadEnabled(workspace.sessionIdentity().get()).stream()
-                .anyMatch(skill -> Strings.CS.equals("workflow-authoring", skill.name()));
+        BooleanSupplier workflowAuthoringSkillAvailable = workflowAuthoringSkillAvailableSupplier(
+            workflowsEnabled,
+            workspaceOptions.disableSlashCommands(),
+            toolRegistry,
+            capabilityService,
+            workspace.sessionIdentity(),
+            liveSkillSupplier);
         toolRegistry.register(new WorkflowTool(workflowRuntime, workflowCatalog, TaskRegistry.global(),
             WorkflowRunStore.global(), ClaudePaths.CLAUDE_HOME, workflowsEnabled, workflowManagedDisabled,
             workflowAuthoringSkillAvailable));
@@ -739,6 +743,35 @@ final class CliToolchainAssembler {
             errorOutput.println("Warning: Invalid --json-schema: " + error);
         }
         return null;
+    }
+
+    static BooleanSupplier workflowAuthoringSkillAvailableSupplier(
+            boolean workflowsEnabled,
+            boolean disableSlashCommands,
+            ToolRegistry toolRegistry,
+            SessionCapabilityFilter capabilityFilter,
+            SessionIdentity sessionIdentity,
+            Supplier<List<Skill>> liveSkillSupplier) {
+        return () -> {
+            if (!workflowsEnabled || disableSlashCommands || toolRegistry == null || liveSkillSupplier == null) {
+                return false;
+            }
+            if (toolRegistry.get("Skill").filter(Tool::isEnabled).isEmpty()) {
+                return false;
+            }
+            String sessionId = sessionIdentity != null ? sessionIdentity.get() : null;
+            if (capabilityFilter != null && !capabilityFilter.isBuiltInToolEnabled(sessionId, "Skill")) {
+                return false;
+            }
+            List<Skill> enabledSkills;
+            try {
+                enabledSkills = liveSkillSupplier.get();
+            } catch (Throwable _) {
+                return false;
+            }
+            return enabledSkills != null && enabledSkills.stream()
+                .anyMatch(skill -> skill != null && Strings.CS.equals("workflow-authoring", skill.name()));
+        };
     }
 
     private static void applyCliToolFiltering(

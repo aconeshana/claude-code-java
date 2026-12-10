@@ -8,13 +8,30 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.claudecode.api.ApiConfig;
 import com.claudecode.core.engine.HookDispatcher;
+import com.claudecode.core.engine.SessionCapabilityFilter;
+import com.claudecode.core.engine.SessionIdentity;
 import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.core.state.CwdState;
+import com.claudecode.runtime.query.DefaultQuerySessionFactory;
+import com.claudecode.tools.ToolRegistry;
+import com.claudecode.tools.ToolTexts;
+import com.claudecode.tools.mcp.McpToolProvider;
+import com.claudecode.tools.skills.ShellVariableInjector;
+import com.claudecode.tools.skills.Skill;
+import com.claudecode.tools.skills.SkillLoader;
+import com.claudecode.tools.skills.SkillTool;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -138,6 +155,67 @@ class CliToolchainAssemblerTest {
         JsonNode result = CliToolchainAssembler.applyElicitationResultOutcome(original, outcome);
 
         assertEquals("cancel", result.path("action").asText());
+    }
+
+    @Test
+    void workflowToolFallsBackToFullDescriptionWhenSkillToolIsUnregistered() throws Exception {
+        CliLaunchRequest request = new CliLaunchRequest(
+            null, null, null, null,
+            new CliLaunchRequest.PermissionOptions(false, false, null, List.of(), List.of("Skill"), null),
+            null, null);
+        CliOutput errOut = CliOutput.borrowed(new PrintWriter(new StringWriter()));
+        try (McpToolProvider mcp = new McpToolProvider();
+             CliResourceScope resources = new CliResourceScope()) {
+            CliWorkspaceBootstrap.Workspace workspace = CliWorkspaceBootstrap.bootstrap(
+                request, CliWorkspaceBootstrap.parseSettingSources(null), errOut);
+            CliToolchainAssembler.Toolchain toolchain = CliToolchainAssembler.assemble(
+                workspace, mcp, new AtomicReference<>(), new AtomicReference<>(),
+                new DefaultQuerySessionFactory(), resources, errOut);
+
+            assertTrue(toolchain.toolRegistry().get("Skill").isEmpty(),
+                "Skill tool must be unregistered when disallowed via --disallowedTools");
+            String workflowDesc = toolchain.toolRegistry().get("Workflow").orElseThrow().description();
+            assertEquals(ToolTexts.description("Workflow"), workflowDesc,
+                "WorkflowTool must fall back to full description when Skill tool is unregistered");
+        }
+    }
+
+    @Test
+    void workflowAuthoringSkillSupplierHonorsRegistrationCapabilityFilterAndSafeSkillLoad() {
+        ToolRegistry registry = new ToolRegistry();
+        SessionIdentity sessionId = SessionIdentity.of("sess-wf-cap");
+        Skill authoringSkill = new Skill(
+            "workflow-authoring", "Workflow authoring", List.of(), "",
+            Path.of("/tmp/workflow-authoring"), Skill.SkillSource.BUNDLED, null, null, null, Map.of());
+        AtomicBoolean skillEnabledInSession = new AtomicBoolean(true);
+        SessionCapabilityFilter filter = new SessionCapabilityFilter() {
+            @Override public boolean isBuiltInToolEnabled(String sid, String name) {
+                return !Strings.CS.equals("Skill", name) || skillEnabledInSession.get();
+            }
+            @Override public boolean isMcpServerEnabled(String sid, String name) { return true; }
+            @Override public boolean isMcpToolEnabled(String sid, String name) { return true; }
+            @Override public boolean isSkillEnabled(String sid, String name) { return true; }
+            @Override public Set<String> frozenInitialEagerTools(String sid, Supplier<Set<String>> s) { return Set.of(); }
+        };
+
+        BooleanSupplier supplier = CliToolchainAssembler.workflowAuthoringSkillAvailableSupplier(
+            true, false, registry, filter, sessionId, () -> List.of(authoringSkill));
+        // Skill tool not registered -> false
+        assertFalse(supplier.getAsBoolean());
+
+        // Register Skill tool -> true
+        registry.register(new SkillTool(new SkillLoader(), new ShellVariableInjector(sessionId)));
+        assertTrue(supplier.getAsBoolean());
+
+        // Disable Skill tool via capability filter -> false
+        skillEnabledInSession.set(false);
+        assertFalse(supplier.getAsBoolean());
+
+        // Re-enable Skill tool, but skill loader throws -> safely returns false
+        skillEnabledInSession.set(true);
+        BooleanSupplier failingSupplier = CliToolchainAssembler.workflowAuthoringSkillAvailableSupplier(
+            true, false, registry, filter, sessionId, () -> { throw new IllegalStateException("boom"); });
+        assertFalse(failingSupplier.getAsBoolean());
     }
 
     private static ConfigLoader loaderWithEnv(Map<String, String> env) {
