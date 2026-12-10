@@ -145,22 +145,29 @@ public record OtelTelemetryConfig(
         boolean hasAnyExporterEnv = env.containsKey("OTEL_METRICS_EXPORTER")
             || env.containsKey("OTEL_LOGS_EXPORTER")
             || env.containsKey("OTEL_TRACES_EXPORTER");
-        boolean hasAnyOtlpEndpoint = StringUtils.isNotBlank(env.get("OTEL_EXPORTER_OTLP_ENDPOINT"))
-            || StringUtils.isNotBlank(env.get("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT"))
-            || StringUtils.isNotBlank(env.get("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT"))
+        boolean hasGlobalOtlpEndpoint = StringUtils.isNotBlank(env.get("OTEL_EXPORTER_OTLP_ENDPOINT"));
+        boolean hasMetricsOtlpEndpoint = hasGlobalOtlpEndpoint
+            || StringUtils.isNotBlank(env.get("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT"));
+        boolean hasLogsOtlpEndpoint = hasGlobalOtlpEndpoint
+            || StringUtils.isNotBlank(env.get("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT"));
+        boolean hasTracesOtlpEndpoint = hasGlobalOtlpEndpoint
             || StringUtils.isNotBlank(env.get("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"));
+        boolean hasAnyOtlpEndpoint = hasMetricsOtlpEndpoint || hasLogsOtlpEndpoint || hasTracesOtlpEndpoint;
 
         boolean fallbackToLocalFile = enabled && (explicitFileDir || (!hasAnyExporterEnv && !hasAnyOtlpEndpoint));
 
         List<ExporterSpec> metricExporters = parseExporterList(
             env.get("OTEL_METRICS_EXPORTER"), allowConsole, true,
-            fallbackToLocalFile && !env.containsKey("OTEL_METRICS_EXPORTER"));
+            fallbackToLocalFile && !env.containsKey("OTEL_METRICS_EXPORTER"),
+            enabled && hasMetricsOtlpEndpoint && !env.containsKey("OTEL_METRICS_EXPORTER"));
         List<ExporterSpec> logExporters = parseExporterList(
             env.get("OTEL_LOGS_EXPORTER"), allowConsole, false,
-            fallbackToLocalFile && !env.containsKey("OTEL_LOGS_EXPORTER"));
+            fallbackToLocalFile && !env.containsKey("OTEL_LOGS_EXPORTER"),
+            enabled && hasLogsOtlpEndpoint && !env.containsKey("OTEL_LOGS_EXPORTER"));
         List<ExporterSpec> traceExporters = parseExporterList(
             env.get("OTEL_TRACES_EXPORTER"), allowConsole, false,
-            fallbackToLocalFile && !env.containsKey("OTEL_TRACES_EXPORTER"));
+            fallbackToLocalFile && !env.containsKey("OTEL_TRACES_EXPORTER"),
+            enabled && hasTracesOtlpEndpoint && !env.containsKey("OTEL_TRACES_EXPORTER"));
 
         String enhancedBeta = firstNonNull(
             env.get("CLAUDE_CODE_ENHANCED_TELEMETRY_BETA"),
@@ -290,8 +297,24 @@ public record OtelTelemetryConfig(
 
     static List<ExporterSpec> parseExporterList(
             String rawValue, boolean allowConsole, boolean allowPrometheus, boolean defaultToFile) {
+        return parseExporterList(rawValue, allowConsole, allowPrometheus, defaultToFile, false);
+    }
+
+    static List<ExporterSpec> parseExporterList(
+            String rawValue,
+            boolean allowConsole,
+            boolean allowPrometheus,
+            boolean defaultToFile,
+            boolean defaultToOtlp) {
         if (rawValue == null) {
-            return defaultToFile ? List.of(ExporterSpec.of(ExporterKind.FILE)) : List.of();
+            List<ExporterSpec> defaults = new ArrayList<>();
+            if (defaultToOtlp) {
+                defaults.add(ExporterSpec.of(ExporterKind.OTLP));
+            }
+            if (defaultToFile) {
+                defaults.add(ExporterSpec.of(ExporterKind.FILE));
+            }
+            return List.copyOf(defaults);
         }
         List<ExporterSpec> out = new ArrayList<>();
         for (String part : rawValue.split(",")) {

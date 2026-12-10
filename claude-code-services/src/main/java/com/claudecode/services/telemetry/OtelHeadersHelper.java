@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -30,15 +31,18 @@ public final class OtelHeadersHelper {
 
     private static final Logger log = LoggerFactory.getLogger(OtelHeadersHelper.class);
     private static final long EXEC_TIMEOUT_SECONDS = 30L;
+    private static final long MAX_FAILURE_BACKOFF_MS = 30_000L;
     private static final int MAX_CAPTURE_BYTES = 1024 * 1024;
 
     private final String command;
     private final long debounceMs;
+    private final long failureBackoffMs;
     private final Path workingDirectory;
     private final LongSupplier clock;
 
     private Map<String, String> cachedHeaders;
     private long cachedAtMs;
+    private long lastFailureAtMs;
     private String lastFailure;
 
     public OtelHeadersHelper(String command, long debounceMs, Path workingDirectory) {
@@ -48,6 +52,7 @@ public final class OtelHeadersHelper {
     OtelHeadersHelper(String command, long debounceMs, Path workingDirectory, LongSupplier clock) {
         this.command = StringUtils.trimToNull(command);
         this.debounceMs = Math.max(1_000L, debounceMs);
+        this.failureBackoffMs = Math.min(this.debounceMs, MAX_FAILURE_BACKOFF_MS);
         this.workingDirectory = workingDirectory;
         this.clock = clock;
     }
@@ -64,19 +69,32 @@ public final class OtelHeadersHelper {
         if (cachedHeaders != null && (now - cachedAtMs) < debounceMs) {
             return cachedHeaders;
         }
+        if (lastFailureAtMs > 0L && (now - lastFailureAtMs) < failureBackoffMs) {
+            return cachedHeaders != null ? cachedHeaders : Map.of();
+        }
         try {
             Map<String, String> fresh = executeHelper();
             cachedHeaders = Collections.unmodifiableMap(fresh);
             cachedAtMs = clock.getAsLong();
+            lastFailureAtMs = 0L;
             lastFailure = null;
             return cachedHeaders;
-        } catch (Exception e) {
-            String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
-            if (!Strings.CS.equals(lastFailure, msg)) {
-                lastFailure = msg;
-                log.warn("[3P telemetry] otelHeadersHelper failed (OpenTelemetry export headers unavailable): {}", msg);
-            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            recordFailure(e);
             return cachedHeaders != null ? cachedHeaders : Map.of();
+        } catch (Exception e) {
+            recordFailure(e);
+            return cachedHeaders != null ? cachedHeaders : Map.of();
+        }
+    }
+
+    private void recordFailure(Exception e) {
+        lastFailureAtMs = clock.getAsLong();
+        String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+        if (!Strings.CS.equals(lastFailure, msg)) {
+            lastFailure = msg;
+            log.warn("[3P telemetry] otelHeadersHelper failed (OpenTelemetry export headers unavailable): {}", msg);
         }
     }
 
@@ -87,6 +105,7 @@ public final class OtelHeadersHelper {
     public synchronized void clearCache() {
         cachedHeaders = null;
         cachedAtMs = 0L;
+        lastFailureAtMs = 0L;
         lastFailure = null;
     }
 
@@ -100,7 +119,13 @@ public final class OtelHeadersHelper {
             stdoutRef.set(drainBounded(process.getInputStream())));
         Thread stderrDrainer = Thread.ofVirtual().start(() ->
             stderrRef.set(drainBounded(process.getErrorStream())));
-        boolean finished = process.waitFor(EXEC_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        boolean finished;
+        try {
+            finished = process.waitFor(EXEC_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            process.destroyForcibly();
+            throw e;
+        }
         if (!finished) {
             process.destroyForcibly();
             stdoutDrainer.join(1_000L);
@@ -138,12 +163,12 @@ public final class OtelHeadersHelper {
         return headers;
     }
 
-    private static ProcessBuilder buildProcess(String command, Path cwd) {
+    static ProcessBuilder buildProcess(String command, Path cwd) {
         // Mirror 2.1.311: if command points directly to an existing executable file, exec directly;
         // otherwise execute through the platform shell.
-        Path candidate = cwd != null ? cwd.resolve(command) : Path.of(command);
+        Path candidate = resolveCandidatePath(command, cwd);
         ProcessBuilder pb;
-        if (Files.isRegularFile(candidate) && Files.isExecutable(candidate)) {
+        if (candidate != null && Files.isRegularFile(candidate) && Files.isExecutable(candidate)) {
             pb = new ProcessBuilder(candidate.toString());
         } else {
             pb = Platform.IS_WINDOWS
@@ -154,6 +179,14 @@ public final class OtelHeadersHelper {
             pb.directory(cwd.toFile());
         }
         return pb;
+    }
+
+    private static Path resolveCandidatePath(String command, Path cwd) {
+        try {
+            return cwd != null ? cwd.resolve(command) : Path.of(command);
+        } catch (InvalidPathException _) {
+            return null;
+        }
     }
 
     private static String drainBounded(InputStream in) {

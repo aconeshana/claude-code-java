@@ -15,9 +15,13 @@ import com.claudecode.services.config.ManagedEnvironmentApplier;
 import com.claudecode.services.config.SettingsSources;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sun.net.httpserver.HttpServer;
+import com.sun.net.httpserver.HttpsConfigurator;
+import com.sun.net.httpserver.HttpsParameters;
+import com.sun.net.httpserver.HttpsServer;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -25,13 +29,24 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.Key;
+import java.security.KeyStore;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.zip.GZIPInputStream;
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLParameters;
+import javax.net.ssl.TrustManagerFactory;
 import org.apache.commons.lang3.Strings;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -611,6 +626,276 @@ class OtelTelemetryFrameworkTest {
         assertEquals(200, response.statusCode());
         assertTrue(Strings.CS.contains(response.body(), "claude_code_session_count"),
             "First /metrics scrape should flush and expose live metrics immediately: " + response.body());
+    }
+
+    @Test
+    void reinitializingWithFixedPrometheusPortReleasesPreviousServerBeforeBinding(@TempDir Path tempDir)
+            throws Exception {
+        int fixedPort;
+        try (ServerSocket socket = new ServerSocket(0)) {
+            fixedPort = socket.getLocalPort();
+        }
+        Map<String, String> env = Map.of(
+            "CLAUDE_CODE_ENABLE_TELEMETRY", "1",
+            "OTEL_METRICS_EXPORTER", "prometheus",
+            "OTEL_LOGS_EXPORTER", "none",
+            "OTEL_TRACES_EXPORTER", "none",
+            "OTEL_EXPORTER_PROMETHEUS_HOST", "127.0.0.1",
+            "OTEL_EXPORTER_PROMETHEUS_PORT", Integer.toString(fixedPort));
+
+        Telemetry.initialize(env, false, null, "sess-reinit-1", tempDir, "cli");
+        OtelTelemetryProvider first = (OtelTelemetryProvider) Telemetry.instance();
+        assertEquals(List.of(fixedPort), first.prometheusBoundPorts());
+
+        // Reinitialize directly without calling shutdown() first: old server must close before binding new one.
+        Telemetry.initialize(env, false, null, "sess-reinit-2", tempDir, "cli");
+        OtelTelemetryProvider second = (OtelTelemetryProvider) Telemetry.instance();
+        assertEquals(List.of(fixedPort), second.prometheusBoundPorts(),
+            "Reinitialization must re-bind the same fixed Prometheus port without BindException");
+
+        TelemetryBridge.recordSessionStart("startup");
+        HttpClient http = HttpClient.newHttpClient();
+        HttpResponse<String> response = http.send(
+            HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + fixedPort + "/metrics")).GET().build(),
+            HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(Strings.CS.contains(response.body(), "claude_code_session_count"));
+    }
+
+    @Test
+    void otelHeadersHelperBacksOffOnFailureAndRestoresInterruptFlag(@TempDir Path tempDir) throws Exception {
+        Path counterFile = tempDir.resolve("runs.txt");
+        AtomicLong clock = new AtomicLong(10_000L);
+        String failingCmd = "echo run >> \"" + counterFile + "\" && exit 1";
+        OtelHeadersHelper helper = new OtelHeadersHelper(failingCmd, 60_000L, tempDir, clock::get);
+
+        assertTrue(helper.resolveHeaders().isEmpty());
+        assertEquals(1, Files.readAllLines(counterFile).size());
+
+        // Second call within failure backoff window must NOT re-execute the failing helper command.
+        clock.addAndGet(5_000L);
+        assertTrue(helper.resolveHeaders().isEmpty());
+        assertEquals(1, Files.readAllLines(counterFile).size(),
+            "Failed otelHeadersHelper must back off instead of re-executing on every export");
+
+        // After backoff elapses, retry is allowed.
+        clock.addAndGet(35_000L);
+        assertTrue(helper.resolveHeaders().isEmpty());
+        assertEquals(2, Files.readAllLines(counterFile).size(),
+            "otelHeadersHelper should retry once failure backoff window has passed");
+
+        // Interrupting a blocked helper call must preserve Thread.currentThread().isInterrupted().
+        OtelHeadersHelper slowHelper = new OtelHeadersHelper("sleep 10", 60_000L, tempDir);
+        CountDownLatch started = new CountDownLatch(1);
+        AtomicBoolean interruptRestored = new AtomicBoolean(false);
+        Thread worker = new Thread(() -> {
+            started.countDown();
+            slowHelper.resolveHeaders();
+            interruptRestored.set(Thread.currentThread().isInterrupted());
+        });
+        worker.start();
+        assertTrue(started.await(2, TimeUnit.SECONDS));
+        Thread.sleep(150L);
+        worker.interrupt();
+        worker.join(3_000L);
+        assertFalse(worker.isAlive(), "Interrupted helper thread must exit promptly");
+        assertTrue(interruptRestored.get(),
+            "OtelHeadersHelper must restore interrupt flag when interrupted during execution");
+
+        // Invalid path characters (e.g. NUL or Windows quotes/pipes) must fall back to shell without InvalidPathException.
+        ProcessBuilder shellFallback = assertDoesNotThrow(() ->
+            OtelHeadersHelper.buildProcess("node -e \"console.log('{}')\" \0", tempDir));
+        assertTrue(shellFallback.command().size() >= 3,
+            "Invalid path command must fall back to platform shell invocation: " + shellFallback.command());
+    }
+
+    @Test
+    void otlpHttpJsonExporterHonorsCustomCaAndMtlsCertificates(@TempDir Path tempDir) throws Exception {
+        String keytool = Path.of(System.getProperty("java.home"), "bin", "keytool").toString();
+        Path caP12 = tempDir.resolve("ca.p12");
+        Path caPem = tempDir.resolve("ca.pem");
+        Path serverP12 = tempDir.resolve("server.p12");
+        Path serverCsr = tempDir.resolve("server.csr");
+        Path serverPem = tempDir.resolve("server.pem");
+        Path clientP12 = tempDir.resolve("client.p12");
+        Path clientCsr = tempDir.resolve("client.csr");
+        Path clientPem = tempDir.resolve("client.pem");
+        Path clientKeyPem = tempDir.resolve("client.key");
+        char[] pass = "changeit".toCharArray();
+
+        runKeytool(keytool, "-genkeypair", "-alias", "ca", "-keyalg", "RSA", "-keysize", "2048",
+            "-dname", "CN=TestCA", "-ext", "bc=ca:true", "-keystore", caP12.toString(),
+            "-storetype", "PKCS12", "-storepass", "changeit", "-keypass", "changeit", "-validity", "2");
+        runKeytool(keytool, "-exportcert", "-rfc", "-alias", "ca",
+            "-keystore", caP12.toString(), "-storepass", "changeit", "-file", caPem.toString());
+
+        runKeytool(keytool, "-genkeypair", "-alias", "server", "-keyalg", "RSA", "-keysize", "2048",
+            "-dname", "CN=127.0.0.1", "-keystore", serverP12.toString(),
+            "-storetype", "PKCS12", "-storepass", "changeit", "-keypass", "changeit", "-validity", "2");
+        runKeytool(keytool, "-certreq", "-alias", "server",
+            "-keystore", serverP12.toString(), "-storepass", "changeit", "-file", serverCsr.toString());
+        runKeytool(keytool, "-gencert", "-alias", "ca", "-keystore", caP12.toString(),
+            "-storepass", "changeit", "-infile", serverCsr.toString(), "-outfile", serverPem.toString(),
+            "-ext", "san=ip:127.0.0.1", "-validity", "2");
+        runKeytool(keytool, "-importcert", "-noprompt", "-alias", "ca",
+            "-keystore", serverP12.toString(), "-storepass", "changeit", "-file", caPem.toString());
+        runKeytool(keytool, "-importcert", "-noprompt", "-alias", "server",
+            "-keystore", serverP12.toString(), "-storepass", "changeit", "-file", serverPem.toString());
+
+        runKeytool(keytool, "-genkeypair", "-alias", "client", "-keyalg", "RSA", "-keysize", "2048",
+            "-dname", "CN=TestClient", "-keystore", clientP12.toString(),
+            "-storetype", "PKCS12", "-storepass", "changeit", "-keypass", "changeit", "-validity", "2");
+        runKeytool(keytool, "-certreq", "-alias", "client",
+            "-keystore", clientP12.toString(), "-storepass", "changeit", "-file", clientCsr.toString());
+        runKeytool(keytool, "-gencert", "-alias", "ca", "-keystore", caP12.toString(),
+            "-storepass", "changeit", "-infile", clientCsr.toString(), "-outfile", clientPem.toString(),
+            "-validity", "2");
+        runKeytool(keytool, "-importcert", "-noprompt", "-alias", "ca",
+            "-keystore", clientP12.toString(), "-storepass", "changeit", "-file", caPem.toString());
+        runKeytool(keytool, "-importcert", "-noprompt", "-alias", "client",
+            "-keystore", clientP12.toString(), "-storepass", "changeit", "-file", clientPem.toString());
+
+        KeyStore clientKs = KeyStore.getInstance("PKCS12");
+        try (InputStream in = Files.newInputStream(clientP12)) {
+            clientKs.load(in, pass);
+        }
+        Key clientPrivKey = clientKs.getKey("client", pass);
+        String pkcs8Pem = "-----BEGIN PRIVATE KEY-----\n"
+            + Base64.getMimeEncoder(64, new byte[]{'\n'}).encodeToString(clientPrivKey.getEncoded())
+            + "\n-----END PRIVATE KEY-----\n";
+        Files.writeString(clientKeyPem, pkcs8Pem, StandardCharsets.UTF_8);
+
+        KeyStore serverKs = KeyStore.getInstance("PKCS12");
+        try (InputStream in = Files.newInputStream(serverP12)) {
+            serverKs.load(in, pass);
+        }
+        KeyStore trustKs = KeyStore.getInstance("PKCS12");
+        try (InputStream in = Files.newInputStream(caP12)) {
+            trustKs.load(in, pass);
+        }
+        KeyManagerFactory kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+        kmf.init(serverKs, pass);
+        TrustManagerFactory tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+        tmf.init(trustKs);
+        SSLContext serverSsl = SSLContext.getInstance("TLS");
+        serverSsl.init(kmf.getKeyManagers(), tmf.getTrustManagers(), null);
+
+        List<String> receivedPaths = new CopyOnWriteArrayList<>();
+        HttpsServer httpsServer = HttpsServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        httpsServer.setHttpsConfigurator(new HttpsConfigurator(serverSsl) {
+            @Override
+            public void configure(HttpsParameters params) {
+                SSLParameters sslParams = getSSLContext().getDefaultSSLParameters();
+                sslParams.setNeedClientAuth(true);
+                params.setSSLParameters(sslParams);
+            }
+        });
+        httpsServer.createContext("/v1/", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            receivedPaths.add(exchange.getRequestURI().getPath());
+            exchange.sendResponseHeaders(200, -1);
+            exchange.close();
+        });
+        httpsServer.start();
+        try {
+            String endpoint = "https://127.0.0.1:" + httpsServer.getAddress().getPort();
+            Map<String, String> env = new LinkedHashMap<>();
+            env.put("CLAUDE_CODE_ENABLE_TELEMETRY", "1");
+            env.put("OTEL_LOGS_EXPORTER", "otlp");
+            env.put("OTEL_METRICS_EXPORTER", "none");
+            env.put("OTEL_TRACES_EXPORTER", "none");
+            env.put("OTEL_EXPORTER_OTLP_PROTOCOL", "http/json");
+            env.put("OTEL_EXPORTER_OTLP_ENDPOINT", endpoint);
+            env.put("OTEL_EXPORTER_OTLP_CERTIFICATE", caPem.toString());
+            env.put("OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE", clientPem.toString());
+            env.put("OTEL_EXPORTER_OTLP_CLIENT_KEY", clientKeyPem.toString());
+
+            Telemetry.initialize(env, false, null, "sess-mtls", tempDir, "cli");
+            TelemetryBridge.emitEvent(OtelNames.EVENT_USER_PROMPT, Map.of("prompt_length", 4));
+            Telemetry.flush();
+            Telemetry.shutdown();
+
+            assertTrue(receivedPaths.contains("/v1/logs"),
+                "OTLP http/json exporter must trust custom CA and present mTLS client cert, received=" + receivedPaths);
+        } finally {
+            httpsServer.stop(0);
+        }
+    }
+
+    @Test
+    void prometheusScrapeFlushesOnlyPrometheusReaderWithoutPrematurelyFlushingFileDeltaReader(
+            @TempDir Path tempDir) throws Exception {
+        Path otelDir = tempDir.resolve("prom-file-isolated");
+        Map<String, String> env = Map.of(
+            "CLAUDE_CODE_ENABLE_TELEMETRY", "1",
+            "OTEL_METRICS_EXPORTER", "prometheus,file",
+            "OTEL_LOGS_EXPORTER", "none",
+            "OTEL_TRACES_EXPORTER", "none",
+            "OTEL_EXPORTER_PROMETHEUS_HOST", "127.0.0.1",
+            "OTEL_EXPORTER_PROMETHEUS_PORT", "0",
+            "OTEL_METRIC_EXPORT_INTERVAL", "60000",
+            "CLAUDE_CODE_OTEL_FILE_DIR", otelDir.toString());
+
+        Telemetry.initialize(env, false, null, "sess-prom-iso", tempDir, "cli");
+        OtelTelemetryProvider provider = (OtelTelemetryProvider) Telemetry.instance();
+        int port = provider.prometheusBoundPorts().getFirst();
+
+        TelemetryBridge.recordSessionStart("startup");
+        HttpClient http = HttpClient.newHttpClient();
+        HttpResponse<String> response = http.send(
+            HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/metrics")).GET().build(),
+            HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(Strings.CS.contains(response.body(), "claude_code_session_count"));
+
+        // Scraping /metrics must NOT have prematurely flushed the sibling delta file reader.
+        Path metricsFile = otelDir.resolve(OtlpJsonlFileExporters.METRICS_FILE_NAME);
+        assertFalse(Files.exists(metricsFile),
+            "Prometheus /metrics scrape must not flush sibling delta file MetricReader");
+
+        Telemetry.flush();
+        assertTrue(Files.isRegularFile(metricsFile),
+            "Explicit Telemetry.flush() should flush the sibling file MetricReader");
+    }
+
+    @Test
+    void otlpEndpointWithoutExplicitExporterEnvDefaultsUnsetSignalsToOtlp() {
+        OtelTelemetryConfig globalOnly = OtelTelemetryConfig.fromEnvironment(Map.of(
+            "CLAUDE_CODE_ENABLE_TELEMETRY", "1",
+            "OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4318"), false, null);
+        assertEquals(List.of(OtelTelemetryConfig.ExporterSpec.of(OtelTelemetryConfig.ExporterKind.OTLP)),
+            globalOnly.metricExporters());
+        assertEquals(List.of(OtelTelemetryConfig.ExporterSpec.of(OtelTelemetryConfig.ExporterKind.OTLP)),
+            globalOnly.logExporters());
+        assertEquals(List.of(OtelTelemetryConfig.ExporterSpec.of(OtelTelemetryConfig.ExporterKind.OTLP)),
+            globalOnly.traceExporters());
+        assertTrue(globalOnly.tracingEnabled());
+
+        // Explicit none opt-out on one signal must still be respected.
+        OtelTelemetryConfig partialOptOut = OtelTelemetryConfig.fromEnvironment(Map.of(
+            "CLAUDE_CODE_ENABLE_TELEMETRY", "1",
+            "OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4318",
+            "OTEL_LOGS_EXPORTER", "none"), false, null);
+        assertEquals(List.of(OtelTelemetryConfig.ExporterSpec.of(OtelTelemetryConfig.ExporterKind.OTLP)),
+            partialOptOut.metricExporters());
+        assertTrue(partialOptOut.logExporters().isEmpty());
+        assertEquals(List.of(OtelTelemetryConfig.ExporterSpec.of(OtelTelemetryConfig.ExporterKind.OTLP)),
+            partialOptOut.traceExporters());
+
+        // Signal-specific endpoint enables only that signal by default.
+        OtelTelemetryConfig tracesOnly = OtelTelemetryConfig.fromEnvironment(Map.of(
+            "CLAUDE_CODE_ENABLE_TELEMETRY", "1",
+            "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "http://127.0.0.1:4318/v1/traces"), false, null);
+        assertTrue(tracesOnly.metricExporters().isEmpty());
+        assertTrue(tracesOnly.logExporters().isEmpty());
+        assertEquals(List.of(OtelTelemetryConfig.ExporterSpec.of(OtelTelemetryConfig.ExporterKind.OTLP)),
+            tracesOnly.traceExporters());
+    }
+
+    private static void runKeytool(String... cmd) throws Exception {
+        Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+        String output = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertEquals(0, p.waitFor(), "keytool failed: " + output);
     }
 
     private static String attrString(JsonNode attrs, String key) {

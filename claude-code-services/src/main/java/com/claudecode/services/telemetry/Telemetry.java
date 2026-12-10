@@ -65,6 +65,15 @@ public final class Telemetry {
             Path workingDirectory,
             String entrypoint) {
         TelemetryProvider previous = active;
+        active = TelemetryProvider.noOp();
+        TelemetryBridge.install(TelemetrySink.NOOP);
+        if (previous != null && previous.isEnabled()) {
+            try {
+                previous.shutdown();
+            } catch (Throwable t) {
+                log.debug("Failed shutting down previous telemetry provider", t);
+            }
+        }
         if (isEnabled(env)) {
             try {
                 OtelTelemetryConfig config = OtelTelemetryConfig.fromEnvironment(
@@ -82,16 +91,6 @@ public final class Telemetry {
                 active = TelemetryProvider.noOp();
                 TelemetryBridge.install(TelemetrySink.NOOP);
                 log.warn("Telemetry initialization failed; telemetry disabled", t);
-            }
-        } else {
-            active = TelemetryProvider.noOp();
-            TelemetryBridge.install(TelemetrySink.NOOP);
-        }
-        if (previous != null && previous != active && previous.isEnabled()) {
-            try {
-                previous.shutdown();
-            } catch (Throwable t) {
-                log.debug("Failed shutting down previous telemetry provider", t);
             }
         }
     }

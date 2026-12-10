@@ -4,6 +4,7 @@ import com.claudecode.core.config.VersionInfo;
 import com.claudecode.core.message.Usage;
 import com.claudecode.core.telemetry.OtelNames;
 import com.claudecode.core.telemetry.TelemetryAgentContext;
+import com.claudecode.core.telemetry.TelemetryBridge;
 import com.claudecode.core.telemetry.TelemetryContentPolicy;
 import com.claudecode.core.telemetry.TelemetrySink;
 import com.claudecode.core.telemetry.TelemetrySpan;
@@ -112,8 +113,10 @@ final class OtelTelemetryProvider implements TelemetryProvider, TelemetrySink {
     private final LongCounter tokenCounter;
     private final LongCounter codeEditDecisionCounter;
     private final DoubleCounter activeTimeCounter;
+    private record PrometheusBinding(PrometheusMetricsExporter exporter, PeriodicMetricReader reader) {}
+
     private final Map<String, DoubleCounter> customCounters = new ConcurrentHashMap<>();
-    private final List<PrometheusMetricsExporter> prometheusExporters = new ArrayList<>();
+    private final List<PrometheusBinding> prometheusBindings = new ArrayList<>();
 
     private final AtomicLong eventSequence = new AtomicLong(0L);
     private final AtomicLong interactionSequence = new AtomicLong(0L);
@@ -151,8 +154,9 @@ final class OtelTelemetryProvider implements TelemetryProvider, TelemetrySink {
             }
         }
         this.meterProvider = meterBuilder.build();
-        for (PrometheusMetricsExporter prom : prometheusExporters) {
-            prom.setOnScrape(() -> meterProvider.forceFlush().join(2_000L, TimeUnit.MILLISECONDS));
+        for (PrometheusBinding binding : prometheusBindings) {
+            binding.exporter().setOnScrape(() ->
+                binding.reader().forceFlush().join(2_000L, TimeUnit.MILLISECONDS));
         }
         this.meter = meterProvider.meterBuilder(OtelNames.SCOPE_METRICS)
             .setInstrumentationVersion(SERVICE_VERSION)
@@ -248,6 +252,14 @@ final class OtelTelemetryProvider implements TelemetryProvider, TelemetrySink {
                 .build()
             : null;
 
+        if (config.enabled()
+                && config.metricExporters().isEmpty()
+                && config.logExporters().isEmpty()
+                && config.traceExporters().isEmpty()) {
+            log.warn("[3P telemetry] CLAUDE_CODE_ENABLE_TELEMETRY is enabled but no exporters are active; "
+                + "set OTEL_METRICS_EXPORTER / OTEL_LOGS_EXPORTER / OTEL_TRACES_EXPORTER, "
+                + "OTEL_EXPORTER_OTLP_ENDPOINT, or CLAUDE_CODE_OTEL_FILE_DIR");
+        }
         log.debug("[3P telemetry] Initialized OTEL engine: metrics={}, logs={}, traces={}, tracingEnabled={}, fileDir={}",
             config.metricExporters(), config.logExporters(), config.traceExporters(),
             config.tracingEnabled(), config.fileDirectory());
@@ -258,7 +270,7 @@ final class OtelTelemetryProvider implements TelemetryProvider, TelemetrySink {
     }
 
     List<Integer> prometheusBoundPorts() {
-        return prometheusExporters.stream().map(PrometheusMetricsExporter::boundPort).toList();
+        return prometheusBindings.stream().map(b -> b.exporter().boundPort()).toList();
     }
 
     // ── TelemetrySink session metadata ───────────────────────────────────────
@@ -438,9 +450,7 @@ final class OtelTelemetryProvider implements TelemetryProvider, TelemetrySink {
         merged.put(OtelNames.ATTR_EVENT_TIMESTAMP, now.toString());
         merged.put(OtelNames.ATTR_EVENT_SEQUENCE, eventSequence.getAndIncrement());
 
-        String promptId = agentContext != null && StringUtils.isNotBlank(agentContext.promptId())
-            ? agentContext.promptId()
-            : currentPromptId;
+        String promptId = effectivePromptId(agentContext);
         if (StringUtils.isNotBlank(promptId)) {
             merged.put(OtelNames.ATTR_PROMPT_ID, promptId);
         }
@@ -503,9 +513,7 @@ final class OtelTelemetryProvider implements TelemetryProvider, TelemetrySink {
             String messageUuid,
             JsonNode responseBody,
             TelemetryAgentContext agentContext) {
-        String effectiveSession = agentContext != null && StringUtils.isNotBlank(agentContext.sessionId())
-            ? agentContext.sessionId()
-            : sessionId;
+        String effectiveSession = effectiveSessionId(agentContext);
         rawBodyWriter.emitResponseBody(
             effectiveSession, model, querySource, requestId, requestBodyId,
             messageId, messageUuid, responseBody, agentContext, this::emitEvent);
@@ -692,11 +700,12 @@ final class OtelTelemetryProvider implements TelemetryProvider, TelemetrySink {
                 try {
                     PrometheusMetricsExporter prom = new PrometheusMetricsExporter(
                         config.prometheusHost(), config.prometheusPort());
-                    prometheusExporters.add(prom);
                     long scrapeRefresh = Math.min(config.metricExportIntervalMs(), 5_000L);
-                    yield PeriodicMetricReader.builder(prom)
+                    PeriodicMetricReader reader = PeriodicMetricReader.builder(prom)
                         .setInterval(scrapeRefresh, TimeUnit.MILLISECONDS)
                         .build();
+                    prometheusBindings.add(new PrometheusBinding(prom, reader));
+                    yield reader;
                 } catch (IOException e) {
                     log.warn("[3P telemetry] Failed starting Prometheus metrics endpoint on {}:{}: {}",
                         config.prometheusHost(), config.prometheusPort(), e.getMessage());
@@ -917,7 +926,22 @@ final class OtelTelemetryProvider implements TelemetryProvider, TelemetrySink {
         if (agentContext != null && StringUtils.isNotBlank(agentContext.sessionId())) {
             return agentContext.sessionId();
         }
+        String scopedSession = TelemetryBridge.currentSessionId();
+        if (StringUtils.isNotBlank(scopedSession)) {
+            return scopedSession;
+        }
         return sessionId;
+    }
+
+    private String effectivePromptId(TelemetryAgentContext agentContext) {
+        if (agentContext != null && StringUtils.isNotBlank(agentContext.promptId())) {
+            return agentContext.promptId();
+        }
+        String scopedPrompt = TelemetryBridge.currentPromptId();
+        if (StringUtils.isNotBlank(scopedPrompt)) {
+            return scopedPrompt;
+        }
+        return currentPromptId;
     }
 
     private static void stampAgentIds(Map<String, Object> target, TelemetryAgentContext agentContext) {
