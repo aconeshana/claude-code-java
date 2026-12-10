@@ -12,6 +12,7 @@ import com.claudecode.core.engine.FileStateCache;
 import com.claudecode.core.engine.SessionCostState;
 import com.claudecode.core.engine.StructuredToolOutput;
 import com.claudecode.core.engine.ToolExecutionContext;
+import com.claudecode.core.telemetry.TelemetryBridge;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -218,6 +219,7 @@ public class FileEditTool extends AnnotatedTool<JsonNode, Object> {
 
             long[] changed = DiffHunks.countLinesChanged(hunks, null);
             SessionCostState.get().recordLinesChanged(changed[0], changed[1]);
+            TelemetryBridge.recordLinesOfCode(changed[0], changed[1], context.currentModel());
             return new StructuredToolOutput(resultText,
                 FileChangeResult.edited(absolutePath, actualOldStr, newStr, content,
                     hunks, false, replaceAll));

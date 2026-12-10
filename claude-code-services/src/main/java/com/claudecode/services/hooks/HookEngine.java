@@ -6,10 +6,16 @@ import com.claudecode.core.engine.SessionIdentity;
 import com.claudecode.core.engine.SubAgentLifecycleListener;
 import com.claudecode.core.message.Message;
 import com.claudecode.core.process.SubprocessEnvironment;
+import com.claudecode.core.telemetry.OtelNames;
+import com.claudecode.core.telemetry.TelemetryAgentContext;
+import com.claudecode.core.telemetry.TelemetryBridge;
+import com.claudecode.core.telemetry.TelemetrySpan;
 import com.claudecode.services.http.ServiceHttpClient;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -239,23 +245,89 @@ public class HookEngine implements HookDispatcher {
         String callbackToolUseId = input.toolUseId()
             .orElseGet(() -> UUID.randomUUID().toString());
 
-        List<CompletableFuture<HookExecution>> futures = eligible.stream()
-            .map(hook -> CompletableFuture.supplyAsync(
-                () -> launch(hook.command(), input, defaultTimeoutMillis, callbackToolUseId),
-                r -> Thread.ofVirtual().start(r)))
-            .toList();
+        boolean otelEnabled = TelemetryBridge.isEnabled();
+        long startMs = otelEnabled ? System.currentTimeMillis() : 0L;
+        String hookEventName = event.displayName();
+        String hookName = input.toolName()
+            .filter(StringUtils::isNotBlank)
+            .map(t -> hookEventName + ":" + t)
+            .orElse(hookEventName);
+        TelemetrySpan hookSpan = TelemetrySpan.NOOP;
+        if (otelEnabled) {
+            Map<String, Object> startAttrs = new LinkedHashMap<>();
+            startAttrs.put("hook_event", hookEventName);
+            startAttrs.put("hook_name", hookName);
+            startAttrs.put("num_hooks", eligible.size());
+            TelemetryBridge.emitEvent(OtelNames.EVENT_HOOK_EXECUTION_START, startAttrs);
+            hookSpan = TelemetryBridge.startSpan(
+                OtelNames.SPAN_HOOK, "hook", startAttrs, TelemetryAgentContext.MAIN);
+        }
 
-        List<HookExecution> executions = futures.stream()
-            .map(f -> {
-                try { return f.join(); }
-                catch (Exception e) {
-                    LOG.warn("Hook execution failed (async join): {}", e.getMessage());
-                    return new HookExecution(null, HookResult.skip(), false, null);
+        final TelemetrySpan activeHookSpan = hookSpan;
+        try (TelemetrySpan.Scope _ = activeHookSpan.makeCurrent()) {
+            List<CompletableFuture<HookExecution>> futures = eligible.stream()
+                .map(hook -> CompletableFuture.supplyAsync(
+                    () -> TelemetryBridge.callWithSpan(
+                        activeHookSpan,
+                        () -> launch(hook.command(), input, defaultTimeoutMillis, callbackToolUseId)),
+                    r -> Thread.ofVirtual().start(r)))
+                .toList();
+
+            List<HookExecution> executions = futures.stream()
+                .map(f -> {
+                    try { return f.join(); }
+                    catch (Exception e) {
+                        LOG.warn("Hook execution failed (async join): {}", e.getMessage());
+                        return new HookExecution(null, HookResult.skip(), false, null);
+                    }
+                })
+                .toList();
+
+            if (otelEnabled) {
+                long durationMs = Math.max(0L, System.currentTimeMillis() - startMs);
+                int numSuccess = 0;
+                int numBlocking = 0;
+                int numNonBlockingError = 0;
+                int numCancelled = 0;
+                for (HookExecution exec : executions) {
+                    HookResult base = HookOutcomes.baseResult(exec.result());
+                    if (base instanceof HookResult.Block) {
+                        numBlocking++;
+                    } else if (base instanceof HookResult.PreventContinuation) {
+                        numCancelled++;
+                    } else if (exec.command() == null) {
+                        numNonBlockingError++;
+                    } else {
+                        numSuccess++;
+                    }
                 }
-            })
-            .toList();
-        effects.publish(event, input, executions);
-        return executions;
+                Map<String, Object> completeAttrs = new LinkedHashMap<>();
+                completeAttrs.put("hook_event", hookEventName);
+                completeAttrs.put("hook_name", hookName);
+                completeAttrs.put("num_hooks", eligible.size());
+                completeAttrs.put("num_success", numSuccess);
+                completeAttrs.put("num_blocking", numBlocking);
+                completeAttrs.put("num_non_blocking_error", numNonBlockingError);
+                completeAttrs.put("num_cancelled", numCancelled);
+                completeAttrs.put("total_duration_ms", durationMs);
+                TelemetryBridge.emitEvent(OtelNames.EVENT_HOOK_EXECUTION_COMPLETE, completeAttrs);
+                if (activeHookSpan.isRecording()) {
+                    activeHookSpan.setAttribute("num_success", numSuccess);
+                    activeHookSpan.setAttribute("num_blocking", numBlocking);
+                    activeHookSpan.setAttribute("num_non_blocking_error", numNonBlockingError);
+                    activeHookSpan.setAttribute("num_cancelled", numCancelled);
+                    activeHookSpan.setAttribute("total_duration_ms", durationMs);
+                    if (numBlocking > 0) {
+                        activeHookSpan.setStatusError("hook blocked execution");
+                    }
+                }
+            }
+
+            effects.publish(event, input, executions);
+            return executions;
+        } finally {
+            activeHookSpan.end();
+        }
     }
 
     private HookExecution launch(HookCommand command, HookInput input,

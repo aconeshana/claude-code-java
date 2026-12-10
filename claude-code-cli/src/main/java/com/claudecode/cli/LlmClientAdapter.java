@@ -524,6 +524,7 @@ public class LlmClientAdapter implements StreamingClient {
         if (Strings.CS.contains(type, "vertex")) return "vertex";
         if (Strings.CS.contains(type, "foundry")) return "foundry";
         if (Strings.CS.contains(type, "bedrock")) return "bedrock";
+        if (Strings.CS.contains(type, "gemini")) return "gemini";
         return Strings.CS.contains( type, "openai") ? "openai" : "firstParty";
     }
 

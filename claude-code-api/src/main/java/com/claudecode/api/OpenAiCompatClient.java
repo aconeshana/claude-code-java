@@ -148,6 +148,9 @@ public class OpenAiCompatClient implements LlmClient {
             opts.put("tools_count", body.has("tools") ? body.path("tools").size() : 0);
             trace.recordWireDispatch("chat", config.baseUrl(), effectiveModel, opts);
         }
+        LlmRequestTraceCollector.captureRawRequestBodyIfEnabled(
+            body.path("model").asText(config.model()),
+            request.querySource(), null, null, body);
         String requestBody = JsonUtils.getMapper().writeValueAsString(body);
         Request.Builder b = new Request.Builder()
             .url(apiUrl)
@@ -157,6 +160,7 @@ public class OpenAiCompatClient implements LlmClient {
         if (trace != null) {
             b.tag(LlmRequestTraceCollector.class, trace);
         }
+        ApiTelemetrySupport.attachRequestTelemetry(b);
         boolean azure = config.baseUrl() != null && Strings.CS.contains(config.baseUrl(), "azure");
         if (!azure && StringUtils.isNotBlank(config.apiKey())) {
             b.header("Authorization", "Bearer " + config.apiKey());

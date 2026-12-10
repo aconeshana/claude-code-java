@@ -16,6 +16,11 @@ import com.claudecode.core.process.DetachedSession;
 import com.claudecode.core.process.ExecutableFinder;
 import com.claudecode.core.process.ProcessTreeTerminator;
 import com.claudecode.core.process.SubprocessEnvironment;
+import com.claudecode.core.telemetry.OtelNames;
+import com.claudecode.core.telemetry.TelemetryAgentContext;
+import com.claudecode.core.telemetry.TelemetryBridge;
+import com.claudecode.core.telemetry.TelemetrySpan;
+import com.claudecode.core.telemetry.ToolTelemetryHelper;
 import com.claudecode.core.text.StringUtils;
 import com.claudecode.permissions.PermissionDecision;
 import com.claudecode.permissions.ToolPermissionContext;
@@ -49,7 +54,9 @@ import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -479,6 +486,42 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
                                    ToolExecutionContext context,
                                    SandboxDecision decision,
                                    BackgroundHint backgroundHint) throws IOException, InterruptedException {
+        TelemetrySpan bashSpan = startBashSubprocessSpan(command, timeoutMs, decision, context);
+        try (TelemetrySpan.Scope _ = bashSpan.makeCurrent()) {
+            return executeCommandTraced(command, effectiveCwd, timeoutMs, context, decision, backgroundHint, bashSpan);
+        } catch (IOException | InterruptedException | RuntimeException e) {
+            bashSpan.setStatusError(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
+            throw e;
+        } finally {
+            bashSpan.end();
+        }
+    }
+
+    private static TelemetrySpan startBashSubprocessSpan(
+            String command, long timeoutMs, SandboxDecision decision, ToolExecutionContext context) {
+        if (!TelemetryBridge.isTracingEnabled()) {
+            return TelemetrySpan.NOOP;
+        }
+        Map<String, Object> attrs = new LinkedHashMap<>();
+        attrs.put("shell.type", "bash");
+        attrs.put("command_length", command != null ? command.length() : 0);
+        attrs.put("timeout_ms", timeoutMs);
+        attrs.put("sandboxed", decision != null && decision.isSandboxed());
+        if (TelemetryBridge.contentPolicy().logToolDetails() && command != null) {
+            attrs.put("command", TelemetryBridge.contentPolicy().truncate(command).content());
+        }
+        TelemetryAgentContext agentCtx = context != null
+            ? TelemetryAgentContext.forSessionAgent(context.sessionId(), context.agentId())
+            : TelemetryAgentContext.MAIN;
+        return TelemetryBridge.startSpan(
+            OtelNames.SPAN_BASH_SUBPROCESS, "bash.subprocess", attrs, agentCtx);
+    }
+
+    private Object executeCommandTraced(String command, Path effectiveCwd, long timeoutMs,
+                                        ToolExecutionContext context,
+                                        SandboxDecision decision,
+                                        BackgroundHint backgroundHint,
+                                        TelemetrySpan bashSpan) throws IOException, InterruptedException {
         SudoCommandAdapter.Result sudoResult =
             SudoCommandAdapter.prepare(command, sudoPasswordInteraction);
         if (sudoResult instanceof SudoCommandAdapter.Result.Rejected(var message)) {
@@ -552,6 +595,7 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         StringUtils.EndTruncatingAccumulator stderr =
             new StringUtils.EndTruncatingAccumulator(MAX_OUTPUT_SIZE);
         final AtomicLong totalBytes = new AtomicLong(0);
+        final AtomicLong stderrBytes = new AtomicLong(0);
         final AtomicInteger lineCount = new AtomicInteger(0);
         Object outputLock = new Object();
         AtomicReference<OutputStream> detachedOutput = new AtomicReference<>();
@@ -583,6 +627,7 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
                     new InputStreamReader(process.getErrorStream(), StandardCharsets.UTF_8))) {
                 String line;
                 while ((line = reader.readLine()) != null) {
+                    stderrBytes.addAndGet(line.length() + 1);
                     synchronized (outputLock) {
                         String chunk = line + '\n';
                         stderr.append(chunk);
@@ -677,6 +722,11 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
                 context.reportProgress(ToolExecutionContext.ProgressUpdate.builder()
                     .complete(true)
                     .build());
+                if (bashSpan.isRecording()) {
+                    bashSpan.setAttribute("backgrounded", true);
+                    bashSpan.setAttribute("stdout_bytes", totalBytes.get());
+                    bashSpan.setAttribute("stderr_bytes", stderrBytes.get());
+                }
                 return "Command was manually backgrounded by user with ID: "
                     + liveForegroundHandle.getTaskId()
                     + ". Output is being written to: "
@@ -700,6 +750,13 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
             if (foregroundRegistry != null && liveForegroundHandle != null) {
                 foregroundRegistry.unregisterForegroundShell(liveForegroundHandle.getTaskId());
             }
+            if (bashSpan.isRecording()) {
+                bashSpan.setAttribute("timed_out", true);
+                bashSpan.setAttribute("interrupted", true);
+                bashSpan.setAttribute("stdout_bytes", totalBytes.get());
+                bashSpan.setAttribute("stderr_bytes", stderrBytes.get());
+                bashSpan.setStatusError("command timed out after " + (timeoutMs / 1000) + " seconds");
+            }
             return "Error: command timed out after " + (timeoutMs / 1000) + " seconds\n"
                     + stdout + stderr;
         }
@@ -708,6 +765,23 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         stderrThread.join(5000);
 
         int exitCode = process.exitValue();
+        if (bashSpan.isRecording()) {
+            bashSpan.setAttribute("exit_code", exitCode);
+            bashSpan.setAttribute("stdout_bytes", totalBytes.get());
+            bashSpan.setAttribute("stderr_bytes", stderrBytes.get());
+            bashSpan.setAttribute("interrupted", context.abortController().isAborted());
+            bashSpan.setAttribute("backgrounded", false);
+        }
+        if (exitCode == 0 && TelemetryBridge.isEnabled()) {
+            int commits = ToolTelemetryHelper.detectGitCommitCount(command);
+            if (commits > 0) {
+                TelemetryBridge.recordCommitCreated(commits);
+            }
+            int prs = ToolTelemetryHelper.detectPullRequestCreatedCount(command);
+            if (prs > 0) {
+                TelemetryBridge.recordPullRequestCreated(prs);
+            }
+        }
         ForegroundShellTask liveForegroundHandle = foregroundHandle.get();
         if (foregroundRegistry != null && liveForegroundHandle != null
                 && !foregroundRegistry.unregisterForegroundShell(

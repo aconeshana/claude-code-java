@@ -10,6 +10,8 @@ import com.claudecode.core.feature.FeatureGate;
 import com.claudecode.core.feature.FeatureGate.Flag;
 import com.claudecode.core.process.SubprocessEnvironment;
 import com.claudecode.core.serialization.JsonUtils;
+import com.claudecode.core.telemetry.TelemetryBridge;
+import com.claudecode.services.config.ManagedEnvironmentApplier;
 import com.claudecode.services.telemetry.Telemetry;
 import com.claudecode.services.titles.TerminalSessionTitleGenerator;
 import com.claudecode.session.TranscriptRecorder;
@@ -58,18 +60,28 @@ final class CliSessionAssembler {
         String previousNonInteractive = System.getProperty("claude.code.nonInteractive");
         String previousEntrypoint = System.getProperty("claude.code.entrypoint");
         try (CliResourceScope sessionResources = new CliResourceScope()) {
-            Telemetry.initialize(!request.mode().formattedOutput());
-            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                Telemetry.flush();
-                Telemetry.shutdown();
-            }));
-
             AtomicReference<SdkControlBroker> sdkBrokerRef = new AtomicReference<>();
             AtomicReference<CliPluginRuntimeView> pluginRuntimeRef = new AtomicReference<>();
             LanternaProgressSink progressSink = new LanternaProgressSink();
             QuerySessionFactory querySessionFactory = new DefaultQuerySessionFactory();
             CliWorkspaceBootstrap.Workspace workspace =
                 CliWorkspaceBootstrap.bootstrap(request, settingSources, errorOutput);
+            String entrypoint = System.getProperty("claude.code.entrypoint",
+                workspace.sdkCliSession() ? "sdk-cli" : "cli");
+            Telemetry.initialize(
+                !request.mode().formattedOutput(),
+                ManagedEnvironmentApplier.resolveTrustedOtelHeadersHelper(workspace.cwd()),
+                workspace.sessionIdentity().get(),
+                Path.of(workspace.cwd()),
+                entrypoint);
+            TelemetryBridge.updateSessionContext(
+                workspace.sessionIdentity().get(), workspace.cwd(), entrypoint,
+                workspace.launch().model());
+            ManagedEnvironmentApplier.emitManagedSettingsTelemetry(workspace.cwd());
+            sessionResources.own(() -> {
+                Telemetry.flush();
+                Telemetry.shutdown();
+            });
             CliToolchainAssembler.Toolchain toolchain = CliToolchainAssembler.assemble(
                 workspace, mcpRuntime, sdkBrokerRef, pluginRuntimeRef, querySessionFactory,
                 sessionResources, errorOutput);
@@ -111,6 +123,13 @@ final class CliSessionAssembler {
                         lifecycle.transcriptRecorder(), output, errorOutput));
                 lifecycle.transcriptRecorder().activateSessionMetadata(
                     engine.engine().conversation().getSessionId(), restoration.restored());
+                TelemetryBridge.updateSessionContext(
+                    engine.engine().conversation().getSessionId(),
+                    workspace.cwd(), entrypoint, workspace.launch().model());
+                String sessionStartType = restoration.restored()
+                    ? (request.session().continueLastSession() ? "continue" : "resume")
+                    : (workspace.promptNonInteractive() ? "headless" : "startup");
+                TelemetryBridge.recordSessionStart(sessionStartType);
                 if (request.session().rewindFiles() != null) {
                     return CliRewindFilesOperation.run(
                         engine.engine(), request.session().rewindFiles(), output, errorOutput);

@@ -7,6 +7,8 @@ import com.claudecode.core.engine.BashSandboxGate;
 import com.claudecode.core.engine.FileReadIgnorePattern;
 import com.claudecode.core.engine.PermissionUpdate;
 import com.claudecode.core.attachment.PlanModeExitSignal;
+import com.claudecode.core.telemetry.OtelNames;
+import com.claudecode.core.telemetry.TelemetryBridge;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.nio.file.Path;
@@ -171,8 +173,19 @@ public final class PermissionGate {
         ToolPermissionContext updated =
             contextRef.updateAndGet(ctx -> reconcileClassifierRules(update.apply(ctx)));
         if (updated.mode() != before) {
+            emitPermissionModeChanged(before, updated.mode());
             dispatchModeChanged(updated.mode());
         }
+    }
+
+    private static void emitPermissionModeChanged(PermissionMode before, PermissionMode after) {
+        if (!TelemetryBridge.isEnabled() || before == null || after == null || before == after) {
+            return;
+        }
+        TelemetryBridge.emitEvent(OtelNames.EVENT_PERMISSION_MODE_CHANGED, Map.of(
+            "from_mode", before.external(),
+            "to_mode", after.external()
+        ));
     }
 
     private void dispatchModeChanged(PermissionMode mode) {
@@ -291,7 +304,8 @@ public final class PermissionGate {
     /** Applies ordered tool permission suggestions to the live context atomically. */
     public void applyUpdates(List<PermissionUpdate> updates) {
         if (updates == null || updates.isEmpty()) return;
-        contextRef.updateAndGet(initial -> {
+        PermissionMode before = currentMode();
+        ToolPermissionContext updated = contextRef.updateAndGet(initial -> {
             ToolPermissionContext current = initial;
             for (PermissionUpdate update : updates) {
                 if (update == null) continue;
@@ -329,6 +343,9 @@ public final class PermissionGate {
             }
             return reconcileClassifierRules(current);
         });
+        if (updated.mode() != before) {
+            emitPermissionModeChanged(before, updated.mode());
+        }
     }
 
     private ToolPermissionContext transitionMode(ToolPermissionContext context,

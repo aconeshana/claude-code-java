@@ -138,6 +138,9 @@ public final class OpenAiResponsesClient implements LlmClient {
             trace.recordWireDispatch("responses", config.baseUrl(),
                 body.path("model").asText(config.model()), opts);
         }
+        LlmRequestTraceCollector.captureRawRequestBodyIfEnabled(
+            body.path("model").asText(config.model()),
+            request.querySource(), null, null, body);
         Request.Builder builder = new Request.Builder()
             .url(apiUrl)
             .header("Accept", streaming ? "text/event-stream" : "application/json")
@@ -146,6 +149,7 @@ public final class OpenAiResponsesClient implements LlmClient {
         if (trace != null) {
             builder.tag(LlmRequestTraceCollector.class, trace);
         }
+        ApiTelemetrySupport.attachRequestTelemetry(builder);
         if (StringUtils.isNotBlank(config.apiKey())) {
             builder.header("Authorization", "Bearer " + config.apiKey());
         }

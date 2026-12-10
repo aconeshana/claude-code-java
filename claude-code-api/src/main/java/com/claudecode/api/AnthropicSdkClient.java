@@ -13,6 +13,8 @@ import com.claudecode.core.message.ThinkingBlock;
 import com.claudecode.core.message.ToolUseBlock;
 import com.claudecode.core.message.Usage;
 import com.claudecode.core.metrics.LlmRequestTraceCollector;
+import com.claudecode.core.telemetry.TelemetryBridge;
+import com.claudecode.core.telemetry.TelemetryContentPolicy;
 import com.claudecode.core.message.WebSearchToolResultBlock;
 import com.claudecode.core.prompt.SystemPromptConstants;
 import com.claudecode.http.CancellationRegistrar;
@@ -446,13 +448,26 @@ public class AnthropicSdkClient implements LlmClient {
             }
         });
 
-        recordTraceIfActive(b, request);
+        recordTraceIfActive(b, request, body);
+        ApiTelemetrySupport.attachRequestTelemetry(b);
         return b.tag(RetryRequestPolicy.class,
                 RetryRequestPolicy.forQuerySource(request != null ? request.querySource() : null))
             .post(RequestBody.create(body, JSON)).build();
     }
 
-    private void recordTraceIfActive(Request.Builder b, CreateMessageRequest request) {
+    private void recordTraceIfActive(Request.Builder b, CreateMessageRequest request, String body) {
+        if (request != null && StringUtils.isNotBlank(body)
+                && TelemetryBridge.isEnabled()
+                && TelemetryBridge.contentPolicy().rawApiBodiesMode()
+                    != TelemetryContentPolicy.RawApiBodiesMode.DISABLED) {
+            try {
+                LlmRequestTraceCollector.captureRawRequestBodyIfEnabled(
+                    StringUtils.defaultIfBlank(request.model(), model),
+                    request.querySource(), null, null, mapper.readTree(body));
+            } catch (Exception _) {
+                // Best-effort raw body telemetry capture must never break API requests.
+            }
+        }
         LlmRequestTraceCollector trace = LlmRequestTraceCollector.current();
         if (trace == null || request == null) {
             return;

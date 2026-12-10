@@ -255,6 +255,7 @@ public final class GeminiClient implements LlmClient {
             .tag(RetryRequestPolicy.class,
                 RetryRequestPolicy.forQuerySource(request != null ? request.querySource() : null));
         recordTraceIfActive(builder, url, body, request, streaming);
+        ApiTelemetrySupport.attachRequestTelemetry(builder);
         if (StringUtils.isNotBlank(config.apiKey())) {
             if (Strings.CS.startsWith(config.apiKey(), "ya29.")) {
                 builder.header("Authorization", "Bearer " + config.apiKey());
@@ -269,8 +270,13 @@ public final class GeminiClient implements LlmClient {
     private void recordTraceIfActive(
             Request.Builder builder, String url, ObjectNode body,
             CreateMessageRequest request, boolean streaming) {
+        if (Strings.CS.contains(url, ":countTokens")) {
+            return;
+        }
+        LlmRequestTraceCollector.captureRawRequestBodyIfEnabled(
+            resolveModelId(request), request != null ? request.querySource() : null, null, null, body);
         LlmRequestTraceCollector trace = LlmRequestTraceCollector.current();
-        if (trace == null || Strings.CS.contains(url, ":countTokens")) {
+        if (trace == null) {
             return;
         }
         builder.tag(LlmRequestTraceCollector.class, trace);

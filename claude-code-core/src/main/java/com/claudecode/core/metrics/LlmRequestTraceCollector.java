@@ -2,6 +2,9 @@ package com.claudecode.core.metrics;
 
 import com.claudecode.core.annotation.Explanation;
 import com.claudecode.core.serialization.JsonUtils;
+import com.claudecode.core.telemetry.TelemetryAgentContext;
+import com.claudecode.core.telemetry.TelemetryBridge;
+import com.claudecode.core.telemetry.TelemetryContentPolicy;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -32,6 +35,9 @@ public final class LlmRequestTraceCollector {
     private int retry;
     private int maxRetries;
     private long retryDelayMs;
+    private long totalRetryDelayMs;
+    private String requestBodyId;
+    private String clientRequestId;
 
     public LlmRequestTraceCollector() {
         this(System.currentTimeMillis());
@@ -101,6 +107,7 @@ public final class LlmRequestTraceCollector {
         this.retry = Math.max(this.retry, attempt);
         this.maxRetries = Math.max(this.maxRetries, maxRetriesBudget);
         this.retryDelayMs = delayMs;
+        this.totalRetryDelayMs += Math.max(0L, delayMs);
         ObjectNode node = JsonUtils.getMapper().createObjectNode();
         node.put("kind", "http_retry");
         if (statusCode > 0) node.put("status", statusCode);
@@ -109,6 +116,55 @@ public final class LlmRequestTraceCollector {
         node.put("delayMs", delayMs);
         node.put("atMs", System.currentTimeMillis());
         attempts.add(node);
+    }
+
+    public synchronized void recordRequestBodyId(String bodyId) {
+        if (StringUtils.isNotBlank(bodyId)) {
+            this.requestBodyId = bodyId;
+        }
+    }
+
+    public synchronized String requestBodyId() {
+        return requestBodyId;
+    }
+
+    public synchronized void recordClientRequestId(String id) {
+        if (StringUtils.isNotBlank(id)) {
+            this.clientRequestId = id;
+        }
+    }
+
+    public synchronized String clientRequestId() {
+        return clientRequestId;
+    }
+
+    public synchronized String effectiveProtocol() {
+        return StringUtils.defaultIfBlank(effectiveProtocol, configuredProtocol);
+    }
+
+    public synchronized int retryCount() {
+        return retry;
+    }
+
+    public synchronized long totalRetryDelayMs() {
+        return totalRetryDelayMs;
+    }
+
+    /** Captures a raw outgoing LLM wire body when {@code OTEL_LOG_RAW_API_BODIES} is enabled. */
+    public static void captureRawRequestBodyIfEnabled(
+            String model, String querySource, String sessionId, String agentId, JsonNode body) {
+        if (!TelemetryBridge.isEnabled()
+                || TelemetryBridge.contentPolicy().rawApiBodiesMode()
+                    == TelemetryContentPolicy.RawApiBodiesMode.DISABLED
+                || body == null) {
+            return;
+        }
+        TelemetryAgentContext ctx = TelemetryAgentContext.forSessionAgent(sessionId, agentId);
+        String bodyId = TelemetryBridge.emitRawApiRequestBody(model, querySource, body, ctx);
+        LlmRequestTraceCollector active = current();
+        if (active != null && bodyId != null) {
+            active.recordRequestBodyId(bodyId);
+        }
     }
 
     public synchronized LlmRequestTraceRecord toRecord(

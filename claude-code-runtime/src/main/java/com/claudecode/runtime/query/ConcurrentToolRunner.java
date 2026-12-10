@@ -18,6 +18,8 @@ import com.claudecode.core.message.UserMessage;
 import com.claudecode.core.process.SubprocessEnvironment;
 import com.claudecode.core.queue.InterruptBehavior;
 import com.claudecode.core.serialization.JsonUtils;
+import com.claudecode.core.telemetry.TelemetryBridge;
+import com.claudecode.core.telemetry.TelemetrySpan;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -137,6 +139,7 @@ final class ConcurrentToolRunner implements ToolRunner {
                 });
 
                 SessionCostState boundCostState = SessionCostState.currentOrNull();
+                TelemetrySpan parentSpan = TelemetryBridge.currentSpan();
                 int idx = 0;
                 for (ToolUseBlock tub : batch) {
                     final int myIdx = idx++;
@@ -145,8 +148,9 @@ final class ConcurrentToolRunner implements ToolRunner {
                     futures.add(pool.submit(() -> {
                         ToolExecution.ToolStep step;
                         try {
-                            step = SessionCostState.callWith(boundCostState,
-                                () -> ToolExecution.execute(tub, engine, siblingAbort, emit, sourceAssistantUuid));
+                            step = SessionCostState.callWith(boundCostState, () ->
+                                TelemetryBridge.callWithSpan(parentSpan, () ->
+                                    ToolExecution.execute(tub, engine, siblingAbort, emit, sourceAssistantUuid)));
                         } catch (Throwable _) {
                             Thread.currentThread().interrupt();
                             step = cancelledToolStep(tub,

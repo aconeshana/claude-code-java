@@ -10,6 +10,7 @@ import com.claudecode.core.engine.FileStateCache;
 import com.claudecode.core.engine.SessionCostState;
 import com.claudecode.core.engine.StructuredToolOutput;
 import com.claudecode.core.engine.ToolExecutionContext;
+import com.claudecode.core.telemetry.TelemetryBridge;
 import com.claudecode.core.io.FileUtils;
 import com.claudecode.core.io.PathUtils;
 import com.claudecode.tools.skills.DynamicSkillDiscovery;
@@ -171,6 +172,7 @@ public class FileWriteTool extends AnnotatedTool<JsonNode, Object> {
             }
             result.append(CURRENT_FILE_STATE_SUFFIX);
             SessionCostState.get().recordLinesChanged(changed[0], changed[1]);
+            TelemetryBridge.recordLinesOfCode(changed[0], changed[1], context.currentModel());
             return new StructuredToolOutput(result.toString(), change);
         } catch (IOException e) {
             return "Error: failed to write file: " + e.getMessage();

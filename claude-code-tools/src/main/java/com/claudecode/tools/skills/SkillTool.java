@@ -11,6 +11,9 @@ import com.claudecode.core.message.TextBlock;
 import com.claudecode.core.message.UserMessage;
 import com.claudecode.core.model.ModelSkillVisibility;
 import com.claudecode.core.prompt.ArgumentSubstitutor;
+import com.claudecode.core.telemetry.OtelNames;
+import com.claudecode.core.telemetry.TelemetryAgentContext;
+import com.claudecode.core.telemetry.TelemetryBridge;
 import com.claudecode.permissions.PermissionDecision;
 import com.claudecode.permissions.ToolPermissionContext;
 import com.claudecode.tools.AnnotatedTool;
@@ -28,6 +31,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -159,6 +163,18 @@ public class SkillTool extends AnnotatedTool<JsonNode, ToolResult> {
 
         // addInvokedSkill after getPromptForCommand resolves the body.
         InvokedSkillRegistry.global().record(null, match, resolved);
+        if (TelemetryBridge.isEnabled()) {
+            Map<String, Object> skillAttrs = new LinkedHashMap<>();
+            skillAttrs.put("skill.name", match.name());
+            skillAttrs.put("invocation_trigger", "model");
+            if (match.source() != null) {
+                skillAttrs.put("skill.source", match.source().name().toLowerCase(Locale.ROOT));
+            }
+            TelemetryAgentContext agentCtx = context != null
+                ? TelemetryAgentContext.forSessionAgent(context.sessionId(), context.agentId())
+                : TelemetryAgentContext.MAIN;
+            TelemetryBridge.emitEvent(OtelNames.EVENT_SKILL_ACTIVATED, skillAttrs, agentCtx);
+        }
 
         // forked sub-agent (executeForkedSkill) and returns the sub-agent's result
         // text, rather than injecting inline. See runForkedSkill.

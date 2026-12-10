@@ -31,6 +31,10 @@ import com.claudecode.core.message.UserMessage;
 import com.claudecode.core.process.SubprocessEnvironment;
 import com.claudecode.core.queue.InterruptBehavior;
 import com.claudecode.core.serialization.JsonUtils;
+import com.claudecode.core.telemetry.OtelNames;
+import com.claudecode.core.telemetry.TelemetryAgentContext;
+import com.claudecode.core.telemetry.TelemetryBridge;
+import com.claudecode.core.telemetry.ToolTelemetryHelper;
 import com.claudecode.core.validation.JsonSchemaValidator;
 import com.claudecode.permissions.AutoModeClassifier;
 import com.claudecode.permissions.CommandSuggestion;
@@ -589,6 +593,9 @@ public class ToolRegistry implements ToolExecutor {
                         && mode1 == PermissionMode.DONT_ASK
                         ? MessageConstants.dontAskRejectMessage(canonicalName)
                         : "Permission to use " + canonicalName + " has been denied.";
+                emitToolDecisionTelemetry(
+                    tool, canonicalName, permissionInput, context, "reject",
+                    decisionSource(result.reason()), permCtx.mode());
                 recordPermissionDenial(context, canonicalName, permissionInput);
                 return ToolResult.error(denial).withToolUseResult("Error: " + denial);
             }
@@ -602,6 +609,9 @@ public class ToolRegistry implements ToolExecutor {
                     if (action.isEmpty()) {
 
                         // means the tool has no classifier-relevant security action.
+                        emitToolDecisionTelemetry(
+                            tool, canonicalName, permissionInput, context, "accept",
+                            "classifier", permCtx.mode());
                         return executeRegisteredTool(toolName, tool, permissionInput, context, null);
                     }
                     AutoModeClassifier.Decision classifierDecision;
@@ -619,6 +629,9 @@ public class ToolRegistry implements ToolExecutor {
                             "Classifier unavailable - blocking for safety");
                     }
                     if (!classifierDecision.shouldBlock()) {
+                        emitToolDecisionTelemetry(
+                            tool, canonicalName, permissionInput, context, "accept",
+                            "classifier", permCtx.mode());
                         return executeRegisteredTool(toolName, tool, permissionInput, context, null);
                     }
                     String denial = classifierDecision.unavailable()
@@ -627,6 +640,9 @@ public class ToolRegistry implements ToolExecutor {
                             context != null && context.currentModel() != null
                                 ? context.currentModel() : "The classifier model")
                         : MessageConstants.buildYoloRejectionMessage(classifierDecision.reason());
+                    emitToolDecisionTelemetry(
+                        tool, canonicalName, permissionInput, context, "reject",
+                        "classifier", permCtx.mode());
                     recordPermissionDenial(context, canonicalName, permissionInput);
                     return ToolResult.error(denial).withToolUseResult("Error: " + denial);
                 }
@@ -637,6 +653,9 @@ public class ToolRegistry implements ToolExecutor {
                     // REPL-less) ask→deny.
 
                     String denial = MessageConstants.autoRejectMessage(canonicalName);
+                    emitToolDecisionTelemetry(
+                        tool, canonicalName, permissionInput, context, "reject",
+                        "config", permCtx.mode());
                     recordPermissionDenial(context, canonicalName, permissionInput);
                     return ToolResult.error(denial).withToolUseResult("Error: " + denial);
                 }
@@ -692,8 +711,70 @@ public class ToolRegistry implements ToolExecutor {
                 String acceptFeedback = askResult.feedback();
                 return executeRegisteredTool(toolName, tool, execInput, context, acceptFeedback);
             }
+            if (result.decision() instanceof PermissionDecision.Allow) {
+                emitToolDecisionTelemetry(
+                    tool, canonicalName, permissionInput, context, "accept",
+                    decisionSource(result.reason()), permCtx.mode());
+            }
         }
         return executeRegisteredTool(toolName, tool, input, context, null);
+    }
+
+    private static String decisionSource(DecisionReason reason) {
+        if (reason == null) {
+            return "config";
+        }
+        return switch (reason) {
+            case DecisionReason.Hook _ -> "hook";
+            case DecisionReason.Classifier _ -> "classifier";
+            case DecisionReason.SandboxOverride _ -> "sandbox";
+            default -> "config";
+        };
+    }
+
+    private static void emitToolDecisionTelemetry(
+            Tool<?, ?> tool,
+            String canonicalName,
+            JsonNode input,
+            ToolExecutionContext context,
+            String decision,
+            String source,
+            PermissionMode mode) {
+        if (!TelemetryBridge.isEnabled()) {
+            return;
+        }
+        String mcpServer = null;
+        String mcpTool = null;
+        if (tool instanceof MCPTool mcp) {
+            var info = mcp.getToolInfo();
+            mcpServer = info.serverId();
+            mcpTool = info.name();
+        }
+        Map<String, Object> attrs = new LinkedHashMap<>();
+        attrs.put("tool_name", canonicalName);
+        attrs.put("decision", decision);
+        attrs.put("source", source);
+        if (context != null && StringUtils.isNotBlank(context.toolUseId())) {
+            attrs.put("tool_use_id", context.toolUseId());
+        }
+        if (mode != null) {
+            attrs.put("permission_mode", mode.external());
+        }
+        Map<String, Object> toolParams = ToolTelemetryHelper.buildToolParameters(
+            canonicalName, input, mcpServer, mcpTool,
+            TelemetryBridge.contentPolicy().logToolDetails());
+        if (!toolParams.isEmpty()) {
+            attrs.put("tool_parameters", JsonUtils.toJson(toolParams));
+        }
+        TelemetryAgentContext agentCtx = context != null
+            ? TelemetryAgentContext.forSessionAgent(context.sessionId(), context.agentId())
+            : TelemetryAgentContext.MAIN;
+        TelemetryBridge.emitEvent(OtelNames.EVENT_TOOL_DECISION, attrs, agentCtx);
+        if (ToolTelemetryHelper.isCodeEditTool(canonicalName)) {
+            String lang = ToolTelemetryHelper.detectLanguage(
+                ToolTelemetryHelper.extractFilePath(input));
+            TelemetryBridge.recordCodeEditDecision(canonicalName, decision, source, lang);
+        }
     }
 
     private List<String> compactTranscript(String currentToolUseId, String action) {

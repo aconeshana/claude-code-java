@@ -2,6 +2,12 @@ package com.claudecode.api;
 
 import com.claudecode.core.engine.ApiRetryEvents;
 import com.claudecode.core.metrics.LlmRequestTraceCollector;
+import com.claudecode.core.telemetry.OtelNames;
+import com.claudecode.core.telemetry.TelemetryBridge;
+import com.claudecode.core.telemetry.TelemetrySpan;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
@@ -59,9 +65,10 @@ public class RetryInterceptor implements Interceptor {
         int count529 = ApiRetryContext.initial529Errors();
         while (true) {
             Response response;
+            Request attemptRequest = prepareAttemptRequest(request, trace, attempt + 1);
             try {
                 timing.markAttemptStarted();
-                response = chain.proceed(request);
+                response = chain.proceed(attemptRequest);
             } catch (IOException e) {
                 // Connection-level failure — no Response, no status code.
 
@@ -108,6 +115,36 @@ public class RetryInterceptor implements Interceptor {
             sleepOrThrow(delay);
             attempt++;
         }
+    }
+
+    private static Request prepareAttemptRequest(
+            Request baseRequest, LlmRequestTraceCollector trace, int attemptNumber) {
+        if (!TelemetryBridge.isEnabled()) {
+            return baseRequest;
+        }
+        String clientReqId = UUID.randomUUID().toString();
+        if (trace != null) {
+            trace.recordClientRequestId(clientReqId);
+        }
+        TelemetrySpan taggedSpan = baseRequest.tag(TelemetrySpan.class);
+        TelemetrySpan activeSpan = taggedSpan != null && taggedSpan.isRecording()
+            ? taggedSpan : TelemetryBridge.currentSpan();
+        if (activeSpan != null && activeSpan.isRecording()) {
+            Map<String, Object> ev = new LinkedHashMap<>();
+            ev.put("attempt", attemptNumber);
+            ev.put("client_request_id", clientReqId);
+            activeSpan.addEvent(OtelNames.SPAN_EVENT_GEN_AI_REQUEST_ATTEMPT, ev);
+        }
+        if (TelemetryBridge.contentPolicy().propagateTraceparent()
+                && baseRequest.header("traceparent") == null) {
+            String tp = activeSpan != null && activeSpan.isRecording()
+                ? activeSpan.traceparent()
+                : TelemetryBridge.currentTraceparent();
+            if (StringUtils.isNotBlank(tp)) {
+                return baseRequest.newBuilder().header("traceparent", tp).build();
+            }
+        }
+        return baseRequest;
     }
 
     boolean isRetryable(int status) {

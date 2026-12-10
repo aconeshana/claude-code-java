@@ -71,6 +71,9 @@ public final class ClaudePaths {
 
     public static final Path PROMPT_DUMPS_DIR = CLAUDE_HOME.resolve("dump-prompts");
 
+    /** {@code ~/.claude/telemetry/} — local OTLP/JSONL telemetry log directory. */
+    public static final Path TELEMETRY_DIR = CLAUDE_HOME.resolve("telemetry");
+
     // ── dynamic path helpers ─────────────────────────────────────────────────
 
     static Path resolveClaudeHome(String configDir, Path userHome) {

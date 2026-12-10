@@ -33,6 +33,9 @@ import com.claudecode.core.message.UserMessage;
 import com.claudecode.core.model.PermissionModeKind;
 import com.claudecode.core.queue.InterruptBehavior;
 import com.claudecode.core.serialization.JsonUtils;
+import com.claudecode.core.telemetry.OtelNames;
+import com.claudecode.core.telemetry.TelemetryBridge;
+import com.claudecode.core.telemetry.TelemetrySpan;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.nio.file.Path;
@@ -303,10 +306,47 @@ final class ToolExecution {
             engine.activateMcpAttribution(
                 mcpAttribution.serverName(), mcpAttribution.toolName());
         }
+        long toolSpanStartNanos = System.nanoTime();
+        TelemetrySpan toolSpan = QueryOtelInstrumentation.startToolSpan(
+            engine, effectiveToolName, tub.id(), effectiveInput, mcpAttribution);
         ToolResult result;
         long toolStartMs = System.currentTimeMillis();
-        try {
-            result = executor.execute(tub.name(), input, ctx);
+        try (TelemetrySpan.Scope _ = toolSpan.makeCurrent()) {
+            PermissionAskCallback trackedAskCallback = wrapPermissionAskTelemetry(
+                permissionAskCallback, engine, effectiveToolName, tub.id(), effectiveInput,
+                mcpAttribution, currentPermissionMode);
+            ToolExecutionContext trackedCtx = trackedAskCallback == permissionAskCallback
+                ? ctx
+                : rebuildContextWithAskCallback(ctx, trackedAskCallback);
+            TelemetrySpan execSpan = QueryOtelInstrumentation.startToolExecutionSpan(engine, tub.id());
+            long execStartNanos = System.nanoTime();
+            try (TelemetrySpan.Scope _ = execSpan.makeCurrent()) {
+                result = executor.execute(tub.name(), input, trackedCtx);
+                long execElapsedMs = Math.max(0L, (System.nanoTime() - execStartNanos) / 1_000_000L);
+                String errText = result.isError()
+                    ? MessageConstants.extractTextContent(result.content(), "\n").trim() : null;
+                QueryOtelInstrumentation.finishToolExecutionSpan(
+                    execSpan, execElapsedMs, !result.isError(), errText, null);
+                String resultText = MessageConstants.extractTextContent(result.content(), "\n");
+                QueryOtelInstrumentation.emitToolResult(
+                    engine, effectiveToolName, tub.id(), effectiveInput, mcpAttribution,
+                    !result.isError(), execElapsedMs,
+                    result.isError() ? "tool_error" : null, errText, resultText);
+                QueryOtelInstrumentation.finishToolSpan(
+                    toolSpan, Math.max(0L, (System.nanoTime() - toolSpanStartNanos) / 1_000_000L), resultText);
+            } catch (Exception e) {
+                long execElapsedMs = Math.max(0L, (System.nanoTime() - execStartNanos) / 1_000_000L);
+                QueryOtelInstrumentation.finishToolExecutionSpan(
+                    execSpan, execElapsedMs, false, e.getMessage(), e.getClass().getSimpleName());
+                QueryOtelInstrumentation.emitToolResult(
+                    engine, effectiveToolName, tub.id(), effectiveInput, mcpAttribution,
+                    false, execElapsedMs, e.getClass().getSimpleName(), e.getMessage(), null);
+                QueryOtelInstrumentation.finishToolSpan(
+                    toolSpan, Math.max(0L, (System.nanoTime() - toolSpanStartNanos) / 1_000_000L), null);
+                throw e;
+            } finally {
+                execSpan.end();
+            }
         } catch (Exception e) {
             log.warn("[TOOL] Tool execution failed [sessionId={}, tool={}, toolUseId={}, "
                     + "agentId={}, aborted={}, failureType={}]",
@@ -332,6 +372,7 @@ final class ToolExecution {
             return new ToolStep(tub, errMsg, null, true, e, preventContinuation, stopReason,
                 List.copyOf(hookContextMessages), null);
         } finally {
+            toolSpan.end();
             if (!toolDurationTiming.handled()) {
                 toolDurationTiming.recordElapsed(
                     Math.max(0L, System.currentTimeMillis() - toolStartMs));
@@ -606,6 +647,76 @@ final class ToolExecution {
             }
             return answer;
         };
+    }
+
+    private static PermissionAskCallback wrapPermissionAskTelemetry(
+            PermissionAskCallback delegate,
+            DefaultQuerySession engine,
+            String toolName,
+            String toolUseId,
+            JsonNode input,
+            ToolExecutor.McpAttribution mcpAttribution,
+            PermissionModeKind permissionMode) {
+        if (delegate == null || !TelemetryBridge.isEnabled()) {
+            return delegate;
+        }
+        return askCtx -> {
+            long blockedStartNanos = System.nanoTime();
+            TelemetrySpan blockedSpan = TelemetryBridge.startSpan(
+                OtelNames.SPAN_TOOL_BLOCKED_ON_USER, "tool.blocked_on_user",
+                Map.of(), QueryOtelInstrumentation.agentContext(engine, null));
+            try (TelemetrySpan.Scope _ = blockedSpan.makeCurrent()) {
+                PermissionAskCallback.Result answer = delegate.ask(askCtx);
+                String decision = answer != null && answer.allowed() ? "accept" : "reject";
+                String source = answer != null && answer.allowed()
+                    ? (!answer.updatedPermissions().isEmpty() ? "user_permanent" : "user_temporary")
+                    : "user_reject";
+                if (blockedSpan.isRecording()) {
+                    blockedSpan.setAttribute(
+                        "duration_ms", Math.max(0L, (System.nanoTime() - blockedStartNanos) / 1_000_000L));
+                    blockedSpan.setAttribute("decision", decision);
+                    blockedSpan.setAttribute("source", source);
+                }
+                QueryOtelInstrumentation.emitToolDecision(
+                    engine, toolName, toolUseId, input, mcpAttribution, decision, source, permissionMode);
+                return answer;
+            } finally {
+                blockedSpan.end();
+            }
+        };
+    }
+
+    private static ToolExecutionContext rebuildContextWithAskCallback(
+            ToolExecutionContext ctx, PermissionAskCallback callback) {
+        return ToolExecutionContext.builder(ctx.abortController(), ctx.sessionId())
+            .workingDirectory(ctx.workingDirectory())
+            .progressSink(ctx.progressSink())
+            .permissionAskCallback(callback)
+            .fileStateCache(ctx.fileStateCache())
+            .fileHistoryManager(ctx.fileHistoryManager())
+            .currentUserMessageId(ctx.currentUserMessageId())
+            .messageQueueManager(ctx.messageQueueManager())
+            .agentId(ctx.agentId())
+            .agentDepth(ctx.agentDepth())
+            .subagentMaxDepthSnapshot(ctx.subagentMaxDepthSnapshot())
+            .nestedMemoryAttachmentTriggers(ctx.nestedMemoryAttachmentTriggers())
+            .loadedNestedMemoryPaths(ctx.loadedNestedMemoryPaths())
+            .teamMemoryEnabled(ctx.teamMemoryEnabled())
+            .currentModel(ctx.currentModel())
+            .sandboxConfig(ctx.sandboxConfig())
+            .readDenyIgnorePatterns(ctx.readDenyIgnorePatterns())
+            .toolUseId(ctx.toolUseId())
+            .toolDurationTiming(ctx.toolDurationTiming())
+            .turnTokenBudget(ctx.turnTokenBudget())
+            .workingDirectoryController(ctx.workingDirectoryController())
+            .enabledTools(ctx.enabledTools())
+            .permissionDenialSink(ctx.permissionDenialSink())
+            .currentPermissionMode(ctx.currentPermissionMode())
+            .conversationMessages(ctx.conversationMessages())
+            .renderedSystemPrompt(ctx.renderedSystemPrompt())
+            .thinkingEnabled(ctx.thinkingEnabled())
+            .thinkingBudgetTokens(ctx.thinkingBudgetTokens())
+            .build();
     }
 
     private static boolean preservesToolResultBlocks(ToolResult result) {

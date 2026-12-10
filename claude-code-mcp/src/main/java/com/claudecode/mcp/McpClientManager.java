@@ -9,6 +9,11 @@ import com.claudecode.core.mcp.ChannelMessageWrapper;
 import com.claudecode.core.queue.MessageQueueManager;
 import com.claudecode.core.queue.QueuedCommand;
 import com.claudecode.core.serialization.JsonUtils;
+import com.claudecode.core.telemetry.OtelNames;
+import com.claudecode.core.telemetry.TelemetryAgentContext;
+import com.claudecode.core.telemetry.TelemetryBridge;
+import com.claudecode.core.telemetry.TelemetrySpan;
+import com.claudecode.core.telemetry.ToolTelemetryHelper;
 import com.claudecode.core.text.UnicodeSanitizer;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -113,6 +118,7 @@ public class McpClientManager implements McpClientRuntime, AutoCloseable {
         // Disconnect existing connection if present
         disconnect(config.name());
 
+        long connectStartMs = System.currentTimeMillis();
         McpTransport transport = createTransport(config);
         McpConnection connection = new McpConnection(config, transport, false);
         if (retainedTools != null) {
@@ -140,13 +146,36 @@ public class McpClientManager implements McpClientRuntime, AutoCloseable {
             if (connection.hasExperimentalCapability("claude/channel")) {
                 registerChannelNotificationHandler(transport, config);
             }
+            emitMcpConnectionEvent(
+                config, "connected", System.currentTimeMillis() - connectStartMs, null);
         } catch (RuntimeException | Error failure) {
+            emitMcpConnectionEvent(
+                config, "failed", System.currentTimeMillis() - connectStartMs,
+                failure.getMessage() != null ? failure.getMessage() : failure.getClass().getSimpleName());
             connections.remove(config.name(), connection);
             closeAfterFailure(connection, failure);
             throw failure;
         }
 
         LOG.info("Connected to MCP server '{}'", config.name());
+    }
+
+    private static void emitMcpConnectionEvent(
+            McpServerConfig config, String status, long durationMs, String error) {
+        if (!TelemetryBridge.isEnabled()) {
+            return;
+        }
+        Map<String, Object> attrs = new LinkedHashMap<>();
+        attrs.put("status", status);
+        attrs.put("transport_type", config.transportType());
+        attrs.put("duration_ms", Math.max(0L, durationMs));
+        if (TelemetryBridge.contentPolicy().logToolDetails()) {
+            attrs.put("server_name", config.name());
+            if (StringUtils.isNotBlank(error)) {
+                attrs.put("error", TelemetryBridge.contentPolicy().truncate(error).content());
+            }
+        }
+        TelemetryBridge.emitEvent(OtelNames.EVENT_MCP_SERVER_CONNECTION, attrs);
     }
 
     private static final String CLIENT_PROTOCOL_VERSION = "2025-11-25";
@@ -590,9 +619,42 @@ public class McpClientManager implements McpClientRuntime, AutoCloseable {
                 serverId, _ -> new ConcurrentHashMap<>());
             progressListeners.put(toolUseId, progressListener);
         }
-        try {
-            return sendToolCallWithRecovery(serverId, params, abortController, activeIds);
+        long rpcStartMs = System.currentTimeMillis();
+        TelemetrySpan rpcSpan = TelemetrySpan.NOOP;
+        if (TelemetryBridge.isTracingEnabled()) {
+            Map<String, Object> spanAttrs = new LinkedHashMap<>();
+            spanAttrs.put("rpc.system", "mcp");
+            spanAttrs.put("rpc.service", serverId);
+            spanAttrs.put("rpc.method", "tools/call");
+            spanAttrs.put("mcp_tool", toolName);
+            if (StringUtils.isNotBlank(toolUseId)) {
+                spanAttrs.put(OtelNames.ATTR_GEN_AI_TOOL_CALL_ID, toolUseId);
+            }
+            if (TelemetryBridge.contentPolicy().logToolDetails() && args != null) {
+                String summary = ToolTelemetryHelper.summarizeToolInput(args, true);
+                if (summary != null) {
+                    spanAttrs.put("mcp_args", summary);
+                }
+            }
+            rpcSpan = TelemetryBridge.startSpan(
+                OtelNames.SPAN_MCP_RPC, "mcp.rpc", spanAttrs, TelemetryAgentContext.MAIN);
+        }
+        try (TelemetrySpan.Scope _ = rpcSpan.makeCurrent()) {
+            JsonNode result = sendToolCallWithRecovery(serverId, params, abortController, activeIds);
+            if (rpcSpan.isRecording()) {
+                rpcSpan.setAttribute("duration_ms", Math.max(0L, System.currentTimeMillis() - rpcStartMs));
+                rpcSpan.setAttribute("success", true);
+            }
+            return result;
+        } catch (RuntimeException | Error failure) {
+            if (rpcSpan.isRecording()) {
+                rpcSpan.setAttribute("duration_ms", Math.max(0L, System.currentTimeMillis() - rpcStartMs));
+                rpcSpan.setAttribute("success", false);
+                rpcSpan.setStatusError(failure.getMessage() != null ? failure.getMessage() : failure.getClass().getSimpleName());
+            }
+            throw failure;
         } finally {
+            rpcSpan.end();
             if (activeIds != null) {
                 activeIds.remove(toolUseId);
                 if (activeIds.isEmpty()) {

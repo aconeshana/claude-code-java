@@ -35,6 +35,10 @@ import com.claudecode.tools.tasks.teammate.TeammateContext;
 import com.claudecode.tools.tasks.teammate.TeammateContextHolder;
 import com.claudecode.core.effort.EffortHelpers;
 import com.claudecode.core.prompt.SystemPromptRuntime;
+import com.claudecode.core.telemetry.OtelNames;
+import com.claudecode.core.telemetry.TelemetryAgentContext;
+import com.claudecode.core.telemetry.TelemetryBridge;
+import com.claudecode.core.telemetry.TelemetrySpan;
 import com.claudecode.core.util.AgentId;
 import com.claudecode.core.message.SkillListingEntry;
 import com.claudecode.core.model.ModelSkillVisibility;
@@ -561,10 +565,28 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
         // sidechain transcript, and agent-exit cleanup. Mint it outside the
         // turn body so the lifecycle hook also runs after exceptional exits.
         String agentId = (request.agentId() != null) ? request.agentId() : AgentId.create();
+        String parentAgentId = request.parentContext() != null ? request.parentContext().agentId() : null;
+        String parentSid = request.parentContext() != null
+            ? request.parentContext().sessionId()
+            : (sessionIdentity != null ? sessionIdentity.get() : null);
+        TelemetryAgentContext agentCtx = TelemetryAgentContext.forSubagent(
+            parentSid, agentId, parentAgentId, request.subagentType());
+        TelemetrySpan spawnSpan = startSubAgentSpawnSpan(request, agentId, parentAgentId, agentCtx);
         AtomicBoolean cleaned = new AtomicBoolean(false);
-        try {
-            return runSubAgentTurn(request, agentWorktree, cleaned, agentId);
+        try (TelemetrySpan.Scope _ = spawnSpan.makeCurrent()) {
+            SubAgentResult result = runSubAgentTurn(request, agentWorktree, cleaned, agentId);
+            if (spawnSpan.isRecording()) {
+                spawnSpan.setAttribute("success", !result.isError());
+                if (result.isError()) {
+                    spawnSpan.setStatusError(result.output());
+                }
+            }
+            return result;
+        } catch (RuntimeException e) {
+            spawnSpan.setStatusError(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
+            throw e;
         } finally {
+            spawnSpan.end();
             // Exception path (runSubAgentTurn threw before its own cleanup): keep the
             // worktree on disk — we can't safely verify whether the agent made changes.
             if (agentWorktree != null && !cleaned.get()) {
@@ -575,6 +597,25 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
                 lifecycleListener.onSubAgentComplete(agentId);
             }
         }
+    }
+
+    private static TelemetrySpan startSubAgentSpawnSpan(
+            SubAgentRequest request, String agentId, String parentAgentId, TelemetryAgentContext agentCtx) {
+        if (!TelemetryBridge.isTracingEnabled()) {
+            return TelemetrySpan.NOOP;
+        }
+        Map<String, Object> attrs = new LinkedHashMap<>();
+        attrs.put("agent_type", request.subagentType() != null ? request.subagentType() : "general-purpose");
+        attrs.put("is_async", request.async());
+        attrs.put("is_fork", request.fork());
+        if (StringUtils.isNotBlank(agentId)) {
+            attrs.put(OtelNames.ATTR_AGENT_ID, agentId);
+        }
+        if (StringUtils.isNotBlank(parentAgentId)) {
+            attrs.put(OtelNames.ATTR_PARENT_AGENT_ID, parentAgentId);
+        }
+        return TelemetryBridge.startSpan(
+            OtelNames.SPAN_SUBAGENT_SPAWN, "subagent.spawn", attrs, agentCtx);
     }
 
     private SubAgentResult runSubAgentTurn(SubAgentRequest request, WorktreeService.AgentWorktree agentWorktree,
@@ -955,6 +996,38 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
             .map(path -> new WorktreeInfo(path,
                 agentWorktree != null ? agentWorktree.worktreeBranch() : null))
             .orElse(null);
+
+        if (TelemetryBridge.isEnabled()) {
+            String subagentType = effectiveRequest.subagentType() != null
+                ? effectiveRequest.subagentType() : "general-purpose";
+            boolean builtIn = BuiltInAgentDefinitions.getBuiltInAgents().stream()
+                .anyMatch(def -> Strings.CI.equals(def.agentType(), subagentType));
+            String requestedModel = effectiveRequest.model();
+            String finalModel = config.model();
+            Map<String, Object> subAttrs = new LinkedHashMap<>();
+            subAttrs.put("agent_type", subagentType);
+            subAttrs.put("is_built_in", builtIn);
+            subAttrs.put("is_async", effectiveRequest.async());
+            subAttrs.put("total_tokens", totalUsage.totalTokens());
+            subAttrs.put("total_tool_uses", toolUseCount);
+            subAttrs.put("duration_ms", durationMs);
+            if (StringUtils.isNotBlank(requestedModel)) {
+                subAttrs.put("model", requestedModel);
+            }
+            if (StringUtils.isNotBlank(finalModel)) {
+                subAttrs.put("final_model", finalModel);
+            }
+            subAttrs.put("model_swapped",
+                StringUtils.isNotBlank(requestedModel)
+                    && StringUtils.isNotBlank(finalModel)
+                    && !Strings.CS.equals(requestedModel, finalModel));
+            subAttrs.put("termination", termination.name().toLowerCase(Locale.ROOT));
+            String parentAid = parentContext != null ? parentContext.agentId() : null;
+            TelemetryBridge.emitEvent(
+                OtelNames.EVENT_SUBAGENT_COMPLETED,
+                subAttrs,
+                TelemetryAgentContext.forSubagent(parentSessionId, agentId, parentAid, subagentType));
+        }
 
         return AgentExecutionResult.builder(output.trim())
             .tokensUsed(totalUsage.totalTokens())
