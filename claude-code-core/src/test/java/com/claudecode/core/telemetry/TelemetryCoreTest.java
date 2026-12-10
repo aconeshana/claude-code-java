@@ -205,4 +205,16 @@ class TelemetryCoreTest {
         assertEquals(1, ToolTelemetryHelper.detectPullRequestCreatedCount("git push && glab mr create"));
         assertEquals(0, ToolTelemetryHelper.detectPullRequestCreatedCount("gh pr view 123"));
     }
+
+    @Test
+    void detectLanguageHandlesMalformedAndWindowsLikePathsWithoutThrowing() {
+        assertDoesNotThrow(() -> {
+            assertEquals("java", ToolTelemetryHelper.detectLanguage("/tmp/bad\0dir/Main.java"));
+            assertEquals("typescript", ToolTelemetryHelper.detectLanguage("C:\\dir:bad\\file?.ts"));
+            assertEquals("python", ToolTelemetryHelper.detectLanguage("a\\b\\script.py/"));
+            assertNull(ToolTelemetryHelper.detectLanguage("bad\0name"));
+            assertNull(ToolTelemetryHelper.detectLanguage("foo.java\0"));
+            assertNull(ToolTelemetryHelper.detectLanguage("///"));
+        });
+    }
 }

@@ -310,6 +310,7 @@ final class ToolExecution {
         TelemetrySpan toolSpan = QueryOtelInstrumentation.startToolSpan(
             engine, effectiveToolName, tub.id(), effectiveInput, mcpAttribution);
         ToolResult result;
+        String toolSpanResultText = null;
         long toolStartMs = System.currentTimeMillis();
         try (TelemetrySpan.Scope _ = toolSpan.makeCurrent()) {
             PermissionAskCallback trackedAskCallback = wrapPermissionAskTelemetry(
@@ -318,34 +319,24 @@ final class ToolExecution {
             ToolExecutionContext trackedCtx = trackedAskCallback == permissionAskCallback
                 ? ctx
                 : rebuildContextWithAskCallback(ctx, trackedAskCallback);
-            TelemetrySpan execSpan = QueryOtelInstrumentation.startToolExecutionSpan(engine, tub.id());
-            long execStartNanos = System.nanoTime();
-            try (TelemetrySpan.Scope _ = execSpan.makeCurrent()) {
+            long callStartNanos = System.nanoTime();
+            try {
                 result = executor.execute(tub.name(), input, trackedCtx);
-                long execElapsedMs = Math.max(0L, (System.nanoTime() - execStartNanos) / 1_000_000L);
+                long execElapsedMs = resolveExecutionDurationMs(toolDurationTiming, callStartNanos);
                 String errText = result.isError()
                     ? MessageConstants.extractTextContent(result.content(), "\n").trim() : null;
-                QueryOtelInstrumentation.finishToolExecutionSpan(
-                    execSpan, execElapsedMs, !result.isError(), errText, null);
                 String resultText = MessageConstants.extractTextContent(result.content(), "\n");
+                toolSpanResultText = resultText;
                 QueryOtelInstrumentation.emitToolResult(
                     engine, effectiveToolName, tub.id(), effectiveInput, mcpAttribution,
                     !result.isError(), execElapsedMs,
                     result.isError() ? "tool_error" : null, errText, resultText);
-                QueryOtelInstrumentation.finishToolSpan(
-                    toolSpan, Math.max(0L, (System.nanoTime() - toolSpanStartNanos) / 1_000_000L), resultText);
             } catch (Exception e) {
-                long execElapsedMs = Math.max(0L, (System.nanoTime() - execStartNanos) / 1_000_000L);
-                QueryOtelInstrumentation.finishToolExecutionSpan(
-                    execSpan, execElapsedMs, false, e.getMessage(), e.getClass().getSimpleName());
+                long execElapsedMs = resolveExecutionDurationMs(toolDurationTiming, callStartNanos);
                 QueryOtelInstrumentation.emitToolResult(
                     engine, effectiveToolName, tub.id(), effectiveInput, mcpAttribution,
                     false, execElapsedMs, e.getClass().getSimpleName(), e.getMessage(), null);
-                QueryOtelInstrumentation.finishToolSpan(
-                    toolSpan, Math.max(0L, (System.nanoTime() - toolSpanStartNanos) / 1_000_000L), null);
                 throw e;
-            } finally {
-                execSpan.end();
             }
         } catch (Exception e) {
             log.warn("[TOOL] Tool execution failed [sessionId={}, tool={}, toolUseId={}, "
@@ -372,7 +363,9 @@ final class ToolExecution {
             return new ToolStep(tub, errMsg, null, true, e, preventContinuation, stopReason,
                 List.copyOf(hookContextMessages), null);
         } finally {
-            toolSpan.end();
+            QueryOtelInstrumentation.finishToolSpan(
+                toolSpan, Math.max(0L, (System.nanoTime() - toolSpanStartNanos) / 1_000_000L),
+                toolSpanResultText);
             if (!toolDurationTiming.handled()) {
                 toolDurationTiming.recordElapsed(
                     Math.max(0L, System.currentTimeMillis() - toolStartMs));
@@ -647,6 +640,19 @@ final class ToolExecution {
             }
             return answer;
         };
+    }
+
+    private static long resolveExecutionDurationMs(
+            ToolExecutionContext.ToolDurationTiming timing, long callStartNanos) {
+        if (timing != null) {
+            if (timing.reported()) {
+                return Math.max(0L, timing.recordedElapsedMs());
+            }
+            if (timing.handled()) {
+                return 0L;
+            }
+        }
+        return Math.max(0L, (System.nanoTime() - callStartNanos) / 1_000_000L);
     }
 
     private static PermissionAskCallback wrapPermissionAskTelemetry(

@@ -18,6 +18,7 @@ public final class TelemetryBridge {
 
     private static volatile TelemetrySink active = TelemetrySink.NOOP;
     private static final ActiveTimeTracker ACTIVE_TIME_TRACKER = new ActiveTimeTracker();
+    private static final ScopedValue<TelemetryContext> SCOPED_CONTEXT = ScopedValue.newInstance();
 
     private TelemetryBridge() {}
 
@@ -59,6 +60,35 @@ public final class TelemetryBridge {
 
     public static void setPromptId(String promptId) {
         active.setPromptId(promptId);
+    }
+
+    public static TelemetryContext currentContext() {
+        return SCOPED_CONTEXT.isBound() ? SCOPED_CONTEXT.get() : TelemetryContext.EMPTY;
+    }
+
+    public static String currentSessionId() {
+        return currentContext().sessionId();
+    }
+
+    public static String currentPromptId() {
+        return currentContext().promptId();
+    }
+
+    public static void runWithContext(TelemetryContext context, Runnable action) {
+        TelemetryContext effective = context != null ? context : TelemetryContext.EMPTY;
+        if (effective.isEmpty() && !SCOPED_CONTEXT.isBound()) {
+            action.run();
+            return;
+        }
+        ScopedValue.where(SCOPED_CONTEXT, effective).run(action);
+    }
+
+    public static <T> T callWithContext(TelemetryContext context, Supplier<T> action) {
+        TelemetryContext effective = context != null ? context : TelemetryContext.EMPTY;
+        if (effective.isEmpty() && !SCOPED_CONTEXT.isBound()) {
+            return action.get();
+        }
+        return ScopedValue.where(SCOPED_CONTEXT, effective).call(action::get);
     }
 
     public static void recordSessionStart(String startType) {

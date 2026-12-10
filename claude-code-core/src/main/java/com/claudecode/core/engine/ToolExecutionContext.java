@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.function.LongConsumer;
 import java.util.function.LongSupplier;
@@ -314,6 +315,7 @@ public record ToolExecutionContext(
         private final LongSupplier nanoClock;
         private final AtomicBoolean handled = new AtomicBoolean();
         private final AtomicBoolean reported = new AtomicBoolean();
+        private final AtomicLong recordedElapsedMs = new AtomicLong(-1L);
 
         public ToolDurationTiming(LongConsumer sink) {
             this(sink, System::nanoTime);
@@ -339,9 +341,15 @@ public record ToolExecutionContext(
 
         public void recordElapsed(long elapsedMs) {
             handled.set(true);
+            long clamped = Math.max(0L, elapsedMs);
             if (reported.compareAndSet(false, true)) {
-                sink.accept(Math.max(0L, elapsedMs));
+                recordedElapsedMs.set(clamped);
+                sink.accept(clamped);
             }
+        }
+
+        public long recordedElapsedMs() {
+            return recordedElapsedMs.get();
         }
 
         public boolean handled() {

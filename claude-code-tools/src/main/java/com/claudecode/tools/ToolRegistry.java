@@ -34,6 +34,7 @@ import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.core.telemetry.OtelNames;
 import com.claudecode.core.telemetry.TelemetryAgentContext;
 import com.claudecode.core.telemetry.TelemetryBridge;
+import com.claudecode.core.telemetry.TelemetrySpan;
 import com.claudecode.core.telemetry.ToolTelemetryHelper;
 import com.claudecode.core.validation.JsonSchemaValidator;
 import com.claudecode.permissions.AutoModeClassifier;
@@ -858,8 +859,11 @@ public class ToolRegistry implements ToolExecutor {
                                                 ToolExecutionContext context, String acceptFeedback) {
         ToolExecutionContext.ToolDurationTiming timing =
             context != null ? context.toolDurationTiming() : null;
-        long startNanos = timing != null ? timing.startNanos() : 0L;
-        try {
+        long startNanos = timing != null ? timing.startNanos() : System.nanoTime();
+        TelemetrySpan execSpan = startToolExecutionSpan(context);
+        ToolResult finalResult = null;
+        Exception caughtException = null;
+        try (TelemetrySpan.Scope _ = execSpan.makeCurrent()) {
             logRegistryEvent("execute.invoke", toolName, "-");
             ToolCallResult<?> invocation = executeRaw(tool, input, context);
             Object result = invocation.rawResult();
@@ -868,12 +872,71 @@ public class ToolRegistry implements ToolExecutor {
             ToolResult success = applySkillModifier(mapped != null
                 ? mapped : toSuccessResult(result, tool, input), context);
             success = ToolResultStorage.process(success, tool, context);
-            return acceptFeedback != null ? success.withAcceptFeedback(acceptFeedback) : success;
+            finalResult = acceptFeedback != null ? success.withAcceptFeedback(acceptFeedback) : success;
+            return finalResult;
         } catch (Exception e) {
+            caughtException = e;
             logRegistryEvent("execute.failure", toolName, e.toString());
-            return ToolResult.error(ToolErrors.formatError(e));
+            finalResult = ToolResult.error(ToolErrors.formatError(e));
+            return finalResult;
         } finally {
-            if (timing != null) timing.recordSince(startNanos);
+            long execElapsedMs;
+            if (timing != null) {
+                timing.recordSince(startNanos);
+                execElapsedMs = Math.max(0L, timing.recordedElapsedMs());
+            } else {
+                execElapsedMs = Math.max(0L, (System.nanoTime() - startNanos) / 1_000_000L);
+            }
+            finishToolExecutionSpan(execSpan, execElapsedMs, finalResult, caughtException);
+        }
+    }
+
+    private static TelemetrySpan startToolExecutionSpan(ToolExecutionContext context) {
+        if (!TelemetryBridge.isTracingEnabled()) {
+            return TelemetrySpan.NOOP;
+        }
+        Map<String, Object> attrs = new LinkedHashMap<>();
+        String toolUseId = context != null ? context.toolUseId() : null;
+        if (StringUtils.isNotBlank(toolUseId)) {
+            attrs.put("tool_use_id", toolUseId);
+            attrs.put(OtelNames.ATTR_GEN_AI_TOOL_CALL_ID, toolUseId);
+        }
+        TelemetryAgentContext agentCtx = context != null
+            ? TelemetryAgentContext.forSessionAgent(context.sessionId(), context.agentId())
+            : TelemetryAgentContext.MAIN;
+        return TelemetryBridge.startSpan(
+            OtelNames.SPAN_TOOL_EXECUTION, "tool.execution", attrs, agentCtx);
+    }
+
+    private static void finishToolExecutionSpan(
+            TelemetrySpan execSpan, long durationMs, ToolResult result, Exception caught) {
+        if (execSpan == null) {
+            return;
+        }
+        try {
+            if (execSpan.isRecording()) {
+                boolean success = caught == null && result != null && !result.isError();
+                execSpan.setAttribute("duration_ms", Math.max(0L, durationMs));
+                execSpan.setAttribute("success", success);
+                if (!success) {
+                    execSpan.setAttribute("error.type", "tool_error");
+                    String errText = caught != null
+                        ? caught.getMessage()
+                        : (result != null
+                            ? MessageConstants.extractTextContent(result.content(), "\n").trim()
+                            : null);
+                    if (StringUtils.isNotBlank(errText)) {
+                        execSpan.setAttribute("error", errText);
+                    }
+                    if (caught != null) {
+                        execSpan.setAttribute("error_class", caught.getClass().getSimpleName());
+                        execSpan.recordException(caught);
+                    }
+                    execSpan.setStatusError(errText);
+                }
+            }
+        } finally {
+            execSpan.end();
         }
     }
 

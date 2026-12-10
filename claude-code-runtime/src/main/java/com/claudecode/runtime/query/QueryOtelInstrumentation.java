@@ -436,41 +436,6 @@ final class QueryOtelInstrumentation {
             OtelNames.SPAN_TOOL, "tool", attrs, agentContext(engine, null));
     }
 
-    static TelemetrySpan startToolExecutionSpan(DefaultQuerySession engine, String toolUseId) {
-        if (!TelemetryBridge.isTracingEnabled()) {
-            return TelemetrySpan.NOOP;
-        }
-        Map<String, Object> attrs = new LinkedHashMap<>();
-        if (StringUtils.isNotBlank(toolUseId)) {
-            attrs.put("tool_use_id", toolUseId);
-            attrs.put(OtelNames.ATTR_GEN_AI_TOOL_CALL_ID, toolUseId);
-        }
-        return TelemetryBridge.startSpan(
-            OtelNames.SPAN_TOOL_EXECUTION, "tool.execution", attrs, agentContext(engine, null));
-    }
-
-    static void finishToolExecutionSpan(
-            TelemetrySpan execSpan, long durationMs, boolean success, String error, String errorClass) {
-        if (execSpan == null) {
-            return;
-        }
-        if (execSpan.isRecording()) {
-            execSpan.setAttribute("duration_ms", Math.max(0L, durationMs));
-            execSpan.setAttribute("success", success);
-            if (!success) {
-                execSpan.setAttribute("error.type", "tool_error");
-                if (StringUtils.isNotBlank(error)) {
-                    execSpan.setAttribute("error", error);
-                }
-                if (StringUtils.isNotBlank(errorClass)) {
-                    execSpan.setAttribute("error_class", errorClass);
-                }
-                execSpan.setStatusError(error);
-            }
-        }
-        execSpan.end();
-    }
-
     static void emitToolDecision(
             DefaultQuerySession engine,
             String toolName,

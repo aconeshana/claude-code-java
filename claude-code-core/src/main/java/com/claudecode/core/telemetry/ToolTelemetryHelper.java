@@ -2,7 +2,6 @@ package com.claudecode.core.telemetry;
 
 import com.claudecode.core.serialization.JsonUtils;
 import com.fasterxml.jackson.databind.JsonNode;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -99,14 +98,33 @@ public final class ToolTelemetryHelper {
         if (StringUtils.isBlank(filePath)) {
             return null;
         }
-        String fileName = Path.of(filePath).getFileName() != null
-            ? Path.of(filePath).getFileName().toString()
-            : filePath;
+        int end = filePath.length();
+        while (end > 0) {
+            char trailing = filePath.charAt(end - 1);
+            if (trailing == '/' || trailing == '\\') {
+                end--;
+            } else {
+                break;
+            }
+        }
+        if (end == 0) {
+            return null;
+        }
+        int lastSlash = filePath.lastIndexOf('/', end - 1);
+        int lastBackslash = filePath.lastIndexOf('\\', end - 1);
+        int lastSep = Math.max(lastSlash, lastBackslash);
+        String fileName = filePath.substring(lastSep + 1, end);
         int dot = fileName.lastIndexOf('.');
         if (dot <= 0 || dot == fileName.length() - 1) {
             return null;
         }
         String ext = fileName.substring(dot + 1).toLowerCase(Locale.ROOT);
+        for (int i = 0; i < ext.length(); i++) {
+            char ch = ext.charAt(i);
+            if (ch <= 0x20 || ch == 0x7F) {
+                return null;
+            }
+        }
         return EXTENSION_LANGUAGES.getOrDefault(ext, ext);
     }
 

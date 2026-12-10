@@ -68,6 +68,7 @@ import com.claudecode.core.process.SubprocessEnvironment;
 import com.claudecode.core.queue.MessageQueueManager;
 import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.core.telemetry.TelemetryBridge;
+import com.claudecode.core.telemetry.TelemetryContext;
 import com.claudecode.core.telemetry.TelemetrySpan;
 import com.claudecode.core.text.FormatUtils;
 import com.claudecode.runtime.metrics.SessionMetricsTracker;
@@ -146,23 +147,25 @@ class QueryLoop implements SdkEventSequencedIterator {
         this.options = options;
         this.messageQueue = engine.getMessageQueue();
         SessionCostState boundCostState = SessionCostState.currentOrNull();
+        TelemetryContext parentTelemetryCtx = TelemetryBridge.currentContext();
         TelemetrySpan parentSpan = TelemetryBridge.currentSpan();
         Thread.ofVirtual().name("query-loop-v2").start(() ->
             SessionCostState.runWith(boundCostState, () ->
-                TelemetryBridge.runWithSpan(parentSpan, () -> {
-                    try {
-                        runLoop(engine, params);
-                    } catch (Exception e) {
-                        log.error("[QUERY] Query loop failed unexpectedly [sessionId={}, model={}, "
-                                + "querySource={}, agentId={}, failureType={}]",
-                            engine.getSessionId(), params.model(), params.querySource(),
-                            engine.getConfig().agentId(), e.getClass().getName(),
-                            ErrorUtils.redactedForLogging(e));
-                        emit(SDKMessage.error(e));
-                    } finally {
-                        emit(SDKMessage.SENTINEL);
-                    }
-                })));
+                TelemetryBridge.runWithContext(parentTelemetryCtx, () ->
+                    TelemetryBridge.runWithSpan(parentSpan, () -> {
+                        try {
+                            runLoop(engine, params);
+                        } catch (Exception e) {
+                            log.error("[QUERY] Query loop failed unexpectedly [sessionId={}, model={}, "
+                                    + "querySource={}, agentId={}, failureType={}]",
+                                engine.getSessionId(), params.model(), params.querySource(),
+                                engine.getConfig().agentId(), e.getClass().getName(),
+                                ErrorUtils.redactedForLogging(e));
+                            emit(SDKMessage.error(e));
+                        } finally {
+                            emit(SDKMessage.SENTINEL);
+                        }
+                    }))));
     }
 
     @Override
@@ -446,45 +449,48 @@ class QueryLoop implements SdkEventSequencedIterator {
         }
 
         SessionMetricsTracker sessionMetrics = engine.sessionMetricsTracker();
-        String metricsTurnId = engine.getCurrentTurnMessageId();
-        if (StringUtils.isBlank(metricsTurnId)) metricsTurnId = UUID.randomUUID().toString();
+        String rawTurnId = engine.getCurrentTurnMessageId();
+        String metricsTurnId = StringUtils.isBlank(rawTurnId) ? UUID.randomUUID().toString() : rawTurnId;
         sessionMetrics.beginTurn(metricsTurnId);
         boolean isRootTurn = prompt != null && StringUtils.isBlank(config.agentId());
         String turnPromptText = prompt != null ? promptText(prompt) : "";
         String activeOpId = "turn-" + metricsTurnId;
-        TelemetrySpan interactionSpan = TelemetrySpan.NOOP;
-        if (isRootTurn) {
-            TelemetryBridge.setPromptId(metricsTurnId);
-            TelemetryBridge.activeTime().recordUserActivity();
-            interactionSpan = QueryOtelInstrumentation.startInteractionSpan(
-                engine, turnPromptText, metricsTurnId);
-        }
-        TelemetryBridge.activeTime().startCliActivity(activeOpId);
-        try (TelemetrySpan.Scope _ = interactionSpan.makeCurrent()) {
+        TelemetryContext inheritedTelemetryCtx = TelemetryBridge.currentContext();
+        String turnSessionId = StringUtils.firstNonBlank(
+            engine.getSessionId(), inheritedTelemetryCtx.sessionId());
+        String turnPromptId = isRootTurn ? metricsTurnId : inheritedTelemetryCtx.promptId();
+        TelemetryContext turnTelemetryCtx = TelemetryContext.of(turnSessionId, turnPromptId);
+        TelemetryBridge.runWithContext(turnTelemetryCtx, () -> {
+            TelemetrySpan interactionSpan = TelemetrySpan.NOOP;
             if (isRootTurn) {
-                QueryOtelInstrumentation.emitUserPrompt(engine, turnPromptText, metricsTurnId);
+                TelemetryBridge.activeTime().recordUserActivity();
+                interactionSpan = QueryOtelInstrumentation.startInteractionSpan(
+                    engine, turnPromptText, metricsTurnId);
             }
-            LoopContext ctx = createLoopContext(engine, params, loopStartTime, profiler, sessionMetrics);
-            while (true) {
-                LoopAction action = runIteration(ctx);
-                if (action == LoopAction.TERMINATED) {
-                    return;
+            TelemetryBridge.activeTime().startCliActivity(activeOpId);
+            try (TelemetrySpan.Scope _ = interactionSpan.makeCurrent()) {
+                if (isRootTurn) {
+                    QueryOtelInstrumentation.emitUserPrompt(engine, turnPromptText, metricsTurnId);
                 }
-                if (action == LoopAction.COMPLETE_NORMAL) {
-                    break;
+                LoopContext ctx = createLoopContext(engine, params, loopStartTime, profiler, sessionMetrics);
+                while (true) {
+                    LoopAction action = runIteration(ctx);
+                    if (action == LoopAction.TERMINATED) {
+                        return;
+                    }
+                    if (action == LoopAction.COMPLETE_NORMAL) {
+                        break;
+                    }
                 }
+                emitResult(engine, new Terminal.Normal(), ctx.state.turnCount(), ctx.lastStopReason,
+                    loopStartTime, ctx.state.structuredOutput());
+            } finally {
+                TelemetryBridge.activeTime().endCliActivity(activeOpId);
+                interactionSpan.end();
+                profiler.finishTurn();
+                sessionMetrics.endTurn();
             }
-            emitResult(engine, new Terminal.Normal(), ctx.state.turnCount(), ctx.lastStopReason,
-                loopStartTime, ctx.state.structuredOutput());
-        } finally {
-            TelemetryBridge.activeTime().endCliActivity(activeOpId);
-            interactionSpan.end();
-            if (isRootTurn) {
-                TelemetryBridge.setPromptId(null);
-            }
-            profiler.finishTurn();
-            sessionMetrics.endTurn();
-        }
+        });
     }
 
     private LoopContext createLoopContext(DefaultQuerySession engine,
@@ -1593,10 +1599,11 @@ class QueryLoop implements SdkEventSequencedIterator {
         long compactTurn = engine.sessionMetricsTracker().currentTurn();
         long compactStep = engine.sessionMetricsTracker().currentStep();
         String compactTrigger = reactive ? "reactive" : "auto";
-        long compactStartMs = System.currentTimeMillis();
+        long compactStartNanos = System.nanoTime();
         TelemetrySpan compactSpan = QueryOtelInstrumentation.startCompactionSpan(
             engine, compactTrigger, engine.getMutableMessages().size());
-        QueryDeps.AutoCompactResult result;
+        QueryDeps.AutoCompactResult result = null;
+        Throwable compactFailure = null;
         try (TelemetrySpan.Scope _ = compactSpan.makeCurrent()) {
             result = LlmRequestTraceCollector.observe(
                 compactTrace,
@@ -1607,10 +1614,29 @@ class QueryLoop implements SdkEventSequencedIterator {
                     : params.deps().autocompact(
                         engine.getMutableMessages(), params.model(), params.querySource(), effective,
                         effectiveHookInstructions, snipTokensFreed));
+        } catch (Throwable t) {
+            compactFailure = t;
+            if (compactSpan.isRecording()) {
+                compactSpan.recordException(t);
+            }
+            throw t;
+        } finally {
+            long compactElapsedMs = Math.max(0L, (System.nanoTime() - compactStartNanos) / 1_000_000L);
+            if (result != null) {
+                QueryOtelInstrumentation.finishCompaction(
+                    compactSpan, engine, compactTrigger, compactElapsedMs,
+                    result.compactionResult(), result.compactError());
+            } else {
+                String errMsg = compactFailure != null
+                    ? (StringUtils.isNotBlank(compactFailure.getMessage())
+                        ? compactFailure.getMessage()
+                        : compactFailure.getClass().getSimpleName())
+                    : "compaction aborted";
+                QueryOtelInstrumentation.finishCompaction(
+                    compactSpan, engine, compactTrigger, compactElapsedMs, null, errMsg);
+            }
+            compactSpan.end();
         }
-        QueryOtelInstrumentation.finishCompaction(
-            compactSpan, engine, compactTrigger, System.currentTimeMillis() - compactStartMs,
-            result.compactionResult(), result.compactError());
         if (result.compactionResult() != null || result.compactError() != null) {
             recordLlmTrace(engine, compactTrace, compactTurn, compactStep, "compaction",
                 params.model(), null,
