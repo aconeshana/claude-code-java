@@ -158,9 +158,12 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
         if (messages == frozen.messageCount() && Strings.CS.equals(summary, frozen.summary())) {
             return host;
         }
+        Instant modifiedAt = messages > frozen.messageCount()
+            ? Instant.now()
+            : frozen.modifiedAt();
         return new SessionHostSession(
             new SessionHostInfo(frozen.id(), frozen.workDir(), summary, messages,
-                frozen.modifiedAt(), frozen.gitBranch()),
+                modifiedAt, frozen.gitBranch()),
             host.events(), host.submitter(),
             host.models(), host.efforts(), host.compacts(),
             host.permissions(), host.cancels(), host.rewinds());

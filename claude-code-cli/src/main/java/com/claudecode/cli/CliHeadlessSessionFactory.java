@@ -488,8 +488,11 @@ final class CliHeadlessSessionFactory {
         HeadlessSessionTitleCoordinator titleCoordinator = titleGenerator != null
             ? HeadlessSessionTitleCoordinator.create(engine, titleGenerator, projectPath, null)
             : null;
+        Instant initialModifiedAt = priorMessages.isEmpty()
+            ? Instant.now()
+            : latestMessageTimestamp(priorMessages);
         SessionHostInfo info = new SessionHostInfo(
-            sessionId, projectPath, "", 0, Instant.now(), "");
+            sessionId, projectPath, "", priorMessages.size(), initialModifiedAt, "");
         HeadlessTurnDriver driver = new HeadlessTurnDriver(engine, events,
             file -> RemoteAttachmentStore.persist(projectPath, sessionId,
                 submissionMessageId(file), file).toString(),
@@ -731,6 +734,18 @@ final class CliHeadlessSessionFactory {
     /** A fresh session id for open requests without one. */
     static String newSessionId() {
         return UUID.randomUUID().toString();
+    }
+
+    private static Instant latestMessageTimestamp(List<Message> messages) {
+        Instant latest = null;
+        for (Message message : messages) {
+            if (message == null) continue;
+            Instant ts = message.timestamp().orElse(null);
+            if (ts != null && (latest == null || ts.isAfter(latest))) {
+                latest = ts;
+            }
+        }
+        return latest;
     }
 
     private record NoopSink() implements SessionSink {

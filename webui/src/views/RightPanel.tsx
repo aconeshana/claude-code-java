@@ -138,8 +138,13 @@ export function RightPanel({ canShow }: RightbarOwnerProps): ReactNode {
 
   const latestTurn = useMemo(() => {
     if (openReview != null && openReview.sessionId === sessionId) return openReview.turn
-    const msgCount = conversation?.messages.filter((m) => m.kind === 'assistant').length ?? 0
-    return msgCount > 0 ? msgCount : 1
+    const messages = conversation?.messages ?? []
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      const msg = messages[i]
+      if (msg?.kind === 'assistant' && msg.turn != null && msg.turn > 0) return msg.turn
+    }
+    const userCount = messages.filter((m) => m.kind === 'user').length
+    return userCount > 0 ? userCount : 1
   }, [openReview, sessionId, conversation])
 
   const renderTab = useCallback((tab: TabRecord): ReactNode => {

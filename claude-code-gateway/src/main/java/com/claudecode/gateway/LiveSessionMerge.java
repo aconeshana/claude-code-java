@@ -99,8 +99,8 @@ final class LiveSessionMerge {
                 rows.add(new SessionEntry(
                     row.id(),
                     summary,
-                    live.messageCount(),
-                    live.lastModifiedMs(),
+                    Math.max(row.messageCount(), live.messageCount()),
+                    Math.max(row.lastModifiedMs(), live.lastModifiedMs()),
                     row.gitBranch(),
                     row.cwd(),
                     row.customTitle(),

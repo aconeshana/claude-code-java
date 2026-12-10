@@ -226,4 +226,18 @@ class LiveSessionMergeTest {
         SessionEntry overlaid = merged.getFirst().sessions().getFirst();
         assertEquals("Stored AI title", overlaid.summary());
     }
+
+    @Test
+    void preservesCatalogModifiedTimestampWhenResumedLiveSessionHasNoNewerActivity() {
+        SessionEntry historical = row("sess-old", 10_000L);
+        SessionHostInfo resumedWithoutNewTurn = new SessionHostInfo(
+            "sess-old", "/repo", "", 1, null, "main");
+
+        List<ProjectEntry> merged = LiveSessionMerge.merge(
+            List.of(project("/repo", historical)), List.of(resumedWithoutNewTurn), IDENTITY);
+
+        SessionEntry overlaid = merged.getFirst().sessions().getFirst();
+        assertEquals(10_000L, overlaid.lastModifiedMs(),
+            "opening a historical session must not wipe or bump its stored lastModifiedMs");
+    }
 }

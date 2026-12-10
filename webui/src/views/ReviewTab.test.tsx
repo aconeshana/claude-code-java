@@ -6,6 +6,9 @@ import { useLocale } from '../store/locale'
 import { changesDiffStore, changesSummaryStore } from '../store/changes'
 import { reviewStore, reviewTabId, useReviewSeat } from '../store/review'
 import { useFilePreviewSeat } from '../store/filePreview'
+import { useSessions } from '../store/sessions'
+import { useConversations } from '../store/conversations'
+import { useRightSidebar } from '../store/rightSidebar'
 import { RightPanel } from './RightPanel'
 
 declare global {
@@ -242,5 +245,54 @@ describe('RightPanel review and preview', () => {
     expect(container.querySelector('[data-file-preview]')).toBeNull()
     expect(useReviewSeat.getState().open?.turn).toBe(TURN)
     expect(diffLines().length).toBeGreaterThan(0)
+  })
+
+  it('opens the real 1-based turn number rather than assistant step count from the guide tab', async () => {
+    const requestedUrls: string[] = []
+    vi.stubGlobal('fetch', vi.fn((input: string | URL) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      requestedUrls.push(url)
+      return Promise.resolve(new Response(JSON.stringify({ ...SUMMARY, turn: 2 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }))
+    }))
+
+    const guideSession = 'sess-guide-turn'
+    useReviewSeat.setState({ open: null })
+    useSessions.setState({ selectedSessionId: guideSession })
+    useConversations.setState({
+      conversations: {
+        [guideSession]: {
+          messages: [
+            { id: 'u1', kind: 'user', text: 'first', images: [] },
+            { id: 'a1', kind: 'assistant', open: false, textBlocks: ['step 1'], thinkingBlocks: [], toolCalls: [] },
+            { id: 'a2', kind: 'assistant', open: false, textBlocks: ['step 2'], thinkingBlocks: [], toolCalls: [], turn: 1 },
+            { id: 'u2', kind: 'user', text: 'second', images: [] },
+            { id: 'a3', kind: 'assistant', open: false, textBlocks: ['step 3'], thinkingBlocks: [], toolCalls: [] },
+            { id: 'a4', kind: 'assistant', open: false, textBlocks: ['step 4'], thinkingBlocks: [], toolCalls: [] },
+            { id: 'a5', kind: 'assistant', open: false, textBlocks: ['done'], thinkingBlocks: [], toolCalls: [], turn: 2 },
+          ],
+          lastFrameId: 0,
+          turnRunning: false,
+          lastError: null,
+        },
+      },
+    })
+    useRightSidebar.getState().ensure(guideSession)
+    useRightSidebar.getState().expand(guideSession)
+    await act(async () => {
+      root.render(<RightPanel canShow viewportWidth={1440} width={432} />)
+    })
+
+    const reviewBtn = Array.from(container.querySelectorAll('button'))
+      .find((btn) => btn.textContent?.includes('改动评审'))
+    expect(reviewBtn).toBeDefined()
+    await act(async () => {
+      reviewBtn!.click()
+    })
+
+    expect(requestedUrls.some((u) => u.includes('turn=2'))).toBe(true)
+    expect(requestedUrls.some((u) => u.includes('turn=5'))).toBe(false)
   })
 })
