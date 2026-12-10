@@ -440,6 +440,45 @@ describe('turn tail anchor', () => {
     const derived = view()
     expect([...derived.tailAnchors]).toEqual([rows[1].id])
   })
+
+  it('does not place a tail anchor on an intermediate completed reply while the turn is still running', () => {
+    // Reproduces mid-turn snapshot/stream where an earlier step is already complete
+    // while a later step is still running: no turn-tail bar may appear mid-turn.
+    useConversations.setState({
+      conversations: {
+        [SESSION]: {
+          messages: [
+            { id: 'u1', kind: 'user', text: 'check agents' },
+            {
+              id: 'a1',
+              kind: 'assistant',
+              open: false,
+              textBlocks: ['That is for the task system notifications.'],
+              thinkingBlocks: [],
+              toolCalls: [],
+              turn: 1,
+              time: 1700000001000,
+            },
+            {
+              id: 'a2',
+              kind: 'assistant',
+              open: true,
+              textBlocks: ['Agents are still running...'],
+              thinkingBlocks: [],
+              toolCalls: [],
+              turn: 1,
+            },
+          ],
+          lastFrameId: 2,
+          turnRunning: true,
+          lastError: null,
+        },
+      },
+    })
+
+    const derived = view()
+    expect([...derived.tailAnchors]).toEqual([])
+  })
 })
 
 describe('useTurnProcess store', () => {

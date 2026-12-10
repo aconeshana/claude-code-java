@@ -269,6 +269,9 @@ final class GatewayProjectsHandler {
                 projects.removeProject(canonicalTarget);
             }
         }
+        if (catalog != null && (!deletedIds.isEmpty() || failedIds.isEmpty())) {
+            catalog.invalidate();
+        }
         if (!deletedIds.isEmpty() && mirror != null) {
             mirror.publishSessionsChanged();
         }

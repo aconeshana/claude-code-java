@@ -48,8 +48,9 @@ import { COMPACTION_INTERRUPTED_ERROR } from './copy-codes.ts'
 import { codeProgram, isProgramTool, type CodeProgram } from './code-program.ts'
 import vendorCss from './TrajectoryTable.module.css'
 import localCss from '../../src/styles/TrajectoryTable.local.module.css'
+import { mergeCssModules } from '../../src/styles/mergeCssModules'
 
-const css = { ...vendorCss, ...localCss }
+const css = mergeCssModules(vendorCss, localCss)
 
 const BOTTOM_FOLLOW_THRESHOLD_PX = 2
 const OLDER_LOAD_THRESHOLD_PX = 48

@@ -4,7 +4,7 @@ import clsx from 'clsx'
 import {
   Button,
   IconChecklistOutline14, IconChevronDownOutline14, IconChevronUpOutline14,
-  IconClockOutline16, IconCloseOutline16, IconCordisPluginOutline14, IconDarkOutline16, IconDataOutline16,
+  IconCloseOutline16, IconCordisPluginOutline14, IconDarkOutline16, IconDataOutline16,
   IconFolderOpenOutline16, IconFollowsystemOutline16, IconGlobeOutline14,
   IconLightOutline16, IconLinkOutline16, IconPlusOutline16, IconRefreshOutline16,
   IconSettingsOutline16,
@@ -51,7 +51,6 @@ import { CcConnectSection } from './CcConnectSection'
 import { ModelsSection } from './ModelsSection'
 import { PluginsSection } from './PluginsSection'
 import { PluginUiFrame } from './PluginUiFrame'
-import { ScheduleSection } from './SchedulePanel'
 import { usePlugins } from '../store/plugins'
 import { ProjectSettingsSection } from './ProjectSettingsSection'
 import { CreateProjectModal } from './CreateProjectModal'
@@ -68,7 +67,7 @@ import { useWorkspacePrefs } from '../store/workspacePrefs'
  * without a second fetch.
  */
 
-type SectionId = 'general' | 'permissions' | 'models' | 'plugins' | 'lan-gateway' | 'cc-connect' | 'schedule' | 'context'
+type SectionId = 'general' | 'permissions' | 'models' | 'plugins' | 'lan-gateway' | 'cc-connect' | 'context'
 
 /** Settings navigation rail sections. */
 const SECTIONS: readonly { id: SectionId; label: string; icon: ReactNode }[] = [
@@ -78,7 +77,6 @@ const SECTIONS: readonly { id: SectionId; label: string; icon: ReactNode }[] = [
   { id: 'plugins', label: '插件', icon: <IconCordisPluginOutline14 className={css.navIcon} size={16} /> },
   { id: 'lan-gateway', label: '局域网网关', icon: <IconGlobeOutline14 className={css.navIcon} size={16} /> },
   { id: 'cc-connect', label: '外部协作', icon: <IconLinkOutline16 className={css.navIcon} size={16} /> },
-  { id: 'schedule', label: '定时任务', icon: <IconClockOutline16 className={css.navIcon} size={16} /> },
   { id: 'context', label: '上下文', icon: <ContextIcon className={css.navIcon} size={16} /> },
 ]
 
@@ -213,7 +211,6 @@ export function SettingsPanel({ open, onClose }: {
       case 'plugins': return t('nav.plugins')
       case 'lan-gateway': return t('nav.lanGateway')
       case 'cc-connect': return t('nav.ccConnect')
-      case 'schedule': return t('nav.schedule')
       case 'context': return t('nav.context')
     }
   }
@@ -495,12 +492,6 @@ export function SettingsPanel({ open, onClose }: {
             )}
 
             {activeProjectPath == null && activePluginPanel == null && activeSection === 'context' && <ContextSettingsSection />}
-
-            {activeProjectPath == null && activePluginPanel == null && activeSection === 'schedule' && (
-              <div className={sectionCss.section}>
-                <ScheduleSection />
-              </div>
-            )}
           </div>
         </div>
       </div>

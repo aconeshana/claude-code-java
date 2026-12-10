@@ -260,7 +260,7 @@ function deriveContribution(slice: TurnSlice & { readonly turn: number }, keepRe
   // The tail anchor is the turn's own fact (upstream's `turn-tail` node), so
   // it resolves whether or not this turn folds. `idsBySeq` maps the anchor
   // step's row index to its message id.
-  const anchorStep = tailAnchor(slice.input)
+  const anchorStep = slice.input.closed ? tailAnchor(slice.input) : null
   const tailAnchorId = anchorStep === null
     ? null
     : slice.idsBySeq.get(anchorStep.seq) ?? null
@@ -375,7 +375,7 @@ export function deriveTurnProcessView(
       // A settled live turn that lacks a turn number (e.g. turn.completed
       // without fold, turn.cancelled, or closed by a new turn) still owes its
       // tail anchor even though it cannot join the turn-numbered fold cache.
-      const anchorStep = tailAnchor(slice.input)
+      const anchorStep = slice.input.closed ? tailAnchor(slice.input) : null
       if (anchorStep !== null) {
         const anchorId = slice.idsBySeq.get(anchorStep.seq)
         if (anchorId !== undefined) tailAnchors.add(anchorId)

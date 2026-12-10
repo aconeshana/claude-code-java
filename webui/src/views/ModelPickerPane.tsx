@@ -3,8 +3,9 @@ import { IconChevronRightOutline14, IconSettingsOutline16 } from '@primitives'
 import { ModelOptionRow, partitionModelChoices, type ModelRowLike } from '../adapters/modelSelectHelpers'
 import vendorCss from '@vendor/dsh-model-select/ModelSelect.module.css'
 import localCss from '../styles/ModelSelect.local.module.css'
+import { mergeCssModules } from '../styles/mergeCssModules'
 
-const css = { ...vendorCss, ...localCss }
+const css = mergeCssModules(vendorCss, localCss)
 
 export interface ModelPickerPaneProps<T extends ModelRowLike> {
   readonly choices: readonly T[]

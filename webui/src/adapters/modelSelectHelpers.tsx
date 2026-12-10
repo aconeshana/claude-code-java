@@ -2,8 +2,9 @@ import clsx from 'clsx'
 import { IconCheckOutline16 } from '@primitives'
 import vendorCss from '@vendor/dsh-model-select/ModelSelect.module.css'
 import localCss from '../styles/ModelSelect.local.module.css'
+import { mergeCssModules } from '../styles/mergeCssModules'
 
-const css = { ...vendorCss, ...localCss }
+const css = mergeCssModules(vendorCss, localCss)
 
 export interface ModelRowLike {
   readonly name: string

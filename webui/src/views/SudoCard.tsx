@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { Button } from '@primitives'
 import vendorCss from '@chat-styles/ApprovalPanel.module.css'
 import localCss from '../styles/ApprovalPanel.local.module.css'
+import { mergeCssModules } from '../styles/mergeCssModules'
 
-const css = { ...vendorCss, ...localCss }
+const css = mergeCssModules(vendorCss, localCss)
 import type { SudoAsk } from '../api/types'
 
 /** Mirrors the gateway's and the TUI dialog's cap on a sudo password. */

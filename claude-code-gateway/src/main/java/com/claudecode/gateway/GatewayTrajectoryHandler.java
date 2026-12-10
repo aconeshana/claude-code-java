@@ -906,7 +906,7 @@ final class GatewayTrajectoryHandler {
             cells.add(toolCell);
 
             if (subSummary != null && !subSummary.subtools().isEmpty()) {
-                appendSubtoolCells(mapper, subSummary.subtools(), nextRecordIndex, cells);
+                appendSubtoolCells(mapper, subSummary.subtools(), activeToolSchemas, nextRecordIndex, cells);
             }
         }
         return latestGroupEndMs;
@@ -1000,6 +1000,7 @@ final class GatewayTrajectoryHandler {
     private static void appendSubtoolCells(
             ObjectMapper mapper,
             List<TrajectoryTranscriptReader.SubtoolPreview> subtools,
+            Map<String, String> activeToolSchemas,
             int[] nextRecordIndex,
             ArrayNode cells) {
         for (TrajectoryTranscriptReader.SubtoolPreview sub : subtools) {
@@ -1012,6 +1013,10 @@ final class GatewayTrajectoryHandler {
             subCell.put("text", formatToolCallSummary(sub.toolName(), sub.args()));
             subCell.put("inputDetail", sub.args() != null
                 ? truncateDetail(prettyJson(mapper, sub.args())) : "{}");
+            String schemaJson = activeToolSchemas.get(sub.toolName());
+            if (schemaJson != null) {
+                subCell.put("schemaDetail", schemaJson);
+            }
             if (sub.output() != null) {
                 subCell.put("result", firstLineSummary(sub.output(), 120));
                 subCell.put("outputDetail", truncateDetail(sub.output()));
@@ -1187,7 +1192,7 @@ final class GatewayTrajectoryHandler {
                 ? tool.parameters()
                 : mapper.createObjectNode();
             tNode.set("parameters", params);
-            activeToolSchemas.put(tool.name(), prettyJson(mapper, params));
+            activeToolSchemas.put(tool.name(), prettyJson(mapper, tNode));
         }
 
         ObjectNode sysCell = mapper.createObjectNode();

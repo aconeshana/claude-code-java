@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -118,6 +119,84 @@ final class GatewayProjectsDeleteInteropTest {
             JsonNode keepAfter = findProject(afterProjects, otherProject);
             assertThat(keepAfter).isNotNull();
             assertThat(keepAfter.path("session_count").asInt()).isEqualTo(2);
+        }
+    }
+
+    @Test
+    void deleteProjectInvalidatesCachedSessionCatalogImmediately() throws Exception {
+        String targetProject = "/workspace/ad-incentive-sync";
+        String targetId = "33333333-3333-4333-8333-000000000001";
+        Set<String> deletedIds = ConcurrentHashMap.newKeySet();
+        AtomicInteger invalidations = new AtomicInteger();
+
+        GatewaySessionCatalogPort backing = pagedCatalog(
+            Map.of(targetProject, List.of(targetId)), deletedIds);
+        // Simulate TranscriptSessionCatalog's TTL cache: returns stale snapshot until invalidate().
+        GatewaySessionCatalogPort cachedCatalog = new GatewaySessionCatalogPort() {
+            private volatile List<ProjectEntry> snapshot;
+
+            @Override public boolean isConfigured() {
+                return true;
+            }
+
+            @Override public List<ProjectEntry> listProjects(int perProjectLimit) {
+                List<ProjectEntry> cached = snapshot;
+                if (cached == null) {
+                    cached = backing.listProjects(perProjectLimit);
+                    snapshot = cached;
+                }
+                return cached;
+            }
+
+            @Override public void invalidate() {
+                invalidations.incrementAndGet();
+                snapshot = null;
+            }
+        };
+
+        GatewaySessionActionsPort actions = new GatewaySessionActionsPort() {
+            @Override public boolean delete(String sessionId) {
+                return deletedIds.add(sessionId);
+            }
+        };
+        GatewayProjectsPort projectsPort = new GatewayProjectsPort() {};
+
+        try (GatewayServer server = GatewayServer.builder(
+                new GatewayServer.Config("127.0.0.1", 0), TOKEN, emptyRegistry())
+                .catalog(cachedCatalog)
+                .actions(actions)
+                .projects(projectsPort)
+                .build()) {
+            server.start();
+            String base = "http://127.0.0.1:" + server.port();
+            HttpClient client = HttpClient.newHttpClient();
+
+            // Prime the catalog cache.
+            HttpResponse<String> before = client.send(HttpRequest.newBuilder(
+                    URI.create(base + "/api/sessions"))
+                .header("Authorization", "Bearer " + TOKEN)
+                .GET().build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(before.statusCode()).isEqualTo(200);
+            assertThat(findProject(JsonUtils.parseTree(before.body()).path("projects"), targetProject))
+                .isNotNull();
+
+            // Delete project.
+            String encoded = URLEncoder.encode(targetProject, StandardCharsets.UTF_8);
+            HttpResponse<String> del = client.send(HttpRequest.newBuilder(
+                    URI.create(base + "/api/projects?path=" + encoded))
+                .header("Authorization", "Bearer " + TOKEN)
+                .DELETE().build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(del.statusCode()).isEqualTo(200);
+            assertThat(invalidations.get()).isGreaterThanOrEqualTo(1);
+
+            // Immediate GET /api/sessions must not resurrect the deleted project from stale cache.
+            HttpResponse<String> after = client.send(HttpRequest.newBuilder(
+                    URI.create(base + "/api/sessions"))
+                .header("Authorization", "Bearer " + TOKEN)
+                .GET().build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(after.statusCode()).isEqualTo(200);
+            assertThat(findProject(JsonUtils.parseTree(after.body()).path("projects"), targetProject))
+                .isNull();
         }
     }
 

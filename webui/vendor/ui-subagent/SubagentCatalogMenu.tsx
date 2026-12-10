@@ -47,8 +47,9 @@ import { SUBAGENT_NS, subagentDicts } from '../../src/i18n/dictionaries/subagent
 import { IconUsersOutline } from './IconUsersOutline'
 import vendorCss from './SubagentCatalogMenu.module.css'
 import localCss from '../../src/styles/SubagentCatalogMenu.local.module.css'
+import { mergeCssModules } from '../../src/styles/mergeCssModules'
 
-const css = { ...vendorCss, ...localCss }
+const css = mergeCssModules(vendorCss, localCss)
 
 type Translate = ReturnType<typeof useTranslate>
 

@@ -57,6 +57,7 @@ export function EffortSlider({
   ariaLabel?: string
 }) {
   const trackRef = useRef<HTMLDivElement | null>(null)
+  const draggingRef = useRef(false)
   const count = choices.length
   const rawIdx = choices.indexOf(value)
   const activeIdx = rawIdx >= 0 ? rawIdx : 0
@@ -84,14 +85,19 @@ export function EffortSlider({
   }
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (disabled) return
+    if (disabled || event.button !== 0) return
+    draggingRef.current = true
     event.currentTarget.setPointerCapture(event.pointerId)
     pickAtClientX(event.clientX)
   }
 
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
-    if (disabled || event.buttons !== 1) return
+    if (disabled || !draggingRef.current || event.buttons !== 1) return
     pickAtClientX(event.clientX)
+  }
+
+  function stopDragging() {
+    draggingRef.current = false
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -130,6 +136,9 @@ export function EffortSlider({
         className={clsx(css.track, compact && css.trackCompact, disabled && css.trackDisabled)}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
+        onPointerUp={stopDragging}
+        onPointerCancel={stopDragging}
+        onLostPointerCapture={stopDragging}
         onKeyDown={onKeyDown}
       >
         <div className={css.fillClip}>

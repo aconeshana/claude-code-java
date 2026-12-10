@@ -328,7 +328,8 @@ function AssistantItem({ message, t, hideReasoning, showTail, changesTurn, sessi
           gateway stamps the turn facts on every row; a running turn has no
           anchor yet, and an anchor row that carries no facts shows no row
           (upstream facts-absent semantics). */}
-      {showResponse && showTail && !message.open && (message.turnUsage !== undefined
+      {showResponse && showTail && !message.open && (
+        (message.turnUsage !== undefined && message.turnUsage.total_tokens > 0)
         || message.runMs !== undefined || message.time !== undefined) && (
         <MessageIconActions
           text={plainText}
@@ -410,7 +411,7 @@ function AssistantItem({ message, t, hideReasoning, showTail, changesTurn, sessi
                 </Tooltip>
               )}
               <ContextJumpButton sessionId={addressedSessionId} time={message.time} turn={message.turn} />
-              {message.turnUsage !== undefined && (
+              {message.turnUsage !== undefined && message.turnUsage.total_tokens > 0 && (
                 <TurnUsagePanel usage={message.turnUsage} t={t} />
               )}
               {message.runMs !== undefined && (

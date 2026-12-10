@@ -416,12 +416,20 @@
 .editorModal {
   width: min(580px, calc(100vw - 32px));
   max-width: 580px;
+  max-height: calc(100vh - 48px);
 }
 
 .modalForm {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  max-height: calc(100vh - 210px);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.modalForm > * {
+  flex-shrink: 0;
 }
 
 .fieldLabelRow {
@@ -541,6 +549,8 @@
 .promptArea {
   width: 100%;
   min-height: 92px;
+  max-height: 240px;
+  overflow-y: auto;
   box-sizing: border-box;
   padding: 10px 12px;
   border: 1px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.12));

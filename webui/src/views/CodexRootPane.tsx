@@ -3,8 +3,9 @@ import { IconChevronRightOutline14 } from '@primitives'
 import { EffortSlider } from './EffortSlider'
 import vendorCss from '@vendor/dsh-model-select/ModelSelect.module.css'
 import localCss from '../styles/ModelSelect.local.module.css'
+import { mergeCssModules } from '../styles/mergeCssModules'
 
-const css = { ...vendorCss, ...localCss }
+const css = mergeCssModules(vendorCss, localCss)
 
 export interface CodexRootPaneProps {
   readonly error: string | null

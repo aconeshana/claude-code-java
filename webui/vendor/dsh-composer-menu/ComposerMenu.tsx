@@ -25,8 +25,9 @@ import { ReferenceIcon, useAnchoredMaxHeight } from '@primitives'
 import type { MenuCandidate, MenuState } from './menuCore'
 import vendorCss from './ComposerMenu.module.css'
 import localCss from '../../src/styles/ComposerMenu.local.module.css'
+import { mergeCssModules } from '../../src/styles/mergeCssModules'
 
-const css = { ...vendorCss, ...localCss }
+const css = mergeCssModules(vendorCss, localCss)
 
 /** Height cap that fits the two headings and eight built-in command rows. */
 const MAX_HEIGHT = 400

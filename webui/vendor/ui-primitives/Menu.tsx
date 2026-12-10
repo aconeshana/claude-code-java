@@ -6,8 +6,9 @@ import { IconCheckOutline16 } from './icons/index.tsx'
 import { usePointerGrace } from './pointer-grace.ts'
 import vendorCss from './Menu.module.css'
 import localCss from '../../src/styles/Menu.local.module.css'
+import { mergeCssModules } from '../../src/styles/mergeCssModules'
 
-const css = { ...vendorCss, ...localCss }
+const css = mergeCssModules(vendorCss, localCss)
 
 /** Selectable row (optionally with a nested submenu). */
 export interface MenuItem {

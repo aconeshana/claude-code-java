@@ -245,7 +245,7 @@ final class GatewayMessagesSnapshotHandler {
             // contract the turn.completed frame's delta serves.
             AssistantContent envelope = message.message();
             Usage usage = envelope == null ? null : envelope.usage();
-            if (usage != null) {
+            if (usage != null && hasAnyTokens(usage)) {
                 entry.set("turn_usage", turnUsageBody(usage, envelope.model()));
             }
         }
@@ -263,6 +263,11 @@ final class GatewayMessagesSnapshotHandler {
             }
         }
         return entry;
+    }
+
+    private static boolean hasAnyTokens(Usage usage) {
+        return usage.inputTokens() + usage.outputTokens()
+            + usage.cacheCreationInputTokens() + usage.cacheReadInputTokens() > 0;
     }
 
     private static ObjectNode turnUsageBody(Usage usage, String model) {

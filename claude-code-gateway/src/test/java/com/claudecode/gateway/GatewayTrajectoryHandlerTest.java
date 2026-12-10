@@ -96,6 +96,8 @@ class GatewayTrajectoryHandlerTest {
                 new TrajectoryHeaderCache.ToolSpec("Read", "Read file",
                     JsonUtils.getMapper().createObjectNode().put("type", "object")),
                 new TrajectoryHeaderCache.ToolSpec("Agent", "Spawn subagent",
+                    JsonUtils.getMapper().createObjectNode().put("type", "object")),
+                new TrajectoryHeaderCache.ToolSpec("Grep", "Search files",
                     JsonUtils.getMapper().createObjectNode().put("type", "object"))));
 
         // Turn 1: User prompt -> Gemini step with 2 parallel Read tool calls + 1 Agent call
@@ -268,6 +270,7 @@ class GatewayTrajectoryHandlerTest {
             assertThat(agentCell.path("subagentTools").asInt()).isEqualTo(1);
             assertThat(subtoolCell.path("kind").asText()).isEqualTo("subtool");
             assertThat(subtoolCell.path("toolName").asText()).isEqualTo("Grep");
+            assertThat(subtoolCell.path("schemaDetail").asText()).contains("\"Grep\"", "Search files");
         }
 
         // 2. Verify subagent drill-down trajectory (`GET /api/sessions/{id}/agents/{agentId}/trajectory`)

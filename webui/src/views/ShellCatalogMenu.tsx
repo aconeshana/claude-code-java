@@ -5,8 +5,9 @@ import { IconCheckOutline16, IconRefreshOutline14, StateDot, Tooltip } from '@pr
 import type { ShellEntry } from '../api/types'
 import vendorCss from '../../vendor/ui-subagent/SubagentCatalogMenu.module.css'
 import localCss from '../styles/SubagentCatalogMenu.local.module.css'
+import { mergeCssModules } from '../styles/mergeCssModules'
 
-const css = { ...vendorCss, ...localCss }
+const css = mergeCssModules(vendorCss, localCss)
 
 /**
  * Header background-shell catalog: paired beside `SubagentCatalogMenu` in
@@ -235,35 +236,38 @@ export function ShellCatalogMenu({
                 const isCurrent = entry.id === currentShellId
                 const title = entry.command || entry.description || entry.id
                 return (
-                  <div
-                    key={entry.id}
-                    className={clsx(css.row, isCurrent && css.rowCurrent)}
-                    data-current={isCurrent ? 'true' : undefined}
-                  >
+                  <div key={entry.id} className={css.node}>
                     <button
                       type="button"
-                      className={css.itemButton}
+                      className={css.row}
+                      data-current={isCurrent ? 'true' : undefined}
                       onClick={() => {
                         onOpen(entry.id)
                         changeOpen(false)
                       }}
                     >
-                      <span className={css.activitySlot} aria-hidden>
+                      <span className={css.clickarea}>
                         {entry.status === 'running'
                           ? <StateDot state="ongoing" />
-                          : <TerminalIcon size={13} />}
-                      </span>
-                      <span className={css.itemBody}>
-                        <span className={css.itemPrimary} title={title}>{title}</span>
-                        <span className={css.itemSecondary}>{statusLabel(entry)}</span>
-                      </span>
-                      <span className={css.itemMetrics}>
-                        <span className={css.metricSecondary}>
-                          {formatElapsed(entry.start_time_ms, entry.end_time_ms)}
+                          : (
+                            <span className={css.activitySlot} aria-hidden>
+                              <TerminalIcon size={13} />
+                            </span>
+                          )}
+                        <span className={css.content}>
+                          <span className={clsx(css.label, isCurrent && css.currentLabel)} title={title}>
+                            {title}
+                          </span>
+                          <span className={css.summary}>{statusLabel(entry)}</span>
                         </span>
-                      </span>
-                      <span className={css.sidebarSpace} aria-hidden>
-                        {isCurrent && <IconCheckOutline16 />}
+                        <span className={css.metrics}>
+                          <span className={css.metricDuration}>
+                            {formatElapsed(entry.start_time_ms, entry.end_time_ms)}
+                          </span>
+                        </span>
+                        <span className={css.sidebarSpace} aria-hidden>
+                          {isCurrent && <IconCheckOutline16 />}
+                        </span>
                       </span>
                     </button>
                   </div>
