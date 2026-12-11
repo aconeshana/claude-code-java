@@ -271,6 +271,10 @@ public final class SessionHostRegistry {
         synchronized (eventSubscriptionLock) {
             IoUtils.closeQuietly(eventSubscription);
             String sessionId = session.info().id();
+            String active = activeTurnSession.get();
+            if (active != null && !active.equals(sessionId)) {
+                activeTurnSession.compareAndSet(active, null);
+            }
             eventSubscription = session.events().subscribe(new SessionSink() {
                 @Override public void onTurnStart(UserInput input) {
                     activeTurnSession.set(sessionId);

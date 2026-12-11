@@ -353,7 +353,9 @@ public final class GatewayServer implements AutoCloseable {
         // The context-timeline ledger follows the same sessions the mirror
         // does: it must observe every hub message so compaction's in-place
         // rewrite of the live rows is archived before they are gone.
-        this.contextTimeline = new ContextTimelineLedger(registry, sessionContext);
+        this.contextTimeline = new ContextTimelineLedger(
+            registry, sessionContext, builder.backgroundTasks::isAgentRunning,
+            id -> mirror.runningSince(id).isPresent());
         this.contextTimelineApi = new GatewayContextTimelineHandler(contextTimeline);
         // One in-flight guard shared by every protocol face: the busy error is
         // per session, and concurrent headless sessions must not block each
@@ -487,7 +489,8 @@ public final class GatewayServer implements AutoCloseable {
         this.taskBoardApi = new GatewayTaskBoardHandler(taskBoard);
         this.changesApi = new GatewayChangesHandler(fileDiff);
         this.workspaceFileApi = new GatewayWorkspaceFileHandler(workspaceFile);
-        this.backgroundTasksApi = new GatewayBackgroundTasksHandler(builder.backgroundTasks);
+        this.backgroundTasksApi = new GatewayBackgroundTasksHandler(
+            builder.backgroundTasks, this.contextTimeline::agentStopped);
         this.lanConfigStore = builder.lanConfigStore;
         this.lanModelProxy = new LanModelProxyHandler(this.lanConfigStore, builder.lanProxy);
         this.currentBoundHost = Strings.CS.equals("0.0.0.0", config.host()) || this.lanConfigStore.load().enabled()

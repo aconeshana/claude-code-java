@@ -51,6 +51,24 @@ describe('approvals frame reduction', () => {
     } as MirrorFrame)
     expect(useApprovals.getState().asks).toHaveLength(0)
   })
+
+  it('clears pending asks for a session on turn.cancelled, session.error, or session.idle', () => {
+    for (const terminal of ['turn.cancelled', 'session.error', 'session.idle'] as const) {
+      useApprovals.setState({ asks: [ask('sess-a', 'req-a'), ask('sess-b', 'req-b')] })
+      useApprovals.getState().applyFrame({
+        event: terminal,
+        id: 10,
+        data: { session_id: 'sess-a' },
+      } as MirrorFrame)
+      expect(useApprovals.getState().asks.map((item) => item.request_id)).toEqual(['req-b'])
+    }
+  })
+
+  it('dismiss removes a stale ask by request_id', () => {
+    useApprovals.setState({ asks: [ask('sess-a', 'req-1'), ask('sess-a', 'req-2')] })
+    useApprovals.getState().dismiss('req-1')
+    expect(useApprovals.getState().asks.map((item) => item.request_id)).toEqual(['req-2'])
+  })
 })
 
 describe('pendingAskFor', () => {

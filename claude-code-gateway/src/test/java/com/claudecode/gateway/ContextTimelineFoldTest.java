@@ -378,6 +378,202 @@ class ContextTimelineFoldTest {
     }
 
     @Test
+    void directTaskStopSettlesRunningBackgroundAgentAsFailed() {
+        ContextTimelineFold fold = new ContextTimelineFold(ZoneOffset.UTC);
+        List<Message> rows = new ArrayList<>();
+        rows.add(user("delegate", T0));
+        rows.add(assistant("r1", List.of(new ToolUseBlock("agent-1", "Agent",
+            JsonUtils.getMapper().createObjectNode())), usage(10, 5, 0, 0), "m", T0.plusSeconds(1)));
+        rows.add(new UserMessage(UUID.randomUUID().toString(),
+            MessageContent.ofBlocks(List.of(new ToolResultBlock("agent-1",
+                List.of(new TextBlock("Async agent launched successfully.")), false))),
+            false, false, Map.of("isAsync", true, "status", "async_launched", "agentId", "bg-stop-1"),
+            MessageOrigin.TOOL_RESULT, null, T0.plusSeconds(2), null, null));
+        rows.add(assistant("r2", List.of(new ToolUseBlock("stop-1", "TaskStop",
+            JsonUtils.getMapper().createObjectNode().put("task_id", "bg-stop-1"))),
+            usage(10, 5, 0, 0), "m", T0.plusSeconds(10)));
+        rows.add(new UserMessage(UUID.randomUUID().toString(),
+            MessageContent.ofBlocks(List.of(new ToolResultBlock("stop-1",
+                List.of(new TextBlock("{\"message\":\"Successfully stopped task\"}")), false))),
+            false, false, Map.of("task_id", "bg-stop-1", "task_type", "local_agent"),
+            MessageOrigin.TOOL_RESULT, null, T0.plusSeconds(11), null, null));
+        fold.sync(rows);
+
+        JsonNode agent = agents(fold).get(0);
+        assertThat(agent.path("status").asText()).isEqualTo("failed");
+        assertThat(agent.path("endSeq").asLong()).isGreaterThan(agent.path("seq").asLong());
+        assertThat(agent.path("durationMs").asLong()).isEqualTo(10_000);
+    }
+
+    @Test
+    void toolInvokeTaskStopSettlesRunningBackgroundAgentAsFailed() {
+        ContextTimelineFold fold = new ContextTimelineFold(ZoneOffset.UTC);
+        List<Message> rows = new ArrayList<>();
+        rows.add(user("delegate", T0));
+        rows.add(assistant("r1", List.of(new ToolUseBlock("agent-1", "Agent",
+            JsonUtils.getMapper().createObjectNode())), usage(10, 5, 0, 0), "m", T0.plusSeconds(1)));
+        rows.add(new UserMessage(UUID.randomUUID().toString(),
+            MessageContent.ofBlocks(List.of(new ToolResultBlock("agent-1",
+                List.of(new TextBlock("Async agent launched successfully.")), false))),
+            false, false, Map.of("isAsync", true, "status", "async_launched", "agentId", "aba731e14ea0d2de6"),
+            MessageOrigin.TOOL_RESULT, null, T0.plusSeconds(2), null, null));
+        ObjectNode invokeInput = JsonUtils.getMapper().createObjectNode();
+        invokeInput.put("tool_name", "TaskStop");
+        invokeInput.set("arguments", JsonUtils.getMapper().createObjectNode()
+            .put("task_id", "aba731e14ea0d2de6"));
+        rows.add(assistant("r2", List.of(new ToolUseBlock("call-stop-1", "ToolInvoke", invokeInput)),
+            usage(10, 5, 0, 0), "m", T0.plusSeconds(20)));
+        rows.add(new UserMessage(UUID.randomUUID().toString(),
+            MessageContent.ofBlocks(List.of(new ToolResultBlock("call-stop-1",
+                List.of(new TextBlock("{\"message\":\"Successfully stopped task: aba731e14ea0d2de6\"}")), false))),
+            false, false, Map.of("task_id", "aba731e14ea0d2de6", "task_type", "local_agent"),
+            MessageOrigin.TOOL_RESULT, null, T0.plusSeconds(21), null, null));
+        fold.sync(rows);
+
+        JsonNode agent = agents(fold).get(0);
+        assertThat(agent.path("status").asText()).isEqualTo("failed");
+        assertThat(agent.path("endSeq").asLong()).isGreaterThan(agent.path("seq").asLong());
+        assertThat(agent.path("durationMs").asLong()).isEqualTo(20_000);
+    }
+
+    @Test
+    void failedTaskStopLeavesBackgroundAgentRunning() {
+        ContextTimelineFold fold = new ContextTimelineFold(ZoneOffset.UTC);
+        List<Message> rows = new ArrayList<>();
+        rows.add(user("delegate", T0));
+        rows.add(assistant("r1", List.of(new ToolUseBlock("agent-1", "Agent",
+            JsonUtils.getMapper().createObjectNode())), usage(10, 5, 0, 0), "m", T0.plusSeconds(1)));
+        rows.add(new UserMessage(UUID.randomUUID().toString(),
+            MessageContent.ofBlocks(List.of(new ToolResultBlock("agent-1",
+                List.of(new TextBlock("Async agent launched successfully.")), false))),
+            false, false, Map.of("isAsync", true, "status", "async_launched", "agentId", "bg-still-running"),
+            MessageOrigin.TOOL_RESULT, null, T0.plusSeconds(2), null, null));
+        rows.add(assistant("r2", List.of(new ToolUseBlock("stop-err", "TaskStop",
+            JsonUtils.getMapper().createObjectNode().put("task_id", "bg-still-running"))),
+            usage(10, 5, 0, 0), "m", T0.plusSeconds(10)));
+        rows.add(toolResult("stop-err", "permission denied", true, T0.plusSeconds(11)));
+        fold.sync(rows);
+
+        JsonNode agent = agents(fold).get(0);
+        assertThat(agent.path("status").asText()).isEqualTo("running");
+        assertThat(agent.has("endSeq")).isFalse();
+    }
+
+    @Test
+    void killShellAliasAndToolInvokeNameInputSettleRunningBackgroundAgent() {
+        ContextTimelineFold fold = new ContextTimelineFold(ZoneOffset.UTC);
+        List<Message> rows = new ArrayList<>();
+        rows.add(user("delegate", T0));
+        rows.add(assistant("r1", List.of(
+            new ToolUseBlock("agent-1", "Agent", JsonUtils.getMapper().createObjectNode()),
+            new ToolUseBlock("agent-2", "Agent", JsonUtils.getMapper().createObjectNode())),
+            usage(10, 5, 0, 0), "m", T0.plusSeconds(1)));
+        rows.add(new UserMessage(UUID.randomUUID().toString(),
+            MessageContent.ofBlocks(List.of(
+                new ToolResultBlock("agent-1", List.of(new TextBlock("launched")), false))),
+            false, false, Map.of("isAsync", true, "status", "async_launched", "agentId", "bg-ks-1"),
+            MessageOrigin.TOOL_RESULT, null, T0.plusSeconds(2), null, null));
+        rows.add(new UserMessage(UUID.randomUUID().toString(),
+            MessageContent.ofBlocks(List.of(
+                new ToolResultBlock("agent-2", List.of(new TextBlock("launched")), false))),
+            false, false, Map.of("isAsync", true, "status", "async_launched", "agentId", "bg-ks-2"),
+            MessageOrigin.TOOL_RESULT, null, T0.plusSeconds(2), null, null));
+        // Direct KillShell alias
+        rows.add(assistant("r2", List.of(new ToolUseBlock("stop-ks", "KillShell",
+            JsonUtils.getMapper().createObjectNode().put("shell_id", "bg-ks-1"))),
+            usage(10, 5, 0, 0), "m", T0.plusSeconds(5)));
+        rows.add(toolResult("stop-ks", "stopped", false, T0.plusSeconds(6)));
+        // ToolInvoke with name + input aliases
+        ObjectNode invokeAlias = JsonUtils.getMapper().createObjectNode();
+        invokeAlias.put("name", "KillShell");
+        invokeAlias.set("input", JsonUtils.getMapper().createObjectNode().put("taskId", "bg-ks-2"));
+        rows.add(assistant("r3", List.of(new ToolUseBlock("stop-inv", "ToolInvoke", invokeAlias)),
+            usage(10, 5, 0, 0), "m", T0.plusSeconds(7)));
+        rows.add(toolResult("stop-inv", "stopped", false, T0.plusSeconds(8)));
+        fold.sync(rows);
+
+        assertThat(agents(fold).get(0).path("status").asText()).isEqualTo("failed");
+        assertThat(agents(fold).get(1).path("status").asText()).isEqualTo("failed");
+    }
+
+    @Test
+    void taskNotificationFallsBackToTaskIdAndAcceptsStoppedStatus() {
+        ContextTimelineFold fold = new ContextTimelineFold(ZoneOffset.UTC);
+        List<Message> rows = new ArrayList<>();
+        rows.add(user("delegate", T0));
+        rows.add(assistant("r1", List.of(new ToolUseBlock("agent-1", "Agent",
+            JsonUtils.getMapper().createObjectNode())), usage(10, 5, 0, 0), "m", T0.plusSeconds(1)));
+        rows.add(new UserMessage(UUID.randomUUID().toString(),
+            MessageContent.ofBlocks(List.of(new ToolResultBlock("agent-1",
+                List.of(new TextBlock("launched")), false))),
+            false, false, Map.of("isAsync", true, "status", "async_launched", "agentId", "bg-taskid-only"),
+            MessageOrigin.TOOL_RESULT, null, T0.plusSeconds(2), null, null));
+        // No <tool-use-id>, status=stopped (ResumeStateRestorer shape)
+        rows.add(user("<task-notification><task-id>bg-taskid-only</task-id>"
+            + "<status>stopped</status></task-notification>", T0.plusSeconds(15)));
+        fold.sync(rows);
+
+        JsonNode agent = agents(fold).get(0);
+        assertThat(agent.path("status").asText()).isEqualTo("failed");
+        assertThat(agent.path("durationMs").asLong()).isEqualTo(14_000);
+    }
+
+    @Test
+    void newHumanTurnSettlesOrphanedForegroundAgentButKeepsBackgroundAgent() {
+        ContextTimelineFold fold = new ContextTimelineFold(ZoneOffset.UTC);
+        List<Message> rows = new ArrayList<>();
+        rows.add(user("turn 1", T0));
+        rows.add(assistant("r1", List.of(
+            new ToolUseBlock("fg-1", "Agent", JsonUtils.getMapper().createObjectNode()),
+            new ToolUseBlock("bg-1", "Agent", JsonUtils.getMapper().createObjectNode())),
+            usage(10, 5, 0, 0), "m", T0.plusSeconds(1)));
+        rows.add(new UserMessage(UUID.randomUUID().toString(),
+            MessageContent.ofBlocks(List.of(new ToolResultBlock("bg-1",
+                List.of(new TextBlock("launched")), false))),
+            false, false, Map.of("isAsync", true, "status", "async_launched", "agentId", "bg-alive"),
+            MessageOrigin.TOOL_RESULT, null, T0.plusSeconds(2), null, null));
+        // Human sends a new turn while fg-1 never got a tool_result
+        rows.add(user("turn 2", T0.plusSeconds(10)));
+        fold.sync(rows);
+
+        assertThat(agents(fold).get(0).path("status").asText()).isEqualTo("failed");
+        assertThat(agents(fold).get(1).path("status").asText()).isEqualTo("running");
+    }
+
+    @Test
+    void agentStoppedAndReconcileSettleDeadAgents() {
+        ContextTimelineFold fold = new ContextTimelineFold(ZoneOffset.UTC);
+        List<Message> rows = new ArrayList<>();
+        rows.add(user("delegate", T0));
+        rows.add(assistant("r1", List.of(
+            new ToolUseBlock("agent-a", "Agent", JsonUtils.getMapper().createObjectNode()),
+            new ToolUseBlock("agent-b", "Agent", JsonUtils.getMapper().createObjectNode())),
+            usage(10, 5, 0, 0), "m", T0.plusSeconds(1)));
+        rows.add(new UserMessage(UUID.randomUUID().toString(),
+            MessageContent.ofBlocks(List.of(new ToolResultBlock("agent-a",
+                List.of(new TextBlock("launched")), false))),
+            false, false, Map.of("isAsync", true, "status", "async_launched", "agentId", "id-a"),
+            MessageOrigin.TOOL_RESULT, null, T0.plusSeconds(2), null, null));
+        rows.add(new UserMessage(UUID.randomUUID().toString(),
+            MessageContent.ofBlocks(List.of(new ToolResultBlock("agent-b",
+                List.of(new TextBlock("launched")), false))),
+            false, false, Map.of("isAsync", true, "status", "async_launched", "agentId", "id-b"),
+            MessageOrigin.TOOL_RESULT, null, T0.plusSeconds(2), null, null));
+        fold.sync(rows);
+
+        // Explicit WebUI stop settles id-a
+        assertThat(fold.agentStopped("id-a", T0.plusSeconds(20).toEpochMilli())).isTrue();
+        assertThat(agents(fold).get(0).path("status").asText()).isEqualTo("failed");
+        assertThat(agents(fold).get(1).path("status").asText()).isEqualTo("running");
+
+        // Reconcile against live TaskRegistry settles dead id-b when not running
+        // without fabricating an inflated duration from wall-clock now.
+        assertThat(fold.reconcileRunningAgents(id -> false, false)).isTrue();
+        assertThat(agents(fold).get(1).path("status").asText()).isEqualTo("failed");
+        assertThat(agents(fold).get(1).has("durationMs")).isFalse();
+    }
+
+    @Test
     void fileOpsDeriveKindPathAndLineDeltasFromCallArguments() {
         ObjectNode edit = JsonUtils.getMapper().createObjectNode();
         edit.put("file_path", "/w/x.java");

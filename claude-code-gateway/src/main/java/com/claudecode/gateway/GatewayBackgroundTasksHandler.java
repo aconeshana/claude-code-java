@@ -11,6 +11,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.HttpExchange;
 import java.io.IOException;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
@@ -21,9 +22,17 @@ import org.apache.commons.lang3.Strings;
 final class GatewayBackgroundTasksHandler {
 
     private final GatewayBackgroundTasksPort port;
+    private final BiConsumer<String, String> onAgentStopped;
 
     GatewayBackgroundTasksHandler(GatewayBackgroundTasksPort port) {
+        this(port, null);
+    }
+
+    GatewayBackgroundTasksHandler(
+            GatewayBackgroundTasksPort port,
+            BiConsumer<String, String> onAgentStopped) {
         this.port = port;
+        this.onAgentStopped = onAgentStopped;
     }
 
     void handleListShells(HttpExchange exchange) throws IOException {
@@ -102,6 +111,7 @@ final class GatewayBackgroundTasksHandler {
                 "no running sub-agent found for id: " + agentId));
             return;
         }
+        if (onAgentStopped != null) onAgentStopped.accept(sessionId, agentId);
         ObjectNode body = JsonUtils.getMapper().createObjectNode();
         body.put("stopped", true);
         body.put("agent_id", agentId);

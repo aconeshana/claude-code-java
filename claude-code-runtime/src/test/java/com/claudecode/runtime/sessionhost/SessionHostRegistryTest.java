@@ -245,6 +245,56 @@ class SessionHostRegistryTest {
     }
 
     @Test
+    void switchingLocalSessionMidTurnClearsStaleActiveTurnLock() {
+        AtomicInteger activations = new AtomicInteger();
+        SessionHostRegistry registry = new SessionHostRegistry(new SessionHostRegistry.Activator() {
+            @Override public CompletableFuture<SessionHostSession> activate(SessionOpenRequest request) {
+                activations.incrementAndGet();
+                return CompletableFuture.completedFuture(session(request.requestedSessionId()));
+            }
+            @Override public List<SessionHostInfo> list() { return List.of(); }
+        });
+        SessionHostSession first = session("first");
+        SessionHostSession second = session("second");
+        registry.activateLocal(first);
+        first.events().onTurnStart(UserInput.of("prompt", "prompt", null, "default"));
+        // Local switch abandons the first session before its onIdle fires.
+        registry.activateLocal(second);
+
+        SessionHostSession opened = registry.open(
+            new SessionOpenRequest("third", "/project")).toCompletableFuture().join();
+
+        assertEquals(1, activations.get());
+        assertEquals("third", opened.info().id());
+    }
+
+    @Test
+    void refreshLocalMidTurnPreservesActiveTurnLock() {
+        AtomicInteger activations = new AtomicInteger();
+        SessionHostRegistry registry = new SessionHostRegistry(new SessionHostRegistry.Activator() {
+            @Override public CompletableFuture<SessionHostSession> activate(SessionOpenRequest request) {
+                activations.incrementAndGet();
+                return CompletableFuture.completedFuture(session(request.requestedSessionId()));
+            }
+            @Override public List<SessionHostInfo> list() { return List.of(); }
+        });
+        SessionHostSession current = session("current");
+        registry.activateLocal(current);
+        current.events().onTurnStart(UserInput.of("prompt", "prompt", null, "default"));
+        // Metadata refresh for the same session while a turn is active must keep the turn lock.
+        SessionHostSession refreshed = new SessionHostSession(
+            new SessionHostInfo("current", "/project", "Updated title", 2, null, ""),
+            current.events(), current.submitter());
+        registry.refreshLocal(refreshed);
+
+        CompletableFuture<SessionHostSession> opening = registry.open(
+            new SessionOpenRequest("other", "/project")).toCompletableFuture();
+
+        assertThrows(CompletionException.class, opening::join);
+        assertEquals(0, activations.get());
+    }
+
+    @Test
     void listTakesTheLiveCountForTheActiveSessionInsteadOfTheCatalogsCopy() {
         // The activator serves the catalog, whose message count is frozen at transcript glob time.
         // Keeping both rows would let the caller pick the stale one and report a count that never

@@ -103,7 +103,7 @@ export interface ConversationState {
 export interface ConversationsStore {
   readonly conversations: Readonly<Record<string, ConversationState>>
   /** Marks a session as loading its snapshot; frames arriving meanwhile park. */
-  loadSnapshot(sessionId: string): Promise<void>
+  loadSnapshot(sessionId: string, options?: { preserveLiveFrames?: boolean }): Promise<void>
   applyFrame(frame: MirrorFrame): void
 }
 
@@ -112,21 +112,28 @@ const EMPTY: ConversationState = { messages: [], lastFrameId: 0, turnRunning: fa
 export const useConversations = create<ConversationsStore>((set, get) => ({
   conversations: {},
 
-  async loadSnapshot(sessionId: string) {
+  async loadSnapshot(sessionId: string, options?: { preserveLiveFrames?: boolean }) {
     // Pull the snapshot lazily to avoid a module cycle: client.ts imports
     // only wire types from types.ts, so this dynamic import is safe.
+    const frameBefore = get().conversations[sessionId]?.lastFrameId ?? 0
     const { fetchSnapshot } = await import('../api/client')
     const snapshot: MessagesSnapshot = await fetchSnapshot(sessionId)
     const messages = snapshot.messages.map(toMessageState)
-    set((state) => ({
-      conversations: {
-        ...state.conversations,
-        [sessionId]: snapshotConversation(
-          messages, snapshot.running_since, snapshot.streaming,
-          state.conversations[sessionId]?.lastFrameId ?? 0,
-        ),
-      },
-    }))
+    set((state) => {
+      const currentFrame = state.conversations[sessionId]?.lastFrameId ?? 0
+      if (options?.preserveLiveFrames === true && currentFrame > frameBefore) {
+        return state
+      }
+      return {
+        conversations: {
+          ...state.conversations,
+          [sessionId]: snapshotConversation(
+            messages, snapshot.running_since, snapshot.streaming,
+            currentFrame,
+          ),
+        },
+      }
+    })
   },
 
   applyFrame(frame: MirrorFrame) {
@@ -388,35 +395,35 @@ function reduceFrame(state: ConversationState, frame: MirrorFrame): Conversation
       return { ...state, status: frame.data.status }
     }
     case 'session.error': {
-      const messages = closeAssistant(
+      const messages = settleTurnPendingToolCalls(closeAssistant(
         state.messages,
         (row) => (row.time === undefined ? { ...row, time: Date.now() } : row),
-      )
+      ))
       return { ...idle(state), messages, lastError: frame.data.message }
     }
     case 'turn.completed': {
-      const messages = closeTurn(state.messages, (row) => ({
+      const messages = settleTurnPendingToolCalls(closeTurn(state.messages, (row) => ({
         ...row,
         ...(frame.data.turn !== undefined ? { turn: frame.data.turn } : {}),
         ...(frame.data.turn_usage !== undefined ? { turnUsage: frame.data.turn_usage } : {}),
         runMs: frame.data.elapsed_ms,
         ...(frame.data.ttft_ms !== undefined ? { ttftMs: frame.data.ttft_ms } : {}),
         ...(frame.data.time !== undefined ? { time: frame.data.time } : {}),
-      }))
+      })))
       return { ...idle(state), messages }
     }
     case 'turn.cancelled': {
-      const messages = closeAssistant(
+      const messages = settleTurnPendingToolCalls(closeAssistant(
         state.messages,
         (row) => (row.time === undefined ? { ...row, time: Date.now() } : row),
-      )
+      ))
       return { ...idle(state), messages }
     }
     case 'session.idle': {
-      const messages = closeAssistant(
+      const messages = settleTurnPendingToolCalls(closeAssistant(
         state.messages,
         (row) => (row.time === undefined ? { ...row, time: Date.now() } : row),
-      )
+      ))
       return { ...idle(state), messages }
     }
     default:
@@ -545,13 +552,45 @@ function opensNewStep(open: AssistantMessageState, step: StepIdentity): boolean 
   return open.toolCalls.some((call) => call.ready)
 }
 
+function settleTurnPendingToolCalls(messages: readonly MessageState[]): readonly MessageState[] {
+  if (messages.length === 0) return messages
+  let start = 0
+  for (let index = messages.length - 1; index >= 0; index--) {
+    if (messages[index].kind === 'user') {
+      start = index + 1
+      break
+    }
+  }
+  let changed = false
+  const next = messages.map((message, index) => {
+    if (index < start || message.kind !== 'assistant') return message
+    const settled = settlePendingToolCalls(message)
+    if (settled !== message) changed = true
+    return settled
+  })
+  return changed ? next : messages
+}
+
+function settlePendingToolCalls(row: AssistantMessageState): AssistantMessageState {
+  if (!row.toolCalls.some((call) => call.status === 'pending')) return row
+  return {
+    ...row,
+    toolCalls: row.toolCalls.map((call) => (
+      call.status === 'pending'
+        ? { ...call, status: 'failed' as const, ready: true }
+        : call
+    )),
+  }
+}
+
 function closeAssistant(
   messages: readonly MessageState[],
   edit?: (last: AssistantMessageState) => AssistantMessageState,
 ): readonly MessageState[] {
   const last = messages[messages.length - 1]
   if (last == null || last.kind !== 'assistant' || !last.open) return messages
-  return [...messages.slice(0, -1), edit == null ? { ...last, open: false } : { ...edit(last), open: false }]
+  const settled = settlePendingToolCalls(last)
+  return [...messages.slice(0, -1), edit == null ? { ...settled, open: false } : { ...edit(settled), open: false }]
 }
 
 /**
@@ -578,7 +617,7 @@ function closeTurn(
 
   return messages.map((message, index) => {
     if (index < start || message.kind !== 'assistant') return message
-    const stamped = stampRow(message)
+    const stamped = stampRow(settlePendingToolCalls(message))
     return index === lastIndex ? { ...stamped, open: false } : stamped
   })
 }

@@ -34,7 +34,7 @@ export interface SessionsStore {
    * True until the user selects a session here; see `selectByUser`.
    */
   readonly followActive: boolean
-  refresh(): Promise<void>
+  refresh(options?: { reconcileRunning?: boolean }): Promise<void>
   /** Refetches with a larger per-project page (the "load more" affordance). */
   growPerPage(next: number): Promise<void>
   /** Loads every session across all projects (`?per_project=all`), idempotently. */
@@ -64,6 +64,9 @@ export interface SessionsStore {
 /** Host opens in flight, so every trigger for one id shares a single request. */
 const hosting = new Map<string, Promise<void>>()
 
+/** Per-session SSE activity mutation counter so an in-flight catalog fetch never clobbers live frames. */
+const activityVersions = new Map<string, number>()
+
 export const useSessions = create<SessionsStore>((set, get) => ({
   projects: [],
   loading: false,
@@ -73,13 +76,21 @@ export const useSessions = create<SessionsStore>((set, get) => ({
   perPage: null,
   followActive: false,
 
-  async refresh() {
+  async refresh(options) {
     set({ loading: true })
+    const versionsBefore = options?.reconcileRunning === true ? new Map(activityVersions) : undefined
     try {
-      const catalog = await fetchCatalog(get().perPage ?? undefined)
+      const perPage = get().perPage
+      const catalog = await fetchCatalog(perPage ?? undefined)
       set((state) => ({
         projects: catalog.projects,
-        activity: seedRunning(state.activity, catalog.projects),
+        activity: seedRunning(
+          state.activity,
+          catalog.projects,
+          options?.reconcileRunning === true,
+          perPage === 'all',
+          versionsBefore,
+        ),
         loading: false,
         error: null,
       }))
@@ -389,9 +400,11 @@ function applyTurnActivity(
   const previous = get().activity[sessionId] ?? IDLE
   let next: SessionActivity
   if (frame.event === 'turn.started') {
+    activityVersions.set(sessionId, (activityVersions.get(sessionId) ?? 0) + 1)
     next = { running: true, completed: false }
   } else if (frame.event === 'turn.completed' || frame.event === 'turn.cancelled'
-    || frame.event === 'session.idle') {
+    || frame.event === 'session.idle' || frame.event === 'session.error') {
+    activityVersions.set(sessionId, (activityVersions.get(sessionId) ?? 0) + 1)
     if (!previous.running) return true
     next = {
       running: false,
@@ -422,13 +435,41 @@ function clearCompleted(
 function seedRunning(
   activity: Readonly<Record<string, SessionActivity>>,
   projects: readonly CatalogProject[],
+  reconcileRunning = false,
+  isFullCatalog = false,
+  versionsBefore?: ReadonlyMap<string, number>,
 ): Readonly<Record<string, SessionActivity>> {
   let next: Record<string, SessionActivity> | null = null
+  const seenIds = reconcileRunning ? new Set<string>() : null
   for (const project of projects) {
     for (const session of project.sessions) {
-      if (session.running !== true || activity[session.id] != null) continue
-      next ??= { ...activity }
-      next[session.id] = { running: true, completed: false }
+      seenIds?.add(session.id)
+      const untouchedSinceFetch = versionsBefore == null
+        || (activityVersions.get(session.id) ?? 0) === (versionsBefore.get(session.id) ?? 0)
+      if (session.running === true) {
+        if (activity[session.id] == null) {
+          if (untouchedSinceFetch) {
+            next ??= { ...activity }
+            next[session.id] = { running: true, completed: false }
+          }
+        } else if (reconcileRunning && untouchedSinceFetch && !activity[session.id].running) {
+          next ??= { ...activity }
+          next[session.id] = { running: true, completed: false }
+        }
+      } else if (reconcileRunning && untouchedSinceFetch && activity[session.id]?.running === true) {
+        next ??= { ...activity }
+        next[session.id] = { running: false, completed: activity[session.id].completed }
+      }
+    }
+  }
+  if (reconcileRunning && isFullCatalog && seenIds != null) {
+    for (const [id, entry] of Object.entries(activity)) {
+      const untouchedSinceFetch = versionsBefore == null
+        || (activityVersions.get(id) ?? 0) === (versionsBefore.get(id) ?? 0)
+      if (entry.running && untouchedSinceFetch && !seenIds.has(id)) {
+        next ??= { ...activity }
+        next[id] = { running: false, completed: entry.completed }
+      }
     }
   }
   return next ?? activity

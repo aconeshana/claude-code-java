@@ -14,7 +14,6 @@ import com.claudecode.runtime.turn.UserInput;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +21,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
@@ -49,16 +49,41 @@ public final class ContextTimelineLedger {
 
     private final SessionHostRegistry registry;
     private final GatewaySessionContextPort port;
+    private final Predicate<String> isAgentRunning;
+    private final Predicate<String> isSessionRunning;
     private final Map<String, Entry> entries = new ConcurrentHashMap<>();
-    private final Map<String, AutoCloseable> subscriptions = new HashMap<>();
+    private final Map<String, AutoCloseable> subscriptions = new ConcurrentHashMap<>();
 
     private String activeAttached;
 
     private final Set<String> headlessAttached = new HashSet<>();
 
     public ContextTimelineLedger(SessionHostRegistry registry, GatewaySessionContextPort port) {
+        this(registry, port, null, null);
+    }
+
+    public ContextTimelineLedger(
+            SessionHostRegistry registry,
+            GatewaySessionContextPort port,
+            Predicate<String> isAgentRunning,
+            Predicate<String> isSessionRunning) {
         this.registry = Objects.requireNonNull(registry, "registry");
         this.port = Objects.requireNonNull(port, "port");
+        this.isAgentRunning = isAgentRunning;
+        this.isSessionRunning = isSessionRunning;
+    }
+
+    /** Marks a sub-agent stopped from an out-of-band control path (such as WebUI Stop). */
+    public void agentStopped(String sessionId, String agentId) {
+        if (StringUtils.isBlank(sessionId) || StringUtils.isBlank(agentId)) return;
+        Entry entry = entries.get(sessionId);
+        if (entry == null) return;
+        long now = System.currentTimeMillis();
+        synchronized (entry.lock) {
+            if (entry.fold.agentStopped(agentId, now)) {
+                entry.updatedAt = now;
+            }
+        }
     }
 
     /**
@@ -299,7 +324,18 @@ public final class ContextTimelineLedger {
             breakdown.ifPresent(value -> entry.fold.envelope(value.systemTokens(), value.toolsTokens()));
             model.ifPresent(entry.fold::model);
             try {
-                if (entry.fold.sync(rows)) entry.updatedAt = System.currentTimeMillis();
+                boolean changed = entry.fold.sync(rows);
+                // Only reconcile against local TaskRegistry / turn state for sessions
+                // hosted in this JVM; remote TUI sessions have their own process-local
+                // TaskRegistry and no local sink attached here.
+                if (subscriptions.containsKey(id)) {
+                    boolean sessionRunning = entry.running
+                        || (isSessionRunning != null && isSessionRunning.test(id));
+                    if (entry.fold.reconcileRunningAgents(isAgentRunning, sessionRunning)) {
+                        changed = true;
+                    }
+                }
+                if (changed) entry.updatedAt = System.currentTimeMillis();
             } catch (RuntimeException _) {
                 // A snapshot the fold cannot digest is dropped; the next one heals.
             }

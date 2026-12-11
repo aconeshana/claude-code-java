@@ -926,6 +926,14 @@ public final class MirrorHub {
         if (TURN_MODEL.equals(event) && copy.hasNonNull("message_count")) {
             messageCounts.put(sessionId, copy.path("message_count").asInt());
         }
+        if (sessionId != null) {
+            if (Strings.CS.equals("turn.started", event)) {
+                turnStartClocks.put(sessionId, copy.path("time").asLong(System.currentTimeMillis()));
+            } else if (Strings.CS.equalsAny(
+                    event, "turn.completed", "turn.cancelled", "session.idle", "session.error")) {
+                turnStartClocks.remove(sessionId);
+            }
+        }
         // SessionLinkEventSink encodes tool.started input as a JSON string for IM consumers
         // and carries the structured object on input_raw. Promote the object onto input so
         // remote TUI tool calls carry the same args shape as local headless tool calls.
@@ -1024,6 +1032,35 @@ public final class MirrorHub {
         fanOut(frame);
     }
 
+    /**
+     * Resolves and evicts any parked permission/sudo asks for a session whose
+     * remote host vanished, then publishes {@code session.idle} so connected
+     * browsers stop spinning and dismiss dead approval cards.
+     */
+    public void settleDisconnectedSession(String sessionId) {
+        if (StringUtils.isBlank(sessionId) || subscriptions.containsKey(sessionId)) return;
+        List<Map.Entry<String, PendingAsk>> stale = new ArrayList<>();
+        for (Map.Entry<String, PendingAsk> entry : pendingAsks.entrySet()) {
+            if (Strings.CS.equals(entry.getValue().sessionId(), sessionId)) {
+                stale.add(entry);
+            }
+        }
+        for (Map.Entry<String, PendingAsk> entry : stale) {
+            if (!pendingAsks.remove(entry.getKey(), entry.getValue())) continue;
+            ObjectNode payload = object()
+                .put("request_id", entry.getKey())
+                .put("resolution", "disconnected")
+                .put("origin", "gateway");
+            String resolvedEvent = Strings.CS.equals("sudo.asked", entry.getValue().frame().event())
+                ? "sudo.resolved" : "permission.resolved";
+            publish(sessionId, resolvedEvent, payload);
+        }
+        turnStartClocks.remove(sessionId);
+        turnFirstOutputClocks.remove(sessionId);
+        drafts.remove(sessionId);
+        publish(sessionId, "session.idle", object());
+    }
+
     private void closeSubscription(String sessionId) {
         AutoCloseable subscription = subscriptions.remove(sessionId);
         sessionProjectDirs.remove(sessionId);
@@ -1033,6 +1070,7 @@ public final class MirrorHub {
         turnModels.remove(sessionId);
         messageCounts.remove(sessionId);
         drafts.remove(sessionId);
+        pendingAsks.values().removeIf(ask -> Strings.CS.equals(ask.sessionId(), sessionId));
         if (subscription != null) {
             try { subscription.close(); } catch (Exception _) {
                 // Journal and fan-out state remain authoritative if an old
@@ -1046,6 +1084,7 @@ public final class MirrorHub {
         for (String sessionId : List.copyOf(subscriptions.keySet())) {
             closeSubscription(sessionId);
         }
+        pendingAsks.clear();
         synchronized (journalLock) {
             ring.clear();
         }

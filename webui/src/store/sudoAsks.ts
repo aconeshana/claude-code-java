@@ -6,6 +6,7 @@ import type { MirrorFrame, SudoAsk } from '../api/types'
 export interface SudoAsksStore {
   readonly asks: readonly SudoAsk[]
   applyFrame(frame: MirrorFrame): void
+  dismiss(requestId: string): void
 }
 
 /**
@@ -41,6 +42,23 @@ export const useSudoAsks = create<SudoAsksStore>((set) => ({
       set((state) => ({
         asks: state.asks.filter((ask) => ask.request_id !== requestId),
       }))
+      return
     }
+    if (frame.event === 'turn.cancelled' || frame.event === 'session.error' || frame.event === 'session.idle') {
+      const sessionId = frame.data.session_id
+      if (typeof sessionId === 'string' && sessionId !== '') {
+        set((state) => (
+          state.asks.some((ask) => ask.session_id === sessionId)
+            ? { asks: state.asks.filter((ask) => ask.session_id !== sessionId) }
+            : state
+        ))
+      }
+    }
+  },
+
+  dismiss(requestId: string) {
+    set((state) => ({
+      asks: state.asks.filter((ask) => ask.request_id !== requestId),
+    }))
   },
 }))

@@ -113,4 +113,76 @@ class MirrorHubPendingAsksTest {
         assertThat(hub.pendingPermissionFrames(null)).isEmpty();
         assertThat(hub.replayAfter(0)).hasSize(1);
     }
+
+    @Test
+    void detachClearsParkedPendingAsks() {
+        MirrorHub hub = hub();
+        hub.publishPermissionAsked("session-a", ask("a1"));
+        hub.publishSudoAsked("session-b", ask("s1"));
+        assertThat(hub.pendingPermissionFrames(null)).hasSize(2);
+
+        hub.detach();
+
+        assertThat(hub.pendingPermissionFrames(null)).isEmpty();
+    }
+
+    @Test
+    void settleDisconnectedSessionResolvesPendingAsksAndPublishesSessionIdle() {
+        MirrorHub hub = hub();
+        hub.publishPermissionAsked("session-a", ask("perm-1"));
+        hub.publishSudoAsked("session-a", ask("sudo-1"));
+        hub.publishPermissionAsked("session-b", ask("perm-b"));
+        long before = hub.replayAfter(0).getLast().id();
+
+        hub.settleDisconnectedSession("session-a");
+
+        // Only session-a's asks are cleared; session-b stays untouched.
+        assertThat(hub.pendingPermissionFrames("session-a")).isEmpty();
+        assertThat(hub.pendingPermissionFrames("session-b")).hasSize(1);
+
+        List<MirrorHub.MirrorFrame> emitted = hub.replayAfter(before);
+        assertThat(emitted).extracting(MirrorHub.MirrorFrame::event)
+            .contains("permission.resolved", "sudo.resolved", "session.idle");
+    }
+
+    @Test
+    void settleDisconnectedSessionSkipsLocallyAttachedSession() {
+        MirrorHub hub = hub();
+        SessionHostSession local = new SessionHostSession(
+            new SessionHostInfo("session-local", "/work", "local", 0, null, ""),
+            new com.claudecode.runtime.turn.SessionEventHub(new com.claudecode.runtime.turn.SessionSink() {
+                @Override public void onTurnStart(com.claudecode.runtime.turn.UserInput input) {}
+                @Override public void onMessage(com.claudecode.core.message.SDKMessage msg) {}
+                @Override public void onError(Throwable error, boolean userCancel) {}
+                @Override public void onTurnComplete(com.claudecode.runtime.turn.TurnOutcome outcome) {}
+                @Override public void onIdle() {}
+            }, _ -> {}),
+            _ -> CompletableFuture.completedFuture(null));
+        hub.attachSession(local);
+        hub.publishPermissionAsked("session-local", ask("perm-local"));
+        long before = hub.replayAfter(0).getLast().id();
+
+        hub.settleDisconnectedSession("session-local");
+
+        assertThat(hub.pendingPermissionFrames("session-local")).hasSize(1);
+        assertThat(hub.replayAfter(before)).isEmpty();
+    }
+
+    @Test
+    void publishRemoteTracksRunningSinceAcrossTurnLifecycle() {
+        MirrorHub hub = hub();
+        assertThat(hub.runningSince("remote-1")).isEmpty();
+
+        hub.publishRemote("remote-1", "turn.started",
+            JsonUtils.getMapper().createObjectNode().put("time", 12_345L));
+        assertThat(hub.runningSince("remote-1")).hasValue(12_345L);
+
+        hub.publishRemote("remote-1", "turn.completed", JsonUtils.getMapper().createObjectNode());
+        assertThat(hub.runningSince("remote-1")).isEmpty();
+
+        hub.publishRemote("remote-1", "turn.started", JsonUtils.getMapper().createObjectNode());
+        assertThat(hub.runningSince("remote-1")).isPresent();
+        hub.publishRemote("remote-1", "session.error", JsonUtils.getMapper().createObjectNode());
+        assertThat(hub.runningSince("remote-1")).isEmpty();
+    }
 }

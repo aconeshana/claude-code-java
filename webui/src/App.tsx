@@ -95,6 +95,7 @@ export function App() {
     void useModels.getState().refresh()
     void usePlugins.getState().refresh()
 
+    let hadDisconnect = false
     const connection: MirrorConnection = subscribeMirror((frame) => {
       useConversations.getState().applyFrame(frame)
       useApprovals.getState().applyFrame(frame)
@@ -126,7 +127,25 @@ export function App() {
           )
         }
       }
-    }, setConnected)
+    }, (nextState) => {
+      setConnected(nextState)
+      if (nextState === 'error') {
+        hadDisconnect = true
+        return
+      }
+      if (nextState === 'open' && hadDisconnect) {
+        hadDisconnect = false
+        // Resync state after a dropped SSE stream so any terminal frame missed
+        // while disconnected cannot leave spinners or pending rows stuck.
+        void useSessions.getState().refresh({ reconcileRunning: true })
+        void useShells.getState().refresh()
+        const currentSession = useSessions.getState().selectedSessionId
+        if (currentSession != null) {
+          void useConversations.getState().loadSnapshot(currentSession, { preserveLiveFrames: true }).catch(() => {})
+          void useContextTimeline.getState().refresh(currentSession)
+        }
+      }
+    })
 
     // Session switches from the TUI arrive as `session.activated` frames and
     // are handled above; this only keeps counts and titles from drifting.
@@ -427,14 +446,22 @@ export function App() {
                 ask={visibleSudo}
                 onRespond={async (ask, password) => {
                   const { respondSudo } = await import('./api/client')
-                  await respondSudo(password == null
-                    ? { request_id: ask.request_id, session_id: ask.session_id, behavior: 'cancel' }
-                    : {
-                        request_id: ask.request_id,
-                        session_id: ask.session_id,
-                        behavior: 'submit',
-                        password,
-                      })
+                  try {
+                    await respondSudo(password == null
+                      ? { request_id: ask.request_id, session_id: ask.session_id, behavior: 'cancel' }
+                      : {
+                          request_id: ask.request_id,
+                          session_id: ask.session_id,
+                          behavior: 'submit',
+                          password,
+                        })
+                  } catch (failure) {
+                    if (failure instanceof ApiError && failure.status === 409) {
+                      useSudoAsks.getState().dismiss(ask.request_id)
+                      return
+                    }
+                    throw failure
+                  }
                 }}
               />
             )}
@@ -444,33 +471,58 @@ export function App() {
                 ask={visibleAsk}
                 onSubmit={async (ask, updatedInput) => {
                   const { respondPermission } = await import('./api/client')
-                  await respondPermission({
-                    request_id: ask.request_id,
-                    session_id: ask.session_id,
-                    allowed: true,
-                    updated_input: updatedInput,
-                  })
+                  try {
+                    await respondPermission({
+                      request_id: ask.request_id,
+                      session_id: ask.session_id,
+                      allowed: true,
+                      updated_input: updatedInput,
+                    })
+                  } catch (failure) {
+                    if (failure instanceof ApiError && failure.status === 409) {
+                      useApprovals.getState().dismiss(ask.request_id)
+                      return
+                    }
+                    throw failure
+                  }
                 }}
                 onCancel={async (ask) => {
                   const { respondPermission } = await import('./api/client')
-                  await respondPermission({
-                    request_id: ask.request_id,
-                    session_id: ask.session_id,
-                    allowed: false,
-                  })
+                  try {
+                    await respondPermission({
+                      request_id: ask.request_id,
+                      session_id: ask.session_id,
+                      allowed: false,
+                    })
+                  } catch (failure) {
+                    if (failure instanceof ApiError && failure.status === 409) {
+                      useApprovals.getState().dismiss(ask.request_id)
+                      return
+                    }
+                    throw failure
+                  }
                 }}
               />
             )}
             {visibleAsk != null && (visibleAsk.questions?.length ?? 0) === 0 && (
               <ApprovalCard
+                key={visibleAsk.request_id}
                 ask={visibleAsk}
                 onDecision={async (ask, allowed) => {
                   const { respondPermission } = await import('./api/client')
-                  await respondPermission({
-                    request_id: ask.request_id,
-                    session_id: ask.session_id,
-                    allowed,
-                  })
+                  try {
+                    await respondPermission({
+                      request_id: ask.request_id,
+                      session_id: ask.session_id,
+                      allowed,
+                    })
+                  } catch (failure) {
+                    if (failure instanceof ApiError && failure.status === 409) {
+                      useApprovals.getState().dismiss(ask.request_id)
+                      return
+                    }
+                    throw failure
+                  }
                 }}
               />
             )}

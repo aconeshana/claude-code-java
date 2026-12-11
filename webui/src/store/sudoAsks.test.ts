@@ -70,4 +70,32 @@ describe('sudo ask frame reduction', () => {
     expect(pendingSudoFor(useSudoAsks.getState().asks, 'sess-b')?.request_id).toBe('req-b')
     expect(pendingSudoFor(useSudoAsks.getState().asks, null)).toBeUndefined()
   })
+
+  it('clears pending sudo asks for a session on turn.cancelled, session.error, or session.idle', () => {
+    for (const terminal of ['turn.cancelled', 'session.error', 'session.idle'] as const) {
+      useSudoAsks.setState({
+        asks: [
+          { session_id: 'sess-a', request_id: 'req-a', executable: '/usr/bin/sudo' },
+          { session_id: 'sess-b', request_id: 'req-b', executable: '/usr/bin/sudo' },
+        ],
+      })
+      useSudoAsks.getState().applyFrame({
+        event: terminal,
+        id: 10,
+        data: { session_id: 'sess-a' },
+      } as MirrorFrame)
+      expect(useSudoAsks.getState().asks.map((item) => item.request_id)).toEqual(['req-b'])
+    }
+  })
+
+  it('dismiss removes a stale sudo ask by request_id', () => {
+    useSudoAsks.setState({
+      asks: [
+        { session_id: 'sess-a', request_id: 'req-1', executable: '/usr/bin/sudo' },
+        { session_id: 'sess-a', request_id: 'req-2', executable: '/usr/bin/sudo' },
+      ],
+    })
+    useSudoAsks.getState().dismiss('req-1')
+    expect(useSudoAsks.getState().asks.map((item) => item.request_id)).toEqual(['req-2'])
+  })
 })

@@ -69,7 +69,7 @@ final class RemoteWorkerPool implements AutoCloseable {
     private Snapshot snapshot;
     private final CountDownLatch closeSignal = new CountDownLatch(1);
     private Thread watcher;
-    private boolean closed;
+    private volatile boolean closed;
 
     RemoteWorkerPool(WebWorkerDirectory directory, MirrorHub hub) {
         this.directory = directory;
@@ -606,21 +606,74 @@ final class RemoteWorkerPool implements AutoCloseable {
 
     private void notifyWorkerDisconnected(long pid) {
         if (closed) return;
-        try {
-            onWorkerDisconnected.accept(pid);
-        } catch (RuntimeException failure) {
-            log.debug("[remote-pool] worker-disconnected listener failed for pid={}", pid, failure);
+        List<String> orphanedSessions = new ArrayList<>();
+        synchronized (this) {
+            if (closed) return;
+            Iterator<Map.Entry<String, Long>> it = pidBySession.entrySet().iterator();
+            while (it.hasNext()) {
+                Map.Entry<String, Long> entry = it.next();
+                if (Long.valueOf(pid).equals(entry.getValue())) {
+                    orphanedSessions.add(entry.getKey());
+                    it.remove();
+                    owners.remove(entry.getKey());
+                }
+            }
         }
+        // Always dispatch off the caller thread: gone.close() inside scanSessions()
+        // invokes this callback synchronously while holding RemoteWorkerPool's monitor.
+        Thread.ofVirtual().name("remote-pool-disconnect").start(() -> {
+            settleIfUnclaimed(orphanedSessions);
+            try {
+                onWorkerDisconnected.accept(pid);
+            } catch (RuntimeException failure) {
+                log.debug("[remote-pool] worker-disconnected listener failed for pid={}", pid, failure);
+            }
+        });
     }
 
     private void detachMissing(Set<String> liveSockets) {
+        List<String> dropped = new ArrayList<>();
+        List<RemoteWorkerFeed> toClose = new ArrayList<>();
         Iterator<Map.Entry<String, RemoteWorkerFeed>> entries = feeds.entrySet().iterator();
         while (entries.hasNext()) {
             Map.Entry<String, RemoteWorkerFeed> entry = entries.next();
             if (liveSockets.contains(entry.getKey())) continue;
-            entry.getValue().close();
+            RemoteWorkerFeed gone = entry.getValue();
             entries.remove();
-            owners.values().removeIf(owner -> owner == entry.getValue());
+            toClose.add(gone);
+            Iterator<Map.Entry<String, RemoteWorkerFeed>> ownerIt = owners.entrySet().iterator();
+            while (ownerIt.hasNext()) {
+                Map.Entry<String, RemoteWorkerFeed> owner = ownerIt.next();
+                if (owner.getValue() == gone) {
+                    dropped.add(owner.getKey());
+                    pidBySession.remove(owner.getKey());
+                    ownerIt.remove();
+                }
+            }
+        }
+        for (RemoteWorkerFeed gone : toClose) {
+            gone.close();
+        }
+        if (!dropped.isEmpty()) {
+            // Fan out off the pool's monitor so slow SSE clients never block
+            // submit/cancelTurn/liveSessions and no nested lock order forms.
+            Thread.ofVirtual().name("remote-pool-settle").start(() -> settleIfUnclaimed(dropped));
+        }
+    }
+
+    private void settleIfUnclaimed(List<String> candidates) {
+        if (candidates.isEmpty() || closed) return;
+        List<String> stillDropped = new ArrayList<>();
+        synchronized (this) {
+            if (closed) return;
+            for (String sessionId : candidates) {
+                if (!owners.containsKey(sessionId)) {
+                    stillDropped.add(sessionId);
+                }
+            }
+        }
+        for (String sessionId : stillDropped) {
+            hub.settleDisconnectedSession(sessionId);
         }
     }
 

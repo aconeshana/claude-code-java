@@ -46,6 +46,16 @@ export const useShells = create<ShellsStore>((set, get) => ({
     try {
       const detail = await fetchShellOutput(taskId)
       set((state) => ({
+        shells: state.shells.map((entry) => (
+          entry.id !== taskId || (detail.status === 'running' && entry.status !== 'running')
+            ? entry
+            : {
+                ...entry,
+                status: detail.status,
+                ...(detail.end_time_ms !== undefined ? { end_time_ms: detail.end_time_ms } : {}),
+                ...(detail.exit_code !== undefined ? { exit_code: detail.exit_code } : {}),
+              }
+        )),
         details: { ...state.details, [taskId]: detail },
         detailLoading: { ...state.detailLoading, [taskId]: false },
         detailErrors: { ...state.detailErrors, [taskId]: null },

@@ -51,4 +51,35 @@ describe('useShells', () => {
     expect(stopped).toBe(true)
     expect(useShells.getState().shells[0]?.status).toBe('killed')
   })
+
+  it('loadDetail patches matching shell entry in shells[] when status transitions out of running', async () => {
+    useShells.setState({
+      loaded: true,
+      shells: [{
+        id: 'shell-1',
+        command: 'sleep 5',
+        status: 'running',
+        start_time_ms: 1_000,
+      }],
+    })
+    vi.spyOn(client, 'fetchShellOutput').mockResolvedValue({
+      id: 'shell-1',
+      command: 'sleep 5',
+      status: 'completed',
+      start_time_ms: 1_000,
+      end_time_ms: 6_000,
+      exit_code: 0,
+      output: 'done',
+      truncated: false,
+    })
+
+    await useShells.getState().loadDetail('shell-1', true)
+
+    expect(useShells.getState().shells[0]).toMatchObject({
+      id: 'shell-1',
+      status: 'completed',
+      end_time_ms: 6_000,
+      exit_code: 0,
+    })
+  })
 })

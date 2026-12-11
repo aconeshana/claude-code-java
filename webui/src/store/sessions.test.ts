@@ -666,6 +666,94 @@ describe('sessions store activity', () => {
 
     expect(useSessions.getState().activity['closed-1']).toEqual({ running: true, completed: false })
   })
+
+  it('session.error clears running activity just like turn.cancelled and session.idle', () => {
+    useSessions.setState({ selectedSessionId: 'active-1' })
+    useSessions.getState().applyFrame(frame('turn.started', 'closed-1'))
+    useSessions.getState().applyFrame(frame('session.error', 'closed-1'))
+
+    expect(useSessions.getState().activity['closed-1']).toEqual({ running: false, completed: true })
+  })
+
+  it('reconcile refresh clears stale running flags when server reports idle', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(CATALOG)))
+    useSessions.getState().applyFrame(frame('turn.started', 'closed-1'))
+
+    await useSessions.getState().refresh({ reconcileRunning: true })
+
+    expect(useSessions.getState().activity['closed-1']).toEqual({ running: false, completed: false })
+  })
+
+  it('reconcile refresh does not clear running for sessions omitted by pagination', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(CATALOG)))
+    useSessions.getState().applyFrame(frame('turn.started', 'off-page-session'))
+
+    await useSessions.getState().refresh({ reconcileRunning: true })
+
+    expect(useSessions.getState().activity['off-page-session']).toEqual({ running: true, completed: false })
+  })
+
+  it('reconcile refresh does not clobber turn.started arriving while fetch is in flight', async () => {
+    let resolveFetch!: (value: Response) => void
+    vi.stubGlobal('fetch', vi.fn().mockReturnValue(new Promise<Response>((resolve) => {
+      resolveFetch = resolve
+    })))
+    useSessions.setState({ activity: { 'closed-1': { running: false, completed: false } } })
+
+    const pendingRefresh = useSessions.getState().refresh({ reconcileRunning: true })
+    // Live SSE frame arrives while the catalog fetch is still in flight.
+    useSessions.getState().applyFrame(frame('turn.started', 'closed-1'))
+    resolveFetch(jsonResponse(CATALOG))
+    await pendingRefresh
+
+    expect(useSessions.getState().activity['closed-1']).toEqual({ running: true, completed: false })
+  })
+
+  it('reconcile refresh flips a previously-idle session back to running when server reports running', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({
+      projects: [{
+        project_path: '/repo',
+        project_name: 'repo',
+        session_count: 1,
+        sessions: [{
+          id: 'closed-1', summary: 'b', message_count: 1, modified_at: '2026-09-08',
+          git_branch: 'main', cwd: '/repo', custom_title: null, first_prompt: null,
+          active: false, headless_open: false, running: true,
+        }],
+      }],
+    })))
+    useSessions.setState({ activity: { 'closed-1': { running: false, completed: false } } })
+
+    await useSessions.getState().refresh({ reconcileRunning: true })
+
+    expect(useSessions.getState().activity['closed-1']).toEqual({ running: true, completed: false })
+  })
+
+  it('reconcile refresh does not resurrect running when terminal frame arrived for an unobserved session during fetch', async () => {
+    let resolveFetch!: (value: Response) => void
+    vi.stubGlobal('fetch', vi.fn().mockReturnValue(new Promise<Response>((resolve) => {
+      resolveFetch = resolve
+    })))
+
+    const pendingRefresh = useSessions.getState().refresh({ reconcileRunning: true })
+    // Terminal frame arrives while fetch is in flight for an unobserved session.
+    useSessions.getState().applyFrame(frame('turn.completed', 'closed-1'))
+    resolveFetch(jsonResponse({
+      projects: [{
+        project_path: '/repo',
+        project_name: 'repo',
+        session_count: 1,
+        sessions: [{
+          id: 'closed-1', summary: 'b', message_count: 1, modified_at: '2026-09-08',
+          git_branch: 'main', cwd: '/repo', custom_title: null, first_prompt: null,
+          active: false, headless_open: false, running: true,
+        }],
+      }],
+    }))
+    await pendingRefresh
+
+    expect(useSessions.getState().activity['closed-1']?.running ?? false).toBe(false)
+  })
 })
 
 describe('isInteractive', () => {

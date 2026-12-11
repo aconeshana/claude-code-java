@@ -122,10 +122,10 @@ class GatewayMessagesSnapshotInteropTest {
                 .contains("\"ready\":true")
                 .contains("\"type\":\"execute_command_tool_result\"")
                 .contains("\"data\":\"file-a\\nfile-b\"");
-            // The unmatched call stays pending and not ready.
+            // The unmatched call in an idle session settles as failed so it never spins forever.
             assertThat(body).contains("\"tool_use_id\":\"toolu_2\"")
-                .contains("\"status\":\"pending\"")
-                .contains("\"ready\":false");
+                .contains("\"status\":\"failed\"")
+                .contains("\"ready\":true");
             assertThat(body).contains("there are two files");
         }
     }

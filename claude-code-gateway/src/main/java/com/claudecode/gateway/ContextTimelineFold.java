@@ -44,6 +44,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
@@ -86,6 +87,7 @@ final class ContextTimelineFold {
     private static final Pattern TASK_NOTIFICATION =
         Pattern.compile("<task-notification>(.*?)</task-notification>", Pattern.DOTALL);
     private static final Pattern TOOL_USE_ID_TAG = Pattern.compile("<tool-use-id>([^<]*)</tool-use-id>");
+    private static final Pattern TASK_ID_TAG = Pattern.compile("<task-id>([^<]*)</task-id>");
     private static final Pattern STATUS_TAG = Pattern.compile("<status>([^<]*)</status>");
     private static final Pattern SUBAGENT_TOKENS_TAG = Pattern.compile("<subagent_tokens>([^<]*)</subagent_tokens>");
     private static final Pattern TOOL_USES_TAG = Pattern.compile("<tool_uses>([^<]*)</tool_uses>");
@@ -162,6 +164,7 @@ final class ContextTimelineFold {
         String description;
         String prompt;
         String status = "running";
+        boolean background;
         Long endSeq;
         Long endTime;
         Long tokens;
@@ -407,6 +410,7 @@ final class ContextTimelineFold {
         node.content = bounded(text);
         node.imgs = imageCount(blocks);
         settleNotifiedAgents(text, node.seq, time);
+        settleOrphanedForegroundAgents(node.seq, time);
         // Human-prompted rows open the next turn — the metrics tracker's
         // opener rule (GatewayMessagesSnapshotHandler.opensTurn).
         turn += 1;
@@ -441,6 +445,7 @@ final class ContextTimelineFold {
             fileOps.addAll(fileOpsOf(node.seq, time, call.name(), call.input(), result.isError()));
             AgentRecord agent = agentsByCall.get(result.toolUseId());
             if (agent != null) settleAgent(agent, node, user.toolUseResult(), time, result.isError());
+            if (!result.isError()) settleStoppedAgent(call, user.toolUseResult(), node.seq, time);
             if (Strings.CS.equals(call.name(), "Skill")) {
                 // A skill load returns the skill's instructions as a tool
                 // result — content injected into the model's context; it
@@ -671,7 +676,9 @@ final class ContextTimelineFold {
         // <task-notification>, not with this result.
         boolean launched = !error && payload != null
             && Strings.CS.equals(textField(payload, "status"), "async_launched");
-        if (!launched) {
+        if (launched) {
+            agent.background = true;
+        } else {
             agent.status = error ? "failed" : "done";
             agent.endSeq = node.seq;
             agent.endTime = time;
@@ -710,11 +717,16 @@ final class ContextTimelineFold {
         var notifications = TASK_NOTIFICATION.matcher(text);
         while (notifications.find()) {
             String body = notifications.group(1);
-            AgentRecord agent = agentsByCall.get(tagValue(TOOL_USE_ID_TAG, body));
+            String toolUseId = tagValue(TOOL_USE_ID_TAG, body);
+            AgentRecord agent = StringUtils.isNotBlank(toolUseId) ? agentsByCall.get(toolUseId) : null;
+            if (agent == null) {
+                agent = findAgentById(tagValue(TASK_ID_TAG, body));
+            }
             String status = tagValue(STATUS_TAG, body);
             if (agent == null || status == null) continue;
             agent.status = Strings.CS.equals(status, "completed") ? "done"
-                : Strings.CS.equalsAny(status, "failed", "killed") ? "failed" : agent.status;
+                : Strings.CS.equalsAny(status, "failed", "killed", "stopped",
+                    "cancelled", "canceled", "error", "timeout", "paused") ? "failed" : agent.status;
             if (Strings.CS.equals(agent.status, "running")) continue;
             agent.endSeq = seq;
             agent.endTime = time;
@@ -725,6 +737,101 @@ final class ContextTimelineFold {
             Long duration = longTag(DURATION_MS_TAG, body);
             if (duration != null) agent.durationMs = duration;
             else if (agent.time != null && time != null) agent.durationMs = Math.max(0, time - agent.time);
+        }
+    }
+
+    private void settleOrphanedForegroundAgents(long seq, Long time) {
+        for (AgentRecord agent : agentsByCall.values()) {
+            if (!Strings.CS.equals(agent.status, "running") || agent.background) continue;
+            agent.status = "failed";
+            agent.endSeq = seq;
+            agent.endTime = time;
+            if (agent.time != null && time != null) agent.durationMs = Math.max(0, time - agent.time);
+        }
+    }
+
+    /**
+     * Settles a running sub-agent stopped out-of-band (for example from the
+     * WebUI Stop button), where no {@code TaskStop} tool row or
+     * {@code <task-notification>} is appended to the transcript.
+     */
+    boolean agentStopped(String agentId, Long time) {
+        if (StringUtils.isBlank(agentId)) return false;
+        boolean changed = false;
+        for (AgentRecord agent : agentsByCall.values()) {
+            if (!Strings.CS.equals(agent.status, "running")) continue;
+            if (!Strings.CS.equals(agent.agentId, agentId) && !Strings.CS.equals(agent.id, agentId)) continue;
+            agent.status = "failed";
+            agent.endTime = time;
+            if (agent.time != null && time != null) agent.durationMs = Math.max(0, time - agent.time);
+            changed = true;
+        }
+        if (changed) bump();
+        return changed;
+    }
+
+    /**
+     * Reconciles {@code running} records against live process state so an
+     * agent orphaned by a process restart or mid-turn abort does not stay
+     * spinning forever when replayed from disk. Does not fabricate wall-clock
+     * duration for dead/orphaned records whose actual end time is unknown.
+     */
+    boolean reconcileRunningAgents(Predicate<String> isAgentRunning, boolean sessionRunning) {
+        boolean changed = false;
+        for (AgentRecord agent : agentsByCall.values()) {
+            if (!Strings.CS.equals(agent.status, "running")) continue;
+            boolean deadForeground = !agent.background && !sessionRunning;
+            boolean deadBackground = agent.background && isAgentRunning != null
+                && StringUtils.isNotBlank(agent.agentId) && !isAgentRunning.test(agent.agentId);
+            if (!deadForeground && !deadBackground) continue;
+            agent.status = "failed";
+            changed = true;
+        }
+        if (changed) bump();
+        return changed;
+    }
+
+    private AgentRecord findAgentById(String taskId) {
+        if (StringUtils.isBlank(taskId)) return null;
+        for (AgentRecord agent : agentsByCall.values()) {
+            if (Strings.CS.equals(agent.agentId, taskId) || Strings.CS.equals(agent.id, taskId)) {
+                return agent;
+            }
+        }
+        return null;
+    }
+
+    private void settleStoppedAgent(PendingCall call, Object toolUseResult, long seq, Long time) {
+        String taskId = stoppedTaskId(call, toolUseResult);
+        if (taskId == null) return;
+        for (AgentRecord agent : agentsByCall.values()) {
+            if (!Strings.CS.equals(agent.status, "running")) continue;
+            if (!Strings.CS.equals(agent.agentId, taskId) && !Strings.CS.equals(agent.id, taskId)) continue;
+            agent.status = "failed";
+            agent.endSeq = seq;
+            agent.endTime = time;
+            if (agent.time != null && time != null) agent.durationMs = Math.max(0, time - agent.time);
+        }
+    }
+
+    private static String stoppedTaskId(PendingCall call, Object toolUseResult) {
+        JsonNode args;
+        if (Strings.CS.equalsAny(call.name(), "TaskStop", "KillShell")) {
+            args = call.input();
+        } else if (Strings.CS.equals(call.name(), "ToolInvoke")
+                && Strings.CS.equalsAny(firstText(call.input(), "tool_name", "name"), "TaskStop", "KillShell")) {
+            args = call.input().has("arguments") ? call.input().path("arguments") : call.input().path("input");
+        } else {
+            return null;
+        }
+        String fromArgs = firstText(args, "task_id", "taskId", "shell_id");
+        if (fromArgs != null) return fromArgs;
+        if (toolUseResult == null) return null;
+        try {
+            JsonNode payload = JsonUtils.getMapper().valueToTree(toolUseResult);
+            return firstText(payload, "task_id", "taskId");
+        } catch (RuntimeException _) {
+            return null;
         }
     }
 

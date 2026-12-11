@@ -472,6 +472,101 @@ describe('conversations frame reduction', () => {
     })
   })
 
+  it('settles still-pending tool calls when a turn is cancelled, errored, or goes idle', () => {
+    for (const terminal of ['turn.cancelled', 'session.error', 'session.idle', 'turn.completed'] as const) {
+      useConversations.setState({ conversations: {} })
+      store().applyFrame(frame('turn.started', 1, {}))
+      store().applyFrame(frame('tool.started', 2, { name: 'Bash', tool_use_id: 'tu-pending' }))
+      store().applyFrame(frame(terminal, 3, terminal === 'session.error' ? { message: 'boom' } : {}))
+
+      const conversation = useConversations.getState().conversations[SESSION]
+      const last = conversation.messages[conversation.messages.length - 1]
+      expect(last).toMatchObject({
+        kind: 'assistant',
+        open: false,
+        toolCalls: [{ toolUseId: 'tu-pending', status: 'failed', ready: true }],
+      })
+    }
+  })
+
+  it('settles pending tool calls on closed snapshot rows and earlier steps of the current turn', async () => {
+    const { fetchSnapshot } = await import('../api/client')
+    const snapshot: MessagesSnapshot = {
+      session_id: SESSION,
+      running_since: Date.now(),
+      messages: [
+        { id: 'u-1', role: 'user', complete: true, text: 'do work' },
+        {
+          id: 'm-1',
+          role: 'assistant',
+          complete: true,
+          content: [{
+            type: 'tool_call',
+            tool: { tool_use_id: 'tu-step-1', name: 'Bash', args: null, status: 'pending', ready: false, result: null },
+          }],
+        },
+        {
+          id: 'm-2',
+          role: 'assistant',
+          complete: true,
+          content: [{
+            type: 'tool_call',
+            tool: { tool_use_id: 'tu-step-2', name: 'Read', args: null, status: 'pending', ready: false, result: null },
+          }],
+        },
+      ],
+    }
+    vi.mocked(fetchSnapshot).mockResolvedValue(snapshot)
+    await store().loadSnapshot(SESSION)
+
+    store().applyFrame(frame('turn.cancelled', 10, {}))
+
+    const conversation = useConversations.getState().conversations[SESSION]
+    expect(conversation.messages[1]).toMatchObject({
+      kind: 'assistant',
+      toolCalls: [{ toolUseId: 'tu-step-1', status: 'failed', ready: true }],
+    })
+    expect(conversation.messages[2]).toMatchObject({
+      kind: 'assistant',
+      toolCalls: [{ toolUseId: 'tu-step-2', status: 'failed', ready: true }],
+    })
+  })
+
+  it('preserveLiveFrames skips overwriting when newer SSE frames arrived during reconnect snapshot fetch', async () => {
+    const { fetchSnapshot } = await import('../api/client')
+    let resolveSnapshot!: (value: MessagesSnapshot) => void
+    vi.mocked(fetchSnapshot).mockReturnValue(new Promise<MessagesSnapshot>((resolve) => {
+      resolveSnapshot = resolve
+    }))
+    store().applyFrame(frame('turn.started', 1, {}))
+
+    const pendingLoad = store().loadSnapshot(SESSION, { preserveLiveFrames: true })
+    // Live SSE delivers turn.completed while the HTTP snapshot is still in flight.
+    store().applyFrame(frame('turn.completed', 2, { elapsed_ms: 100 }))
+
+    resolveSnapshot({
+      session_id: SESSION,
+      running_since: Date.now(),
+      messages: [
+        { id: 'u-1', role: 'user', complete: true, text: 'hi' },
+        {
+          id: 'm-1',
+          role: 'assistant',
+          complete: true,
+          content: [{
+            type: 'tool_call',
+            tool: { tool_use_id: 'tu-1', name: 'Bash', args: null, status: 'pending', ready: false, result: null },
+          }],
+        },
+      ],
+    })
+    await pendingLoad
+
+    const conversation = useConversations.getState().conversations[SESSION]
+    expect(conversation.turnRunning).toBe(false)
+    expect(conversation.lastFrameId).toBe(2)
+  })
+
   it('threads a snapshot tool result\'s locations into the tool call', async () => {
     const { fetchSnapshot } = await import('../api/client')
     const snapshot: MessagesSnapshot = {

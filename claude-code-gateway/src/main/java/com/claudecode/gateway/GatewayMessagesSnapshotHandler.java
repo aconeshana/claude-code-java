@@ -117,9 +117,9 @@ final class GatewayMessagesSnapshotHandler {
                 return;
             }
         }
-        ObjectNode body = snapshot(sessionId, rows, true);
-        runningSince.apply(sessionId)
-            .ifPresent(started -> body.put("running_since", started));
+        OptionalLong startedAt = runningSince.apply(sessionId);
+        ObjectNode body = snapshot(sessionId, rows, true, startedAt.isPresent());
+        startedAt.ifPresent(started -> body.put("running_since", started));
         streaming.apply(sessionId).ifPresent(draft -> {
             ObjectNode node = body.putObject("streaming");
             node.put("kind", draft.kind());
@@ -164,7 +164,7 @@ final class GatewayMessagesSnapshotHandler {
                 "unknown agent: " + agentId + " in session " + sessionId));
             return;
         }
-        ObjectNode body = snapshot(sessionId, rows, false);
+        ObjectNode body = snapshot(sessionId, rows, false, running);
         body.put("agent_id", agentId);
         body.put("running", running);
         respondJson(exchange, 200, body);
@@ -177,10 +177,17 @@ final class GatewayMessagesSnapshotHandler {
      *        own conversation, false for a sub-agent's transcript (see
      *        {@link #handleAgent})
      */
-    private static ObjectNode snapshot(String sessionId, List<Message> rows, boolean numbered) {
+    private static ObjectNode snapshot(
+            String sessionId, List<Message> rows, boolean numbered, boolean running) {
         // Tool results pair with their tool_use entries by id; collect them
         // in one pass so each assistant message can look them up.
         Map<String, ToolOutcome> resultsByUseId = collectToolOutcomes(rows);
+        long totalTurns = 0;
+        if (numbered) {
+            for (Message row : rows) {
+                if (row instanceof UserMessage user && opensTurn(user)) totalTurns += 1;
+            }
+        }
 
         ObjectNode body = JsonUtils.getMapper().createObjectNode();
         body.put("session_id", sessionId);
@@ -189,8 +196,9 @@ final class GatewayMessagesSnapshotHandler {
         long openTurn = 0;
         for (Message row : rows) {
             if (row instanceof AssistantMessage assistant) {
+                boolean allowPending = running && (!numbered || openTurn == totalTurns);
                 messagesNode.add(assistantEntry(assistant, resultsByUseId,
-                    numbered ? openTurn : 0));
+                    numbered ? openTurn : 0, allowPending));
             } else if (row instanceof UserMessage user) {
                 if (numbered && opensTurn(user)) openTurn += 1;
                 ObjectNode entry = userEntry(user);
@@ -230,7 +238,8 @@ final class GatewayMessagesSnapshotHandler {
     }
 
     private static ObjectNode assistantEntry(
-            AssistantMessage message, Map<String, ToolOutcome> resultsByUseId, long turn) {
+            AssistantMessage message, Map<String, ToolOutcome> resultsByUseId,
+            long turn, boolean allowPending) {
         ObjectNode entry = JsonUtils.getMapper().createObjectNode();
         if (message.uuid() != null) entry.put("id", message.uuid());
         if (message.requestId() != null) entry.put("request_id", message.requestId());
@@ -258,7 +267,7 @@ final class GatewayMessagesSnapshotHandler {
                     "type", "text", "text", text.text()));
                 case ThinkingBlock thinking -> content.add(objectOf(
                     "type", "thinking", "thinking", thinking.thinking()));
-                case ToolUseBlock tool -> content.add(toolCallEntry(tool, resultsByUseId));
+                case ToolUseBlock tool -> content.add(toolCallEntry(tool, resultsByUseId, allowPending));
                 default -> { /* Rich blocks stay in the local renderer. */ }
             }
         }
@@ -450,7 +459,7 @@ final class GatewayMessagesSnapshotHandler {
     }
 
     private static ObjectNode toolCallEntry(
-            ToolUseBlock tool, Map<String, ToolOutcome> resultsByUseId) {
+            ToolUseBlock tool, Map<String, ToolOutcome> resultsByUseId, boolean allowPending) {
         ObjectNode node = JsonUtils.getMapper().createObjectNode();
         node.put("type", "tool_call");
         ObjectNode call = node.putObject("tool");
@@ -459,8 +468,8 @@ final class GatewayMessagesSnapshotHandler {
         if (tool.input() != null) call.set("args", tool.input());
         ToolOutcome outcome = tool.id() == null ? null : resultsByUseId.get(tool.id());
         if (outcome == null) {
-            call.put("status", "pending");
-            call.put("ready", false);
+            call.put("status", allowPending ? "pending" : "failed");
+            call.put("ready", !allowPending);
             return node;
         }
         call.put("status", outcome.result().isError() ? "failed" : "executed");
