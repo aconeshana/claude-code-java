@@ -288,6 +288,13 @@ export function LanGatewaySection() {
                           key={m.id}
                           type="button"
                           className={localCss.button}
+                          style={{
+                            maxWidth: '100%',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                          title={m.id}
                           onClick={() => {
                             setSelectedModelsForNewKey(
                               checked

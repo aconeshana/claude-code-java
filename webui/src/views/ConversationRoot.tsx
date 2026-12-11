@@ -163,7 +163,7 @@ export function ConversationRoot({ title, subtitle, breadcrumbChild, hero, trans
             : (
               <>
                 {transcript}
-                <div ref={composerRef}>{composer}</div>
+                <div ref={composerRef} className={css.composerSeat}>{composer}</div>
               </>
             )}
     </div>

@@ -6,6 +6,8 @@
      max-content sizes by the label alone, capped at half the viewport. */
   width: max-content;
   max-width: 50vw;
+  max-height: min(40vh, 240px);
+  overflow: hidden;
   padding: 3px 7px;
   border-radius: 8px;
   background: var(--dsw-alias-tooltip-bg);

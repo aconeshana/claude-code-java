@@ -11,7 +11,11 @@ import { useTranslate } from '../i18n/useTranslate'
 import { RunningStatus } from '@vendor/dsh-running-status/RunningStatus.tsx'
 import { StepProcessGroup } from './StepProcessGroup'
 import { STEP_PROCESS_NS, stepProcessDicts } from '@vendor/dsh-step-process/locales'
-import css from '@chat-styles/ChatView.module.css'
+import vendorCss from '@chat-styles/ChatView.module.css'
+import localCss from '../styles/ChatView.local.module.css'
+import { mergeCssModules } from '../styles/mergeCssModules'
+
+const css = mergeCssModules(vendorCss, localCss)
 import { MessageItem } from './MessageItem'
 import { TurnProcessControl } from './TurnProcessControl'
 import { collectTurnDeliverables } from './turnDeliverables'

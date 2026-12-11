@@ -75,4 +75,6 @@
   border-radius: 6px;
   color: var(--dsw-alias-state-error-primary);
   background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 12%, transparent);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }

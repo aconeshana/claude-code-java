@@ -73,6 +73,8 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  max-height: 200px;
+  overflow-y: auto;
   padding-top: 8px;
   border-top: 0.5px solid var(--dsw-alias-border-l2);
 }
@@ -166,6 +168,8 @@
    down from the sentence above it. */
 .transcriptDetail {
   color: var(--dsw-alias-label-tertiary);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .transcriptRetry {

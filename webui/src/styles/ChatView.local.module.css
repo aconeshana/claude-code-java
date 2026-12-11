@@ -1,0 +1,7 @@
+/* Local overflow/height containment overrides for vendor/chat-styles/ChatView.module.css */
+.openError {
+  max-height: 200px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}

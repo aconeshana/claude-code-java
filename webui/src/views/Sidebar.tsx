@@ -554,7 +554,7 @@ export function Sidebar() {
               >
                 {searching ? (
                   filtered.searchResults.length === 0 ? (
-                    <div className={browserCss.searchStatus} data-testid="sidebar-empty-filtered">
+                    <div className={clsx(browserCss.searchStatus, localCss.searchStatus)} data-testid="sidebar-empty-filtered">
                       未找到匹配「{searchQuery.trim()}」的会话
                     </div>
                   ) : (

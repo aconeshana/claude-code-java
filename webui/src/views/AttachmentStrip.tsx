@@ -21,6 +21,8 @@ export function AttachmentStrip({ attachments, onRemove }: {
         flexWrap: 'wrap',
         gap: 8,
         padding: '0 12px',
+        maxHeight: 120,
+        overflowY: 'auto',
       }}
       aria-label="待发送附件"
     >

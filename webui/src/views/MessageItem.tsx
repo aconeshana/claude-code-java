@@ -8,7 +8,11 @@ import {
 } from '@primitives'
 import { MarkdownText } from '@vendor/ui-primitives/markdown/MarkdownText'
 import type { MarkdownLabels } from '@vendor/ui-primitives/markdown/MarkdownText'
-import css from '@chat-styles/MessageItem.module.css'
+import vendorCss from '@chat-styles/MessageItem.module.css'
+import localCss from '../styles/MessageItem.local.module.css'
+import { mergeCssModules } from '../styles/mergeCssModules'
+
+const css = mergeCssModules(vendorCss, localCss)
 import actionCss from '@chat-styles/MessageIconActions.module.css'
 import { executeRewind, fetchSnapshot, forkSession, submitTurn } from '../api/client'
 import { toast } from '../store/toast'

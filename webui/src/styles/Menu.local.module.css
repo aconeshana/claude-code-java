@@ -35,4 +35,25 @@
   font-size: 13px;
   line-height: 20px;
   color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.label {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Keep .submenu overflow visible so vendor Menu.module.css's .submenu::before
+   10px hover bridge at left: -10px is never clipped; scroll lives on .submenuScroll. */
+.submenu {
+  max-width: min(360px, calc(100vw - 32px));
+}
+
+.submenuScroll {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  max-height: min(70vh, 420px);
+  overflow-y: auto;
 }

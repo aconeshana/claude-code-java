@@ -102,7 +102,7 @@ export function SubagentChatView({
 
   return (
     <div className={css.root}>
-      <div ref={scrollRef} className={css.scroller} onScroll={onScroll}>
+      <div ref={scrollRef} className={css.scroll} onScroll={onScroll}>
         <div className={css.column}>
           {promptError != null && (
             <div
@@ -113,6 +113,10 @@ export function SubagentChatView({
                 background: 'var(--dsw-alias-bg-module-platform)',
                 color: 'var(--dsw-alias-state-error-primary)',
                 fontSize: 13,
+                overflowWrap: 'anywhere',
+                wordBreak: 'break-word',
+                maxHeight: 200,
+                overflowY: 'auto',
               }}
             >
               {promptError}
@@ -132,7 +136,9 @@ export function SubagentChatView({
               color: 'var(--dsw-alias-label-secondary)',
               fontSize: 13,
             }}>
-              <span>无法加载子智能体对话：{entry.message ?? '未知错误'}</span>
+              <span style={{ minWidth: 0, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
+                无法加载子智能体对话：{entry.message ?? '未知错误'}
+              </span>
               <button
                 type="button"
                 onClick={() => { reload(sessionId, agentId) }}
@@ -170,18 +176,20 @@ export function SubagentChatView({
               t={chatT}
             />
           )}
+          {!following && (
+            <div className={css.toBottomSlot}>
+              <button
+                type="button"
+                className={css.toBottom}
+                onClick={scrollToBottom}
+                aria-label="回到底部"
+              >
+                <IconChevronDownOutline14 />
+              </button>
+            </div>
+          )}
         </div>
       </div>
-      {!following && (
-        <button
-          type="button"
-          className={css.backToBottom}
-          onClick={scrollToBottom}
-          aria-label="回到底部"
-        >
-          <IconChevronDownOutline14 />
-        </button>
-      )}
     </div>
   )
 }

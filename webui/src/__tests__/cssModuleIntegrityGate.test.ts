@@ -130,13 +130,10 @@ describe('CSS Module integrity gate', () => {
       '/src/views/SessionRows.tsx: css.menuOpen is not defined in imported CSS module(s)',
       '/src/views/SessionRows.tsx: css.selected is not defined in imported CSS module(s)',
       '/src/views/SettingsPanel.tsx: css.active is not defined in imported CSS module(s)',
-      '/src/views/ShellDetailView.tsx: css.scroller is not defined in imported CSS module(s)',
       '/src/views/Sidebar.tsx: css.quietBars is not defined in imported CSS module(s)',
       '/src/views/Sidebar.tsx: rowCss.selected is not defined in imported CSS module(s)',
       '/src/views/Sidebar.tsx: triggerCss.railRow is not defined in imported CSS module(s)',
       '/src/views/Sidebar.tsx: triggerCss.rail is not defined in imported CSS module(s)',
-      '/src/views/SubagentChatView.tsx: css.scroller is not defined in imported CSS module(s)',
-      '/src/views/SubagentChatView.tsx: css.backToBottom is not defined in imported CSS module(s)',
       '/vendor/dsh-composer-menu/ComposerMenu.tsx: css.active is not defined in imported CSS module(s)',
       '/vendor/ui-primitives/JsonTree.tsx: css.expandIcon is not defined in imported CSS module(s)',
     ])

@@ -21,6 +21,8 @@
      its text alone, capped by the max-width below. */
   width: max-content;
   max-width: min(640px, calc(100vw - 48px));
+  max-height: min(40vh, 240px);
+  overflow: hidden;
   padding: 12px 16px;
   border-radius: 14px;
   background: var(--dsw-alias-button-contrast-fill);
@@ -43,6 +45,12 @@
 
 .text {
   min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
 }
 
 @keyframes dsh-toast-in {

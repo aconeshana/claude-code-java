@@ -1,0 +1,7 @@
+/* Local overflow/wrapping overrides for vendor/chat-styles/InputBar.module.css */
+.notice {
+  max-height: 100px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}

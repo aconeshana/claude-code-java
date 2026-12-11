@@ -65,18 +65,25 @@
   flex-direction: column;
   overflow: hidden;
   background: var(--dsw-alias-bg-base);
+  --dsh-composer-side-clearance: 0px;
+  --dsh-chat-content-width: 100%;
 }
 
 .tabScrollBody {
   flex: 1 1 auto;
   min-height: 0;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .tabComposerWrap {
   flex: none;
   padding: 8px 12px 12px;
   border-top: 0.5px solid var(--dsw-alias-border-l3);
+  --dsh-composer-card-max-width: 100%;
+  --dsh-composer-side-clearance: 0px;
+  --dsh-composer-text-max-height: 240px;
 }
 
 .menuItem {

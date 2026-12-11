@@ -63,7 +63,7 @@ export function ShellDetailView({ taskId }: { taskId: string }) {
 
   return (
     <div className={css.root}>
-      <div ref={scrollRef} className={css.scroller}>
+      <div ref={scrollRef} className={css.scroll}>
         <div className={css.column} style={{ gap: 12, paddingTop: 16, paddingBottom: 32 }}>
           <div style={{
             display: 'flex',
@@ -131,7 +131,15 @@ export function ShellDetailView({ taskId }: { taskId: string }) {
           </div>
 
           {error != null && (
-            <div role="alert" style={{ fontSize: 13, color: 'var(--dsw-alias-state-error-primary)' }}>
+            <div
+              role="alert"
+              style={{
+                fontSize: 13,
+                color: 'var(--dsw-alias-state-error-primary)',
+                overflowWrap: 'anywhere',
+                wordBreak: 'break-word',
+              }}
+            >
               无法加载终端输出：{error}
             </div>
           )}

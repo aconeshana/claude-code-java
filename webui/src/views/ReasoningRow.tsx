@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { DisclosureRow, IconThinkOutline14 } from '@primitives'
-import css from '@chat-styles/ReasoningRow.module.css'
+import vendorCss from '@chat-styles/ReasoningRow.module.css'
+import localCss from '../styles/ReasoningRow.local.module.css'
+import { mergeCssModules } from '../styles/mergeCssModules'
+
+const css = mergeCssModules(vendorCss, localCss)
 import toolCss from '@chat-styles/ToolRow.module.css'
 import { useTranscriptView } from '../store/transcriptView'
 

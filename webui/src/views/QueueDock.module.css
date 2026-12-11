@@ -10,6 +10,8 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  max-height: 160px;
+  overflow-y: auto;
   width: calc(100% - 4 * var(--dsh-composer-dock-inset, 8px));
   max-width: calc(var(--dsh-composer-card-max-width) - 4 * var(--dsh-composer-dock-inset, 8px));
   margin-bottom: -14px;

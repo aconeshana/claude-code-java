@@ -6,7 +6,11 @@ import {
   Menu,
 } from '@primitives'
 import type { MenuEntry } from '@primitives'
-import css from '@chat-styles/HeroShell.module.css'
+import vendorCss from '@chat-styles/HeroShell.module.css'
+import localCss from '../styles/HeroShell.local.module.css'
+import { mergeCssModules } from '../styles/mergeCssModules'
+
+const css = mergeCssModules(vendorCss, localCss)
 import { DirectoryBrowser } from '@vendor/ui-directory-picker-browse/DirectoryBrowser'
 import {
   DIRECTORY_BROWSER_NS,

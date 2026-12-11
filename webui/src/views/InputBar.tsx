@@ -80,7 +80,11 @@ import { isInteractive as sessionIsInteractive, useSessions } from '../store/ses
 import { useTranslate } from '../i18n/useTranslate'
 import { STATS_NS, statsDicts } from '../i18n/dictionaries/stats'
 import { UI_NS, uiDicts } from '../i18n/dictionaries/ui'
-import css from '@chat-styles/InputBar.module.css'
+import vendorCss from '@chat-styles/InputBar.module.css'
+import localCss from '../styles/InputBar.local.module.css'
+import { mergeCssModules } from '../styles/mergeCssModules'
+
+const css = mergeCssModules(vendorCss, localCss)
 
 /**
  * Composer over the vendored dsh InputBar card (22px radius, input-major
@@ -918,57 +922,59 @@ export function InputBar({
             onError(error) { throw error },
           }}
         >
-          <div className={css.grow}>
-            <PlainTextPlugin
-              contentEditable={
-                <ContentEditable
-                  className={css.input}
+          <div className={css.scroll}>
+            <div className={css.grow}>
+              <PlainTextPlugin
+                contentEditable={
+                  <ContentEditable
+                    className={css.input}
+                    style={{
+                      // The vendored .input styles the Lexical contenteditable;
+                      // this keeps the textarea-era box metrics contract with
+                      // ConversationRoot's ResizeObserver.
+                      boxSizing: 'border-box',
+                      minHeight: 28,
+                    }}
+                    ariaLabel="消息输入框"
+                  />
+                }
+                placeholder={null}
+                ErrorBoundary={ComposerErrorBoundary}
+              />
+              {draftText === '' && (
+                <span className={css.placeholder}>{effectivePlaceholder}</span>
+              )}
+              <HistoryPlugin />
+              <ClearEditorPlugin />
+              <EditorRefPlugin editorRef={editorRef} />
+              <OnChangePlugin ignoreSelectionChange onChange={onChange} />
+              <SubmitKeyPlugin
+                disabled={disabled}
+                onSubmit={submit}
+                onMenuKeyDown={onMenuKeyDown}
+                onFileMenuKeyDown={onFileMenuKeyDown}
+              />
+              <MenuArrowKeysPlugin onMenuKeyDown={(event) =>
+                onFileMenuKeyDown(event) || onMenuKeyDown(event)} />
+              <PasteFilesPlugin onFiles={addFiles} />
+              <AtTriggerPlugin onToken={setAtToken} />
+              <SlashTriggerPlugin onToken={setSlashToken} />
+              {commandHint != null && (
+                <div
+                  aria-live="polite"
                   style={{
-                    // The vendored .input styles the Lexical contenteditable;
-                    // this keeps the textarea-era box metrics contract with
-                    // ConversationRoot's ResizeObserver.
-                    boxSizing: 'border-box',
-                    minHeight: 28,
+                    padding: '0 2px 4px',
+                    fontSize: 12,
+                    lineHeight: '16px',
+                    color: 'var(--dsw-alias-label-caption)',
+                    pointerEvents: 'none',
+                    userSelect: 'none',
                   }}
-                  ariaLabel="消息输入框"
-                />
-              }
-              placeholder={null}
-              ErrorBoundary={ComposerErrorBoundary}
-            />
-            {draftText === '' && (
-              <span className={css.placeholder}>{effectivePlaceholder}</span>
-            )}
-            <HistoryPlugin />
-            <ClearEditorPlugin />
-            <EditorRefPlugin editorRef={editorRef} />
-            <OnChangePlugin ignoreSelectionChange onChange={onChange} />
-            <SubmitKeyPlugin
-              disabled={disabled}
-              onSubmit={submit}
-              onMenuKeyDown={onMenuKeyDown}
-              onFileMenuKeyDown={onFileMenuKeyDown}
-            />
-            <MenuArrowKeysPlugin onMenuKeyDown={(event) =>
-              onFileMenuKeyDown(event) || onMenuKeyDown(event)} />
-            <PasteFilesPlugin onFiles={addFiles} />
-            <AtTriggerPlugin onToken={setAtToken} />
-            <SlashTriggerPlugin onToken={setSlashToken} />
-            {commandHint != null && (
-              <div
-                aria-live="polite"
-                style={{
-                  padding: '0 2px 4px',
-                  fontSize: 12,
-                  lineHeight: '16px',
-                  color: 'var(--dsw-alias-label-caption)',
-                  pointerEvents: 'none',
-                  userSelect: 'none',
-                }}
-              >
-                参数提示：/{commandHint.name} {commandHint.hint}
-              </div>
-            )}
+                >
+                  参数提示：/{commandHint.name} {commandHint.hint}
+                </div>
+              )}
+            </div>
           </div>
         </LexicalComposer>
         <div className={css.row}>

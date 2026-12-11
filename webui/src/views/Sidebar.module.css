@@ -14,11 +14,21 @@
 .error {
   margin: 0 4px 8px;
   padding: 6px 10px;
+  max-height: 160px;
+  overflow-y: auto;
   border-radius: 8px;
   background: color-mix(in oklab, var(--dsw-alias-state-error-primary) 8%, transparent);
   color: var(--dsw-alias-state-error-primary);
   font-size: 12px;
   line-height: 18px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.searchStatus {
+  max-height: 120px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 

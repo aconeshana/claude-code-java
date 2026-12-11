@@ -27,6 +27,9 @@
 
 .warning p {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .warningIcon {
@@ -53,6 +56,12 @@
   margin: 3px 0 0;
   accent-color: var(--dsw-alias-button-primary-fill);
   cursor: pointer;
+}
+
+.acknowledgement span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .acknowledgement input:focus-visible {

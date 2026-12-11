@@ -17,7 +17,8 @@
   margin: 0 2px;
   color: var(--dsw-alias-state-business-primary);
   font-weight: 500;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* Skill and command tokens read as code: the theme's code family at the

@@ -158,3 +158,18 @@
   font-variant-numeric: tabular-nums;
   font-size: 11px;
 }
+
+/* Overflow containment for long unbroken tool schemas/descriptions/attachments. */
+.schemaName,
+.schemaDescription,
+.toolCatalogFullDescription {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.attachmentDisclosure > pre {
+  max-height: 260px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

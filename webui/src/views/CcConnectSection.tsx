@@ -174,7 +174,23 @@ export function CcConnectSection() {
                 </button>
               )}
               {setupResult != null && (
-                <Pill>{setupResult.ok ? `✓ ${setupResult.message}` : `✕ ${setupResult.message}`}</Pill>
+                <span
+                  title={setupResult.message}
+                  style={{
+                    display: 'inline-block',
+                    maxWidth: '100%',
+                    padding: '2px 8px',
+                    borderRadius: 999,
+                    fontSize: 12,
+                    lineHeight: '18px',
+                    background: 'var(--dsw-alias-interactive-bg-hover)',
+                    color: 'var(--dsw-alias-label-secondary)',
+                    overflowWrap: 'anywhere',
+                    wordBreak: 'break-word',
+                  }}
+                >
+                  {setupResult.ok ? `✓ ${setupResult.message}` : `✕ ${setupResult.message}`}
+                </span>
               )}
             </div>
 
@@ -244,7 +260,7 @@ export function CcConnectSection() {
                       <div style={{ fontWeight: 600, fontSize: 13, wordBreak: 'break-all' }}>
                         {target.work_dir || '(unknown workspace)'}
                       </div>
-                      <div style={{ fontSize: 12, opacity: 0.72, marginTop: 2 }}>
+                      <div style={{ fontSize: 12, opacity: 0.72, marginTop: 2, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
                         {target.session_title !== '' ? `${target.session_title} · ` : ''}
                         {target.session_id !== ''
                           ? `会话 ${target.session_id.slice(0, 8)} · `
@@ -282,7 +298,11 @@ export function CcConnectSection() {
                   </div>
 
                   {target.last_error !== '' && (
-                    <div className={localCss.error} role="alert" style={{ margin: 0 }}>
+                    <div
+                      className={localCss.error}
+                      role="alert"
+                      style={{ margin: 0, maxHeight: 180, overflowY: 'auto', overflowWrap: 'anywhere' }}
+                    >
                       {target.last_error}
                     </div>
                   )}

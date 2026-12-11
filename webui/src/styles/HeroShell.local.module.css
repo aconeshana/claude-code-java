@@ -1,0 +1,5 @@
+/* Local safe-centering & vertical scroll override for vendor/chat-styles/HeroShell.module.css */
+.root {
+  align-items: safe center;
+  overflow-y: auto;
+}

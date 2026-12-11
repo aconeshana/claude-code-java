@@ -1,0 +1,8 @@
+/* Local overflow/flex containment overrides for vendor/chat-styles/ToolRow.module.css */
+.root {
+  min-width: 0;
+}
+
+.bodyWrap {
+  min-width: 0;
+}

@@ -1,0 +1,6 @@
+/* Local overflow/height containment overrides for vendor/chat-styles/MessageItem.module.css */
+.bubble {
+  max-height: min(50vh, 420px);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}

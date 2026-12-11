@@ -9,7 +9,11 @@ import {
   type SearchFileGroup, type WebSourceView,
 } from '@primitives'
 import { JsonBlock } from '@vendor/ui-primitives/markdown/JsonBlock'
-import css from '@chat-styles/ToolRow.module.css'
+import vendorCss from '@chat-styles/ToolRow.module.css'
+import localCss from '../styles/ToolRow.local.module.css'
+import { mergeCssModules } from '../styles/mergeCssModules'
+
+const css = mergeCssModules(vendorCss, localCss)
 import type { ToolCallState } from '../store/conversations'
 import { FileTypeIcon } from './FileTypeIcon'
 import { diffLabels, readLabels, searchLabels, terminalLabels, webLabels } from './labels'

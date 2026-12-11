@@ -12,6 +12,9 @@
    MarkdownText margins are trimmed so the list sits tight under it. */
 .answer {
   margin-bottom: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
 }
 
 .answer > :global(div) > :first-child {

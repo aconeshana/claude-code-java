@@ -62,4 +62,8 @@ body {
  */
 body {
   --dsh-frame-top-clearance: 0px;
+  /* Fallback for upstream's .composerSeat 14-line cap (336px) so InputBar
+     mounts outside ConversationRoot's .composerSeat (HeroHome, RightPanel)
+     and ApprovalPanel/SudoCard always enforce the same vertical scroll cap. */
+  --dsh-composer-text-max-height: 336px;
 }

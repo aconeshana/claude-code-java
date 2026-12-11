@@ -11,4 +11,12 @@ describe('mergeCssModules', () => {
       sectionHeader: '_sectionHeader_local',
     })
   })
+
+  it('preserves dynamic class lookups when both modules are Vitest stub proxies', () => {
+    const stub = () => new Proxy({} as Record<string, string>, {
+      get(_t, prop) { return typeof prop === 'string' ? prop : undefined },
+    })
+    const merged = mergeCssModules(stub(), stub())
+    expect(merged.headerHidden).toBe('headerHidden')
+  })
 })

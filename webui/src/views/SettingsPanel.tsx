@@ -23,7 +23,11 @@ import { useComposerCommands } from '../store/commands'
 import { toast } from '../store/toast'
 import css from '@chat-styles/SettingsRoot.module.css'
 import sectionCss from '@chat-styles/GeneralSection.module.css'
-import rowCss from '@chat-styles/PermissionRow.module.css'
+import vendorRowCss from '@chat-styles/PermissionRow.module.css'
+import localRowCss from '../styles/PermissionRow.local.module.css'
+import { mergeCssModules } from '../styles/mergeCssModules'
+
+const rowCss = mergeCssModules(vendorRowCss, localRowCss)
 import appearanceCss from '@chat-styles/AppearanceRow.module.css'
 import fontSizeCss from '@chat-styles/FontSizeRow.module.css'
 import { useSettings } from '../store/settings'
@@ -721,7 +725,7 @@ export function MenuSelect({ value, label, options, onChange, ariaLabel }: {
           aria-label={ariaLabel}
           onClick={() => { setOpen((current) => !current) }}
         >
-          {label}
+          <span className={rowCss.selectorLabel} title={label}>{label}</span>
           <IconChevronDownOutline14 className={rowCss.chevron} />
         </button>
       )}

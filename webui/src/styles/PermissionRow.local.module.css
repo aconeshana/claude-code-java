@@ -1,0 +1,19 @@
+/* Local overflow/wrapping overrides for vendor/chat-styles/PermissionRow.module.css */
+.title {
+  overflow-wrap: anywhere;
+}
+
+.desc {
+  overflow-wrap: anywhere;
+}
+
+.selector {
+  max-width: 240px;
+}
+
+.selectorLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

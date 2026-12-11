@@ -18,10 +18,13 @@
 
 .title {
   margin: 0;
+  min-width: 0;
   font-size: 18px;
   font-weight: 600;
   line-height: 26px;
   color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .editTitleBtn {
@@ -329,20 +332,29 @@
 
 .itemHeader {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 
 .itemName {
+  min-width: 0;
   font-size: 13px;
   font-weight: 500;
   color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .itemDesc {
+  max-height: 160px;
+  overflow-y: auto;
   font-size: 12px;
   line-height: 18px;
   color: var(--dsw-alias-label-tertiary);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .empty {
@@ -353,4 +365,6 @@
 .error {
   font-size: 12px;
   color: var(--dsw-alias-state-error-primary);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }

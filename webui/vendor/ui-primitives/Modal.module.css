@@ -26,6 +26,7 @@
   flex-direction: column;
   gap: 20px;
   width: min(380px, 100%);
+  max-height: calc(100vh - 48px);
   padding: 0 0 24px;
   overflow: hidden;
   border: 0;
@@ -38,6 +39,8 @@
   display: flex;
   flex-direction: column;
   width: 100%;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 /* Header row (figma Title row): pad l24/t22/r14/b12, SPACE_BETWEEN —
@@ -52,6 +55,8 @@
 
 .title {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 16px;
   line-height: 24px;
   font-weight: 500; /* figma wt510, rendered 500 */
@@ -80,6 +85,7 @@
 .description {
   margin: 0;
   padding: 0 24px;
+  overflow-wrap: anywhere;
   font-size: 14px;
   line-height: 22px;
   font-weight: 400;

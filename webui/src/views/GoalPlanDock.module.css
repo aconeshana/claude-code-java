@@ -166,9 +166,18 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
+  min-width: 0;
   font-size: 13px;
   line-height: 19px;
   color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.planStep > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .stepNum {
@@ -197,6 +206,8 @@
   max-height: 180px;
   overflow-y: auto;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .footerActions {
