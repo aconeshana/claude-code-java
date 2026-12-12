@@ -6,10 +6,15 @@ import com.claudecode.core.engine.PermissionAskCallback;
 import com.claudecode.core.engine.PermissionAskContext;
 import com.claudecode.core.message.AssistantContent;
 import com.claudecode.core.message.AssistantMessage;
+import com.claudecode.core.message.MessageContent;
 import com.claudecode.core.message.SDKMessage;
 import com.claudecode.core.message.TextBlock;
+import com.claudecode.core.message.ToolResultBlock;
+import com.claudecode.core.message.ToolUseBlock;
 import com.claudecode.core.message.Usage;
+import com.claudecode.core.message.UserMessage;
 import com.claudecode.core.serialization.JsonUtils;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.claudecode.gateway.GatewayServer;
 import com.claudecode.runtime.interaction.InteractionCoordinator;
 import com.claudecode.runtime.interaction.InteractionEndpoint;
@@ -261,6 +266,183 @@ class ThreeWayCollaborationSyncTest {
             try { Files.deleteIfExists(linkSocket); } catch (Exception _) {}
             try { Files.deleteIfExists(socketDir); } catch (Exception _) {}
         }
+    }
+
+    @Test
+    void multiStepLocalTurnEmitsSingleTurnModelToImWhileUpdatingGatewayMessageCount() throws Exception {
+        String sessionId = "sess-3way-multistep";
+        SessionSink primary = new SessionSink() {
+            @Override public void onTurnStart(UserInput input) {}
+            @Override public void onMessage(SDKMessage msg) {}
+            @Override public void onError(Throwable error, boolean userCancel) {}
+            @Override public void onTurnComplete(TurnOutcome outcome) {}
+            @Override public void onIdle() {}
+        };
+        SessionEventHub eventHub = new SessionEventHub(primary, _ -> {});
+        SessionHostInfo info = new SessionHostInfo(
+            sessionId, tempDir.toString(), "Multi-Step Turn Demo", 0, Instant.now(), "main");
+        SessionHostSession tuiSession = new SessionHostSession(info, eventHub, submission -> {
+            eventHub.onTurnStart(UserInput.of(submission.prompt(), submission.prompt(), Map.of(), "default"));
+            var bashInput = JsonUtils.getMapper().createObjectNode().put("command", "echo step");
+            for (int step = 1; step <= 4; step++) {
+                eventHub.onMessage(new SDKMessage.StreamRequestStart("anthropic.claude-opus-5-5", step * 2));
+                if (step < 4) {
+                    String toolId = "tool-" + step;
+                    eventHub.onMessage(new SDKMessage.Assistant(new AssistantMessage("a-" + step,
+                        AssistantContent.of("m-" + step, List.of(new ToolUseBlock(toolId, "Bash", bashInput)))),
+                        Usage.EMPTY));
+                    eventHub.onMessage(new SDKMessage.User(new UserMessage("u-" + step,
+                        MessageContent.ofBlocks(List.of(new ToolResultBlock(toolId,
+                            List.of(new TextBlock("step " + step)), false))))));
+                }
+            }
+            eventHub.onMessage(assistantText("All 4 steps done"));
+            eventHub.onTurnComplete(new TurnOutcome(false, false, 40L, null, null, null, "default"));
+            return CompletableFuture.completedFuture(null);
+        });
+
+        SessionHostRegistry tuiRegistry = new SessionHostRegistry(new SessionHostRegistry.Activator() {
+            @Override public CompletableFuture<SessionHostSession> activate(SessionOpenRequest req) {
+                return CompletableFuture.completedFuture(tuiSession);
+            }
+            @Override public List<SessionHostInfo> list() { return List.of(); }
+        });
+        tuiRegistry.activateLocal(tuiSession);
+
+        InteractionCoordinator tuiInteractions = new InteractionCoordinator(() -> sessionId);
+        SessionCollaborationController tuiCollab = new SessionCollaborationController(tuiRegistry);
+        Path socketDir = CcConnectSupport.createSocketDirectory();
+        Path linkSocket = socketDir.resolve("link.sock");
+        Path workersDir = tempDir.resolve("web-workers-multistep");
+        WebWorkerDirectory workerDirectory = new WebWorkerDirectory(workersDir);
+        SessionHostRegistry emptyWebRegistry = new SessionHostRegistry(new SessionHostRegistry.Activator() {
+            @Override public CompletableFuture<SessionHostSession> activate(SessionOpenRequest req) {
+                return CompletableFuture.failedFuture(new UnsupportedOperationException());
+            }
+            @Override public List<SessionHostInfo> list() { return List.of(); }
+        });
+
+        List<SessionLinkFrame> allImFrames = new CopyOnWriteArrayList<>();
+        BlockingQueue<SessionLinkFrame> imFrames = new LinkedBlockingQueue<>();
+
+        try (SessionLinkServer tuiLink = new SessionLinkServer(
+                new SessionLinkServer.Config(linkSocket, LINK_TOKEN),
+                tuiRegistry, tuiInteractions, tuiCollab);
+             WebWorkerDirectory.Registration ignoredReg = workerDirectory.register(
+                new WebWorkerRegistration(ProcessHandle.current().pid(), linkSocket.toString(),
+                    LINK_TOKEN, tempDir.toString(), "test"));
+             GatewayServer webGateway = GatewayServer.builder(
+                new GatewayServer.Config("127.0.0.1", 0), WEB_TOKEN, emptyWebRegistry)
+                .webWorkers(workerDirectory)
+                .interactions(new InteractionCoordinator(() -> {
+                    throw new IllegalStateException("no local asks on web daemon");
+                }))
+                .build()) {
+
+            tuiLink.start();
+            webGateway.start();
+
+            List<String> allSseLines = new CopyOnWriteArrayList<>();
+            BlockingQueue<String> webSseEvents = new LinkedBlockingQueue<>();
+
+            try (SessionLinkClient imClient = new SessionLinkClient(linkSocket, LINK_TOKEN, frame -> {
+                    allImFrames.add(frame);
+                    imFrames.add(frame);
+                })) {
+                imClient.connect();
+                HttpClient http = HttpClient.newHttpClient();
+                String baseUrl = "http://127.0.0.1:" + webGateway.port();
+                awaitSessionDiscovered(http, baseUrl, sessionId);
+                imClient.request("session.subscribe", sessionId, JsonUtils.getMapper().createObjectNode())
+                    .get(3, TimeUnit.SECONDS);
+
+                HttpResponse<InputStream> sseResp = http.send(
+                    HttpRequest.newBuilder(URI.create(baseUrl + "/api/events?token=" + WEB_TOKEN))
+                        .GET().build(),
+                    HttpResponse.BodyHandlers.ofInputStream());
+                Thread sseReader = null;
+                try {
+                    assertEquals(200, sseResp.statusCode());
+                    sseReader = Thread.ofVirtual().start(() -> {
+                        try (BufferedReader reader = new BufferedReader(
+                                new InputStreamReader(sseResp.body(), StandardCharsets.UTF_8))) {
+                            String line;
+                            while ((line = reader.readLine()) != null) {
+                                if (StringUtils.isNotBlank(line)) {
+                                    allSseLines.add(line);
+                                    webSseEvents.offer(line);
+                                }
+                            }
+                        } catch (Exception _) {
+                            // Stream closed on test shutdown.
+                        }
+                    });
+                    // Wait for GatewayRouter.streamMirror to finish mirror.subscribe(...) and emit
+                    // connection.ready before submitting the turn, avoiding any subscribe race.
+                    assertNotNull(awaitSseLine(webSseEvents, "connection.ready"),
+                        "Web SSE should signal connection.ready before submitting turn");
+
+                    tuiSession.submit(new SessionHostSubmission("run 4 steps", "local-1", List.of(), List.of()))
+                        .toCompletableFuture().get(3, TimeUnit.SECONDS);
+
+                    assertNotNull(awaitImFrame(imFrames, "turn.completed", null),
+                        "IM should receive turn.completed for multi-step local turn");
+                    assertNotNull(awaitSseLine(webSseEvents, "All 4 steps done"),
+                        "Web SSE should receive output from multi-step local turn");
+
+                    List<SessionLinkFrame> turnModels = allImFrames.stream()
+                        .filter(f -> Strings.CS.equals("turn.model", f.name()))
+                        .toList();
+                    List<SessionLinkFrame> turnRequests = allImFrames.stream()
+                        .filter(f -> Strings.CS.equals("turn.request", f.name()))
+                        .toList();
+                    assertEquals(1, turnModels.size(),
+                        "IM must receive exactly one turn.model across 4 same-model iterations: " + allImFrames);
+                    assertEquals("anthropic.claude-opus-5-5", turnModels.getFirst().payload().path("model").asText());
+                    assertEquals(2, turnModels.getFirst().payload().path("message_count").asInt());
+                    assertEquals(List.of(4, 6, 8),
+                        turnRequests.stream().map(f -> f.payload().path("message_count").asInt()).toList());
+                    assertTrue(allSseLines.stream().anyMatch(line -> Strings.CS.contains(line, "turn.model")),
+                        "Web SSE should observe the turn's initial turn.model frame: " + allSseLines);
+                    assertFalse(allSseLines.stream().anyMatch(line -> Strings.CS.contains(line, "turn.request")),
+                        "Web SSE must not receive internal turn.request frames: " + allSseLines);
+
+                    awaitGatewayMessageCount(http, baseUrl, sessionId, 8);
+                } finally {
+                    try { sseResp.body().close(); } catch (Exception _) {}
+                    if (sseReader != null) sseReader.interrupt();
+                }
+            }
+        } finally {
+            try { Files.deleteIfExists(linkSocket); } catch (Exception _) {}
+            try { Files.deleteIfExists(socketDir); } catch (Exception _) {}
+        }
+    }
+
+    private static void awaitGatewayMessageCount(
+            HttpClient http, String baseUrl, String sessionId, int expected) throws Exception {
+        long deadline = System.currentTimeMillis() + 5_000;
+        String lastBody = "";
+        while (System.currentTimeMillis() < deadline) {
+            HttpResponse<String> resp = http.send(
+                HttpRequest.newBuilder(URI.create(baseUrl + "/api/sessions"))
+                    .header("Authorization", "Bearer " + WEB_TOKEN).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+            lastBody = resp.body();
+            if (resp.statusCode() == 200) {
+                JsonNode root = JsonUtils.getMapper().readTree(lastBody);
+                for (JsonNode project : root.path("projects")) {
+                    for (JsonNode session : project.path("sessions")) {
+                        if (Strings.CS.equals(sessionId, session.path("id").asText())
+                                && session.path("message_count").asInt(-1) == expected) {
+                            return;
+                        }
+                    }
+                }
+            }
+            Thread.sleep(50);
+        }
+        fail("Gateway /api/sessions did not reach message_count=" + expected + "; last=" + lastBody);
     }
 
     private static void awaitSessionDiscovered(HttpClient http, String baseUrl, String sessionId)

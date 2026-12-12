@@ -17,6 +17,7 @@ import com.claudecode.runtime.turn.UserInput;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -186,6 +187,40 @@ class MirrorHubRemoteTest {
             JsonUtils.getMapper().createObjectNode().put("content", "duplicate thinking"));
 
         assertThat(hub.replayAfter(0)).isEmpty();
+    }
+
+    @Test
+    void remoteTurnRequestUpdatesLiveMessageCountWithoutJournalingOrFanningOut() {
+        MirrorHub hub = new MirrorHub(registry);
+        List<String> liveEvents = new ArrayList<>();
+        AutoCloseable sub = hub.subscribe(frame -> liveEvents.add(frame.event()));
+        try {
+            SessionLinkEventSink sink = new SessionLinkEventSink("remote-tui-count",
+                frame -> hub.publishRemote(frame.sessionId(), frame.name(), frame.payload()));
+
+            sink.onTurnStart(UserInput.of("long task", "long task", Map.of(), "default"));
+            sink.onMessage(new SDKMessage.StreamRequestStart("anthropic.claude-opus-5-5", 3));
+            assertThat(hub.liveMessageCount("remote-tui-count")).hasValue(3);
+
+            sink.onMessage(new SDKMessage.StreamRequestStart("anthropic.claude-opus-5-5", 7));
+            assertThat(hub.liveMessageCount("remote-tui-count")).hasValue(7);
+
+            sink.onMessage(new SDKMessage.StreamRequestStart("anthropic.claude-opus-5-5", 11));
+            assertThat(hub.liveMessageCount("remote-tui-count")).hasValue(11);
+
+            // Non-integral or negative message_count must not clobber the valid live count.
+            hub.publishRemote("remote-tui-count", "turn.request",
+                JsonUtils.getMapper().createObjectNode().put("message_count", "not-a-number"));
+            hub.publishRemote("remote-tui-count", "turn.request",
+                JsonUtils.getMapper().createObjectNode().put("message_count", -1));
+            assertThat(hub.liveMessageCount("remote-tui-count")).hasValue(11);
+
+            List<String> journaled = hub.replayAfter(0).stream().map(MirrorHub.MirrorFrame::event).toList();
+            assertThat(journaled).containsExactly("turn.started", "turn.model");
+            assertThat(liveEvents).containsExactly("turn.started", "turn.model");
+        } finally {
+            try { sub.close(); } catch (Exception _) {}
+        }
     }
 
     private record NoopSink() implements SessionSink {

@@ -82,6 +82,7 @@ class SessionLinkEventSinkTest {
 
         sink.onTurnStart(UserInput.of("hello", "hello", Map.of(), "default"));
         sink.onMessage(new SDKMessage.StreamRequestStart("claude-opus-4-6", 3));
+        sink.onMessage(new SDKMessage.StreamRequestStart("claude-opus-4-6", 5));
         sink.onMessage(new SDKMessage.Assistant(new AssistantMessage("a1",
             AssistantContent.of("m1", List.of(
                 new TextBlock("working"),
@@ -222,6 +223,84 @@ class SessionLinkEventSinkTest {
             .filter(frame -> Strings.CS.equals("turn.completed", frame.name()))
             .findFirst().orElseThrow();
         assertEquals(4321L, completed.payload().path("metadata").path("elapsed_ms").asLong(-1));
+    }
+
+    @Test
+    void deduplicatesRepeatedSameModelRequestsWithinTurnWhilePreservingCounts() {
+        List<SessionLinkFrame> frames = new ArrayList<>();
+        SessionLinkEventSink sink = new SessionLinkEventSink("session-multi-step", frames::add);
+        var input = JsonUtils.getMapper().createObjectNode().put("command", "ls");
+
+        // Turn 1: three tool-loop iterations on the same model, then a mid-turn fallback switch.
+        sink.onTurnStart(UserInput.of("investigate", "investigate", Map.of(), "default"));
+        sink.onMessage(new SDKMessage.StreamRequestStart("anthropic.claude-opus-5-5", 3));
+        sink.onMessage(new SDKMessage.Assistant(new AssistantMessage("a1",
+            AssistantContent.of("m1", List.of(new ToolUseBlock("t1", "Bash", input)))), Usage.EMPTY));
+        sink.onMessage(new SDKMessage.User(new UserMessage("u1",
+            MessageContent.ofBlocks(List.of(new ToolResultBlock("t1",
+                List.of(new TextBlock("ok")), false))))));
+        sink.onMessage(new SDKMessage.StreamRequestStart("anthropic.claude-opus-5-5", 5));
+        sink.onMessage(new SDKMessage.Assistant(new AssistantMessage("a2",
+            AssistantContent.of("m2", List.of(new ToolUseBlock("t2", "Bash", input)))), Usage.EMPTY));
+        sink.onMessage(new SDKMessage.User(new UserMessage("u2",
+            MessageContent.ofBlocks(List.of(new ToolResultBlock("t2",
+                List.of(new TextBlock("ok2")), false))))));
+        sink.onMessage(new SDKMessage.StreamRequestStart("anthropic.claude-opus-5-5", 7));
+        sink.onMessage(new SDKMessage.StreamRequestStart("claude-sonnet-4-6", 9));
+        sink.onMessage(new SDKMessage.StreamRequestStart("claude-sonnet-4-6", 11));
+        sink.onMessage(result("turn 1 done"));
+        sink.onTurnComplete(new TurnOutcome(false, false, 100L, null, null, null, "default"));
+
+        // Turn 2: same model as end of turn 1 must be announced once for the new turn, then deduped.
+        sink.onTurnStart(UserInput.of("follow up", "follow up", Map.of(), "default"));
+        sink.onMessage(new SDKMessage.StreamRequestStart("claude-sonnet-4-6", 13));
+        sink.onMessage(new SDKMessage.StreamRequestStart("claude-sonnet-4-6", 15));
+        sink.onMessage(result("turn 2 done"));
+
+        List<SessionLinkFrame> modelFrames = frames.stream()
+            .filter(frame -> Strings.CS.equals("turn.model", frame.name()))
+            .toList();
+        assertEquals(3, modelFrames.size(), "only first request per turn and model switches emit turn.model");
+        assertEquals("anthropic.claude-opus-5-5", modelFrames.getFirst().payload().path("model").asText());
+        assertEquals(3, modelFrames.getFirst().payload().path("message_count").asInt());
+        assertEquals("claude-sonnet-4-6", modelFrames.get(1).payload().path("model").asText());
+        assertEquals(9, modelFrames.get(1).payload().path("message_count").asInt());
+        assertEquals("claude-sonnet-4-6", modelFrames.get(2).payload().path("model").asText());
+        assertEquals(13, modelFrames.get(2).payload().path("message_count").asInt());
+
+        List<SessionLinkFrame> requestFrames = frames.stream()
+            .filter(frame -> Strings.CS.equals("turn.request", frame.name()))
+            .toList();
+        assertEquals(List.of(5, 7, 11, 15),
+            requestFrames.stream().map(frame -> frame.payload().path("message_count").asInt()).toList());
+        assertTrue(requestFrames.stream().allMatch(frame -> Set.of("message_count").equals(fieldNames(frame))),
+            "turn.request carries a uniform message_count-only payload");
+    }
+
+    @Test
+    void blankModelWhitespaceAndMidTurnSteeringPreserveModelDedup() {
+        List<SessionLinkFrame> frames = new ArrayList<>();
+        SessionLinkEventSink sink = new SessionLinkEventSink("session-blank-model", frames::add);
+
+        sink.onTurnStart(UserInput.of("hello", "hello", Map.of(), "default"));
+        sink.onMessage(new SDKMessage.StreamRequestStart(null, 2));
+        sink.onMessage(new SDKMessage.StreamRequestStart("   ", 3));
+        sink.onMessage(new SDKMessage.StreamRequestStart("  anthropic.claude-opus-5-5  ", 4));
+        // Intervening blank model must not clear lastPublishedModel.
+        sink.onMessage(new SDKMessage.StreamRequestStart(null, 5));
+        sink.onMessage(new SDKMessage.StreamRequestStart("anthropic.claude-opus-5-5", 6));
+        // Mid-turn user steering emits turn.started but keeps the current model announced.
+        sink.onMessage(new SDKMessage.User(new UserMessage("u-mid",
+            MessageContent.ofText("keep going"), false, false, null,
+            MessageOrigin.SYSTEM, null, Instant.now(), null, "default",
+            "session-blank-model", null)));
+        sink.onMessage(new SDKMessage.StreamRequestStart("anthropic.claude-opus-5-5", 8));
+
+        assertEquals(List.of("turn.started", "turn.request", "turn.request", "turn.model",
+                "turn.request", "turn.request", "turn.started", "turn.request"),
+            frames.stream().map(SessionLinkFrame::name).toList());
+        assertEquals("anthropic.claude-opus-5-5", frames.get(3).payload().path("model").asText());
+        assertEquals(8, frames.get(7).payload().path("message_count").asInt());
     }
 
     private static SDKMessage.Result result(String text) {

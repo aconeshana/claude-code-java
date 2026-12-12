@@ -1,6 +1,7 @@
 package com.claudecode.runtime.sessionlink;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import com.claudecode.core.annotation.Explanation;
 import com.claudecode.core.message.AssistantContent;
 import com.claudecode.core.message.AssistantMessage;
@@ -26,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 /** Projects SDK/domain output into Session Link events without terminal rendering. */
@@ -38,6 +40,7 @@ public final class SessionLinkEventSink implements SessionSink {
     private final Consumer<SessionLinkFrame> publisher;
     private final Map<String, String> toolNames = new ConcurrentHashMap<>();
     private final AtomicBoolean terminalEmitted = new AtomicBoolean();
+    private final AtomicReference<String> lastPublishedModel = new AtomicReference<>();
 
     public SessionLinkEventSink(String sessionId, Consumer<SessionLinkFrame> publisher) {
         this.sessionId = sessionId;
@@ -47,6 +50,7 @@ public final class SessionLinkEventSink implements SessionSink {
     @Override
     public void onTurnStart(UserInput input) {
         terminalEmitted.set(false);
+        lastPublishedModel.set(null);
         toolNames.clear();
         ObjectNode payload = object();
         payload.put("display_text", input.displayText());
@@ -73,12 +77,7 @@ public final class SessionLinkEventSink implements SessionSink {
                 payload.putObject("metadata").put("subtype", system.message().subtype());
                 publish("output.text", payload);
             }
-            case SDKMessage.StreamRequestStart start -> {
-                ObjectNode payload = object();
-                payload.put("model", start.model());
-                payload.put("message_count", start.messageCount());
-                publish("turn.model", payload);
-            }
+            case SDKMessage.StreamRequestStart start -> publishRequestStart(start);
             case SDKMessage.Result result -> publishResult(result);
             case SDKMessage.Error error -> onError(error.exception(), false);
             case SDKMessage.Progress progress -> publishProgress(progress);
@@ -179,6 +178,7 @@ public final class SessionLinkEventSink implements SessionSink {
 
     @Override
     public void onTurnComplete(TurnOutcome outcome) {
+        lastPublishedModel.set(null);
         if (!terminalEmitted.compareAndSet(false, true)) return;
         ObjectNode payload = object();
         payload.put("content", "");
@@ -193,7 +193,34 @@ public final class SessionLinkEventSink implements SessionSink {
 
     @Override
     public void onIdle() {
+        lastPublishedModel.set(null);
         publish("session.idle", object());
+    }
+
+    /**
+     * {@code QueryLoop} emits {@link SDKMessage.StreamRequestStart} before every LLM request
+     * iteration inside a turn, whereas {@code cc-connect} treats every {@code turn.model} frame as
+     * a model announcement for unsolicited turns (posting a chat message in legacy progress mode).
+     * Emit {@code turn.model} only on the first non-blank model of a turn or when the model
+     * changes; emit {@code turn.request} on subsequent same-model iterations so {@code MirrorHub}
+     * still observes live {@code message_count} updates while {@code cc-connect} ignores the
+     * unknown event cleanly.
+     */
+    private void publishRequestStart(SDKMessage.StreamRequestStart start) {
+        String model = StringUtils.trimToNull(start.model());
+        ObjectNode payload = object();
+        payload.put("message_count", start.messageCount());
+        if (model == null) {
+            publish("turn.request", payload);
+            return;
+        }
+        String previous = lastPublishedModel.getAndSet(model);
+        if (Strings.CS.equals(previous, model)) {
+            publish("turn.request", payload);
+            return;
+        }
+        payload.put("model", model);
+        publish("turn.model", payload);
     }
 
     private void publishAssistant(SDKMessage.Assistant assistant) {
@@ -261,6 +288,7 @@ public final class SessionLinkEventSink implements SessionSink {
     }
 
     private void publishResult(SDKMessage.Result result) {
+        lastPublishedModel.set(null);
         if (!terminalEmitted.compareAndSet(false, true)) return;
         Usage usage = result.totalUsage() == null ? Usage.EMPTY : result.totalUsage();
         ObjectNode payload = object();

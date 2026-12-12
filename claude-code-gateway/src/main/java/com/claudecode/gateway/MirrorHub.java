@@ -83,6 +83,7 @@ public final class MirrorHub {
     private static final String TRUNCATION_MARKER = "\n…[truncated]";
 
     private static final String TURN_MODEL = "turn.model";
+    private static final String TURN_REQUEST = "turn.request";
 
     private static final int REMEMBERED_TOOLS = 256;
 
@@ -918,13 +919,19 @@ public final class MirrorHub {
                 return;
             }
         }
-        ObjectNode copy = payload != null && payload.isObject()
-            ? ((ObjectNode) payload.deepCopy()) : JsonUtils.getMapper().createObjectNode();
         // A remote session's messages never reach {@link #onMessage}: the worker pushes ready-made
         // frames. Its request-start frame is where the live message count travels, so it has to be
-        // read here too or a followed session keeps reporting its activation snapshot.
-        if (TURN_MODEL.equals(event) && copy.hasNonNull("message_count")) {
-            messageCounts.put(sessionId, copy.path("message_count").asInt());
+        // read here too or a followed session keeps reporting its activation snapshot. Subsequent
+        // same-model iterations arrive as `turn.request` (so IM bridges do not re-announce the
+        // model) and stay internal to live count tracking without deep-copying or bloating SSE.
+        if (Strings.CS.equals(TURN_REQUEST, event)) {
+            recordRemoteMessageCount(sessionId, payload);
+            return;
+        }
+        ObjectNode copy = payload != null && payload.isObject()
+            ? ((ObjectNode) payload.deepCopy()) : JsonUtils.getMapper().createObjectNode();
+        if (Strings.CS.equals(TURN_MODEL, event)) {
+            recordRemoteMessageCount(sessionId, copy);
         }
         if (sessionId != null) {
             if (Strings.CS.equals("turn.started", event)) {
@@ -1000,6 +1007,17 @@ public final class MirrorHub {
             }
         }
         publish(sessionId, event, copy);
+    }
+
+    private void recordRemoteMessageCount(String sessionId, JsonNode payload) {
+        if (sessionId == null || payload == null) return;
+        JsonNode count = payload.get("message_count");
+        if (count != null && count.isIntegralNumber() && count.canConvertToInt()) {
+            int value = count.asInt();
+            if (value >= 0) {
+                messageCounts.put(sessionId, value);
+            }
+        }
     }
 
     private MirrorFrame publish(String sessionId, String event, ObjectNode payload) {
