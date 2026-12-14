@@ -568,7 +568,7 @@ class ContextTimelineFoldTest {
 
         // Reconcile against live TaskRegistry settles dead id-b when not running
         // without fabricating an inflated duration from wall-clock now.
-        assertThat(fold.reconcileRunningAgents(id -> false, false)).isTrue();
+        assertThat(fold.reconcileRunningAgents(_ -> false, false)).isTrue();
         assertThat(agents(fold).get(1).path("status").asText()).isEqualTo("failed");
         assertThat(agents(fold).get(1).has("durationMs")).isFalse();
     }

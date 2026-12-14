@@ -2,11 +2,16 @@ package com.claudecode.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claudecode.core.message.SDKMessage;
 import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.runtime.sessionhost.SessionHostInfo;
 import com.claudecode.runtime.sessionhost.SessionHostRegistry;
 import com.claudecode.runtime.sessionhost.SessionHostSession;
 import com.claudecode.runtime.sessionhost.SessionOpenRequest;
+import com.claudecode.runtime.turn.SessionEventHub;
+import com.claudecode.runtime.turn.SessionSink;
+import com.claudecode.runtime.turn.TurnOutcome;
+import com.claudecode.runtime.turn.UserInput;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -150,11 +155,11 @@ class MirrorHubPendingAsksTest {
         MirrorHub hub = hub();
         SessionHostSession local = new SessionHostSession(
             new SessionHostInfo("session-local", "/work", "local", 0, null, ""),
-            new com.claudecode.runtime.turn.SessionEventHub(new com.claudecode.runtime.turn.SessionSink() {
-                @Override public void onTurnStart(com.claudecode.runtime.turn.UserInput input) {}
-                @Override public void onMessage(com.claudecode.core.message.SDKMessage msg) {}
+            new SessionEventHub(new SessionSink() {
+                @Override public void onTurnStart(UserInput input) {}
+                @Override public void onMessage(SDKMessage msg) {}
                 @Override public void onError(Throwable error, boolean userCancel) {}
-                @Override public void onTurnComplete(com.claudecode.runtime.turn.TurnOutcome outcome) {}
+                @Override public void onTurnComplete(TurnOutcome outcome) {}
                 @Override public void onIdle() {}
             }, _ -> {}),
             _ -> CompletableFuture.completedFuture(null));
