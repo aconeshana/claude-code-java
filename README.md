@@ -34,6 +34,8 @@
 - **统一托管在 Web 守护进程**：`cc-connect` sidecar 的配置向导、进程启停与健康看门狗统一由独立的 Web 守护进程（`claude web`）托管，TUI 进程本身不再拉起 sidecar。
 - **双端无缝控制**：既可在 **Web UI「设置 → 外部协作」或侧边栏会话行**按需开启/关闭监听任意在线 TUI（支持多 TUI 并发监听与实时日志查看），也完整保留了 **TUI 底栏 `Collaboration`** 入口（触发时自动拉起并上报至 Web 守护进程同步生效）。
 
+![Web UI 外部协作控制面与 Sidecar 实时日志](docs/acceptance-assets/cc-connect-webui-logs.png)
+
 ![飞书 connect 架构展望](docs/screenshots/feishu-connect-architecture.png)
 <p align="center"><sub>▲ 概念展望图（via. gpt-image-2）</sub></p>
 
@@ -93,6 +95,10 @@ footer 最左侧按钮、鼠标点击或 `/resume` 打开，`↑/↓` 走行、`
 > 已知边界（有意后置，不做假装）：项目级 MCP 连接仍保持切换前项目的连接、LSP root 不重启、
 > plugin/skill 不重新扫描。
 
+在 Web UI 中，项目体系进一步扩展为**多目录工作区管理**：单项目可绑定主目录与多个附加目录（兼容原生 `.claude/settings.local.json` 本机配置与团队共享配置），并直观展示当前项目生效的 `CLAUDE.md` / `.claude/rules` Token 预算、Skills 与 MCP 服务概览。
+
+![多目录项目工作区管理与 Rules 预算监控](docs/acceptance-assets/multi-folder-projects.png)
+
 ### 8. 独立 Web 守护进程、Web UI、Context Insights 与局域网模型网关
 
 Web 网关已彻底从 TUI 进程中拆离为**本机单实例常驻守护进程**（`claude web` / `claude web -d`，固定端口 `19845`）。在 TUI 中输入 `/web` 会自动复用或后台拉起该守护进程，TUI 随时启停不会断开浏览器页面，即使本机未开启任何 TUI，Web UI 也可独立工作：
@@ -101,6 +107,7 @@ Web 网关已彻底从 TUI 进程中拆离为**本机单实例常驻守护进程
 claude web           # 启动独立 Web 守护进程并打印 URL（已在运行则自动复用）
 claude web -d        # 后台常驻启动：打印 URL 后立即返回，日志写入 ~/.claude/web-gateway.log
 claude web status    # 查看网关版本、运行时长及当前发现的所有在线 TUI 会话
+claude web restart   # 原地重启守护进程并重新加载最新版本与配置
 claude web stop      # 停止 Web 守护进程及其托管的 CC Connector sidecar，TUI 会话不受影响
 ```
 
@@ -113,8 +120,21 @@ claude web stop      # 停止 Web 守护进程及其托管的 CC Connector sidec
 | **Web 守护进程 — CC Connector 托管** | 统一管理 `~/.claude/cc-connect.toml` 与飞书配置向导，按需为选中的在线 TUI 拉起、守护、查看日志与回收 `cc-connect` sidecar，实现 **TUI ↔ Web UI ↔ 飞书** 三端消息与权限同步。 |
 | **Web 守护进程 — 局域网模型网关（LAN Proxy）** | 同端口（开启后监听 `0.0.0.0:19845`）提供**无状态 4×4 跨协议模型转发**（Anthropic / OpenAI Chat / OpenAI Responses / Gemini）与设备密钥管理（`sk-poco-*`）；与控制面**严格双平面隔离**，非回环请求或携带 `sk-poco-*` 密钥一律禁止访问 `/api/**` 与本地会话/工具。 |
 
-右侧 **Context** 标签页是配套的 **Context Insights** 面板，把"context 里到底
-装了什么"摊开给你看，不再只有一个百分比：
+#### Web UI 工作台、实时 TUI 发现与通用控制台
+
+Web UI 集成了 Hero 首页（实时发现并标识本机在线 `TUI` 会话）、三栏对话工作台（语法高亮代码卡片、一键右侧栏预览与跳转运行轨迹）、远程 TUI 缓存命中与 Token 拆解悬浮窗，以及通用控制台（中英双语、深浅主题、对话密度实时重折叠、Busy-Enter 队列/打断策略、默认权限持久化、防休眠保活与不停机热重启运行时）：
+
+![Web UI 对话工作台与代码工具卡片](docs/acceptance-assets/webui-chat-and-sessions.png)
+
+![Web UI Hero 首页与在线 TUI 实时发现徽章](docs/acceptance-assets/webui-hero-tui-badge.png)
+
+![远程 TUI 镜像会话单轮用量与缓存命中拆解](docs/acceptance-assets/remote-tui-usage-popover.png)
+
+![Web UI 通用控制台（双语、对话密度、队列/打断、防休眠与热重启）](docs/acceptance-assets/settings-general-runtime.png)
+
+#### Context Insights 面板
+
+右侧 **Context** 标签页是配套的 **Context Insights** 面板，把"context 里到底装了什么"摊开给你看，不再只有一个百分比：
 
 - **Context Stats**：Turns / Steps / Human Inputs / Tool Calls / Cache Hit / Cost
 - **Token Stats**：System Prompt、Tool Schemas、Output 三段占比（环形图）
@@ -123,11 +143,53 @@ claude web stop      # 停止 Web 守护进程及其托管的 CC Connector sidec
 - **Context Browser**：按 `System Prompt` / `Tool Schemas` / `User Messages` / `Injected Context` / `Skill Injections` / `Assistant Messages` / `Tool Results` 逐项展开、逐个 item 可点开查看原文，并支持 "Live (Next Request) / vs previous turn" 对比
 - **Context Trend**：把 Turns / Steps 的上下文占用画成趋势图，看清增长是哪个分区贡献的
 
-![Web UI chat 与会话列表](docs/acceptance-assets/webui-chat-and-sessions.png)
-
 ![Context Insights 面板](docs/acceptance-assets/context-insights-panel.png)
 
+#### 局域网 4×4 跨协议模型网关
+
+开启局域网共享后，Web 守护进程在同一端口（`19845`）暴露无状态 4×4 协议互转网关，自动过滤代理 TUN 虚拟网卡、列出局域网可达地址，支持 Claude 家族兜底映射与 macOS 防休眠保活，让局域网内的 Windows / Linux 设备安全复用本机模型：
+
+![局域网 4x4 跨协议模型网关设置面板](docs/acceptance-assets/lan-model-gateway.png)
+
 更多解耦架构细节与全量前后端 HTTP/SSE 协议见 [docs/web-gateway-architecture.md](docs/web-gateway-architecture.md)。
+
+### 9. 四协议运行轨迹（4-Protocol Trajectory）
+
+超越传统对话日志的全链路执行剖析面板，原生覆盖 `Anthropic` / `OpenAI Chat` / `OpenAI Responses` / `Gemini` 四种协议：
+
+- **并发工具时序瀑布图**：顶部输入 / 模型 / 工具三泳道总览，自动识别并行工具批次（如 `⚡ 并行 ×3`），量化并发节省耗时与单次调用明细。
+- **四协议请求审计与自适应回退**：逐请求检查实际生效协议、端点、`chat → responses` 自适应回退记录、推理 effort 以及缓存读取/推理/内容 Token 拆分。
+- **子智能体轨迹下钻**：直接点击任意 `Explore` / 子智能体条目钻入其完整内部轨迹，查看模型吞吐量、TTFT 与子工具时序，并支持顶部面包屑一键返回主会话。
+
+![并发工具时序瀑布图与并发节省统计](docs/acceptance-assets/trajectory-parallel-waterfall.png)
+
+![四协议请求选项审计与自适应协议回退](docs/acceptance-assets/trajectory-four-protocol.png)
+
+![子智能体内部轨迹下钻与吞吐量计时拆解](docs/acceptance-assets/trajectory-subagent-drilldown.png)
+
+### 10. 渐进式能力中心（零前缀缓存破坏的 Tool · MCP · Skill 按需控制）
+
+针对 MCP 与 Skill 数量膨胀导致上下文暴涨、且传统动态修改工具列表会破坏 Prompt Cache 的痛点，内置**零前缀缓存破坏的渐进式能力中心**：
+
+- **精确到单个 MCP 工具的按需开关**：通过 `<system-reminder>` 增量注入（`deferred_tools_delta`）动态启停内置 Tool、Skill 与单个 MCP 工具，实时汇总节省的 Token 量。
+- **双模式控制与 Schema 实时审查**：支持「当前会话覆盖」与「默认持久化」一键切换，自动识别四协议模型上下文，右侧直接查看工具说明与输入参数 Schema，底部同步记录上下文注入事件。
+
+![渐进式能力中心：零缓存破坏按需开关 Tool、Skill 与单个 MCP 工具](docs/acceptance-assets/capabilities-progressive-mcp.png)
+
+### 11. 插件市场运行时与零侵入模型供应桥接（Plugin Runtime & Provider Bridge）
+
+- **统一持久化插件运行时**：与 TUI `/plugin` 及 `claude plugin` 命令行共享 `~/.claude/plugins`，在 Web UI 中按 `user` / `project` 作用域浏览市场、一键安装/更新/卸载，并**原地热重载** Skill、斜杠命令、子智能体与 MCP 服务。
+- **零侵入插件化 Provider Bridge**：支持通过独立插件 Sidecar 将 OpenCode / Magpie 等社区生态数十家模型供应商与 OAuth 账号桥接进 Poco 网关，并动态向设置侧栏挂载插件专属管理界面。
+
+![插件市场、安装状态与原地热重载运行时](docs/acceptance-assets/plugins-marketplace.png)
+
+![OpenCode 桥接社区模型供应商矩阵](docs/acceptance-assets/opencode-provider-bridge.png)
+
+### 12. 常驻定时任务中心（Resident Scheduled Cron Center）
+
+由 `claude web` 守护进程常驻托管的定时任务调度器（关闭浏览器与所有终端后依然准点触发）：支持每天 / 工作日 / 每周 / 每小时 / 自定义 Cron 表达式可视化编排，可按任务独立指定模型与思考强度滑块、绑定运行项目、配置每次开启新会话、成功后自动归档与后台持久化守护。
+
+![常驻定时任务新建与编排弹窗](docs/acceptance-assets/cron-create-modal.png)
 
 ## 架构与工程规范
 

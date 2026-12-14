@@ -40,6 +40,8 @@ permission resolution.
 - **Dual-surface control**: attach or detach online TUI or headless sessions from Web UI
   Settings / sidebar rows, or directly from the TUI `Collaboration` footer.
 
+![Web UI external collaboration control plane and live sidecar logs](docs/acceptance-assets/cc-connect-webui-logs.png)
+
 ![Feishu connect architecture outlook](docs/screenshots/feishu-connect-architecture.png)
 <p align="center"><sub>▲ Concept outlook diagram (via. gpt-image-2)</sub></p>
 
@@ -109,14 +111,33 @@ untouched**.
 > the outgoing project's connections, LSP roots are not restarted, and plugin/skill
 > discovery is not rescanned.
 
+In the Web UI, project management further extends to **multi-folder workspaces**: each project can bind a primary directory plus multiple additional folders (compatible with local `.claude/settings.local.json` and team-shared settings), with live `CLAUDE.md` / `.claude/rules` token budget inspection alongside project Skills and MCP servers.
+
+![Multi-folder project workspaces and rules token budget](docs/acceptance-assets/multi-folder-projects.png)
+
 ### 8. Standalone Web Daemon, Web UI, Context Insights & LAN Model Gateway
 
 The Web gateway runs as a **single-instance local daemon** (`claude web` / `claude web -d` on
-fixed port `19845`). Running `/web` inside TUI reuses or detaches the daemon automatically so
-TUI sessions can start and exit independently without dropping browser tabs, and Web UI can
-also open standalone headless sessions, run scheduled cron tasks, supervise CC Connector
-sidecars, and optionally expose a stateless 4×4 cross-protocol LAN model relay (`sk-poco-*`).
+fixed port `19845`, plus `claude web status` / `restart` / `stop`). Running `/web` inside TUI
+reuses or detaches the daemon automatically so TUI sessions can start and exit independently
+without dropping browser tabs, and Web UI can also open standalone headless sessions, run
+scheduled cron tasks, supervise CC Connector sidecars, and optionally expose a stateless 4×4
+cross-protocol LAN model relay (`sk-poco-*`).
 See [docs/web-gateway-architecture.md](docs/web-gateway-architecture.md) for full details.
+
+#### Web UI Workbench, Live TUI Discovery & General Settings
+
+The Web UI ships with a Hero home screen (live `TUI` discovery badges for active terminal sessions), a three-pane conversation workbench with syntax-highlighted tool cards and one-click right-dock preview / trajectory jump, per-turn remote TUI cache-hit & token breakdowns, and a runtime console (bilingual i18n, Light/Dark/System theme, live transcript density re-folding, Busy-Enter Queue/Steer behavior, persisted default permissions, idle keepalive, and zero-drop runtime restart):
+
+![Web UI chat workbench and tool code cards](docs/acceptance-assets/webui-chat-and-sessions.png)
+
+![Web UI Hero home with live TUI discovery badge](docs/acceptance-assets/webui-hero-tui-badge.png)
+
+![Remote TUI turn usage and cache-hit breakdown popover](docs/acceptance-assets/remote-tui-usage-popover.png)
+
+![Web UI General Settings and in-place runtime controls](docs/acceptance-assets/settings-general-runtime.png)
+
+#### Context Insights Panel
 
 The **Context** tab is the companion **Context Insights** panel, which lays out what is
 actually *inside* the context window instead of showing you a single percentage:
@@ -128,9 +149,51 @@ actually *inside* the context window instead of showing you a single percentage:
 - **Context Browser**: expandable per category — `System Prompt` / `Tool Schemas` / `User Messages` / `Injected Context` / `Skill Injections` / `Assistant Messages` / `Tool Results` — with per-item drill-down to the raw content, plus a "Live (Next Request) / vs previous turn" comparison
 - **Context Trend**: context usage plotted as a trend across Turns / Steps, so you can see which section is driving the growth
 
-![Web UI chat and session list](docs/acceptance-assets/webui-chat-and-sessions.png)
-
 ![Context Insights panel](docs/acceptance-assets/context-insights-panel.png)
+
+#### Stateless 4×4 Cross-Protocol LAN Model Gateway
+
+When LAN sharing is enabled, the same daemon port (`19845`) exposes a stateless 4×4 protocol translation relay (`Anthropic` / `OpenAI Chat` / `OpenAI Responses` / `Gemini`), automatically filtering proxy TUN virtual interfaces, listing reachable LAN addresses, supporting Claude-family fallback mapping and macOS sleep prevention so other Windows / Linux machines on your LAN can safely reuse local models:
+
+![LAN 4x4 cross-protocol model gateway settings](docs/acceptance-assets/lan-model-gateway.png)
+
+### 9. Four-Protocol Execution Trajectory
+
+Deep execution observability across `Anthropic`, `OpenAI Chat`, `OpenAI Responses`, and `Gemini`:
+
+- **Parallel Tool Waterfall**: top-level Input / Model / Tool swimlanes that detect concurrent tool batches (e.g. `⚡ Parallel ×3`), quantifying wall-clock time saved and per-tool execution timings.
+- **Four-Protocol Request Audit & Adaptive Fallback**: inspect effective protocol, endpoint, adaptive `chat → responses` fallback attempts, reasoning effort, and cache-read / reasoning / content token splits per request.
+- **Subagent Trajectory Drill-Down**: click into any `Explore` or child subagent to inspect its full internal trajectory, throughput (`tok/s`), TTFT, and nested tool calls, with breadcrumb navigation back to the parent session.
+
+![Parallel tool waterfall and concurrency savings](docs/acceptance-assets/trajectory-parallel-waterfall.png)
+
+![Four-protocol request options audit and adaptive fallback](docs/acceptance-assets/trajectory-four-protocol.png)
+
+![Subagent trajectory drill-down with throughput and timing breakdown](docs/acceptance-assets/trajectory-subagent-drilldown.png)
+
+### 10. Progressive Capabilities Center (Zero-Cache-Invalidation Tool · MCP · Skill Control)
+
+Adding dozens of MCP servers and Skills normally bloats context and invalidates prompt caches whenever tools change. Poco introduces a **cache-preserving progressive capability controller**:
+
+- **Per-Tool Granular Toggles**: dynamically toggle built-in Tools, Skills, and **individual MCP tools** via incremental `<system-reminder>` injection (`deferred_tools_delta`) with zero prefix cache invalidation and live token-savings tracking.
+- **Session Override vs. Persisted Defaults**: switch cleanly between per-session overrides and saved defaults across all four model protocols, inspect live tool input parameter schemas on the right, and audit context injection events below.
+
+![Progressive Capabilities Center with per-MCP-tool toggles and schema inspector](docs/acceptance-assets/capabilities-progressive-mcp.png)
+
+### 11. Plugin Marketplace Runtime & Zero-Invasion Provider Bridge
+
+- **Unified Hot-Reloadable Plugin Runtime**: shares `~/.claude/plugins` with TUI `/plugin` and `claude plugin` CLI; browse marketplaces, install/update/uninstall by `user` or `project` scope, and hot-reload Skills, slash commands, subagents, and MCP servers in place.
+- **Zero-Invasion Plugin Provider Bridge**: bridge dozens of community model providers (e.g., OpenCode / Magpie ecosystems) with OAuth sign-in via isolated plugin sidecars, which can dynamically mount their own management panels inside Web UI Settings.
+
+![Plugin marketplace and hot-reloadable runtime manager](docs/acceptance-assets/plugins-marketplace.png)
+
+![OpenCode community model provider bridge catalog](docs/acceptance-assets/opencode-provider-bridge.png)
+
+### 12. Resident Scheduled Cron Center
+
+Managed persistently by the `claude web` daemon (`CliWebCronDaemon`), scheduled tasks keep firing on time even when every browser tab and terminal window is closed: visually configure daily / weekday / weekly / hourly / custom cron schedules with per-task model selection, reasoning-effort slider, target project binding, fresh-session-per-run, auto-archive, and idle-sleep keepalive.
+
+![Resident scheduled cron task creation modal](docs/acceptance-assets/cron-create-modal.png)
 
 ## Architecture & Engineering Contracts
 
