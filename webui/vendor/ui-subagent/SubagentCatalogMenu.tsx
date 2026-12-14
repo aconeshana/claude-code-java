@@ -516,6 +516,7 @@ export function SubagentCatalogMenu({
       menu.style.left = `${left}px`
       menu.style.top = `${top}px`
       menu.style.zIndex = '1200'
+      menu.style.setProperty('position-try-fallbacks', 'none')
     }
     place()
     window.addEventListener('scroll', place, true)
@@ -571,6 +572,7 @@ export function SubagentCatalogMenu({
         label={t(totalCountKey, { count: directCount })}
         disabled={open}
         delayMs={500}
+        portal
         side="bottom"
       >
         <button
@@ -612,7 +614,7 @@ export function SubagentCatalogMenu({
           }}
         >
           <span className={css.activitySlot} aria-hidden>
-            <IconUsersOutline size={14} />
+            <IconUsersOutline size={14} className={runningCount > 0 ? css.compactIcon : undefined} />
             {runningCount > 0 && <StateDot state="ongoing" className={css.textModeActivity} />}
           </span>
           <span ref={countRef} className={css.count} data-subagent-count>

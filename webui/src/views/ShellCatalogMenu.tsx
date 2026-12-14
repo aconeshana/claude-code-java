@@ -29,9 +29,9 @@ const HOVER_CLOSE_DELAY_MS = 120
 const VIEWPORT_MARGIN = 12
 const MENU_GAP = 6
 
-function TerminalIcon({ size = 14 }: { size?: number }) {
+function TerminalIcon({ size = 14, className }: { size?: number; className?: string | undefined }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden>
+    <svg width={size} height={size} className={className} viewBox="0 0 16 16" fill="none" aria-hidden>
       <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" stroke="currentColor" strokeWidth="1.35" />
       <path d="M4.75 6.25L7 8.25L4.75 10.25" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M8.5 10.25H11.25" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
@@ -121,11 +121,19 @@ export function ShellCatalogMenu({
       menu.style.left = `${left}px`
       menu.style.top = `${top}px`
       menu.style.zIndex = '1200'
+      menu.style.setProperty('position-try-fallbacks', 'none')
     }
     place()
     window.addEventListener('resize', place)
     window.addEventListener('scroll', place, true)
+    const menu = menuRef.current
+    let observer: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined' && menu !== null) {
+      observer = new ResizeObserver(place)
+      observer.observe(menu)
+    }
     return () => {
+      observer?.disconnect()
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
     }
@@ -167,7 +175,7 @@ export function ShellCatalogMenu({
         hoverCloseTimer.current = window.setTimeout(() => { changeOpen(false) }, HOVER_CLOSE_DELAY_MS)
       }}
     >
-      <Tooltip label={label} disabled={open} delayMs={500} side="bottom">
+      <Tooltip label={label} disabled={open} delayMs={500} portal side="bottom">
         <button
           ref={triggerRef}
           type="button"
@@ -192,7 +200,7 @@ export function ShellCatalogMenu({
           }}
         >
           <span className={css.activitySlot} aria-hidden>
-            <TerminalIcon size={14} />
+            <TerminalIcon size={14} className={runningCount > 0 ? css.compactIcon : undefined} />
             {runningCount > 0 && <StateDot state="ongoing" className={css.textModeActivity} />}
           </span>
           <span className={css.count}>{label}</span>
@@ -220,7 +228,7 @@ export function ShellCatalogMenu({
                 <span className={css.sectionProgress}>{runningCount} 进行中</span>
               )}
             </div>
-            <div>
+            <div role="tree" aria-label="后台终端任务">
               {failed && (
                 <div className={css.error}>
                   <span>无法加载后台终端</span>
@@ -247,13 +255,11 @@ export function ShellCatalogMenu({
                       }}
                     >
                       <span className={css.clickarea}>
-                        {entry.status === 'running'
-                          ? <StateDot state="ongoing" />
-                          : (
-                            <span className={css.activitySlot} aria-hidden>
-                              <TerminalIcon size={13} />
-                            </span>
-                          )}
+                        <span className={css.rowActivitySlot} aria-hidden>
+                          {entry.status === 'running'
+                            ? <StateDot state="ongoing" />
+                            : <TerminalIcon size={13} />}
+                        </span>
                         <span className={css.content}>
                           <span className={clsx(css.label, isCurrent && css.currentLabel)} title={title}>
                             {title}
@@ -265,7 +271,7 @@ export function ShellCatalogMenu({
                             {formatElapsed(entry.start_time_ms, entry.end_time_ms)}
                           </span>
                         </span>
-                        <span className={css.sidebarSpace} aria-hidden>
+                        <span className={clsx(css.sidebarSpace, isCurrent && css.currentCheck)} aria-hidden>
                           {isCurrent && <IconCheckOutline16 />}
                         </span>
                       </span>

@@ -49,6 +49,8 @@ import { FileTypeIcon } from './FileTypeIcon'
 import { WorkspaceFilesTab } from './rightbar/WorkspaceFilesTab'
 import css from './RightPanel.module.css'
 
+const NOOP = (): void => {}
+
 const DOCK_LABELS: DockLabels = {
   emptyPane: '暂无打开的标签页',
   splitPane: '向右分屏',
@@ -85,7 +87,6 @@ function plainTextOf(content: string | readonly UserContentBlock[]): string {
 export function RightPanel({ canShow }: RightbarOwnerProps): ReactNode {
   const selectedSessionId = useSessions((state) => state.selectedSessionId)
   const openReview = useOpenReview()
-  const closeReview = useReviewSeat((state) => state.closeReview)
   const previewSeat = useFilePreviewSeat((state) => state.preview)
   const openPreview = useFilePreviewSeat((state) => state.openPreview)
   const closePreview = useFilePreviewSeat((state) => state.closePreview)
@@ -105,12 +106,16 @@ export function RightPanel({ canShow }: RightbarOwnerProps): ReactNode {
 
   useEffect(() => {
     if (sessionId != null) ensure(sessionId)
-    return () => {
-      if (selectedSessionId == null) {
-        useReviewSeat.setState({ open: null })
-      }
+  }, [sessionId, ensure])
+
+  useEffect(() => {
+    if (sessionId == null || surface == null || openReview == null || openReview.sessionId !== sessionId) return
+    const contentId = `review:${openReview.sessionId}:${openReview.turn}`
+    const stillOpen = Object.values(surface.state.tabs).some((tab) => tab.contentId === contentId)
+    if (!stillOpen) {
+      useReviewSeat.setState({ open: null })
     }
-  }, [selectedSessionId, sessionId, ensure])
+  }, [sessionId, surface, openReview])
 
   const standaloneOccupied = selectedSessionId == null && (openReview !== null || previewSeat !== null)
   const expanded = surface?.state.expanded === true
@@ -222,7 +227,10 @@ export function RightPanel({ canShow }: RightbarOwnerProps): ReactNode {
             turn={turnNum}
             fileIndex={isMatchingOpen ? openReview.index : undefined}
             navigationRevision={isMatchingOpen ? openReview.revision : 0}
-            onClose={() => { intents.closeTab(tab.id) }}
+            // Dock tab lifecycle is owned by DockSurface (`intents.closeTab`).
+            // ReviewTab invokes `onClose` inside `useEffect(() => () => onClose(), [onClose])`,
+            // so passing a fresh closure or `closeTab` here would close the tab on re-render/collapse.
+            onClose={NOOP}
             openFile={(sid, path) => { openFileInRightDock(sid, path) }}
             t={t}
           />
@@ -327,7 +335,7 @@ export function RightPanel({ canShow }: RightbarOwnerProps): ReactNode {
               turn={openReview.turn}
               fileIndex={openReview.index}
               navigationRevision={openReview.revision}
-              onClose={closeReview}
+              onClose={NOOP}
               openFile={openPreview}
               t={t}
             />

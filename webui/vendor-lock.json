@@ -387,6 +387,7 @@
       "kind": "css",
       "upstreamClasses": [
         "actions",
+        "active",
         "close",
         "content",
         "header",
@@ -401,6 +402,8 @@
         "options",
         "overlay",
         "panel",
+        "rail",
+        "railRow",
         "trigger",
         "triggerLabel",
         "triggerRow"
@@ -449,6 +452,7 @@
         "newSession",
         "newSessionLabel",
         "panelIcon",
+        "quietBars",
         "railIn",
         "railMark",
         "regionArea",
@@ -616,12 +620,13 @@
     },
     "dsh-composer-menu/ComposerMenu.module.css": {
       "upstreamRepo": "deepseek-ai/deepseek-harness",
-      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
       "upstreamPaths": [
         "packages/client/ui-input-trigger/src/client/MenuView.module.css"
       ],
       "kind": "css",
       "upstreamClasses": [
+        "active",
         "crumb",
         "crumbCurrent",
         "crumbSeparator",
@@ -631,6 +636,7 @@
         "drillHintText",
         "groupTitle",
         "item",
+        "itemAlias",
         "itemDescription",
         "itemIcon",
         "itemName",
@@ -746,7 +752,7 @@
     },
     "dsh-running-status/accessibility.module.css": {
       "upstreamRepo": "deepseek-ai/deepseek-harness",
-      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
       "upstreamPaths": [
         "packages/client/ui-chat/src/client/chat/accessibility.module.css"
       ],
@@ -982,7 +988,7 @@
     },
     "theme/styles/scrollbar.css": {
       "upstreamRepo": "deepseek-ai/deepseek-harness",
-      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
       "upstreamPaths": [
         "packages/client/ui-theme/src/styles/scrollbar.css"
       ],
@@ -1240,7 +1246,7 @@
     },
     "ui-dockkit/components/PaneTree.tsx": {
       "upstreamRepo": "deepseek-ai/deepseek-harness",
-      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
       "upstreamPaths": [
         "packages/client/ui-dockkit/src/components/PaneTree.tsx"
       ],
@@ -2302,7 +2308,8 @@
         "block",
         "copyButton",
         "infostring",
-        "plain"
+        "plain",
+        "shiki"
       ]
     },
     "ui-primitives/markdown/CodeBlock.tsx": {
@@ -2530,7 +2537,7 @@
     },
     "ui-subagent/SubagentCatalogMenu.module.css": {
       "upstreamRepo": "deepseek-ai/deepseek-harness",
-      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "commit": "0e8bfc1b9df3248c3a648a3a9f50bdc19d4294aa",
       "upstreamPaths": [
         "packages/client/ui-subagent/src/client/SubagentHeaderLineage.module.css"
       ],
@@ -2540,16 +2547,18 @@
         "ancestorSwitcherTrigger",
         "children",
         "clickarea",
+        "compactIcon",
         "content",
+        "count",
+        "currentCheck",
         "currentLabel",
-        "disabled",
         "disclosure",
         "disclosureOpen",
         "disclosureSpace",
         "error",
         "label",
-        "loadingRow",
         "menu",
+        "menuBody",
         "metricDuration",
         "metricToken",
         "metrics",
@@ -2558,18 +2567,26 @@
         "refresh",
         "root",
         "row",
-        "separator",
+        "rowActivitySlot",
+        "secondaryLabel",
+        "sectionEmpty",
+        "sectionHeader",
+        "sectionIcon",
+        "sectionProgress",
+        "sectionTitle",
+        "sidebarButton",
+        "sidebarSpace",
         "summary",
         "switcherRoot",
         "switcherTitle",
         "switcherTrigger",
-        "trigger",
-        "triggerOpen"
+        "textModeActivity",
+        "trigger"
       ]
     },
     "ui-subagent/SubagentCatalogMenu.tsx": {
       "upstreamRepo": "deepseek-ai/deepseek-harness",
-      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "commit": "0e8bfc1b9df3248c3a648a3a9f50bdc19d4294aa",
       "upstreamPaths": [
         "packages/client/ui-subagent/src/client/SubagentHeaderLineage.tsx"
       ],
@@ -2837,7 +2854,7 @@
     },
     "ui-trajectory/TrajectoryTimeline.tsx": {
       "upstreamRepo": "deepseek-ai/deepseek-harness",
-      "commit": "5dda764ed3aa172535a7967b06ff95d9cbfe536a",
+      "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
       "upstreamPaths": [
         "packages/client/ui-trajectory/src/client/TrajectoryTimeline.tsx"
       ],

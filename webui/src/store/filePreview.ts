@@ -7,6 +7,7 @@
  */
 import { create } from 'zustand'
 import { closeContentInRightDock, openFileInRightDock } from './rightSidebar'
+import { useSessions } from './sessions'
 
 export interface OpenPreview {
   readonly sessionId: string
@@ -35,3 +36,9 @@ export const useFilePreviewSeat = create<FilePreviewSeatState>()((set, get) => (
     }
   },
 }))
+
+useSessions.subscribe((state, prev) => {
+  if (prev.selectedSessionId != null && state.selectedSessionId == null && useFilePreviewSeat.getState().preview !== null) {
+    useFilePreviewSeat.setState({ preview: null })
+  }
+})

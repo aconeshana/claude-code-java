@@ -40,6 +40,8 @@ function optionId(source: string, index: number): string {
 export interface ComposerMenuBreadcrumb {
   /** Directory segments currently drilled into (e.g. `['src', 'views']`). */
   readonly segments: readonly string[]
+  /** True when a trailing filter exists after `/`, keeping the last segment clickable to clear it. */
+  readonly hasFilter?: boolean | undefined
   /** Jump back to a parent directory prefix (`''` for root, `'src/'` for `src`). */
   readonly onNavigate: (prefix: string) => void
 }
@@ -120,10 +122,10 @@ export function ComposerMenu({
       data-overflow-below={hasOverflowBelow || undefined}
     >
       {breadcrumb != null && breadcrumb.segments.length > 0 && (
-        <div className={css.breadcrumb} aria-label="目录路径">
+        <nav className={css.crumbs} aria-label="目录路径">
           <button
             type="button"
-            className={css.breadcrumbBtn}
+            className={css.crumb}
             onMouseDown={(ev) => {
               ev.preventDefault()
               breadcrumb.onNavigate('')
@@ -133,23 +135,30 @@ export function ComposerMenu({
           </button>
           {breadcrumb.segments.map((seg, i) => {
             const prefix = `${breadcrumb.segments.slice(0, i + 1).join('/')}/`
+            const isCurrent = i === breadcrumb.segments.length - 1 && breadcrumb.hasFilter !== true
             return (
               <Fragment key={prefix}>
-                <span className={css.breadcrumbSep} aria-hidden>/</span>
-                <button
-                  type="button"
-                  className={css.breadcrumbBtn}
-                  onMouseDown={(ev) => {
-                    ev.preventDefault()
-                    breadcrumb.onNavigate(prefix)
-                  }}
-                >
-                  {seg}
-                </button>
+                <span className={css.crumbSeparator} aria-hidden>/</span>
+                {isCurrent ? (
+                  <span className={clsx(css.crumb, css.crumbCurrent)} aria-current="location">
+                    {seg}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className={css.crumb}
+                    onMouseDown={(ev) => {
+                      ev.preventDefault()
+                      breadcrumb.onNavigate(prefix)
+                    }}
+                  >
+                    {seg}
+                  </button>
+                )}
               </Fragment>
             )
           })}
-        </div>
+        </nav>
       )}
       <div
         ref={viewportRef}
@@ -202,8 +211,8 @@ export function ComposerMenu({
                         {item.icon !== undefined && (
                           <span className={css.itemIcon} aria-hidden>
                             {typeof item.icon === 'string'
-                              ? <ReferenceIcon kind={item.icon} size={16} />
-                              : <item.icon size={16} />}
+                              ? <ReferenceIcon kind={item.icon} size={14} />
+                              : <item.icon size={14} />}
                           </span>
                         )}
                         <span className={css.itemName}>{item.label ?? item.name}</span>
@@ -216,7 +225,7 @@ export function ComposerMenu({
                         {item.description !== undefined && <span className={css.itemDescription}>{item.description}</span>}
                         {item.drillable === true && onDrill !== undefined && (
                           <span
-                            className={css.drillSeat}
+                            className={css.trailing}
                             title="按 Tab 或点击进入下级目录"
                             onMouseDown={(ev) => {
                               ev.preventDefault()
@@ -224,8 +233,8 @@ export function ComposerMenu({
                               onDrill(group.source, index)
                             }}
                           >
-                            <kbd className={css.drillKey}>Tab</kbd>
-                            <span aria-hidden>›</span>
+                            <kbd className={css.drillHint}>Tab</kbd>
+                            <span className={css.drill} aria-hidden>›</span>
                           </span>
                         )}
                       </button>

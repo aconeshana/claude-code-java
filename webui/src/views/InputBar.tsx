@@ -900,7 +900,11 @@ export function InputBar({
           onPick={(source, index) => pickAtCandidate(source, index, 'settle')}
           onDrill={(source, index) => pickAtCandidate(source, index, 'drill')}
           breadcrumb={fileBreadcrumbSegments.length > 0
-            ? { segments: fileBreadcrumbSegments, onNavigate: navigateAtDirectory }
+            ? {
+                segments: fileBreadcrumbSegments,
+                hasFilter: atToken != null && !atToken.query.endsWith('/'),
+                onNavigate: navigateAtDirectory,
+              }
             : undefined}
           onHover={(source, index) => hoverFile(source, index)}
           onDismiss={() => {

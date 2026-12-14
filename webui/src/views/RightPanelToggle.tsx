@@ -18,7 +18,7 @@ export function RightPanelToggle(): ReactNode {
 
   if (sessionId == null || expanded) return null
   return (
-    <Tooltip label="展开右侧栏" side="bottom" delayMs={400}>
+    <Tooltip label="展开右侧栏" side="bottom" delayMs={400} portal>
       <button
         type="button"
         className={css.toggle}

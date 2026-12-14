@@ -17,12 +17,63 @@ const ALL_CSS_MODULES = import.meta.glob(
 ) as Record<string, string>
 
 function extractCssClasses(source: string): Set<string> {
-  const stripped = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/url\([^)]*\)/g, '')
+  const s = source
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/url\([^)]*\)/g, 'url()')
+    .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '""')
+  const selectors: string[] = []
+  const walk = (start: number, end: number): void => {
+    let i = start
+    let segStart = start
+    while (i < end) {
+      const ch = s[i]
+      if (ch === ';') {
+        segStart = i + 1
+        i += 1
+      } else if (ch === '{') {
+        const prelude = s.slice(segStart, i).trim()
+        let depth = 1
+        let j = i + 1
+        let hasNested = false
+        while (j < end && depth > 0) {
+          if (s[j] === '{') {
+            depth += 1
+            hasNested = true
+          } else if (s[j] === '}') {
+            depth -= 1
+          }
+          j += 1
+        }
+        const bodyStart = i + 1
+        const bodyEnd = j - 1
+        const lower = prelude.toLowerCase()
+        if (lower.startsWith('@keyframes') || lower.startsWith('@-webkit-keyframes')
+          || lower.startsWith('@property') || lower.startsWith('@font-face')) {
+          // Skip non-selector blocks
+        } else if (lower.startsWith('@')) {
+          walk(bodyStart, bodyEnd)
+        } else {
+          selectors.push(prelude)
+          if (hasNested) walk(bodyStart, bodyEnd)
+        }
+        i = j
+        segStart = j
+      } else {
+        i += 1
+      }
+    }
+  }
+  walk(0, s.length)
   const classes = new Set<string>()
-  const re = /(?<![0-9a-zA-Z_-])\.([a-zA-Z_][a-zA-Z0-9_-]*)/g
-  let m: RegExpExecArray | null
-  while ((m = re.exec(stripped)) !== null) {
-    if (m[1]) classes.add(m[1])
+  const re = /(?<![0-9])\.([a-zA-Z_][a-zA-Z0-9_-]*)/g
+  for (const sel of selectors) {
+    // Strip :global(...) arguments because CSS Modules does not export global class names.
+    const localSel = sel.replace(/:global\([^)]*\)/g, ' ')
+    re.lastIndex = 0
+    let m: RegExpExecArray | null
+    while ((m = re.exec(localSel)) !== null) {
+      if (m[1]) classes.add(m[1])
+    }
   }
   return classes
 }
@@ -127,21 +178,18 @@ describe('CSS Module integrity gate', () => {
       '/src/views/ModelsSection.tsx: cardCss.headerPair is not defined in imported CSS module(s)',
       '/src/views/ModelsSection.tsx: cardCss.headerKey is not defined in imported CSS module(s)',
       '/src/views/ModelsSection.tsx: cardCss.headerVal is not defined in imported CSS module(s)',
-      '/src/views/SessionRows.tsx: css.menuOpen is not defined in imported CSS module(s)',
-      '/src/views/SessionRows.tsx: css.selected is not defined in imported CSS module(s)',
-      '/src/views/SettingsPanel.tsx: css.active is not defined in imported CSS module(s)',
-      '/src/views/Sidebar.tsx: css.quietBars is not defined in imported CSS module(s)',
-      '/src/views/Sidebar.tsx: rowCss.selected is not defined in imported CSS module(s)',
-      '/src/views/Sidebar.tsx: triggerCss.railRow is not defined in imported CSS module(s)',
-      '/src/views/Sidebar.tsx: triggerCss.rail is not defined in imported CSS module(s)',
-      '/vendor/dsh-composer-menu/ComposerMenu.tsx: css.active is not defined in imported CSS module(s)',
       '/vendor/ui-primitives/JsonTree.tsx: css.expandIcon is not defined in imported CSS module(s)',
     ])
 
     const unexpected = violations.filter((v) => !KNOWN_LEGACY_UNDEFINED.has(v))
+    const staleLegacy = Array.from(KNOWN_LEGACY_UNDEFINED).filter((v) => !violations.includes(v))
     expect(
       unexpected,
       'Undefined CSS module class references silently evaluate to undefined at runtime',
+    ).toEqual([])
+    expect(
+      staleLegacy,
+      'Remove resolved entries from KNOWN_LEGACY_UNDEFINED so the ratchet stays tight',
     ).toEqual([])
   })
 })

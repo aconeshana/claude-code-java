@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react'
 import { create } from 'zustand'
 import { createReviewStore } from '@vendor/ui-deliverables/review-store'
 import { closeContentInRightDock, openReviewInRightDock } from './rightSidebar'
+import { useSessions } from './sessions'
 
 /** One open review and the file a navigation asked it to show. */
 export interface OpenReview {
@@ -37,19 +38,25 @@ const reviewStoreHandle = createReviewStore()
 
 export const reviewStore = reviewStoreHandle.create()
 
+/**
+ * Monotonic navigation revision shared across every review seat opening.
+ * Starts at 1 so `0` remains the un-navigated fallback in `RightPanel.tsx`;
+ * never resets to 0 after closing a tab, so reopening a turn whose
+ * `reviewStore.byTab[tabId]` still carries `navigated` from an earlier open
+ * always applies the newly requested `fileIndex`.
+ */
+let nextNavigationRevision = 1
+
 /** The right column's occupant. */
 export const useReviewSeat = create<ReviewSeatState>()((set, get) => ({
   open: null,
 
   openReview(sessionId, turn, index) {
     const current = get().open
-    // Reopening the review already showing is a navigation, not a new seat:
-    // the revision is what makes the vendored store re-apply the index.
     const sameReview = current !== null && current.sessionId === sessionId && current.turn === turn
+    const revision = nextNavigationRevision++
     set({
-      open: sameReview
-        ? { ...current, index, revision: current.revision + 1 }
-        : { sessionId, turn, index, revision: 0 },
+      open: { sessionId, turn, index, revision },
     })
     openReviewInRightDock(sessionId, turn, !sameReview || index === 0)
   },
@@ -62,6 +69,15 @@ export const useReviewSeat = create<ReviewSeatState>()((set, get) => ({
     }
   },
 }))
+
+// Synchronously clear the active review seat whenever the user leaves a session
+// for the new-conversation hero (`selectedSessionId: non-null -> null`), so
+// standalone mode never flashes a stale docked session's review for one frame.
+useSessions.subscribe((state, prev) => {
+  if (prev.selectedSessionId != null && state.selectedSessionId == null && useReviewSeat.getState().open !== null) {
+    useReviewSeat.setState({ open: null })
+  }
+})
 
 /**
  * The review the right column shows, or null while it is closed. The column's

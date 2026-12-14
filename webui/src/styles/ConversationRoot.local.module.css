@@ -1,0 +1,11 @@
+/*
+ * Local container-query shim for ConversationRoot.module.css (pinned at 5dda764).
+ *
+ * Upstream `0e8bfc1b` added `container-type: inline-size` to `.titleRow` so
+ * header controls such as SubagentCatalogMenu / ShellCatalogMenu collapse to
+ * their 28x28 compact icons at `@container (max-width: 460px)` based on the
+ * conversation column width rather than the outer viewport width.
+ */
+.titleRow {
+  container-type: inline-size;
+}

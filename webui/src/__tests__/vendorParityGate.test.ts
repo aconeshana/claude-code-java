@@ -76,14 +76,80 @@ function normalizeLines(source: string): string[] {
 }
 
 function extractCssClasses(source: string): string[] {
-  const stripped = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/url\([^)]*\)/g, '')
+  const s = source
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/url\([^)]*\)/g, 'url()')
+    .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '""')
+  const selectors: string[] = []
+  const walk = (start: number, end: number): void => {
+    let i = start
+    let segStart = start
+    while (i < end) {
+      const ch = s[i]
+      if (ch === ';') {
+        segStart = i + 1
+        i += 1
+      } else if (ch === '{') {
+        const prelude = s.slice(segStart, i).trim()
+        let depth = 1
+        let j = i + 1
+        let hasNested = false
+        while (j < end && depth > 0) {
+          if (s[j] === '{') {
+            depth += 1
+            hasNested = true
+          } else if (s[j] === '}') {
+            depth -= 1
+          }
+          j += 1
+        }
+        const bodyStart = i + 1
+        const bodyEnd = j - 1
+        const lower = prelude.toLowerCase()
+        if (lower.startsWith('@keyframes') || lower.startsWith('@-webkit-keyframes')
+          || lower.startsWith('@property') || lower.startsWith('@font-face')) {
+          // Skip non-selector blocks
+        } else if (lower.startsWith('@')) {
+          walk(bodyStart, bodyEnd)
+        } else {
+          selectors.push(prelude)
+          if (hasNested) walk(bodyStart, bodyEnd)
+        }
+        i = j
+        segStart = j
+      } else {
+        i += 1
+      }
+    }
+  }
+  walk(0, s.length)
   const classes = new Set<string>()
-  const re = /(?<![0-9a-zA-Z_-])\.([a-zA-Z_][a-zA-Z0-9_-]*)/g
-  let m: RegExpExecArray | null
-  while ((m = re.exec(stripped)) !== null) {
-    if (m[1]) classes.add(m[1])
+  const re = /(?<![0-9])\.([a-zA-Z_][a-zA-Z0-9_-]*)/g
+  for (const sel of selectors) {
+    re.lastIndex = 0
+    let m: RegExpExecArray | null
+    while ((m = re.exec(sel)) !== null) {
+      if (m[1]) classes.add(m[1])
+    }
   }
   return Array.from(classes).sort()
+}
+
+function resolveVendorCssImport(fromRel: string, specifier: string): string | null {
+  if (specifier.startsWith('@chat-styles/')) {
+    return `chat-styles/${specifier.slice('@chat-styles/'.length)}`
+  }
+  if (specifier.startsWith('@vendor/')) {
+    return specifier.slice('@vendor/'.length)
+  }
+  if (!specifier.startsWith('.')) return null
+  const parts = fromRel.split('/').slice(0, -1)
+  for (const part of specifier.split('/')) {
+    if (part === '' || part === '.') continue
+    if (part === '..') parts.pop()
+    else parts.push(part)
+  }
+  return parts.join('/')
 }
 
 function collectVendorSources(): Map<string, string> {
@@ -233,6 +299,47 @@ describe('WebUI upstream vendor parity gate (zero-loophole L1 + L2 + L3 ratchet)
         violations.push(`[TIGHTEN-RATCHET] remove deleted/moved file vendor/${rel} from LEGACY_L3_CODE_FLOORS`)
       }
     }
+    expect(violations).toEqual([])
+  })
+
+  it('L4: paired and imported vendor TSX/CSS modules pin the same upstream commit (prevents cross-version drift)', () => {
+    const violations: string[] = []
+    const checked = new Set<string>()
+    const checkPair = (tsxRel: string, cssRel: string): void => {
+      const pairKey = `${tsxRel}->${cssRel}`
+      if (checked.has(pairKey)) return
+      checked.add(pairKey)
+      const tsxEntry = LOCK.files[tsxRel]
+      const cssEntry = LOCK.files[cssRel]
+      if (!tsxEntry || !cssEntry) return
+      if (cssEntry.commit !== tsxEntry.commit) {
+        violations.push(
+          `[PAIRED-COMMIT-MISMATCH] vendor/${cssRel} (${cssEntry.commit.slice(0, 12)}) != vendor/${tsxRel} (${tsxEntry.commit.slice(0, 12)})`,
+        )
+      }
+    }
+
+    // 1. Same-basename pairs (`Foo.tsx` <-> `Foo.module.css`)
+    for (const rel of Object.keys(LOCK.files)) {
+      if (!rel.endsWith('.module.css')) continue
+      const tsxRel = `${rel.slice(0, -'.module.css'.length)}.tsx`
+      checkPair(tsxRel, rel)
+    }
+
+    // 2. All `import ... from '*.module.css'` edges inside vendored TSX files (same-package & @chat-styles/)
+    const cssImportRe = /import\s+(?:[a-zA-Z_$][a-zA-Z0-9_$]*\s+from\s+)?['"]([^'"]+\.module\.css)['"]/g
+    for (const [rel, source] of sources.entries()) {
+      if (!rel.endsWith('.tsx')) continue
+      cssImportRe.lastIndex = 0
+      let m: RegExpExecArray | null
+      while ((m = cssImportRe.exec(source)) !== null) {
+        const target = resolveVendorCssImport(rel, m[1]!)
+        if (target) {
+          checkPair(rel, target)
+        }
+      }
+    }
+
     expect(violations).toEqual([])
   })
 })

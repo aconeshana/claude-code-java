@@ -1,5 +1,9 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import css from '@chat-styles/ConversationRoot.module.css'
+import vendorCss from '@chat-styles/ConversationRoot.module.css'
+import localCss from '../styles/ConversationRoot.local.module.css'
+import { mergeCssModules } from '../styles/mergeCssModules'
+
+const css = mergeCssModules(vendorCss, localCss)
 
 /**
  * Conversation column shell over the vendored dsh ui-conversation root:

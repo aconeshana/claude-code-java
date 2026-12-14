@@ -3,7 +3,7 @@
 `webui/` vendors visual primitives, CSS modules, and design tokens from [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness) (MIT) and [bowenliang123/dsh-context](https://github.com/bowenliang123/dsh-context) (Apache-2.0) to maintain pixel-level UI parity while adapting over our HTTP REST+SSE gateway (`openapi.yaml`) instead of upstream's Cordis/Typert RPC.
 
 - **Base pin (`deepseek-harness`)**: `5dda764ed3aa172535a7967b06ff95d9cbfe536a`
-- **Targeted pins (`deepseek-harness`)**: `fcc0ad462172` (changed-files review, directory picker, resource/store/layout primitives), `ce7073d` (`dsh-running-status` + `TextShimmer` tokens), `4b399c39a6d1479cd84ca591b4d7c88e24d38a96` (`ui-trajectory`)
+- **Targeted pins (`deepseek-harness`)**: `fcc0ad462172` (changed-files review, directory picker, resource/store/layout primitives), `ce7073d` (`dsh-running-status` + `TextShimmer` tokens), `0e8bfc1b9df3` (`ui-subagent` header lineage catalog), `4b399c39a6d1479cd84ca591b4d7c88e24d38a96` (`ui-trajectory`, `ui-input-trigger` / `dsh-composer-menu`)
 - **Context Insights (`bowenliang123/dsh-context`)**: `vendor/dsh-context/` (retains upstream `LICENSE` and `NOTICE`)
 
 ## Vendored trees
@@ -37,7 +37,11 @@
 
 Every directory under `webui/vendor/` is enforced against the table above by `src/__tests__/staticAndVendorInvariants.test.ts`. Durable cross-layer contracts:
 
-1. **Vendor-first, zero ad-hoc controls**: Always vendor upstream primitives/CSS modules before wiring gateway adapters; never substitute raw `<select>` or blocking `window.alert/confirm/prompt` dialogs (`staticAndVendorInvariants.test.ts`), and never invent UI features absent from upstream without explicit approval.
+1. **Vendor-first, Ground Truth pin discipline**:
+   - `webui/vendor/` holds runtime-imported upstream dependencies (CSS modules, `--dsw-*` tokens, Cordis-free primitives/engines, and Props-decoupled UI shells), anchored to exact upstream commits in `vendor-lock.json` (`vendorParityGate.test.ts` L1–L4).
+   - **Upgrade pins instead of splitting fake local CSS**: Paired `Foo.tsx` and `Foo.module.css` files must pin the exact same upstream commit (`vendorParityGate` L4). When an upstream component needs newer upstream styles, upgrade the lock pin and sync the stylesheet verbatim rather than rolling back CSS and copying upstream rules into `src/styles/*.local.module.css`.
+   - **Clean local boundary**: `src/styles/*.local.module.css` is strictly reserved for minimal `MenuSurface`/overflow adapter shims and genuinely local features absent from upstream (e.g. `SudoCard`, `cc-connect`, parallel trajectory rails). All gateway/TUI/cc-connect/model/sidechain protocol adaptation lives in `src/views/`, `src/adapters/`, and `src/store/`, and core user paths are locked end-to-end by `src/__tests__/mainShellCoreFlows.test.tsx`.
+   - Always vendor upstream primitives/CSS modules before wiring gateway adapters; never substitute raw `<select>` or blocking `window.alert/confirm/prompt` dialogs (`staticAndVendorInvariants.test.ts`), and never invent UI features absent from upstream without explicit approval.
 2. **Turn-pipeline slash commands**: Picking a `/` command inserts `/name ` into the composer draft; submitting sends it through `POST /v1/messages`, where `QueryLoop` / `HeadlessTurnDriver` dispatches `CommandRegistry` server-side rather than calling a separate command RPC.
 3. **`@path` mention escaping**: Unlike upstream's quoted `@"my file"`, `formatMention` backslash-escapes spaces (`@my\ file.ts`) to match Java's `AtMentionedFilesProvider` grammar (`atReference.test.ts` + `AtMentionedFilesProviderTest`).
 4. **Workspace resource URIs**: `dsh-resource://file/…` resolves strictly within the active session's workspace root via `GET /api/workspace-{tree,file}` and `GET /api/changes.{summary,diff}`.
@@ -47,7 +51,7 @@ Every directory under `webui/vendor/` is enforced against the table above by `sr
 ## Local Modifications & Refresh
 
 - Upstream DeepSeek brand art (`FishLogo.tsx`, `BrandWordmark.tsx`) was removed from `vendor/ui-primitives/` in favor of `src/views/brand/*`.
-- `src/global.css` defines `--dsw-alias-separator-primary: var(--dsw-alias-label-caption)` to satisfy `StatsPills.module.css`'s upstream-undefined token.
+- `src/global.css` defines `--dsw-alias-separator-primary: var(--dsw-alias-label-caption)` to satisfy `StatsPills.module.css`'s upstream-undefined token, and `--dsw-alias-menu-icon` (from upstream `4b399c39` `design-platform.css`) for `ComposerMenu.module.css`.
 - `src/global.css` defines `--dsw-font-family-mono: var(--dsw-font-markdown-code-font-family)` for `dsh-context`'s `modal.css`, which consumes it without any upstream definition.
 - `vendor/theme/styles/design-platform.css` predates several upstream alias families; `--dsw-specific-guide-hero` and `--dsw-specific-sidebar-right-flash` (consumed by `vendor/chat-styles/GuideBody.module.css` and `SidebarRight.module.css`) were copied in verbatim from upstream.
 - Locally added code in `vendor/dsh-model-select/ModelSelect.tsx` and `vendor/chat-styles/ToolRow.module.css` referenced tokens that exist nowhere (`--dsw-alias-bg-subtle`, `--dsw-alias-border-def`, `--dsw-font-sm-13`); they now use `--dsw-alias-interactive-bg-{hover,active}`, `--dsw-alias-border-l2`, and `--dsw-font-xs-13`.

@@ -29,6 +29,12 @@ body,
  */
 body {
   --dsw-alias-separator-primary: var(--dsw-alias-label-caption);
+  /* Upstream 4b399c39 design-platform.css token consumed by ComposerMenu.module.css. */
+  --dsw-alias-menu-icon: var(--dsw-static-neutral-bluish-800);
+}
+
+body[data-ds-dark-theme] {
+  --dsw-alias-menu-icon: var(--dsw-alias-label-primary-dimmed);
 }
 
 /*
