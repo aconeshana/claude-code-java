@@ -89,11 +89,11 @@ class Summary:
 
 
 class TerminalCapture:
-    def __init__(self, started: float) -> None:
+    def __init__(self, started: float, rows: int = ROWS, cols: int = COLS) -> None:
         self.started = started
         self.first_byte_seconds: float | None = None
         self.total_bytes = 0
-        self.screen = pyte.Screen(COLS, ROWS)
+        self.screen = pyte.Screen(cols, rows)
         self.stream = pyte.Stream(self.screen)
         self.decoder = codecs.getincrementaldecoder("utf-8")("replace")
 
@@ -134,6 +134,8 @@ class PtySession:
         config: Path,
         cwd: Path = ROOT,
         extra_env: dict[str, str] | None = None,
+        rows: int = ROWS,
+        cols: int = COLS,
     ) -> None:
         self.target = target
         env = os.environ.copy()
@@ -156,7 +158,7 @@ class PtySession:
             args,
             cwd=str(cwd),
             env=env,
-            dimensions=(ROWS, COLS),
+            dimensions=(rows, cols),
             encoding=None,
             timeout=0.001,
         )
@@ -164,7 +166,7 @@ class PtySession:
         # interactive programs. Including that artificial sleep made every UI
         # case look roughly 50 ms slower and obscured sub-frame differences.
         self.child.delaybeforesend = 0
-        self.capture = TerminalCapture(self.started)
+        self.capture = TerminalCapture(self.started, rows=rows, cols=cols)
         self.child.logfile_read = self.capture
 
     def close(self) -> None:

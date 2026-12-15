@@ -38,13 +38,20 @@ Usage::
 Step keys (one per object):
 
 * ``send`` — literal text. Add ``"paste": true`` to use bracketed paste.
-* ``key`` — ``enter``, ``escape``, ``tab``, ``backspace``, ``up``, ``down``,
-  ``ctrl-c``, or any single character. ``"repeat"`` sends it more than once.
+* ``key`` — ``enter``, ``escape``, ``tab``, ``shift-tab``, ``backspace``,
+  ``up``, ``down``, ``left``, ``right``, ``pageup``, ``pagedown``, ``home``,
+  ``end``, ``ctrl-end``, ``ctrl-home``, ``ctrl-c``, ``ctrl-d``, ``ctrl-o``,
+  or any single character. ``"repeat"`` sends it more than once.
 * ``wait`` — ``text`` (whole screen), ``prompt`` (bottom prompt contains),
   ``prompt_empty``, with ``timeout`` seconds (default 5).
 * ``sleep`` — seconds.
-* ``dump`` — write the rendered screen to ``<evidence>/<name>``.
+* ``dump`` — write the rendered screen text to ``<evidence>/<name>``.
+* ``screenshot`` — render the current colored terminal buffer (via
+  ``tui_screenshot.py``) to ``<evidence>/<name.png>``. Pass either a filename
+  string or ``{"path": "name.png", "title": "...", "cursor": true, "theme": "dark"}``.
 * ``print`` — print the rendered screen to stdout.
+
+Optional top-level ``steps.json`` keys: ``"rows"`` (default 40), ``"cols"`` (default 120).
 """
 
 from __future__ import annotations
@@ -58,12 +65,16 @@ import time
 
 
 REPO = Path(__file__).resolve().parents[4]
+HELPERS = Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "scripts"))
+sys.path.insert(0, str(HELPERS))
 DEFAULT_PYDEPS = Path(os.environ.get("CCJ_PERF_PYDEPS", "/tmp/ccj-perf/pydeps"))
 if DEFAULT_PYDEPS.is_dir():
     sys.path.insert(0, str(DEFAULT_PYDEPS))
 
 from pty_ui_benchmark import (  # noqa: E402 - path setup must run first
+    COLS,
+    ROWS,
     PtySession,
     isolated_config,
     prompt_is_empty,
@@ -73,12 +84,21 @@ KEYS = {
     "enter": b"\r",
     "escape": b"\x1b",
     "tab": b"\t",
+    "shift-tab": b"\x1b[Z",
     "backspace": b"\x7f",
     "up": b"\x1b[A",
     "down": b"\x1b[B",
     "left": b"\x1b[D",
     "right": b"\x1b[C",
+    "pageup": b"\x1b[5~",
+    "pagedown": b"\x1b[6~",
+    "home": b"\x1b[H",
+    "end": b"\x1b[F",
+    "ctrl-home": b"\x1b[1;5H",
+    "ctrl-end": b"\x1b[1;5F",
     "ctrl-c": b"\x03",
+    "ctrl-d": b"\x04",
+    "ctrl-o": b"\x0f",
 }
 
 
@@ -114,7 +134,7 @@ def run(wait_for, session: PtySession, step: dict[str, object]) -> None:
         else:
             raise SystemExit(f"wait step needs text, prompt, or prompt_empty: {spec}")
         return
-    if "dump" in step or "print" in step:
+    if "dump" in step or "screenshot" in step or "print" in step:
         return
     raise SystemExit(f"unknown step: {step}")
 
@@ -172,6 +192,8 @@ def main() -> int:
 
     env = dict(spec.get("env", {}))
     env.setdefault("DISABLE_AUTOUPDATER", "1")
+    rows = int(spec.get("rows", ROWS))
+    cols = int(spec.get("cols", COLS))
     session = PtySession(
         "poco",
         java_executable(),
@@ -179,14 +201,41 @@ def main() -> int:
         config,
         cwd=workspace,
         extra_env=env,
+        rows=rows,
+        cols=cols,
     )
     try:
         for step in spec["steps"]:
             run(wait_for, session, step)
             if "dump" in step:
+                session.pump()
                 target = evidence / str(step["dump"])
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(session.capture.text() + "\n", encoding="utf-8")
+                print(f"wrote {target}", flush=True)
+            if "screenshot" in step:
+                session.pump()
+                from tui_screenshot import render_pyte_screen
+
+                shot = step["screenshot"]
+                if isinstance(shot, dict):
+                    rel = str(shot["path"])
+                    title = shot.get("title")
+                    show_cursor = bool(shot.get("cursor", True))
+                    theme = str(shot.get("theme", "dark"))
+                else:
+                    rel = str(shot)
+                    title = None
+                    show_cursor = True
+                    theme = "dark"
+                target = evidence / rel
+                render_pyte_screen(
+                    session.capture.screen,
+                    target,
+                    title=title,
+                    show_cursor=show_cursor,
+                    theme=theme,
+                )
                 print(f"wrote {target}", flush=True)
             if "print" in step:
                 print(session.capture.text(), flush=True)

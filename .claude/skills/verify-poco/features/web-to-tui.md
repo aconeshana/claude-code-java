@@ -48,15 +48,16 @@ Preconditions:
     {"key": "enter"},
     {"wait": {"text": "Resume Session", "timeout": 20}},
     {"wait": {"text": "web-to-tui probe", "timeout": 20}},
-    {"dump": "tui-resume-list.txt"}
+    {"dump": "tui-resume-list.txt"},
+    {"screenshot": "tui-resume-list.png"}
   ]
   ```
 
   The web session is the newest row, highlighted with `❯`, titled `web-to-tui probe`.
 
-- **Resume it.** Append `{"key": "enter"}`, `{"wait": {"text": "FAKE_MODEL_TOOL_DONE", "timeout": 30}}`, and `{"dump": "tui-resumed.txt"}`. The screen shows `[Resumed session <id> — N messages loaded]`, the prompt, the settled tool row, and the answer.
+- **Resume it.** Append `{"key": "enter"}`, `{"wait": {"text": "FAKE_MODEL_TOOL_DONE", "timeout": 30}}`, `{"dump": "tui-resumed.txt"}`, and `{"screenshot": "tui-resumed.png"}`. The screen shows `[Resumed session <id> — N messages loaded]`, the prompt, the settled tool row, and the answer.
 
-- **Proof.** `web-send.png`, `web-send.txt`, `web-session.jsonl`, `tui-resume-list.txt`, `tui-resumed.txt`. Never screenshot the address bar into evidence without redacting the token.
+- **Proof.** `web-send.png`, `web-send.txt`, `web-session.jsonl`, `tui-resume-list.txt`, `tui-resume-list.png`, `tui-resumed.txt`, `tui-resumed.png`. Never screenshot the address bar into evidence without redacting the token.
 
 ## Gotchas
 

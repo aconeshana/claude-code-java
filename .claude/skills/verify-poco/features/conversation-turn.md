@@ -34,9 +34,11 @@ Preconditions:
     {"key": "enter"},
     {"wait": {"text": "Do you want to proceed?", "timeout": 60}},
     {"dump": "turn-permission.txt"},
+    {"screenshot": "turn-permission.png"},
     {"key": "enter"},
     {"wait": {"text": "FAKE_MODEL_TOOL_DONE", "timeout": 60}},
-    {"dump": "turn-done.txt"}
+    {"dump": "turn-done.txt"},
+    {"screenshot": "turn-done.png"}
   ]
   ```
 
@@ -50,7 +52,7 @@ Preconditions:
 
 - **Text-only turn.** Start a fake model without `--tool-name`, update `env.ANTHROPIC_BASE_URL`, and run a steps file that waits for `FAKE_MODEL_TURN_OK`. This proves the plain path is not gated on the permission prompt.
 
-- **Proof.** Keep `turn-permission.txt`, `turn-done.txt`, `turn-readonly-done.txt`, and the request JSONs in `$RUN/evidence` (copy each fake's `--requests-dir` there before cleanup).
+- **Proof.** Keep `turn-permission.txt`, `turn-permission.png`, `turn-done.txt`, `turn-done.png`, `turn-readonly-done.txt`, and the request JSONs in `$RUN/evidence` (copy each fake's `--requests-dir` there before cleanup).
 
 ## Gotchas
 

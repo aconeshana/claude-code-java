@@ -91,7 +91,8 @@ cat > "$RUN/tui-steps.json" <<JSON
     {"send": "hello"},
     {"key": "enter"},
     {"wait": {"text": "FAKE_MODEL_TURN_OK", "timeout": 20}},
-    {"dump": "tui-hello.txt"}
+    {"dump": "tui-hello.txt"},
+    {"screenshot": "tui-hello.png"}
   ]
 }
 JSON
@@ -145,7 +146,7 @@ python3 .claude/skills/verify-poco/helpers/doctor.py --run-dir "$RUN" \
   --base-url "$BASE_URL" [--web --web-config "$WEB_CONFIG"]
 ```
 
-It checks: JDK 25 (resolved the same way `tui_drive.py` resolves it), the copied jar, the TUI config/workspace, the fake model port, the web gateway pid and port (`--web`), `websocket-client`, Chrome, and the PTY deps under `/tmp/ccj-perf/pydeps`. The PTY check asserts `pexpect.spawn` and `pyte.Screen` exist: an install that left only `__pycache__` still imports as an empty namespace package. Doctor never starts or stops anything.
+It checks: JDK 25 (resolved the same way `tui_drive.py` resolves it), the copied jar, the TUI config/workspace, the fake model port, the web gateway pid and port (`--web`), `websocket-client`, Chrome, the PTY deps under `/tmp/ccj-perf/pydeps`, and `Pillow` (`PIL.Image` for TUI PNG screenshots). The PTY check asserts `pexpect.spawn` and `pyte.Screen` exist: an install that left only `__pycache__` still imports as an empty namespace package. Doctor never starts or stops anything.
 
 ## Drive
 
@@ -159,12 +160,21 @@ It checks: JDK 25 (resolved the same way `tui_drive.py` resolves it), the copied
 | `{"wait": {"text": "..."}}` | Substring appears anywhere on the rendered screen |
 | `{"wait": {"prompt": "/config"}}` | Substring appears in the bottom prompt line (menu filtering) |
 | `{"send": "text"}` | Literal typing; `"paste": true` wraps it in bracketed paste |
-| `{"key": "enter"}` | Named key: enter, escape, tab, backspace, up, down, left, right, ctrl-c; `"repeat": n` |
+| `{"key": "enter"}` | Named key: `enter`, `escape`, `tab`, `shift-tab`, `backspace`, `up`, `down`, `left`, `right`, `pageup`, `pagedown`, `home`, `end`, `ctrl-home`, `ctrl-end`, `ctrl-c`, `ctrl-d`, `ctrl-o`; `"repeat": n` |
 | `{"sleep": 1.5}` | Seconds |
-| `{"dump": "name.txt"}` | Write the rendered screen to `$RUN/evidence/name.txt` |
+| `{"dump": "name.txt"}` | Write the rendered screen text to `$RUN/evidence/name.txt` |
+| `{"screenshot": "name.png"}` | Render the full colored/styled `pyte` terminal buffer (ANSI/256/truecolor, CJK, box borders, cursor) to `$RUN/evidence/name.png`. Also accepts `{"path": "name.png", "title": "...", "cursor": true, "theme": "dark"}` |
 | `{"print": true}` | Print the rendered screen |
 
-The screen is a 40×120 emulated terminal. Wait on rendered text, never on a fixed sleep.
+The default screen is a 40×120 emulated terminal; pass top-level `"rows"` and `"cols"` in `steps.json` when verifying wide tables or compact viewports. Wait on rendered text, never on a fixed sleep.
+
+To combine two before/after PNGs (from either TUI or Web UI) into a single comparison image, or to render a raw ANSI capture file to PNG:
+
+```bash
+python3 .claude/skills/verify-poco/helpers/tui_screenshot.py \
+  --compare "$RUN/evidence/before.png" "$RUN/evidence/after.png" \
+  --labels "Before" "After" --out "$RUN/evidence/compare.png"
+```
 
 To approve a permission prompt, wait for `"Do you want to proceed?"`, then send `{"key": "enter"}` (the first option, `1. Yes`, is preselected) and wait for the tool's output. Deny with `{"key": "escape"}`.
 
@@ -182,9 +192,11 @@ python3 $H --state "$RUN/web.json" type  --selector '<css>' --text "hello"
 python3 $H --state "$RUN/web.json" key   --key Enter
 python3 $H --state "$RUN/web.json" text  --selector '<css>'   # every match, joined by newlines
 python3 $H --state "$RUN/web.json" eval  'document.title'
-python3 $H --state "$RUN/web.json" screenshot --path "$RUN/evidence/web.png"
+python3 $H --state "$RUN/web.json" screenshot --path "$RUN/evidence/web.png" [--full-page]
 python3 $H --state "$RUN/web.json" goto --url 'http://127.0.0.1:<port>/'
 ```
+
+`start` defaults to `--window-size 1440,900` for crisp desktop screenshots; pass `--full-page` on `screenshot` when the feature spans beyond the viewport.
 
 `click` and `type` take CSS selectors only (`find --role` does not exist here). Known-stable handles in the bundled webui:
 
@@ -202,15 +214,15 @@ The token enters through the `?token=` launch URL and is stored in `sessionStora
 
 A proof is the user action plus the resulting state, captured so a later reader can check it without rerunning:
 
-- **TUI** — screen dumps from `{"dump": ...}` showing the typed prompt and the resulting turn, the permission dialog, and the final state.
-- **Web** — `screenshot` PNGs plus `text` dumps of the region you assert on.
+- **TUI** — PNG screenshots from `{"screenshot": ...}` (required for visual/interactive verification, capturing key states and before/after where applicable) **plus** text screen dumps from `{"dump": ...}` showing the typed prompt, permission dialog, and final state.
+- **Web** — `web_drive.py screenshot --path ...` PNGs (required for key states / open menus / final state) **plus** `text` dumps of the region you assert on.
 - **Wire** — `$RUN/requests/request-NN.json` shows what the app sent: the prompt is in `messages`, the tool catalogue is in `tools`.
 - **Disk** — for session features, the transcript under `$RUN/config/projects/<slug>/*.jsonl` (or under `$WEB_CONFIG` for a web-only run).
 
 Proof standards:
 
 - Exercise the real user path. Do not call internal setters or test-only endpoints.
-- Capture the action and the resulting state, not only the last screen.
+- Capture the action and the resulting state with both PNG screenshots and text dumps, not only the last screen or text alone. Visually inspect generated screenshots before reporting a pass, and present/embed the key PNGs in your verification report (for Antigravity, copy PNGs into the session artifact directory before embedding).
 - Verify the side effect on the wire or on disk alongside the visible UI.
 - The fake model is allowed because the model endpoint is already a production boundary.
 - Never weaken a journey to make it pass. Report the failure and the unmet precondition in the feature's Gotchas.
@@ -246,14 +258,15 @@ All helpers are Python 3 with no install beyond the two documented prerequisites
 | Helper | Requires | Purpose |
 |--------|----------|---------|
 | `helpers/fake_model.py` | stdlib | Anthropic Messages server: text or scripted tool_use, records requests |
-| `helpers/tui_drive.py` | pexpect, pyte, psutil from `/tmp/ccj-perf/pydeps` | Launch the TUI in a PTY and run a step list (`--prepare` writes the config only) |
-| `helpers/web_drive.py` | `websocket-client` | Headless Chrome CDP driver for the Web UI |
+| `helpers/tui_drive.py` | pexpect, pyte, psutil, pillow from `/tmp/ccj-perf/pydeps` | Launch the TUI in a PTY, run a step list, dump text and render PNG screenshots (`--prepare` writes the config only) |
+| `helpers/tui_screenshot.py` | pillow (and pyte for `--ansi`) | Render a `pyte.Screen` buffer or raw ANSI capture to PNG, and stack before/after comparison PNGs |
+| `helpers/web_drive.py` | `websocket-client` | Headless Chrome CDP driver for the Web UI (includes `screenshot [--full-page]`) |
 | `helpers/doctor.py` | stdlib | Read-only readiness check for a run directory (`--web-config` for cross-surface) |
 
 One-time dependency setup:
 
 ```bash
-python3 -m pip install --target /tmp/ccj-perf/pydeps pexpect pyte psutil
+python3 -m pip install --target /tmp/ccj-perf/pydeps pexpect pyte psutil pillow
 python3 -m pip install websocket-client     # if not already importable
 ```
 

@@ -27,7 +27,7 @@ Preconditions:
 - The TUI starts at an empty `❯` prompt (no turn in flight).
 - The workspace has at least one file so `@`-file and command suggestions both have a source; a bare directory is fine.
 
-- **Open the menu.** Send `{"send": "/"}` after the prompt is empty. Run `tui_drive.py --steps` with a steps file containing `{"wait": {"prompt": "/", "timeout": 15}}` and `{"dump": "menu-open.txt"}`. The screen shows a list of commands under the prompt.
+- **Open the menu.** Send `{"send": "/"}` after the prompt is empty. Run `tui_drive.py --steps` with a steps file containing `{"wait": {"prompt": "/", "timeout": 15}}`, `{"dump": "menu-open.txt"}`, and `{"screenshot": "menu-open.png"}`. The screen shows a list of commands under the prompt.
 
 - **Filter.** Send `{"send": "res"}` and wait for a line containing `resume`. Dump `menu-filter.txt`. Only rows matching `res` remain.
 
@@ -37,11 +37,11 @@ Preconditions:
 
 - **Escape.** Open the menu, press `{"key": "escape"}`, and wait for the command list to disappear from the screen while `❯ /` stays in the prompt.
 
-- **No-match notice.** Clear the prompt, type `/zzz` (a token that cannot match), and wait for `No commands match "/zzz"`. Dump `menu-empty.txt`.
+- **No-match notice.** Clear the prompt, type `/zzz` (a token that cannot match), and wait for `No commands match "/zzz"`. Dump `menu-empty.txt` and capture `{"screenshot": "menu-empty.png"}`.
 
 - **Inline ghost.** Type `hello ` then `/res`, wait for the dim ghost, press Tab, and wait for the prompt to hold the completed command. Dump `menu-ghost.txt`. The earlier text `hello ` must survive the splice.
 
-- **Proof.** Keep `menu-open.txt`, `menu-filter.txt`, `menu-tab.txt`, `menu-empty.txt`, and `menu-ghost.txt` in `$RUN/evidence`. The wire does not change for menu-only steps: a request file appearing before Enter is a failure, not proof.
+- **Proof.** Keep `menu-open.txt`, `menu-open.png`, `menu-filter.txt`, `menu-tab.txt`, `menu-empty.txt`, `menu-empty.png`, and `menu-ghost.txt` in `$RUN/evidence`. The wire does not change for menu-only steps: a request file appearing before Enter is a failure, not proof.
 
 ## Gotchas
 

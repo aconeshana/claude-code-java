@@ -135,6 +135,7 @@ def start(options: argparse.Namespace) -> int:
     process = subprocess.Popen(
         [chrome_binary(), "--headless=new", "--disable-gpu", "--no-first-run",
          "--no-default-browser-check", "--disable-background-networking",
+         f"--window-size={options.window_size}",
          f"--user-data-dir={profile}", f"--remote-debugging-port={port}",
          "about:blank"],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
@@ -211,7 +212,10 @@ def do(args: argparse.Namespace, cdp: Cdp) -> int:
         print(json.dumps(cdp.evaluate(args.expression), ensure_ascii=False), flush=True)
         return 0
     if args.command == "screenshot":
-        result = cdp.send("Page.captureScreenshot", format="png")
+        params: dict[str, object] = {"format": "png"}
+        if getattr(args, "full_page", False):
+            params["captureBeyondViewport"] = True
+        result = cdp.send("Page.captureScreenshot", **params)
         target = Path(args.path)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(base64.b64decode(result["data"]))
@@ -257,6 +261,8 @@ def parse_args() -> argparse.Namespace:
     start_parser = sub.add_parser("start")
     start_parser.add_argument("--url", required=True)
     start_parser.add_argument("--profile", required=True)
+    start_parser.add_argument("--window-size", default="1440,900",
+                              help="viewport W,H for headless Chrome (default 1440,900)")
 
     goto = sub.add_parser("goto")
     goto.add_argument("--url", required=True)
@@ -286,6 +292,8 @@ def parse_args() -> argparse.Namespace:
 
     screenshot = sub.add_parser("screenshot")
     screenshot.add_argument("--path", required=True)
+    screenshot.add_argument("--full-page", action="store_true",
+                            help="capture beyond viewport (full scrollable page)")
 
     sub.add_parser("stop")
     return parser.parse_args()

@@ -25,7 +25,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 ## Proof and skip reporting
 
 - Capture the user action and the resulting state, not only the final screen.
-- TUI proof is a screen dump showing the typed prompt and the resulting turn; web proof is a screenshot plus a text dump of the asserted region.
+- TUI proof is both PNG screenshots (`{"screenshot": ...}`) and text screen dumps (`{"dump": ...}`) showing the typed prompt, key interactive states, and resulting turn; web proof is PNG screenshots (`web_drive.py screenshot`) plus text dumps of the asserted region. Visually inspect the PNGs and include them in the report.
 - Cross-check the wire: `$RUN/requests/request-NN.json` shows the prompt in `messages` and the tool catalogue in `tools`.
 - Cross-check disk where the feature persists: the transcript under `$RUN/config/projects/<slug>/*.jsonl`.
 - Record the feature ID and the entry point used with every artifact.

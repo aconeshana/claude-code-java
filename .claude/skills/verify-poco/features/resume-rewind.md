@@ -25,9 +25,9 @@ Preconditions:
 - A conversation already exists on disk under `$RUN/config/projects/<workspace-slug>/` (run the conversation-turn recipe once against the same `$RUN/config` and `$RUN/workspace`).
 - You know the session id: it is the transcript file's basename without `.jsonl`.
 
-- **Resume by id.** Set the steps file's `args` to `["--strict-mcp-config", "--resume", "<session-id>"]`, start the TUI, wait for a string from the earlier turn (for example `FAKE_MODEL_TOOL_DONE`), and dump `resume-by-id.txt`. The screen shows `[Resumed session <id> — N messages loaded]` and the prior transcript at the prompt, before any new input.
+- **Resume by id.** Set the steps file's `args` to `["--strict-mcp-config", "--resume", "<session-id>"]`, start the TUI, wait for a string from the earlier turn (for example `FAKE_MODEL_TOOL_DONE`), dump `resume-by-id.txt`, and capture `{"screenshot": "resume-by-id.png"}`. The screen shows `[Resumed session <id> — N messages loaded]` and the prior transcript at the prompt, before any new input.
 
-- **Resume picker.** Put `["--resume"]` in `args`, wait for `Resume Session`, and dump `resume-picker.txt`. The prior session is a row; press Enter to accept it and wait for its prior text to appear.
+- **Resume picker.** Put `["--resume"]` in `args`, wait for `Resume Session`, dump `resume-picker.txt`, and capture `{"screenshot": "resume-picker.png"}`. The prior session is a row; press Enter to accept it and wait for its prior text to appear.
 
 - **`/resume`.** In a fresh TUI (no `--resume`), send `/resume`, press Enter, wait for `Resume Session`, and wait for the prior session's first prompt as a row (the newest session is highlighted with `❯`). Press Enter and wait for the prior transcript text. Dump `resume-command.txt`.
 
@@ -35,7 +35,7 @@ Preconditions:
 
 - **Prove the side effect.** Before cleanup, copy the transcript `.jsonl` from `$RUN/config/projects/` into `$RUN/evidence/rewind-after.jsonl` and confirm it no longer contains the truncated turns.
 
-- **Proof.** Keep `resume-by-id.txt`, `resume-picker.txt`, `resume-command.txt`, `rewind-confirm.txt`, and the transcript copies.
+- **Proof.** Keep `resume-by-id.txt`, `resume-by-id.png`, `resume-picker.txt`, `resume-picker.png`, `resume-command.txt`, `rewind-confirm.txt`, and the transcript copies.
 
 ## Gotchas
 

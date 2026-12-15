@@ -138,6 +138,13 @@ def main() -> int:
     except ModuleNotFoundError as error:
         checks.append(say(False, "pty-deps", f"missing {error.name} under {py_deps}"))
 
+    try:
+        from PIL import Image  # noqa: F401
+        checks.append(say(True, "pillow", "PIL.Image importable (TUI PNG screenshots ready)"))
+    except ModuleNotFoundError:
+        checks.append(say(False, "pillow",
+                          f"missing Pillow (pip install --target {py_deps} pillow)"))
+
     failed = checks.count(False)
     print(f"{len(checks) - failed}/{len(checks)} checks passed", flush=True)
     return 1 if failed else 0
