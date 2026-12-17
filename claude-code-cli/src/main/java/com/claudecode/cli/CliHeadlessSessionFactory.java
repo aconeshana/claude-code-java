@@ -362,11 +362,13 @@ final class CliHeadlessSessionFactory {
                 costState.restore(savedCost);
             }
         }
+        InvokedSkillRegistry sessionInvokedSkills = new InvokedSkillRegistry();
         CompactService compactService = new CompactService(
             TokenEstimator.getInstance(),
             new LlmCompactSummarizer(client, engineRef::get),
             RuntimeSettings.loadAutoCompactEnabled());
         compactService.setReactiveCompactEnabled(RuntimeSettings.loadReactiveCompactEnabled());
+        compactService.setInvokedSkillRegistry(sessionInvokedSkills);
         if (customModels != null) {
             compactService.setCustomModelContextWindowResolver(customModels::contextWindow);
         }
@@ -418,11 +420,12 @@ final class CliHeadlessSessionFactory {
             projectPath, System.getProperty("user.dir", "."));
         CliSettingsManagementAdapter settingsManagement = new CliSettingsManagementAdapter();
         var toolingCommands = CliToolingCommandAdapter.create(
-            TaskRegistry.global(), InvokedSkillRegistry.global());
+            TaskRegistry.global(), sessionInvokedSkills);
         CommandRegistry commandRegistry = CommandFactory.createDefault(
             settingsManagement, toolingCommands);
         if (skillLoader != null && StringUtils.isNotBlank(projectPath)) {
-            CliSkillCommandSync.sync(commandRegistry, skillLoader, Path.of(projectPath));
+            CliSkillCommandSync.syncForProject(
+                commandRegistry, skillLoader, Path.of(projectPath));
         }
         if (capabilityService != null) {
             capabilityService.attachCommandRegistry(commandRegistry);
@@ -449,6 +452,7 @@ final class CliHeadlessSessionFactory {
                 () -> {
                     engine.conversation().loadMessages(List.of());
                     costState.reset();
+                    sessionInvokedSkills.clearForNewSession(Set.of());
                 },
                 engine.configuration()::setModel,
                 engine.execution()::getTotalUsage,
@@ -503,7 +507,8 @@ final class CliHeadlessSessionFactory {
             commandRegistry,
             commandContext,
             titleCoordinator,
-            liveSummary::set);
+            liveSummary::set,
+            gate);
         SessionHostCompactController compactController = instructions ->
             CompletableFuture.supplyAsync(() -> {
                 try {

@@ -88,6 +88,7 @@ public class SkillToolProvider {
                 Skill.SkillSource.USER, configHome.resolve("commands"));
         }
 
+        skillLoader.setProjectSourcesEnabled(projectSourceEnabled);
         if (projectSourceEnabled && projectDir != null) {
             for (Path projectSkillsDir : ClaudeConfigDirectories.projectDirs(projectDir, "skills")) {
                 skillLoader.addSource(Skill.SkillSource.PROJECT, projectSkillsDir);

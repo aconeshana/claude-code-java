@@ -33,6 +33,7 @@ import com.claudecode.permissions.RuleSource;
 import com.claudecode.services.config.SettingsSources;
 import com.claudecode.tools.skills.InvokedSkillRegistry;
 import com.claudecode.tools.skills.Skill;
+import com.claudecode.tools.skills.SkillLoader;
 import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.core.io.TempFilePaths;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -48,6 +49,7 @@ import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import picocli.CommandLine;
 
 /** End-to-end smoke tests for the CLI entry point. */
@@ -882,6 +884,64 @@ class ClaudeCodeCliTest {
         assertEquals(0, exitCode);
         assertNull(mockClient.lastRequest, "filtered local-jsx/local command must not query the model");
         assertTrue(Strings.CS.contains(sw.toString(), "Unknown skill: clear"), sw.toString());
+    }
+
+    @Test
+    void contextCommandExcludesDisableModelInvocationSkills(@TempDir Path pluginDir)
+            throws Exception {
+        Files.createDirectories(pluginDir.resolve(".claude-plugin"));
+        Files.writeString(pluginDir.resolve(".claude-plugin/plugin.json"), """
+            {"name": "ctx-test", "version": "1.0.0"}
+            """);
+        Files.createDirectories(pluginDir.resolve("skills/secret-ctx-skill"));
+        Files.writeString(pluginDir.resolve("skills/secret-ctx-skill/SKILL.md"), """
+            ---
+            name: secret-ctx-skill
+            description: Secret skill hidden from the model
+            disable-model-invocation: true
+            ---
+            SECRET_BODY
+            """);
+        Files.createDirectories(pluginDir.resolve("skills/visible-ctx-skill"));
+        Files.writeString(pluginDir.resolve("skills/visible-ctx-skill/SKILL.md"), """
+            ---
+            name: visible-ctx-skill
+            description: Visible skill sent to the model
+            ---
+            VISIBLE_BODY
+            """);
+
+        ClaudeCodeCli cli = new ClaudeCodeCli();
+        cli.setStreamingClientOverride(new MockStreamingClient("unused"));
+        StringWriter sw = new StringWriter();
+        cli.setOutputWriter(new PrintWriter(sw, true));
+
+        int exitCode = new CommandLine(cli).execute(
+            "--no-interactive", "--strict-mcp-config",
+            "--plugin-dir", pluginDir.toString(),
+            "/context");
+
+        assertEquals(0, exitCode);
+        String out = sw.toString();
+        assertTrue(Strings.CS.contains(out, "ctx-test:visible-ctx-skill"), out);
+        assertFalse(Strings.CS.contains(out, "ctx-test:secret-ctx-skill"),
+            "disable-model-invocation skill must not be counted in /context: " + out);
+    }
+
+    @Test
+    void buildAgentListingMessageOmitsSkillsHeaderWhenAllSkillsDisableModelInvocation() {
+        var loader = new SkillLoader();
+        loader.setBundledSkills(List.of(new Skill(
+            "secret-only", "Hidden", List.of(), "body", null,
+            Skill.SkillSource.PROJECT, null, null, null,
+            Map.of("disable-model-invocation", true))));
+
+        String message = CliPromptInventoryAssembler.buildAgentListingMessage(loader, "claude-sonnet-5");
+
+        assertNotNull(message);
+        assertFalse(Strings.CS.contains(message,
+                "The following skills are available for use with the Skill tool:"),
+            "must not emit empty skills section when every skill disables model invocation:\n" + message);
     }
 
     @Test

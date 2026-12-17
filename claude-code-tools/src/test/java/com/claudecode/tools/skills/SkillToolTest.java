@@ -393,4 +393,51 @@ class SkillToolTest {
         assertInstanceOf(PermissionDecision.Ask.class, decision,
             "skill with a non-safe frontmatter property must require Ask");
     }
+
+    @Test
+    void checkPermissionsAutoAllowsKebabCaseDisableModelInvocation() throws IOException {
+        SkillTool tool = toolWith("kebab-false", """
+                ---
+                name: kebab-false
+                description: skill with kebab-case disable-model-invocation
+                disable-model-invocation: false
+                ---
+                BODY
+                """);
+        ObjectNode input = MAPPER.createObjectNode();
+        input.put("skill", "kebab-false");
+        PermissionDecision decision = tool.checkPermissions(input, null);
+        assertInstanceOf(PermissionDecision.Allow.class, decision,
+            "disable-model-invocation kebab-case key must be recognized as a safe property");
+    }
+
+    @Test
+    void checkPermissionsAutoAllowsKebabCaseUserInvocableAndArgumentHint() throws IOException {
+        SkillTool tool = toolWith("kebab-meta", """
+                ---
+                name: kebab-meta
+                description: skill with kebab-case metadata keys
+                user-invocable: false
+                argument-hint: <target>
+                when-to-use: when asked
+                ---
+                BODY
+                """);
+        ObjectNode input = MAPPER.createObjectNode();
+        input.put("skill", "kebab-meta");
+        PermissionDecision decision = tool.checkPermissions(input, null);
+        assertInstanceOf(PermissionDecision.Allow.class, decision,
+            "kebab-case non-privileged metadata keys must be recognized as safe");
+    }
+
+    @Test
+    void userInvocableUsesStrictFrontmatterBooleanParsing() {
+        Skill upper = new Skill("upper", "d", List.of(), "b", null,
+            Skill.SkillSource.PROJECT, null, null, null, Map.of("user-invocable", "TRUE"));
+        Skill exact = new Skill("exact", "d", List.of(), "b", null,
+            Skill.SkillSource.PROJECT, null, null, null, Map.of("user-invocable", "true"));
+        assertFalse(upper.userInvocable(),
+            "user-invocable: TRUE must follow FrontmatterParser strict boolean rules");
+        assertTrue(exact.userInvocable());
+    }
 }

@@ -404,12 +404,11 @@ public final class SuggestionController implements AutoCloseable {
                     int tier; int tieBreakLen; int subScore = 0; String matchedAlias = null;
                     if (nameLower.equals(fl)) {
                         tier = TIER_EXACT_NAME; tieBreakLen = nameLower.length();
-                    } else if (!entry.skill() && (matchedAlias = exactAlias(entry.aliases(), fl)) != null) {
+                    } else if ((matchedAlias = exactAlias(entry.aliases(), fl)) != null) {
                         tier = TIER_EXACT_ALIAS; tieBreakLen = matchedAlias.length();
                     } else if (Strings.CS.startsWith(nameLower, fl)) {
                         tier = TIER_PREFIX_NAME; tieBreakLen = nameLower.length();
-                    } else if (!entry.skill()
-                            && (matchedAlias = shortestPrefixAlias(entry.aliases(), fl)) != null) {
+                    } else if ((matchedAlias = shortestPrefixAlias(entry.aliases(), fl)) != null) {
                         tier = TIER_PREFIX_ALIAS; tieBreakLen = matchedAlias.length();
                     } else {
                         int s = matchScore(entry.name(), entry.description(), filter);
@@ -442,11 +441,10 @@ public final class SuggestionController implements AutoCloseable {
             index.add(new CommandSearchEntry(command.name(),
                 command.name().toLowerCase(Locale.ROOT),
                 command.menuDescription() == null ? "" : command.menuDescription(),
-                List.copyOf(command.aliases()), false));
+                List.copyOf(command.aliases()), command.isSkill()));
         }
         List<SkillEntry> visibleSkills = skills.stream()
-            .filter(skill -> !(skill.commandProjection()
-                && byName.containsKey(skill.name().toLowerCase(Locale.ROOT))))
+            .filter(skill -> !byName.containsKey(skill.name().toLowerCase(Locale.ROOT)))
             .toList();
         for (SkillEntry skill : visibleSkills) {
             index.add(new CommandSearchEntry(skill.name(),
@@ -460,19 +458,35 @@ public final class SuggestionController implements AutoCloseable {
     private static List<SuggestionPanel.Suggestion> buildEmptySuggestions(
             List<Command> commands, List<SkillEntry> skills, Map<String, Double> usageScores) {
         List<SuggestionPanel.Suggestion> result = new ArrayList<>();
-        List<SkillEntry> recent = skills.stream()
+        List<SkillEntry> rankableSkills = new ArrayList<>(skills);
+        for (Command command : commands) {
+            if (command.isSkill()) {
+                rankableSkills.add(new SkillEntry(command.name(),
+                    command.menuDescription() == null ? "" : command.menuDescription(),
+                    command.argumentNames(), command.argumentHint()));
+            }
+        }
+        List<SkillEntry> recent = rankableSkills.stream()
             .filter(skill -> usageScores.getOrDefault(skill.name(), 0.0) > 0)
             .sorted(Comparator.comparingDouble((SuggestionController.SkillEntry a) -> usageScores.getOrDefault(a.name(), 0.0)).reversed())
             .limit(5).toList();
         Set<String> recentNames = new HashSet<>();
         recent.forEach(skill -> {
-            recentNames.add(skill.name());
-            result.add(toSuggestion(skill));
+            if (recentNames.add(skill.name().toLowerCase(Locale.ROOT))) {
+                result.add(toSuggestion(skill));
+            }
         });
-        commands.stream().sorted(Comparator.comparing(Command::name))
-            .forEach(command -> result.add(new SuggestionPanel.Suggestion("/" + command.name(),
-                command.menuDescription() == null ? "" : command.menuDescription())));
-        skills.stream().filter(skill -> !recentNames.contains(skill.name()))
+        commands.stream()
+            .filter(command -> !recentNames.contains(command.name().toLowerCase(Locale.ROOT)))
+            .sorted(Comparator.comparing(Command::name))
+            .forEach(command -> {
+                String prefix = command.isSkill() && Strings.CS.startsWith(command.name(), "agent-")
+                    ? "* /" : "/";
+                result.add(new SuggestionPanel.Suggestion(prefix + command.name(),
+                    command.menuDescription() == null ? "" : command.menuDescription()));
+            });
+        skills.stream()
+            .filter(skill -> !recentNames.contains(skill.name().toLowerCase(Locale.ROOT)))
             .sorted(Comparator.comparing(SkillEntry::name))
             .forEach(skill -> result.add(toSuggestion(skill)));
         return List.copyOf(result);
@@ -615,12 +629,15 @@ public final class SuggestionController implements AutoCloseable {
 
     private List<SkillEntry> readUserSkillsFromSource() {
         List<SkillEntry> result = new ArrayList<>();
+        Set<String> seenNames = new HashSet<>();
         try {
             for (Skill skill : skillsSupplier.get()) {
+                if (skill == null || StringUtils.isBlank(skill.name())) continue;
+                if (!seenNames.add(skill.name().toLowerCase(Locale.ROOT))) continue;
+                if (!skill.userInvocable()) continue;
                 result.add(new SkillEntry(skill.name(),
                     skill.description() != null ? skill.description() : "",
-                    skill.argumentNames(), skill.argumentHint(),
-                    skill.commandProjection()));
+                    skill.argumentNames(), skill.argumentHint()));
             }
         } catch (Exception _) {}
         return result;
@@ -634,6 +651,5 @@ public final class SuggestionController implements AutoCloseable {
     }
 
     private record SkillEntry(String name, String description,
-                              List<String> argumentNames, String argumentHint,
-                              boolean commandProjection) {}
+                              List<String> argumentNames, String argumentHint) {}
 }

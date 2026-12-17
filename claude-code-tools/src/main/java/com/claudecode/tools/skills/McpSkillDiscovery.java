@@ -74,17 +74,23 @@ public final class McpSkillDiscovery {
         List<Skill> skills = new ArrayList<>();
         for (JsonNode entry : entries) {
             if (skills.size() >= MAX_SKILLS) break;
-            String name = text(entry.path("frontmatter").get("name"));
+            JsonNode entryFrontmatter = entry.path("frontmatter");
+            String name = text(entryFrontmatter.get("name"));
             String url = text(entry.get("url"));
             if (name == null || url == null) continue;
-            Skill skill = fetchDirect(connection, name, url, text(entry.get("digest")));
+            boolean indexDisablesModel = isJsonTrueFlag(entryFrontmatter.get("disable-model-invocation"))
+                || isJsonTrueFlag(entryFrontmatter.get("disableModelInvocation"));
+            boolean indexHidesUser = isJsonUserHidden(entryFrontmatter);
+            Skill skill = fetchDirect(connection, name, url, text(entry.get("digest")),
+                indexDisablesModel, indexHidesUser);
             if (skill != null) skills.add(skill);
         }
         return List.copyOf(skills);
     }
 
     private Skill fetchDirect(
-            McpConnectionView connection, String indexName, String url, String declaredDigest) {
+            McpConnectionView connection, String indexName, String url, String declaredDigest,
+            boolean indexDisablesModel, boolean indexHidesUser) {
         String markdown = readText(connection, url);
         if (markdown == null || markdown.length() > MAX_INDEX_CHARS) return null;
         String actualDigest = HashUtils.sha256Hex(markdown.getBytes(StandardCharsets.UTF_8));
@@ -120,6 +126,12 @@ public final class McpSkillDiscovery {
         metadata.put("source", "mcp");
         metadata.put("loadedFrom", "mcp");
         metadata.put("isMcp", true);
+        if (indexDisablesModel || isModelInvocationDisabled(parsed.metadata())) {
+            metadata.put("disableModelInvocation", true);
+        }
+        if (indexHidesUser || isUserHidden(parsed.metadata())) {
+            metadata.put("userInvocable", false);
+        }
         // Attribution belongs to every MCP skill, including direct resource
         // URLs that do not use the optional .../SKILL.md directory convention.
         metadata.put("mcpServer", connection.getServerId());
@@ -204,6 +216,38 @@ public final class McpSkillDiscovery {
         if (url == null || !Strings.CS.endsWith(url, "/SKILL.md")) return null;
         String root = url.substring(0, url.length() - "/SKILL.md".length());
         return root.matches("(?i)^[a-z][a-z0-9+.-]*://.+") ? root : null;
+    }
+
+    private static boolean isModelInvocationDisabled(Map<String, Object> metadata) {
+        if (metadata == null) return false;
+        return FrontmatterParser.parseBooleanFrontmatter(metadata.get("disable-model-invocation"))
+            || FrontmatterParser.parseBooleanFrontmatter(metadata.get("disableModelInvocation"));
+    }
+
+    private static boolean isJsonTrueFlag(JsonNode node) {
+        if (node == null || node.isNull()) return false;
+        return node.isBoolean() ? node.asBoolean()
+            : node.isTextual() && Strings.CS.equals("true", node.asText());
+    }
+
+    private static boolean isJsonUserHidden(JsonNode frontmatter) {
+        JsonNode camel = frontmatter.get("userInvocable");
+        if (camel != null && !camel.isNull()) {
+            return !isJsonTrueFlag(camel);
+        }
+        JsonNode kebab = frontmatter.get("user-invocable");
+        if (kebab != null && !kebab.isNull()) {
+            return !isJsonTrueFlag(kebab);
+        }
+        return false;
+    }
+
+    private static boolean isUserHidden(Map<String, Object> metadata) {
+        if (metadata == null) return false;
+        Object camel = metadata.get("userInvocable");
+        if (camel != null) return !FrontmatterParser.parseBooleanFrontmatter(camel);
+        Object kebab = metadata.get("user-invocable");
+        return kebab != null && !FrontmatterParser.parseBooleanFrontmatter(kebab);
     }
 
     private static String text(JsonNode node) {

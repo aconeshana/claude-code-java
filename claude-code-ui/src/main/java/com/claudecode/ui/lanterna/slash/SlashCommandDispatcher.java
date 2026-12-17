@@ -381,8 +381,10 @@ public final class SlashCommandDispatcher {
     private Skill findSkill(String name) {
         try {
             return skillsSupplier.get().stream()
-                .filter(skill -> skill.name().equalsIgnoreCase(name))
-                .findFirst().orElse(null);
+                .filter(skill -> skill != null && Strings.CI.equals(skill.name(), name))
+                .findFirst()
+                .filter(Skill::userInvocable)
+                .orElse(null);
         } catch (Exception _) {
             return null;
         }

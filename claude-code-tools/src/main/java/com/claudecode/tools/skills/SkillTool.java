@@ -318,8 +318,11 @@ public class SkillTool extends AnnotatedTool<JsonNode, ToolResult> {
         "source", "pluginInfo", "disableNonInteractive", "skillRoot", "context",
         "agent", "getPromptForCommand", "frontmatterKeys", "name", "description",
         "hasUserSpecifiedDescription", "isEnabled", "isHidden", "aliases", "isMcp",
-        "argumentHint", "whenToUse", "paths", "version", "disableModelInvocation",
-        "userInvocable", "loadedFrom", "immediate", "userFacingName", "allowedTools",
+        "argumentHint", "argument-hint", "whenToUse", "when-to-use", "when_to_use",
+        "arguments", "paths", "version", "disableModelInvocation",
+        "disable-model-invocation", "userInvocable", "user-invocable",
+        "loadedFrom", "immediate", "userFacingName", "allowedTools",
+        "dynamicScope", "unqualifiedName",
         "mcpServer", "mcpResourceRoot", "mcpDirectoryRead"
     );
 

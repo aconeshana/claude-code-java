@@ -48,6 +48,11 @@ final class CliPermissionCommandAdapter implements PermissionCommandPort {
         gate.addDirectories(List.of(directory));
     }
 
+    @Override
+    public boolean isFileReadDenied(Path path) {
+        return gate != null && path != null && gate.isFileReadDenied(path.toString());
+    }
+
     private static List<String> rules(List<PermissionRule> rules, PermissionBehavior behavior) {
         return rules.stream().filter(rule -> rule.behavior() == behavior)
             .map(PermissionEngine::permissionRuleToString).toList();

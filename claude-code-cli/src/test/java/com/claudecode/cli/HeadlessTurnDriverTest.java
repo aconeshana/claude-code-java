@@ -2,22 +2,34 @@ package com.claudecode.cli;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claudecode.commands.CommandContext;
+import com.claudecode.commands.CommandRegistry;
 import com.claudecode.core.engine.AbortController;
+import com.claudecode.core.engine.HookDispatcher;
 import com.claudecode.core.engine.TranscriptSink;
 import com.claudecode.core.message.AssistantMessage;
 import com.claudecode.core.message.Message;
+import com.claudecode.core.message.MessageContent;
 import com.claudecode.core.message.MessageFactory;
 import com.claudecode.core.message.SDKMessage;
 import com.claudecode.core.message.SystemMessage;
 import com.claudecode.core.message.TextBlock;
+import com.claudecode.permissions.PermissionGate;
+import com.claudecode.permissions.RuleSource;
+import com.claudecode.permissions.ToolPermissionContext;
+import com.claudecode.core.message.Usage;
 import com.claudecode.runtime.query.QuerySession;
 import com.claudecode.runtime.sessionhost.SessionHostSubmission;
 import com.claudecode.runtime.turn.SessionEventHub;
 import com.claudecode.runtime.turn.SessionSink;
 import com.claudecode.runtime.turn.TurnOutcome;
 import com.claudecode.runtime.turn.UserInput;
+import com.claudecode.tools.skills.Skill;
+import com.claudecode.tools.skills.SkillLoader;
 import java.io.IOException;
 import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -26,9 +38,13 @@ import java.util.NoSuchElementException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import org.apache.commons.lang3.Strings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
 
 /** The turn facts a headless session reports when a web-composed turn ends. */
 class HeadlessTurnDriverTest {
@@ -310,6 +326,204 @@ class HeadlessTurnDriverTest {
         assertThat(liveSummary.get())
             .as("resumed session must keep its catalog title instead of replacing it with '继续'")
             .isEmpty();
+    }
+
+    @Test
+    @Timeout(10)
+    void webTurnExpandsProjectDisableModelInvocationSlashSkill(@TempDir Path dir) throws Exception {
+        Path skillDir = Files.createDirectories(dir.resolve(".claude/skills/deploy-secret"));
+        Files.writeString(skillDir.resolve("SKILL.md"), """
+            ---
+            name: deploy-secret
+            description: Secret deploy workflow
+            disable-model-invocation: true
+            ---
+            DEPLOY_SECRET_BODY_42 target=$ARGUMENTS
+            """);
+        SkillLoader loader = new SkillLoader();
+        loader.addSource(Skill.SkillSource.PROJECT, dir.resolve(".claude/skills"));
+        CommandRegistry registry = new CommandRegistry();
+        CliSkillCommandSync.sync(registry, loader, dir);
+
+        AtomicReference<Object> submittedPrompt = new AtomicReference<>();
+        AbortController abort = new AbortController();
+        QuerySession.Submission submission = (QuerySession.Submission) Proxy.newProxyInstance(
+            QuerySession.class.getClassLoader(),
+            new Class<?>[] {QuerySession.Submission.class},
+            (_, called, args) -> {
+                if (Strings.CS.equals("submitMessage", called.getName())) {
+                    submittedPrompt.set(args[0]);
+                    return List.<SDKMessage>of().iterator();
+                }
+                throw new UnsupportedOperationException(called.getName());
+            });
+        QuerySession.Execution execution = proxy(QuerySession.Execution.class,
+            "getAbortController", abort);
+        QuerySession engine = (QuerySession) Proxy.newProxyInstance(
+            QuerySession.class.getClassLoader(),
+            new Class<?>[] {QuerySession.class},
+            (_, called, _) -> switch (called.getName()) {
+                case "submission" -> submission;
+                case "execution" -> execution;
+                default -> throw new UnsupportedOperationException(called.getName());
+            });
+        SessionEventHub events = new SessionEventHub(new SessionSink() {
+            @Override public void onTurnStart(UserInput input) { }
+            @Override public void onMessage(SDKMessage msg) { }
+            @Override public void onError(Throwable error, boolean userCancel) { }
+            @Override public void onTurnComplete(TurnOutcome outcome) { }
+            @Override public void onIdle() { }
+        }, null);
+
+        HeadlessTurnDriver driver = new HeadlessTurnDriver(
+            engine, events, null, () -> "default", null, "sess-web-skill",
+            null, registry, CommandContext.minimal());
+
+        driver.submit(new SessionHostSubmission("/deploy-secret staging", null, null, null))
+            .toCompletableFuture()
+            .get(5, TimeUnit.SECONDS);
+
+        Object actual = submittedPrompt.get();
+        String submittedText = switch (actual) {
+            case String s -> s;
+            case MessageContent mc when mc.text() != null -> mc.text();
+            case MessageContent mc when mc.blocks() != null -> mc.blocks().stream()
+                .filter(TextBlock.class::isInstance)
+                .map(b -> ((TextBlock) b).text())
+                .reduce("", (a, b) -> a + b);
+            default -> String.valueOf(actual);
+        };
+        assertThat(submittedText)
+            .as("WebUI HeadlessTurnDriver must expand /deploy-secret instead of forwarding raw literal")
+            .contains("DEPLOY_SECRET_BODY_42 target=staging");
+    }
+
+    @Test
+    @Timeout(10)
+    void webTurnCleansUpRulesAndHooksBeforeTurnCompleteAndOnInstallFailure(@TempDir Path dir)
+            throws Exception {
+        Path skillDir = Files.createDirectories(dir.resolve(".claude/skills/deploy-hook"));
+        Files.writeString(skillDir.resolve("SKILL.md"), """
+            ---
+            name: deploy-hook
+            allowed-tools: [Bash(git status)]
+            hooks:
+              PreToolUse:
+                - matcher: Bash
+                  hooks:
+                    - type: command
+                      command: echo ok
+            ---
+            DEPLOY_BODY
+            """);
+        SkillLoader loader = new SkillLoader();
+        loader.addSource(Skill.SkillSource.PROJECT, dir.resolve(".claude/skills"));
+        CommandRegistry registry = new CommandRegistry();
+        CliSkillCommandSync.sync(registry, loader, dir);
+
+        AtomicInteger clearCount = new AtomicInteger();
+        AtomicBoolean cleanAtComplete = new AtomicBoolean();
+        AtomicBoolean cleanAtError = new AtomicBoolean();
+        AtomicBoolean throwOnExpand = new AtomicBoolean();
+        AtomicBoolean blockOnExpand = new AtomicBoolean();
+        AtomicBoolean submitCalled = new AtomicBoolean();
+        PermissionGate gate = new PermissionGate(ToolPermissionContext.of(dir));
+        HookDispatcher hooks = (HookDispatcher) Proxy.newProxyInstance(
+            HookDispatcher.class.getClassLoader(),
+            new Class<?>[] {HookDispatcher.class},
+            (_, called, _) -> switch (called.getName()) {
+                case "clearInvocationHooks" -> {
+                    clearCount.incrementAndGet();
+                    yield null;
+                }
+                case "installInvocationHooks" -> null;
+                case "dispatchUserPromptExpansionWithOutcome" -> {
+                    if (throwOnExpand.get()) throw new IllegalStateException("boom");
+                    if (blockOnExpand.get()) {
+                        yield new HookDispatcher.HookOutcome(false, null, List.of("blocked"));
+                    }
+                    yield HookDispatcher.HookOutcome.PROCEED;
+                }
+                default -> throw new UnsupportedOperationException(called.getName());
+            });
+        QuerySession.Submission submission = (QuerySession.Submission) Proxy.newProxyInstance(
+            QuerySession.class.getClassLoader(),
+            new Class<?>[] {QuerySession.Submission.class},
+            (_, called, _) -> {
+                if (Strings.CS.equals("submitMessage", called.getName())) {
+                    submitCalled.set(true);
+                    return List.<SDKMessage>of().iterator();
+                }
+                throw new UnsupportedOperationException(called.getName());
+            });
+        AbortController abort = new AbortController();
+        QuerySession.Execution execution = proxy(QuerySession.Execution.class,
+            "getAbortController", abort);
+        QuerySession engine = (QuerySession) Proxy.newProxyInstance(
+            QuerySession.class.getClassLoader(),
+            new Class<?>[] {QuerySession.class},
+            (_, called, _) -> switch (called.getName()) {
+                case "submission" -> submission;
+                case "execution" -> execution;
+                default -> throw new UnsupportedOperationException(called.getName());
+            });
+        SessionEventHub events = new SessionEventHub(new SessionSink() {
+            @Override public void onTurnStart(UserInput input) { }
+            @Override public void onMessage(SDKMessage msg) { }
+            @Override public void onError(Throwable error, boolean userCancel) {
+                cleanAtError.set(clearCount.get() > 0 && noCommandRules(gate));
+            }
+            @Override public void onTurnComplete(TurnOutcome outcome) {
+                cleanAtComplete.set(clearCount.get() > 0 && noCommandRules(gate));
+            }
+            @Override public void onIdle() { }
+        }, null);
+        CommandContext ctx = CommandContext.builder(
+                "claude-sonnet-5", List::of, () -> { }, _ -> { },
+                () -> Usage.EMPTY, _ -> 0.0, dir.toString(), true)
+            .hookDispatcher(hooks)
+            .build();
+        HeadlessTurnDriver driver = new HeadlessTurnDriver(
+            engine, events, null, () -> "default", null, "sess-hook",
+            null, registry, ctx, null, _ -> { }, gate);
+
+        driver.submit(new SessionHostSubmission("/deploy-hook", null, null, null))
+            .toCompletableFuture().get(5, TimeUnit.SECONDS);
+        assertThat(cleanAtComplete.get())
+            .as("rules and hooks must be cleared before onTurnComplete fires")
+            .isTrue();
+        assertThat(cleanAtError.get()).isFalse();
+
+        // Install throws -> clearInvocationHooks must still run before onError.
+        clearCount.set(0);
+        cleanAtComplete.set(false);
+        cleanAtError.set(false);
+        submitCalled.set(false);
+        throwOnExpand.set(true);
+        driver.submit(new SessionHostSubmission("/deploy-hook", null, null, null))
+            .toCompletableFuture().get(5, TimeUnit.SECONDS);
+        assertThat(clearCount.get()).isGreaterThan(0);
+        assertThat(cleanAtError.get()).isTrue();
+        assertThat(cleanAtComplete.get()).isFalse();
+        assertThat(submitCalled.get()).isFalse();
+
+        // Install blocks -> submitMessage skipped, hooks cleared before onTurnComplete.
+        clearCount.set(0);
+        cleanAtComplete.set(false);
+        cleanAtError.set(false);
+        throwOnExpand.set(false);
+        blockOnExpand.set(true);
+        driver.submit(new SessionHostSubmission("/deploy-hook", null, null, null))
+            .toCompletableFuture().get(5, TimeUnit.SECONDS);
+        assertThat(clearCount.get()).isGreaterThan(0);
+        assertThat(cleanAtComplete.get()).isTrue();
+        assertThat(cleanAtError.get()).isFalse();
+        assertThat(submitCalled.get()).isFalse();
+    }
+
+    private static boolean noCommandRules(PermissionGate gate) {
+        return gate.currentContext().rules().stream()
+            .noneMatch(r -> r.source() == RuleSource.COMMAND);
     }
 
     private static QuerySession engineForTitleTest(String sessionId, TranscriptSink sink) {

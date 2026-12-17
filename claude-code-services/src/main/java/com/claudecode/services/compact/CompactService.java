@@ -11,6 +11,7 @@ import com.claudecode.core.message.*;
 import com.claudecode.core.process.SubprocessEnvironment;
 import com.claudecode.services.cache.PromptCacheBreakDetection;
 import com.claudecode.session.SessionManager;
+import com.claudecode.tools.skills.InvokedSkillRegistry;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -138,6 +139,12 @@ public class CompactService implements MessageCompactor {
             ? provider
             : (_, scopedAgentId, subAgent) ->
                 CompactAttachmentStateProvider.Snapshot.empty(scopedAgentId, subAgent);
+    }
+
+    /** Scopes invoked-skill re-attachment after compaction to a dedicated session registry. */
+    public void setInvokedSkillRegistry(InvokedSkillRegistry invokedSkills) {
+        setAttachmentStateProvider(
+            ToolCompactAttachmentStateProvider.withInvokedSkills(invokedSkills));
     }
 
     private CompactAttachmentContext buildAttachmentContext() {

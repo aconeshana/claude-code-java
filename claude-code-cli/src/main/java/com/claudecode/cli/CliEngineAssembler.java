@@ -714,6 +714,7 @@ final class CliEngineAssembler {
                             .toList();
                     },
                     () -> skillToolProvider.getSkillLoader().loadEnabled(sessionIdentity.get()).stream()
+                        .filter(skill -> !skill.disableModelInvocation())
                         .map(skill -> new ContextUsageAnalyzer.SkillDescriptor(
                             skill.name(), skill.description(),
                             ContextUsageAnalyzer.SkillDescriptor.Source.valueOf(

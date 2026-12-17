@@ -2,6 +2,7 @@ package com.claudecode.cli;
 
 import com.claudecode.commands.CommandRegistry;
 import com.claudecode.core.engine.HookEffectSink;
+import com.claudecode.core.state.CwdState;
 import com.claudecode.runtime.query.QuerySession;
 import com.claudecode.services.hooks.FileChangedHookWatcher;
 import com.claudecode.session.TranscriptRecorder;
@@ -33,6 +34,8 @@ final class CliHookEffectSink implements HookEffectSink, AutoCloseable {
     private final AtomicReference<Consumer<String>> systemMessageUi = new AtomicReference<>();
     private final AtomicReference<Consumer<String>> titleUi = new AtomicReference<>();
     private final AtomicReference<CommandRegistry> commandRegistry = new AtomicReference<>();
+    private final AtomicReference<ProjectAnchor> projectAnchor =
+        new AtomicReference<>(new ProjectAnchor(null, null));
     private final Object pendingUiLock = new Object();
     private final List<String> pendingUiMessages = new ArrayList<>();
     private String pendingUiTitle;
@@ -72,6 +75,9 @@ final class CliHookEffectSink implements HookEffectSink, AutoCloseable {
 
     int syncSkillSnapshot(CommandRegistry registry, List<Skill> snapshot,
                           Path cwd) {
+        if (cwd != null) {
+            projectAnchor.set(new ProjectAnchor(cwd, CwdState.getOriginalCwd()));
+        }
         return skillCommandSync.sync(registry, snapshot, cwd);
     }
 
@@ -133,12 +139,22 @@ final class CliHookEffectSink implements HookEffectSink, AutoCloseable {
     @Override
     public void reloadSkills() {
         skills.invalidateCache();
-        var snapshot = List.copyOf(skills.loadAll());
         CommandRegistry registry = commandRegistry.get();
         if (registry != null) {
-            skillCommandSync.sync(registry, snapshot,
-                Path.of(System.getProperty("user.dir")));
+            skillCommandSync.syncScopedForProject(registry, skills, resolveProjectCwd());
         }
+    }
+
+    private Path resolveProjectCwd() {
+        ProjectAnchor anchor = projectAnchor.get();
+        Path original = CwdState.getOriginalCwd();
+        Path current = anchor.projectCwd();
+        if (original != null
+                && (current == null || !Objects.equals(original, anchor.originalCwd()))) {
+            projectAnchor.compareAndSet(anchor, new ProjectAnchor(original, original));
+            return original;
+        }
+        return current != null ? current : Path.of(System.getProperty("user.dir"));
     }
 
     @Override
@@ -148,6 +164,14 @@ final class CliHookEffectSink implements HookEffectSink, AutoCloseable {
 
     @Override
     public void cwdChanged(Path oldCwd, Path newCwd) {
+        if (newCwd != null) {
+            Path original = CwdState.getOriginalCwd();
+            if (original != null
+                    && CwdState.canonicalizeStartupCwd(original)
+                        .equals(CwdState.canonicalizeStartupCwd(newCwd))) {
+                projectAnchor.set(new ProjectAnchor(original, original));
+            }
+        }
         watcher.rebase(newCwd);
     }
 
@@ -155,4 +179,6 @@ final class CliHookEffectSink implements HookEffectSink, AutoCloseable {
     public void close() {
         watcher.close();
     }
+
+    private record ProjectAnchor(Path projectCwd, Path originalCwd) {}
 }

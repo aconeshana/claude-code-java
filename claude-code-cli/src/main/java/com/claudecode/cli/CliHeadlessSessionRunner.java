@@ -140,7 +140,7 @@ final class CliHeadlessSessionRunner {
                 request.engine(), request.diagnosticOutput());
             request.engine().execution().setHookDispatcher(request.hookEngine());
             HeadlessCommands commands = Strings.CS.startsWith(request.prompt().stripLeading(), "/")
-                ? createHeadlessCommands(request) : null;
+                ? createHeadlessCommands(request, hookEffects) : null;
             if (commands != null) {
                 hookEffects.bindCommandRegistry(commands.registry());
             }
@@ -254,14 +254,16 @@ final class CliHeadlessSessionRunner {
         return String.join("\n", parts);
     }
 
-    private static HeadlessCommands createHeadlessCommands(Request request) {
+    private static HeadlessCommands createHeadlessCommands(
+            Request request, CliHookEffectSink hookEffects) {
         CliSettingsManagementAdapter settingsManagement = new CliSettingsManagementAdapter();
         var toolingCommands = CliToolingCommandAdapter.create(
             TaskRegistry.global(),
             InvokedSkillRegistry.global());
         CommandRegistry registry = CommandFactory.createDefault(settingsManagement, toolingCommands);
         Path cwd = Path.of(request.cwd());
-        CliSkillCommandSync.sync(registry, request.skillToolProvider().getSkillLoader(), cwd);
+        hookEffects.syncSkillSnapshot(
+            registry, request.skillToolProvider().getSkillLoader().loadAll(), cwd);
         String commandName = request.prompt().stripLeading().substring(1)
             .split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
         if (Strings.CS.startsWith(commandName, "mcp__")) {
@@ -273,7 +275,8 @@ final class CliHeadlessSessionRunner {
                     CliMcpPromptAdapter.definition(info), promptAdapter)));
         }
         if (request.pluginRuntime() != null) {
-            request.pluginRuntime().attachCommandRegistry(registry);
+            request.pluginRuntime().attachCommandRegistry(
+                registry, hookEffects.skillCommandSync());
         }
         var pluginPort = PluginMarketplaceAdapter.standard(request.cwd(), () ->
             request.pluginRuntime() != null

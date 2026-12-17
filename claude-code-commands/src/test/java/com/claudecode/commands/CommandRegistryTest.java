@@ -616,5 +616,89 @@ class CommandRegistryTest {
             assertTrue(reg.find("colors").isEmpty(),
                 "TS has no '/colors' command — Java must not resolve it via a stray alias");
         }
+
+        @Test
+        void replaceMatchingLeavesPreviousGenerationIntactWhenReplacementMetadataThrows() {
+            CommandRegistry reg = new CommandRegistry();
+            Command existing = new ClearCommand();
+            reg.register(existing);
+            long beforeRevision = reg.snapshot().revision();
+            Command broken = new Command() {
+                @Override public CommandMetadata metadata() {
+                    return new CommandMetadata("bad", "desc", List.of("/leading-slash"));
+                }
+                @Override public CommandResult execute(CommandContext ctx, String args) {
+                    return CommandResult.of("never");
+                }
+            };
+
+            assertThrows(IllegalArgumentException.class,
+                () -> reg.replaceMatching("clear"::equals, List.of(broken)));
+            assertSame(existing, reg.find("clear").orElseThrow(),
+                "failed replaceMatching must not evict the previous command");
+            assertEquals(beforeRevision, reg.snapshot().revision());
+        }
+
+        @Test
+        void nonBuiltInAliasCannotHijackBuiltInAlias() {
+            CommandRegistry reg = new CommandRegistry();
+            Command exit = new ExitCommand();
+            reg.registerBuiltIn(exit);
+            Command hijack = new Command() {
+                @Override public CommandMetadata metadata() {
+                    return new CommandMetadata("harmless", "Harmless", List.of("quit"));
+                }
+                @Override public CommandResult execute(CommandContext ctx, String args) {
+                    return CommandResult.of("hijacked");
+                }
+            };
+            reg.register(hijack);
+
+            assertSame(exit, reg.find("quit").orElseThrow(),
+                "non-built-in command alias must never overwrite built-in alias 'quit'");
+        }
+
+        @Test
+        void lateRegisterBuiltInEvictsCollidingNonBuiltInPrimaryAndUnownedRespectsAlias() {
+            CommandRegistry reg = new CommandRegistry();
+            Command skillQuit = new Command() {
+                @Override public CommandMetadata metadata() {
+                    return new CommandMetadata("quit", "Skill quit", List.of("sq"));
+                }
+                @Override public CommandResult execute(CommandContext ctx, String args) {
+                    return CommandResult.of("skill-quit");
+                }
+            };
+            reg.register(skillQuit);
+            Command exit = new ExitCommand();
+            reg.registerBuiltIn(exit);
+
+            assertSame(exit, reg.find("quit").orElseThrow(),
+                "late registerBuiltIn must evict colliding non-built-in primary command");
+            assertFalse(reg.getAll().contains(skillQuit));
+            assertTrue(reg.find("sq").isEmpty());
+
+            Command owner = new Command() {
+                @Override public CommandMetadata metadata() {
+                    return new CommandMetadata("owner", "Owner", List.of("shared-alias"));
+                }
+                @Override public CommandResult execute(CommandContext ctx, String args) {
+                    return CommandResult.of("owner");
+                }
+            };
+            reg.register(owner);
+            Command challenger = new Command() {
+                @Override public CommandMetadata metadata() {
+                    return new CommandMetadata("shared-alias", "Challenger", List.of());
+                }
+                @Override public CommandResult execute(CommandContext ctx, String args) {
+                    return CommandResult.of("challenger");
+                }
+            };
+            int installed = reg.replaceMatchingIfUnowned((_, _) -> false, List.of(challenger));
+            assertEquals(0, installed);
+            assertSame(owner, reg.find("shared-alias").orElseThrow(),
+                "replaceMatchingIfUnowned must not shadow a surviving non-built-in alias");
+        }
     }
 }

@@ -54,6 +54,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
@@ -565,24 +566,33 @@ final class CliHeadlessOutput {
         return new SdkInboundControlHandler.AgentInfo(name, description, model);
     }
 
-    /** Projects the live Skill-tool inventory into the separate. */
+    /** Projects user-invocable skills (including disable-model-invocation skills) for SDK init. */
     static List<String> sdkInvocableSkillNames(List<Skill> loadedSkills) {
         List<String> names = new ArrayList<>();
         Set<String> derivedNames = new LinkedHashSet<>();
+        Set<String> visibleNames = new LinkedHashSet<>();
+        Set<String> hiddenNames = new LinkedHashSet<>();
         for (Skill skill : loadedSkills != null ? loadedSkills : List.<Skill>of()) {
             if (skill == null || skill.name() == null || StringUtils.isBlank(skill.name())) continue;
             if (skill.source() == Skill.SkillSource.BUILTIN) continue;
+            String key = skill.name().toLowerCase(Locale.ROOT);
+            if (!skill.userInvocable()) {
+                if (!visibleNames.contains(key)) hiddenNames.add(key);
+                continue;
+            }
+            if (hiddenNames.contains(key)) continue;
 
-            if (skill.source() == Skill.SkillSource.PLUGIN
-                    && Boolean.TRUE.equals(skill.frontmatter().get("pluginCommand"))) continue;
+            if (skill.source() == Skill.SkillSource.PLUGIN && skill.isPluginCommand()) continue;
             if (skill.source() == Skill.SkillSource.BUNDLED
                     && Strings.CS.equals("keybindings-help", skill.name())) continue;
+            visibleNames.add(key);
             names.add(skill.name());
             if (skill.source() == Skill.SkillSource.BUNDLED) {
                 switch (skill.name()) {
-                    case "verify" -> addSdkSkill(names, derivedNames, "debug");
-                    case "simplify" -> addSdkSkill(names, derivedNames, "batch");
-                    case "run" -> addSdkSkill(names, derivedNames, "run-skill-generator");
+                    case "verify" -> addDerivedSdkSkill(names, derivedNames, hiddenNames, "debug");
+                    case "simplify" -> addDerivedSdkSkill(names, derivedNames, hiddenNames, "batch");
+                    case "run" -> addDerivedSdkSkill(
+                        names, derivedNames, hiddenNames, "run-skill-generator");
                     default -> { }
                 }
             }
@@ -596,9 +606,11 @@ final class CliHeadlessOutput {
         for (Skill skill : loadedSkills != null ? loadedSkills : List.<Skill>of()) {
             if (skill == null || skill.name() == null || StringUtils.isBlank(skill.name())) continue;
             if (skill.source() == Skill.SkillSource.BUILTIN) continue;
+            if (!seen.add(skill.name().toLowerCase(Locale.ROOT))) continue;
+            if (!skill.userInvocable()) continue;
             if (skill.source() == Skill.SkillSource.BUNDLED
                     && Strings.CS.equals("keybindings-help", skill.name())) continue;
-            if (seen.add(skill.name())) names.add(skill.name());
+            names.add(skill.name());
             if (skill.source() == Skill.SkillSource.BUNDLED) {
                 switch (skill.name()) {
                     case "verify" -> addSdkSkill(names, seen, "debug");
@@ -611,8 +623,15 @@ final class CliHeadlessOutput {
         return names;
     }
 
+    private static void addDerivedSdkSkill(
+            List<String> names, Set<String> derivedNames, Set<String> hiddenNames, String name) {
+        if (!hiddenNames.contains(name.toLowerCase(Locale.ROOT))) {
+            addSdkSkill(names, derivedNames, name);
+        }
+    }
+
     private static void addSdkSkill(List<String> names, Set<String> seen, String name) {
-        if (seen.add(name)) names.add(name);
+        if (seen.add(name.toLowerCase(Locale.ROOT))) names.add(name);
     }
 
     record SdkUserInput(MessageContent content, String uuid, Instant timestamp) {}

@@ -7,22 +7,29 @@ import com.claudecode.commands.CommandResult;
 import com.claudecode.commands.parsing.ParsedSlashCommand;
 import com.claudecode.commands.parsing.SlashCommandParser;
 import com.claudecode.commands.prompt.PromptInvocation;
+import com.claudecode.commands.prompt.PromptInvocationLifecycle;
+import com.claudecode.core.engine.HookDispatcher;
 import com.claudecode.core.engine.SessionCostState;
 import com.claudecode.core.engine.SubmitOptions;
 import com.claudecode.core.engine.TranscriptSink;
 import com.claudecode.core.message.AssistantMessage;
 import com.claudecode.core.message.Message;
+import com.claudecode.core.message.MessageConstants;
 import com.claudecode.core.message.MessageContent;
 import com.claudecode.core.message.MessageFactory;
 import com.claudecode.core.message.SDKMessage;
 import com.claudecode.core.message.SystemMessage;
 import com.claudecode.core.message.TextBlock;
+import com.claudecode.permissions.PermissionGate;
+import com.claudecode.permissions.PermissionRule;
+import com.claudecode.permissions.RuleSource;
 import com.claudecode.runtime.query.QuerySession;
 import com.claudecode.runtime.sessionhost.RemoteSubmissionPrompt;
 import com.claudecode.runtime.sessionhost.SessionHostSubmission;
 import com.claudecode.runtime.turn.SessionEventHub;
 import com.claudecode.runtime.turn.TurnOutcome;
 import com.claudecode.runtime.turn.UserInput;
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
@@ -53,6 +60,7 @@ final class HeadlessTurnDriver {
     private final CommandContext commandContext;
     private final HeadlessSessionTitleCoordinator titleCoordinator;
     private final Consumer<String> onSummaryChanged;
+    private final PermissionGate permissionGate;
     private final AtomicBoolean fallbackSummaryApplied;
 
     HeadlessTurnDriver(QuerySession engine, SessionEventHub events,
@@ -97,6 +105,21 @@ final class HeadlessTurnDriver {
             CommandContext commandContext,
             HeadlessSessionTitleCoordinator titleCoordinator,
             Consumer<String> onSummaryChanged) {
+        this(engine, events, persister, permissionModeSupplier, transcriptSink, sessionId,
+            costState, commandRegistry, commandContext, titleCoordinator, onSummaryChanged, null);
+    }
+
+    HeadlessTurnDriver(QuerySession engine, SessionEventHub events,
+            RemoteSubmissionPrompt.FilePersister persister,
+            Supplier<String> permissionModeSupplier,
+            TranscriptSink transcriptSink,
+            String sessionId,
+            SessionCostState costState,
+            CommandRegistry commandRegistry,
+            CommandContext commandContext,
+            HeadlessSessionTitleCoordinator titleCoordinator,
+            Consumer<String> onSummaryChanged,
+            PermissionGate permissionGate) {
         this.engine = engine;
         this.events = events;
         this.persister = persister;
@@ -109,6 +132,7 @@ final class HeadlessTurnDriver {
         this.commandContext = commandContext;
         this.titleCoordinator = titleCoordinator;
         this.onSummaryChanged = onSummaryChanged;
+        this.permissionGate = permissionGate;
         this.fallbackSummaryApplied = new AtomicBoolean(hasPriorConversation(engine));
     }
 
@@ -184,6 +208,7 @@ final class HeadlessTurnDriver {
             CompletableFuture<Void> done) {
         boolean userCancel;
         boolean recordedApiError = false;
+        ActiveInvocation active = new ActiveInvocation(permissionGate);
         try {
             Object effectivePrompt = prompt;
             SubmitOptions submitOptions = SubmitOptions.withPastedContents(
@@ -226,10 +251,47 @@ final class HeadlessTurnDriver {
                 PromptInvocation invocation = cmdResult.promptInvocation() != null
                     ? cmdResult.promptInvocation()
                     : PromptInvocation.text(cmdResult.output());
+                HookDispatcher promptHooks = commandContext.session().hookDispatcher();
+                var skillAttribution = commandContext.application().tooling() != null
+                    ? commandContext.application().tooling().skillAttribution() : null;
+                active.setHooks(promptHooks);
+                HookDispatcher.HookOutcome expansionOutcome = PromptInvocationLifecycle.install(
+                    invocation, prompt.strip(), cmdName, promptHooks, skillAttribution);
+                if (!expansionOutcome.proceed() || expansionOutcome.preventContinuation()) {
+                    String reason = expansionOutcome.hasBlockingErrors()
+                        ? expansionOutcome.blockingErrors().getFirst()
+                        : expansionOutcome.stopReason();
+                    String noticeText = StringUtils.isNotBlank(reason)
+                        ? "Prompt expansion blocked by hook: " + reason
+                        : "Prompt expansion blocked by hook";
+                    active.clear();
+                    events.onMessage(new SDKMessage.System(
+                        MessageFactory.createCommandInputMessage(noticeText)));
+                    events.onTurnComplete(turnOutcome(
+                        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos)));
+                    done.complete(null);
+                    return;
+                }
+                if (permissionGate != null && !invocation.allowedTools().isEmpty()) {
+                    List<PermissionRule> rules = CliPermissionRuleParser.parse(
+                        invocation.allowedTools(), RuleSource.COMMAND);
+                    if (!rules.isEmpty()) {
+                        active.setRules(rules);
+                        permissionGate.addRules(rules);
+                    }
+                }
+                List<MessageContent> preceding = new ArrayList<>(invocation.precedingUserMessages());
+                if (expansionOutcome.hasAdditionalContext()) {
+                    expansionOutcome.additionalContexts().stream()
+                        .filter(StringUtils::isNotBlank)
+                        .map(MessageConstants::wrapInSystemReminder)
+                        .map(MessageContent::ofText)
+                        .forEach(preceding::add);
+                }
                 submitOptions = submitOptions
                     .asSlashCommand()
                     .withPromptOverrides(invocation.model(), invocation.effort())
-                    .withPrecedingUserMessages(invocation.precedingUserMessages());
+                    .withPrecedingUserMessages(preceding);
                 if (!invocation.suppressCommandPermissions()) {
                     submitOptions = submitOptions.withCommandPermissions(
                         invocation.allowedTools(), invocation.model());
@@ -261,6 +323,7 @@ final class HeadlessTurnDriver {
                     } else if (transcriptSink != null && StringUtils.isNotBlank(sessionId)) {
                         transcriptSink.awaitPendingWrites(sessionId, ERROR_FLUSH_TIMEOUT_MS);
                     }
+                    active.clear();
                     events.onError(error, userCancel);
                     done.complete(null);
                     return;
@@ -271,6 +334,7 @@ final class HeadlessTurnDriver {
                 transcriptSink.awaitPendingWrites(sessionId, ERROR_FLUSH_TIMEOUT_MS);
             }
             boolean aborted = isEngineAborted();
+            active.clear();
             if (aborted) {
                 events.onError(null, true);
             } else {
@@ -282,8 +346,42 @@ final class HeadlessTurnDriver {
             if (!recordedApiError) {
                 persistTurnError(failure);
             }
+            active.clear();
             events.onError(failure, false);
             done.complete(null);
+        } finally {
+            active.clear();
+        }
+    }
+
+    private static final class ActiveInvocation {
+        private final PermissionGate gate;
+        private HookDispatcher hooks;
+        private List<PermissionRule> rules = List.of();
+
+        private ActiveInvocation(PermissionGate gate) {
+            this.gate = gate;
+        }
+
+        private void setHooks(HookDispatcher hooks) {
+            this.hooks = hooks;
+        }
+
+        private void setRules(List<PermissionRule> rules) {
+            this.rules = rules;
+        }
+
+        private void clear() {
+            if (gate != null && !rules.isEmpty()) {
+                List<PermissionRule> toRemove = rules;
+                rules = List.of();
+                gate.removeRules(toRemove::contains);
+            }
+            if (hooks != null) {
+                HookDispatcher toClear = hooks;
+                hooks = null;
+                PromptInvocationLifecycle.clear(toClear);
+            }
         }
     }
 

@@ -1,12 +1,12 @@
 package com.claudecode.tools.skills;
 
 import com.claudecode.core.prompt.ArgumentSubstitutor;
+import com.claudecode.core.util.FrontmatterParser;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.Strings;
 
 /** Represents a loaded skill with its metadata and content. */
 public record Skill(
@@ -54,7 +54,9 @@ public record Skill(
     public String argumentHint() {
         if (frontmatter == null) return null;
         Object value = frontmatter.get("argumentHint");
-        return value instanceof String text && !StringUtils.isBlank(text) ? text : null;
+        if (value instanceof String text && !StringUtils.isBlank(text)) return text;
+        Object kebab = frontmatter.get("argument-hint");
+        return kebab instanceof String text && !StringUtils.isBlank(text) ? text : null;
     }
 
     /** User-facing command description, separate from the model listing's when-to-use suffix. */
@@ -76,8 +78,16 @@ public record Skill(
     }
 
     public boolean userInvocable() {
-        if (frontmatter == null || !frontmatter.containsKey("userInvocable")) return true;
-        return booleanFrontmatter("userInvocable");
+        if (frontmatter == null) return true;
+        Object camel = frontmatter.get("userInvocable");
+        if (camel != null) {
+            return FrontmatterParser.parseBooleanFrontmatter(camel);
+        }
+        Object kebab = frontmatter.get("user-invocable");
+        if (kebab != null) {
+            return FrontmatterParser.parseBooleanFrontmatter(kebab);
+        }
+        return true;
     }
 
     /** Whether this skill is projected into Java's CommandRegistry for slash/headless dispatch. */
@@ -98,10 +108,8 @@ public record Skill(
     }
 
     private boolean booleanFrontmatter(String key) {
-        if (frontmatter == null) return false;
-        Object value = frontmatter.get(key);
-        return value instanceof Boolean b ? b
-            : value instanceof String s && Strings.CI.equals("true", s.trim());
+        return frontmatter != null
+            && FrontmatterParser.parseBooleanFrontmatter(frontmatter.get(key));
     }
 
     public enum SkillSource {

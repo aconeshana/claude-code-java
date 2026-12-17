@@ -52,9 +52,11 @@ final class CliPromptInventoryAssembler {
         try {
             List<Skill> skills = loader.loadAll();
             if (skills != null && !skills.isEmpty()) {
-                out.append("\n\nThe following skills are available for use with the Skill tool:\n\n")
-                    .append(SkillListingFormatter.formatWithinBudget(
-                        skillListingEntries(skills, model), model));
+                List<SkillListingEntry> entries = skillListingEntries(skills, model);
+                if (!entries.isEmpty()) {
+                    out.append("\n\nThe following skills are available for use with the Skill tool:\n\n")
+                        .append(SkillListingFormatter.formatWithinBudget(entries, model));
+                }
             }
         } catch (Exception _) { }
         return out.toString();

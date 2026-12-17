@@ -7,6 +7,7 @@ import org.apache.commons.lang3.Strings;
 
 import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -23,6 +24,7 @@ public class CommandRegistry {
     private final Object lock = new Object();
     private final Map<String, Command> commandsByName = new LinkedHashMap<>();
     private final Map<String, Command> aliasMap = new HashMap<>();
+    private final Set<String> builtInPrimaryNames = new HashSet<>();
     private final Set<String> builtInCommandNames = new HashSet<>();
     private final CopyOnWriteArrayList<Consumer<Snapshot>> subscribers =
         new CopyOnWriteArrayList<>();
@@ -59,11 +61,18 @@ public class CommandRegistry {
      */
     public void registerBuiltIn(Command cmd) {
         Objects.requireNonNull(cmd, "command must not be null");
+        cmd.metadata();
         Snapshot published;
         synchronized (lock) {
+            for (String alias : cmd.aliases()) {
+                String aliasKey = alias.toLowerCase(Locale.ROOT);
+                if (!builtInPrimaryNames.contains(aliasKey)) {
+                    commandsByName.remove(aliasKey);
+                }
+            }
+            addBuiltInNamesLocked(cmd);
             registerLocked(cmd);
             rebuildAliasesLocked();
-            addBuiltInNamesLocked(cmd);
             published = advanceRevisionLocked();
         }
         publish(published);
@@ -72,6 +81,7 @@ public class CommandRegistry {
     public void markAllRegisteredAsBuiltIn() {
         synchronized (lock) {
             commandsByName.values().forEach(this::addBuiltInNamesLocked);
+            rebuildAliasesLocked();
         }
     }
 
@@ -89,14 +99,30 @@ public class CommandRegistry {
     private void rebuildAliasesLocked() {
         aliasMap.clear();
         for (Command command : commandsByName.values()) {
+            if (!isBuiltInCommandLocked(command)) continue;
             for (String alias : command.aliases()) {
                 aliasMap.put(alias.toLowerCase(Locale.ROOT), command);
             }
         }
+        for (Command command : commandsByName.values()) {
+            if (isBuiltInCommandLocked(command)) continue;
+            for (String alias : command.aliases()) {
+                String key = alias.toLowerCase(Locale.ROOT);
+                if (!builtInCommandNames.contains(key)) {
+                    aliasMap.putIfAbsent(key, command);
+                }
+            }
+        }
+    }
+
+    private boolean isBuiltInCommandLocked(Command command) {
+        return builtInPrimaryNames.contains(command.name().toLowerCase(Locale.ROOT));
     }
 
     private void addBuiltInNamesLocked(Command cmd) {
-        builtInCommandNames.add(cmd.name().toLowerCase(Locale.ROOT));
+        String primary = cmd.name().toLowerCase(Locale.ROOT);
+        builtInPrimaryNames.add(primary);
+        builtInCommandNames.add(primary);
         for (String alias : cmd.aliases()) {
             builtInCommandNames.add(alias.toLowerCase(Locale.ROOT));
         }
@@ -153,6 +179,39 @@ public class CommandRegistry {
             published = advanceRevisionLocked();
         }
         publish(published);
+    }
+
+    /**
+     * Atomically removes every non-built-in entry matching {@code removePredicate} and installs
+     * each replacement whose lowercased name is neither a built-in command/alias nor already owned
+     * by a surviving entry.
+     */
+    public int replaceMatchingIfUnowned(BiPredicate<String, Command> removePredicate,
+                                        Collection<? extends Command> replacements) {
+        Objects.requireNonNull(removePredicate, "removePredicate must not be null");
+        List<? extends Command> validated = validatedCommands(replacements);
+        int installed = 0;
+        Snapshot published;
+        synchronized (lock) {
+            commandsByName.entrySet().removeIf(entry ->
+                !builtInPrimaryNames.contains(entry.getKey())
+                    && removePredicate.test(entry.getKey(), entry.getValue()));
+            rebuildAliasesLocked();
+            for (Command command : validated) {
+                String key = command.name().toLowerCase(Locale.ROOT);
+                if (builtInCommandNames.contains(key)
+                        || commandsByName.containsKey(key)
+                        || aliasMap.containsKey(key)) {
+                    continue;
+                }
+                commandsByName.put(key, command);
+                installed++;
+            }
+            rebuildAliasesLocked();
+            published = advanceRevisionLocked();
+        }
+        publish(published);
+        return installed;
     }
 
     /** Current immutable command generation and its monotonic revision. */
@@ -290,7 +349,10 @@ public class CommandRegistry {
             Collection<? extends Command> commands) {
         Objects.requireNonNull(commands, "commands must not be null");
         List<? extends Command> copy = List.copyOf(commands);
-        copy.forEach(command -> Objects.requireNonNull(command, "command must not be null"));
+        copy.forEach(command -> {
+            Objects.requireNonNull(command, "command must not be null");
+            Objects.requireNonNull(command.metadata(), "command metadata must not be null");
+        });
         return copy;
     }
 }

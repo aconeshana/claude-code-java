@@ -34,7 +34,10 @@ import com.claudecode.services.hooks.HookEvent;
 import com.claudecode.services.hooks.HookMatcher;
 import com.claudecode.services.hooks.HooksSettings;
 import com.claudecode.runtime.plugins.PluginCommandDefinition;
+import com.claudecode.tools.skills.ShellVariableInjector;
 import com.claudecode.tools.skills.Skill;
+import com.claudecode.tools.skills.SkillLoader;
+import com.claudecode.tools.skills.SkillToolProvider;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -945,6 +948,88 @@ class StdoutMessageWriterTest {
 
         assertEquals(List.of("wire:wire-plugin"),
             CliHeadlessOutput.sdkInvocableSkillNames(List.of(pluginCommand, pluginSkill)));
+    }
+
+    @Test
+    void sdkSkillCatalogHandlesPluginSkillWithNullFrontmatter() {
+        Skill pluginNullFm = new Skill("wire:null-fm", "desc", List.of(), "body",
+            null, Skill.SkillSource.PLUGIN, null, null, null, null);
+
+        assertEquals(List.of("wire:null-fm"),
+            CliHeadlessOutput.sdkInvocableSkillNames(List.of(pluginNullFm)));
+    }
+
+    @Test
+    void sdkSkillCatalogKeepsDisableModelInvocationAndExcludesNonUserInvocable() {
+        Skill kebabDisabled = new Skill("deploy-secret", "Deploy", List.of(), "body",
+            null, Skill.SkillSource.PROJECT, null, null, null,
+            Map.of("disable-model-invocation", true));
+        Skill camelDisabled = new Skill("release-secret", "Release", List.of(), "body",
+            null, Skill.SkillSource.USER, null, null, null,
+            Map.of("disableModelInvocation", true));
+        Skill hiddenKebab = new Skill("model-only-kebab", "Hidden", List.of(), "body",
+            null, Skill.SkillSource.PROJECT, null, null, null,
+            Map.of("user-invocable", false));
+        Skill hiddenCamel = new Skill("model-only-camel", "Hidden", List.of(), "body",
+            null, Skill.SkillSource.USER, null, null, null,
+            Map.of("userInvocable", false));
+        Skill normalProject = skill("visible-skill", Skill.SkillSource.PROJECT);
+
+        assertEquals(List.of("deploy-secret", "release-secret", "visible-skill"),
+            CliHeadlessOutput.sdkInvocableSkillNames(
+                List.of(kebabDisabled, camelDisabled, hiddenKebab, hiddenCamel, normalProject)));
+    }
+
+    @Test
+    void sdkSkillCatalogShadowsLowerPriorityWhenHigherPriorityIsNotUserInvocable() {
+        List<Skill> loaded = List.of(
+            new Skill("deploy", "Hidden", List.of(), "H", null,
+                Skill.SkillSource.USER, null, null, null, Map.of("user-invocable", false)),
+            skill("deploy", Skill.SkillSource.PROJECT),
+            new Skill("verify", "Hidden verify", List.of(), "HV", null,
+                Skill.SkillSource.USER, null, null, null, Map.of("user-invocable", false)),
+            skill("verify", Skill.SkillSource.BUNDLED),
+            skill("visible", Skill.SkillSource.PROJECT));
+
+        assertEquals(List.of("visible"), CliHeadlessOutput.sdkInvocableSkillNames(loaded),
+            "higher-priority user-invocable: false must shadow lower-priority same-named skills");
+    }
+
+    @Test
+    void sdkCatalogShadowsDerivedNamesAndDeduplicatesSlashCommandsCaseInsensitively() {
+        List<Skill> loaded = List.of(
+            new Skill("Debug", "Hidden derived debug", List.of(), "HD", null,
+                Skill.SkillSource.USER, null, null, null, Map.of("user-invocable", false)),
+            new Skill("Deploy", "Hidden deploy", List.of(), "HP", null,
+                Skill.SkillSource.USER, null, null, null, Map.of("user-invocable", false)),
+            skill("deploy", Skill.SkillSource.PROJECT),
+            skill("verify", Skill.SkillSource.BUNDLED),
+            skill("Visible", Skill.SkillSource.PROJECT));
+
+        assertEquals(List.of("verify", "Visible"),
+            CliHeadlessOutput.sdkInvocableSkillNames(loaded),
+            "hidden higher-priority Debug must suppress derived debug alias");
+
+        DefaultQuerySession engine = new DefaultQuerySession(
+            QuerySessionSpec.builder().llmClient(new StreamingClient() {
+                @Override public Iterator<StreamingEvent> createStream(StreamRequest request) {
+                    return List.<StreamingEvent>of().iterator();
+                }
+                @Override public String getModel() { return "test-model"; }
+            }).build());
+        SkillLoader loader = new SkillLoader() {
+            @Override public List<Skill> loadAll() { return loaded; }
+        };
+        StdoutMessageWriter.SdkOutputMetadata metadata = CliHeadlessOutput.buildSdkOutputMetadata(
+            engine, new SkillToolProvider(loader, new ShellVariableInjector()), null);
+        assertTrue(metadata.slashCommands().contains("verify"));
+        assertTrue(metadata.slashCommands().contains("Visible"));
+        assertFalse(metadata.slashCommands().contains("debug"),
+            "hidden Debug must suppress derived debug in slash_commands");
+        assertFalse(metadata.slashCommands().contains("Debug"));
+        assertFalse(metadata.slashCommands().contains("deploy"),
+            "hidden Deploy must shadow lowercase deploy in slash_commands");
+        assertFalse(metadata.slashCommands().contains("Deploy"));
     }
 
     @Test

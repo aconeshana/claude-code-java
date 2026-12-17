@@ -18,24 +18,29 @@ public final class CommandDescriptionFormatter {
         if (command instanceof WorkflowPromptCommand) {
             return description + " (workflow)";
         }
-        if (!(command instanceof PluginMarkdownCommand plugin)) {
-            return description;
+        if (command instanceof PluginMarkdownCommand plugin) {
+            String source = plugin.def().source();
+            if (Strings.CS.equals("plugin", source)) {
+                String pluginName = plugin.def().pluginName();
+                return StringUtils.isNotBlank(pluginName)
+                    ? "(" + pluginName + ") " + description
+                    : description + " (plugin)";
+            }
+            if (Strings.CS.equals("builtin", source) || Strings.CS.equals("mcp", source)) {
+                return description;
+            }
+            if (Strings.CS.equals("bundled", source)) {
+                return description + " (bundled)";
+            }
+            return description + " (" + settingSourceName(source) + ")";
         }
-
-        String source = plugin.def().source();
-        if (Strings.CS.equals("plugin", source)) {
-            String pluginName = plugin.def().pluginName();
-            return StringUtils.isNotBlank(pluginName)
-                ? "(" + pluginName + ") " + description
-                : description + " (plugin)";
+        if (command.isSkill() && StringUtils.isNotBlank(command.sourceLabel())) {
+            String source = command.sourceLabel();
+            if (!Strings.CS.equals("bundled", source) && !Strings.CS.equals("builtin", source)) {
+                return description + " (" + settingSourceName(source) + ")";
+            }
         }
-        if (Strings.CS.equals("builtin", source) || Strings.CS.equals("mcp", source)) {
-            return description;
-        }
-        if (Strings.CS.equals("bundled", source)) {
-            return description + " (bundled)";
-        }
-        return description + " (" + settingSourceName(source) + ")";
+        return description;
     }
 
     private static String settingSourceName(String source) {

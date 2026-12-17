@@ -5,13 +5,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import com.claudecode.core.message.AttachmentPayload;
 import com.claudecode.core.message.DynamicSkillAttachment;
+import com.claudecode.core.util.FrontmatterParser;
 
 /** Detects skills newly dropped into trigger directories. */
 public final class DynamicSkillAttachmentProvider implements AttachmentProvider {
+
+    private static final long MAX_SKILL_FILE_BYTES = 1_000_000L;
 
     @Override
     public String name() {
@@ -32,7 +36,8 @@ public final class DynamicSkillAttachmentProvider implements AttachmentProvider 
                 List<String> skillNames = new ArrayList<>();
                 try (var stream = Files.list(dir)) {
                     for (Path entry : (Iterable<Path>) stream.filter(Files::isDirectory)::iterator) {
-                        if (Files.exists(entry.resolve("SKILL.md"))) {
+                        Path skillMd = entry.resolve("SKILL.md");
+                        if (Files.isRegularFile(skillMd) && isModelInvocableSkill(skillMd)) {
                             skillNames.add(entry.getFileName().toString());
                         }
                     }
@@ -56,5 +61,19 @@ public final class DynamicSkillAttachmentProvider implements AttachmentProvider 
             triggers.clear();
         }
         return out;
+    }
+
+    private static boolean isModelInvocableSkill(Path skillMd) {
+        try {
+            if (Files.size(skillMd) > MAX_SKILL_FILE_BYTES) return false;
+            Map<String, Object> metadata =
+                FrontmatterParser.shared().parse(Files.readString(skillMd)).metadata();
+            return !FrontmatterParser.parseBooleanFrontmatter(
+                    metadata.get("disable-model-invocation"))
+                && !FrontmatterParser.parseBooleanFrontmatter(
+                    metadata.get("disableModelInvocation"));
+        } catch (IOException | RuntimeException _) {
+            return false;
+        }
     }
 }

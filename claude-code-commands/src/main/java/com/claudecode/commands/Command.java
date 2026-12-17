@@ -98,4 +98,14 @@ public interface Command {
     default boolean isHidden() {
         return false;
     }
+
+    /** Whether this command is a projected skill rather than a regular slash command. */
+    default boolean isSkill() {
+        return false;
+    }
+
+    /** Optional origin label (e.g. {@code "user"}, {@code "project"}, {@code "plugin"}) for {@code /help}. */
+    default String sourceLabel() {
+        return null;
+    }
 }

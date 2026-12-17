@@ -417,8 +417,18 @@ class SlashCommandDispatcherThreadingTest {
     }
 
     private static WindowBasedTextGUI immediateGui() {
+        return immediateGui(() -> {});
+    }
+
+    private static WindowBasedTextGUI immediateGui(Runnable afterInvokeLater) {
         TextGUIThread thread = new TextGUIThread() {
-            @Override public void invokeLater(Runnable runnable) { runnable.run(); }
+            @Override public void invokeLater(Runnable runnable) {
+                try {
+                    runnable.run();
+                } finally {
+                    afterInvokeLater.run();
+                }
+            }
             @Override public boolean processEventsAndUpdate() throws IOException { return false; }
             @Override public void invokeAndWait(Runnable runnable) { runnable.run(); }
             @Override public void setExceptionHandler(ExceptionHandler exceptionHandler) {}
@@ -501,5 +511,70 @@ class SlashCommandDispatcherThreadingTest {
         private final AtomicReference<String> startedInput = new AtomicReference<>();
         private final AtomicReference<BooleanSupplier> startedCancel = new AtomicReference<>();
         private final CountDownLatch finishedLatch = new CountDownLatch(1);
+    }
+
+    @Test
+    void higherPriorityNonUserInvocableSkillShadowsLowerPriority() throws Exception {
+        CommandRegistry registry = new CommandRegistry();
+        CountDownLatch completed = new CountDownLatch(1);
+        WindowBasedTextGUI gui = immediateGui(completed::countDown);
+        ReplRefs refs = new ReplRefs(gui, new MessagePanel(), new InputPanel(),
+            new MessageHistory(), new LanternaMessageDispatcher(), null, null);
+        AtomicInteger queries = new AtomicInteger();
+        SlashHost hostWithLatch = new NoopHost() {
+            @Override public void executeQuery(String displayText, String queryContent,
+                                               Map<Integer, PastedContent> pasted, boolean isSkill) {
+                queries.incrementAndGet();
+            }
+            @Override public void executeQuery(String displayText, String queryContent,
+                                               Map<Integer, PastedContent> pasted) {
+                queries.incrementAndGet();
+            }
+        };
+        SlashCommandDispatcher dispatcher = new SlashCommandDispatcher(
+            hostWithLatch, refs, registry, CommandContext.minimal(),
+            () -> List.of(
+                new Skill("verify", "Hidden user verify", List.of(), "HIDDEN",
+                    null, Skill.SkillSource.USER, null, null, null,
+                    Map.of("user-invocable", false)),
+                new Skill("verify", "Visible bundled verify", List.of(), "BUNDLED",
+                    null, Skill.SkillSource.BUNDLED, null, null, null,
+                    Map.of("user-invocable", true))),
+            _ -> {});
+
+        dispatcher.dispatch("/verify");
+        assertTrue(completed.await(2, TimeUnit.SECONDS),
+            "dispatch must complete on the GUI thread");
+        assertEquals(0, queries.get(),
+            "higher-priority user-invocable: false must not fall through to lower-priority skill");
+    }
+
+    @Test
+    void findSkillSkipsNullNameWithoutSwallowingLaterMatch() throws Exception {
+        CommandRegistry registry = new CommandRegistry();
+        CountDownLatch completed = new CountDownLatch(1);
+        AtomicInteger queries = new AtomicInteger();
+        ReplRefs refs = new ReplRefs(immediateGui(completed::countDown), new MessagePanel(),
+            new InputPanel(), new MessageHistory(), new LanternaMessageDispatcher(), null, null);
+        SlashHost host = new NoopHost() {
+            @Override public void executeQuery(String displayText, String queryContent,
+                                               Map<Integer, PastedContent> pasted, boolean isSkill) {
+                queries.incrementAndGet();
+            }
+        };
+        SlashCommandDispatcher dispatcher = new SlashCommandDispatcher(
+            host, refs, registry, CommandContext.minimal(),
+            () -> List.of(
+                new Skill(null, "Malformed", List.of(), "BAD",
+                    null, Skill.SkillSource.USER, null, null, null, Map.of()),
+                new Skill("custom-ok", "Visible", List.of(), "OK",
+                    null, Skill.SkillSource.BUNDLED, null, null, null, Map.of())),
+            _ -> {});
+
+        dispatcher.dispatch("/custom-ok");
+        assertTrue(completed.await(2, TimeUnit.SECONDS),
+            "dispatch must complete on the GUI thread");
+        assertEquals(1, queries.get(),
+            "null skill name must not hide a subsequent matching skill");
     }
 }

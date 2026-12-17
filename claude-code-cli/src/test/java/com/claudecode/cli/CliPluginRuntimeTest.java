@@ -5,6 +5,7 @@ import org.apache.commons.lang3.Strings;
 import com.claudecode.commands.CommandContext;
 import com.claudecode.commands.CommandRegistry;
 import com.claudecode.commands.CommandResult;
+import com.claudecode.commands.impl.integration.PluginMarkdownCommand;
 import com.claudecode.commands.impl.integration.ReloadPluginsCommand;
 import com.claudecode.core.message.Usage;
 import com.claudecode.mcp.McpClientManager;
@@ -17,6 +18,7 @@ import com.claudecode.services.plugins.marketplace.PluginScope;
 import com.claudecode.services.plugins.marketplace.PluginSettingsStore;
 import com.claudecode.services.plugins.runtime.PluginRuntimeLoader;
 import com.claudecode.tools.agent.AgentDefinitionLoader;
+import com.claudecode.tools.skills.Skill;
 import com.claudecode.tools.skills.SkillLoader;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -29,8 +31,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CliPluginRuntimeTest {
@@ -206,6 +209,47 @@ class CliPluginRuntimeTest {
         // count==1 → singular noun, count==0 → plural noun
         assertTrue(Strings.CS.contains(out, "1 plugin ·"), out);
         assertTrue(Strings.CS.contains(out, "0 hooks"), out);
+    }
+
+    @Test
+    void reloadStaysScopedToRuntimeCwdRestoresShadowedSkillAndPropagatesHiddenFlag()
+            throws Exception {
+        CliPluginRuntime runtime = newRuntime();
+        Path otherWs = Files.createDirectories(tmp.resolve("other-ws/.claude/skills/leak-skill"));
+        Files.writeString(otherWs.resolve("SKILL.md"), "---\nname: leak-skill\n---\nLEAK\n");
+        pluginSkillLoader.addSource(Skill.SkillSource.PROJECT, otherWs.getParent());
+
+        Path greetSkill = Files.createDirectories(pluginRoot.resolve("skills/greet"));
+        Files.writeString(greetSkill.resolve("SKILL.md"), "---\nname: greet\n---\nSKILL_GREET\n");
+        Files.writeString(pluginRoot.resolve("commands/hidden.md"), """
+            ---
+            description: Hidden plugin command
+            user-invocable: false
+            ---
+            HIDDEN_CMD
+            """);
+
+        CommandRegistry registry = new CommandRegistry();
+        runtime.attachCommandRegistry(registry);
+        runtime.refresh();
+
+        assertTrue(registry.find("leak-skill").isEmpty(),
+            "refresh must not leak PROJECT skills from another workspace into registry");
+        assertInstanceOf(PluginMarkdownCommand.class, registry.find("demo:greet").orElseThrow());
+        var hiddenModelSkill = pluginSkillLoader.loadAll().stream()
+            .filter(s -> Strings.CS.equals("demo:hidden", s.name()))
+            .findFirst().orElseThrow();
+        assertFalse(hiddenModelSkill.userInvocable(),
+            "hidden plugin command must propagate userInvocable=false to model skill view");
+
+        runtime.reloadSkills();
+        assertTrue(registry.find("leak-skill").isEmpty(),
+            "reloadSkills must not leak PROJECT skills from another workspace into registry");
+
+        Files.delete(pluginRoot.resolve("commands/greet.md"));
+        runtime.refresh();
+        assertInstanceOf(CliSkillPromptCommand.class, registry.find("demo:greet").orElseThrow(),
+            "deleting colliding plugin command must restore same-named skill on the same refresh");
     }
 
     private static CommandContext context(CliPluginRuntime runtime) {

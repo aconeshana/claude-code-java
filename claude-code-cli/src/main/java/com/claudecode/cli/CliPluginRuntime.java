@@ -185,7 +185,7 @@ final class CliPluginRuntime implements CliPluginRuntimeView, AutoCloseable {
         List<Skill> skills = skillLoader.loadAll();
         int count = skills.size();
         if (commandRegistry != null) {
-            skillCommandSync.sync(commandRegistry, skills, Path.of(cwd));
+            skillCommandSync.syncScopedForProject(commandRegistry, skillLoader, Path.of(cwd));
         }
         return count;
     }
@@ -213,25 +213,25 @@ final class CliPluginRuntime implements CliPluginRuntimeView, AutoCloseable {
                 .map(d -> new SkillLoader.PluginSkillRoot(
                     d.pluginName(), d.directory(), d.directSkillName()))
                 .toList());
-            if (commandRegistry != null) {
-                try {
-                    skillLoader.invalidateCache();
-                    skillCommandSync.sync(
-                        commandRegistry, List.copyOf(skillLoader.loadAll()), path);
-                } catch (RuntimeException failure) {
-                    LOG.warn("Plugin refresh kept the previous Skill command generation: {}",
-                        failure.getMessage());
-                }
-            }
         }
         if (commandRegistry != null) {
-            // Plugin markdown commands win collisions with their Skill view.
+            // Plugin markdown commands and workflows win collisions with their Skill view; sync
+            // them first so deleted plugin/workflow commands immediately expose surviving skills.
             commandSync.sync(commandRegistry, snapshot.commands());
             try {
                 syncWorkflowCommands(path);
             } catch (RuntimeException failure) {
                 LOG.warn("Plugin refresh kept the previous workflow generation: {}",
                     failure.getMessage());
+            }
+            if (skillLoader != null) {
+                try {
+                    skillLoader.invalidateCache();
+                    skillCommandSync.syncScopedForProject(commandRegistry, skillLoader, path);
+                } catch (RuntimeException failure) {
+                    LOG.warn("Plugin refresh kept the previous Skill command generation: {}",
+                        failure.getMessage());
+                }
             }
         }
         if (hookEngine != null) {
@@ -246,6 +246,7 @@ final class CliPluginRuntime implements CliPluginRuntimeView, AutoCloseable {
         frontmatter.put("pluginCommand", true);
         frontmatter.put("argNames", def.argNames());
         frontmatter.put("disableModelInvocation", def.disableModelInvocation());
+        frontmatter.put("userInvocable", !def.hidden());
         frontmatter.put("hasUserSpecifiedDescription", def.hasUserSpecifiedDescription());
         if (def.whenToUse() != null) {
             frontmatter.put("whenToUse", def.whenToUse());

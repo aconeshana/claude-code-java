@@ -220,6 +220,156 @@ class SuggestionControllerTest {
     }
 
     @Test
+    void projectSkillRegisteredInCommandRegistryAppearsOnlyOnce() throws Exception {
+        CommandRegistry registry = new CommandRegistry();
+        registry.register(new Command() {
+            @Override public CommandMetadata metadata() {
+                return new CommandMetadata("deploy-secret", "Secret deploy", List.of());
+            }
+            @Override public CommandResult execute(CommandContext context, String args) {
+                return CommandResult.forQuery("deploy " + args);
+            }
+        });
+        CapturingInputPanel input = new CapturingInputPanel();
+        CountDownLatch skillsLoaded = new CountDownLatch(1);
+        SuggestionController controller = new SuggestionController(
+            immediateGui(), input, registry, null, null, 80,
+            () -> {
+                skillsLoaded.countDown();
+                return List.of(
+                    new Skill("deploy-secret", "Secret deploy", List.of(), "body",
+                        null, SkillSource.PROJECT, null, null, null,
+                        Map.of("disable-model-invocation", true)),
+                    new Skill("other-skill", "Other skill", List.of(), "body",
+                        null, SkillSource.PROJECT, null, null, null, Map.of()));
+            });
+
+        controller.onQueryChange("/deploy-secret", 14);
+        assertTrue(skillsLoaded.await(2, TimeUnit.SECONDS));
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        while (System.nanoTime() < deadline
+                && controller.buildCommandSuggestions("other-skill").isEmpty()) {
+            Thread.sleep(10);
+        }
+
+        assertFalse(controller.buildCommandSuggestions("other-skill").isEmpty(),
+            "timed out waiting for async skill load");
+        assertEquals(1, controller.buildCommandSuggestions("deploy-secret").stream()
+            .filter(item -> Strings.CS.equals("/deploy-secret", item.primary())).count(),
+            "projected project skill must not appear twice in slash autocomplete");
+        controller.close();
+    }
+
+    @Test
+    void nonUserInvocableSkillIsExcludedFromSuggestions() throws Exception {
+        CommandRegistry registry = new CommandRegistry();
+        CapturingInputPanel input = new CapturingInputPanel();
+        CountDownLatch loaded = new CountDownLatch(1);
+        SuggestionController controller = new SuggestionController(
+            immediateGui(), input, registry, null, null, 80,
+            () -> {
+                loaded.countDown();
+                return List.of(
+                    new Skill("model-only", "Hidden from menu", List.of(), "body",
+                        null, SkillSource.PROJECT, null, null, null,
+                        Map.of("user-invocable", false)),
+                    new Skill("visible-skill", "Shown in menu", List.of(), "body",
+                        null, SkillSource.PROJECT, null, null, null, Map.of()));
+            });
+
+        controller.onQueryChange("/", 1);
+        assertTrue(loaded.await(2, TimeUnit.SECONDS));
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        while (System.nanoTime() < deadline
+                && controller.buildCommandSuggestions("visible-skill").isEmpty()) {
+            Thread.sleep(10);
+        }
+
+        assertFalse(controller.buildCommandSuggestions("visible-skill").isEmpty(),
+            "timed out waiting for async skill load");
+        assertTrue(controller.buildCommandSuggestions("model-only").isEmpty(),
+            "user-invocable: false skill must not appear in slash autocomplete");
+        assertTrue(controller.buildCommandSuggestions("").stream()
+            .noneMatch(item -> Strings.CS.equals("/model-only", item.primary())));
+        controller.close();
+    }
+
+    @Test
+    void nonUserInvocableShadowsLowerPriorityAndDedupesDuplicateSkills() throws Exception {
+        CommandRegistry registry = new CommandRegistry();
+        CapturingInputPanel input = new CapturingInputPanel();
+        CountDownLatch loaded = new CountDownLatch(1);
+        SuggestionController controller = new SuggestionController(
+            immediateGui(), input, registry, null, null, 80,
+            () -> {
+                loaded.countDown();
+                return List.of(
+                    new Skill("deploy", "Hidden user override", List.of(), "body",
+                        null, SkillSource.USER, null, null, null,
+                        Map.of("user-invocable", false)),
+                    new Skill("deploy", "Visible bundled fallback", List.of(), "body",
+                        null, SkillSource.BUNDLED, null, null, null,
+                        Map.of("user-invocable", true)),
+                    new Skill("dup-skill", "First", List.of(), "body",
+                        null, SkillSource.USER, null, null, null, Map.of()),
+                    new Skill("dup-skill", "Second", List.of(), "body",
+                        null, SkillSource.PROJECT, null, null, null, Map.of()));
+            });
+
+        controller.onQueryChange("/", 1);
+        assertTrue(loaded.await(2, TimeUnit.SECONDS));
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        while (System.nanoTime() < deadline
+                && controller.buildCommandSuggestions("dup-skill").isEmpty()) {
+            Thread.sleep(10);
+        }
+        assertFalse(controller.buildCommandSuggestions("dup-skill").isEmpty(),
+            "timed out waiting for async skill load");
+        assertTrue(controller.buildCommandSuggestions("deploy").isEmpty(),
+            "higher-priority user-invocable: false must shadow lower-priority same-named skill");
+        assertEquals(1, controller.buildCommandSuggestions("").stream()
+            .filter(item -> Strings.CS.equals("/dup-skill", item.primary())).count(),
+            "duplicate skills from supplier must be deduplicated");
+        controller.close();
+    }
+
+    @Test
+    void projectedSkillKeepsAgentPrefixAndAliasMatching() {
+        CommandRegistry registry = new CommandRegistry();
+        registry.register(new Command() {
+            @Override public CommandMetadata metadata() {
+                return new CommandMetadata("agent-helper", "Agent skill", List.of());
+            }
+            @Override public boolean isSkill() { return true; }
+            @Override public CommandResult execute(CommandContext context, String args) {
+                return CommandResult.forQuery(args);
+            }
+        });
+        registry.register(new Command() {
+            @Override public CommandMetadata metadata() {
+                return new CommandMetadata("loop", "Run repeatedly", List.of("proactive"));
+            }
+            @Override public boolean isSkill() { return true; }
+            @Override public CommandResult execute(CommandContext context, String args) {
+                return CommandResult.forQuery(args);
+            }
+        });
+        SuggestionController controller = new SuggestionController(
+            null, null, registry, null, null, 80);
+
+        assertTrue(controller.buildCommandSuggestions("").stream()
+            .anyMatch(item -> Strings.CS.equals("* /agent-helper", item.primary())),
+            "empty dropdown must keep '* /' prefix for projected agent-* skills");
+        assertTrue(controller.buildCommandSuggestions("agent").stream()
+            .anyMatch(item -> Strings.CS.equals("* /agent-helper", item.primary())),
+            "filtered dropdown must keep '* /' prefix for projected agent-* skills");
+        assertTrue(controller.buildCommandSuggestions("proactive").stream()
+            .anyMatch(item -> Strings.CS.equals("/loop", item.primary())),
+            "projected skill commands must still match by alias");
+        controller.close();
+    }
+
+    @Test
     void projectedLoopUsesMenuDescriptionWithoutChangingCommandDescription() {
         CommandRegistry registry = new CommandRegistry();
         registry.register(new Command() {

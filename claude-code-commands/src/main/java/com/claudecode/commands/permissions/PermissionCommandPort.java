@@ -26,6 +26,11 @@ public interface PermissionCommandPort {
 
     void addDirectory(Path directory);
 
+    /** Returns whether reading {@code path} is denied by the active permission context. */
+    default boolean isFileReadDenied(Path path) {
+        return false;
+    }
+
     static PermissionCommandPort none() {
         return new PermissionCommandPort() {
             @Override

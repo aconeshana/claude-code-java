@@ -40,6 +40,13 @@ final class ToolCompactAttachmentStateProvider implements CompactAttachmentState
             EnterPlanModeTool::isPlanModeActive);
     }
 
+    static ToolCompactAttachmentStateProvider withInvokedSkills(InvokedSkillRegistry invokedSkills) {
+        return new ToolCompactAttachmentStateProvider(
+            TaskRegistry.global().store(),
+            invokedSkills != null ? invokedSkills : InvokedSkillRegistry.global(),
+            EnterPlanModeTool::isPlanModeActive);
+    }
+
     @Override
     public Snapshot snapshot(String sessionId, String agentId, boolean subAgent) {
         PlanCatalogContext planCatalog = planCatalog(sessionId, agentId);

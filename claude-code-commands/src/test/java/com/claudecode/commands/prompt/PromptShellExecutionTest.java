@@ -43,4 +43,27 @@ class PromptShellExecutionTest {
         assertEquals(input, PromptShellExecution.expand(input,
             (_, _) -> { throw new AssertionError("must not execute"); }));
     }
+
+    @Test
+    void excludesInlinePatternsInsideFencedBlocksAndReplacesByOffset() {
+        List<String> blockCalls = new ArrayList<>();
+        String fenced = "```!\necho !`echo inner`\n```";
+        String fencedResult = PromptShellExecution.expand(fenced, (command, _) -> {
+            blockCalls.add(command);
+            return "BLOCK_OUT";
+        });
+        assertEquals(List.of("echo !`echo inner`"), blockCalls,
+            "inline pattern inside fenced block must not execute twice");
+        assertEquals("BLOCK_OUT", fencedResult);
+
+        List<String> offsetCalls = new ArrayList<>();
+        String duplicate = "foo!`cmd` !`cmd`";
+        String duplicateResult = PromptShellExecution.expand(duplicate, (command, _) -> {
+            offsetCalls.add(command);
+            return "REPLACED";
+        });
+        assertEquals(List.of("cmd"), offsetCalls);
+        assertEquals("foo!`cmd` REPLACED", duplicateResult,
+            "must replace matched span by offset rather than earlier skipped occurrence");
+    }
 }

@@ -307,6 +307,115 @@ class Tier1AttachmentProviderTest {
         assertTrue(triggers.isEmpty(), "dynamic skill triggers are one-shot");
     }
 
+    @Test
+    void dynamicSkill_skipsModelInvocationDisabledSkills(@TempDir Path dir) throws IOException {
+        var p = new DynamicSkillAttachmentProvider();
+        Path secretKebab = Files.createDirectory(dir.resolve("secret-kebab"));
+        Files.writeString(secretKebab.resolve("SKILL.md"), """
+            ---
+            name: secret-kebab
+            disable-model-invocation: true
+            ---
+            Secret body
+            """);
+        Path secretCamel = Files.createDirectory(dir.resolve("secret-camel"));
+        Files.writeString(secretCamel.resolve("SKILL.md"), """
+            ---
+            name: secret-camel
+            disableModelInvocation: true
+            ---
+            Secret camel body
+            """);
+        Path visible = Files.createDirectory(dir.resolve("visible-nested"));
+        Files.writeString(visible.resolve("SKILL.md"), """
+            ---
+            name: visible-nested
+            disable-model-invocation: false
+            ---
+            Visible body
+            """);
+        Set<String> triggers = new CopyOnWriteArraySet<>();
+        triggers.add(dir.toString());
+
+        var out = p.collect(ctx(List.of(), "", null, List.of(),
+            List.of(), null, null, null, triggers, null, null, null));
+
+        assertEquals(1, out.size());
+        DynamicSkillAttachment a = (DynamicSkillAttachment) out.getFirst();
+        assertEquals(List.of("visible-nested"), a.skillNames());
+        assertTrue(triggers.isEmpty());
+    }
+
+    @Test
+    void dynamicSkill_omitsAttachmentWhenAllSkillsDisableModelInvocation(@TempDir Path dir)
+            throws IOException {
+        var p = new DynamicSkillAttachmentProvider();
+        Path secretOnly = Files.createDirectory(dir.resolve("secret-only"));
+        Files.writeString(secretOnly.resolve("SKILL.md"), """
+            ---
+            name: secret-only
+            disable-model-invocation: true
+            ---
+            Secret body
+            """);
+        Set<String> triggers = new CopyOnWriteArraySet<>();
+        triggers.add(dir.toString());
+
+        var out = p.collect(ctx(List.of(), "", null, List.of(),
+            List.of(), null, null, null, triggers, null, null, null));
+
+        assertTrue(out.isEmpty());
+        assertTrue(triggers.isEmpty());
+    }
+
+    @Test
+    void dynamicSkill_failsClosedOnOversizedAndInvalidUtf8SkillFiles(@TempDir Path dir)
+            throws IOException {
+        var p = new DynamicSkillAttachmentProvider();
+        Path huge = Files.createDirectory(dir.resolve("huge-secret"));
+        Files.writeString(huge.resolve("SKILL.md"),
+            "---\ndisable-model-invocation: true\n---\n" + "x".repeat(1_050_000));
+        Path invalidUtf8 = Files.createDirectory(dir.resolve("bad-utf8"));
+        Files.write(invalidUtf8.resolve("SKILL.md"), new byte[] {(byte) 0xFF, (byte) 0xFE, 0x00});
+        Path valid = Files.createDirectory(dir.resolve("valid-skill"));
+        Files.writeString(valid.resolve("SKILL.md"), "---\nname: valid-skill\n---\nOK\n");
+
+        Set<String> triggers = new CopyOnWriteArraySet<>();
+        triggers.add(dir.toString());
+
+        var out = p.collect(ctx(List.of(), "", null, List.of(),
+            List.of(), null, null, null, triggers, null, null, null));
+
+        assertEquals(1, out.size());
+        DynamicSkillAttachment a = (DynamicSkillAttachment) out.getFirst();
+        assertEquals(List.of("valid-skill"), a.skillNames());
+        assertTrue(triggers.isEmpty());
+    }
+
+    @Test
+    void dynamicSkill_usesStrictBooleanParsingForDisableModelInvocation(@TempDir Path dir)
+            throws IOException {
+        var p = new DynamicSkillAttachmentProvider();
+        Path strictTrue = Files.createDirectory(dir.resolve("strict-true"));
+        Files.writeString(strictTrue.resolve("SKILL.md"),
+            "---\ndisable-model-invocation: \"true\"\n---\nbody\n");
+        Path upper = Files.createDirectory(dir.resolve("upper-true"));
+        Files.writeString(upper.resolve("SKILL.md"),
+            "---\ndisable-model-invocation: \"TRUE\"\n---\nbody\n");
+        Path padded = Files.createDirectory(dir.resolve("padded-true"));
+        Files.writeString(padded.resolve("SKILL.md"),
+            "---\ndisable-model-invocation: \" true \"\n---\nbody\n");
+        Set<String> triggers = new CopyOnWriteArraySet<>();
+        triggers.add(dir.toString());
+
+        var out = p.collect(ctx(List.of(), "", null, List.of(),
+            List.of(), null, null, null, triggers, null, null, null));
+
+        assertEquals(1, out.size());
+        DynamicSkillAttachment a = (DynamicSkillAttachment) out.getFirst();
+        assertEquals(Set.of("padded-true", "upper-true"), Set.copyOf(a.skillNames()));
+    }
+
     // ── skill_listing ─────────────────────────────────────────────────────
 
     @Test

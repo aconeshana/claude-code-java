@@ -10,8 +10,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -309,6 +311,63 @@ class SkillLoaderTest {
         List<Skill> skills = loader.loadAll();
         assertEquals(List.of("build-fix", "ccpanes:workspace"),
             skills.stream().map(Skill::name).toList());
+    }
+
+    @Test
+    void loadLegacyCommands_usesStrictBooleanParsingForDisableModelInvocation() throws IOException {
+        Path commandsDir = Files.createDirectories(tempDir.resolve("commands-strict"));
+        Files.writeString(commandsDir.resolve("upper.md"),
+            "---\ndisable-model-invocation: \"TRUE\"\n---\nBody.\n");
+        Files.writeString(commandsDir.resolve("padded.md"),
+            "---\ndisable-model-invocation: \" true \"\n---\nBody.\n");
+        Files.writeString(commandsDir.resolve("camel.md"),
+            "---\ndisableModelInvocation: true\n---\nBody.\n");
+        Files.writeString(commandsDir.resolve("kebab.md"),
+            "---\ndisable-model-invocation: true\n---\nBody.\n");
+
+        loader.addLegacyCommandsSource(Skill.SkillSource.USER, commandsDir);
+
+        assertEquals(List.of("padded", "upper"),
+            loader.loadAll().stream().map(Skill::name).toList());
+    }
+
+    @Test
+    void sanitizeAndDynamicSkillsStripInternalKeysAndAllowYamlNulls() throws IOException {
+        Path root = Files.createDirectories(tempDir.resolve("ws"));
+        Path skillsDir = Files.createDirectories(root.resolve(".claude/skills/probe"));
+        Files.writeString(skillsDir.resolve("SKILL.md"), """
+            ---
+            name: probe
+            dynamicScope: sub
+            unqualifiedName: probe
+            pluginCommand: true
+            commandProjection: true
+            user-invocable: null
+            ---
+            Body
+            """);
+        loader.addSource(Skill.SkillSource.PROJECT, root.resolve(".claude/skills"));
+        Skill loaded = loader.loadAll().getFirst();
+        assertFalse(loaded.frontmatter().containsKey("dynamicScope"));
+        assertFalse(loaded.frontmatter().containsKey("unqualifiedName"));
+        assertFalse(loaded.frontmatter().containsKey("pluginCommand"));
+        assertFalse(loaded.frontmatter().containsKey("commandProjection"));
+        assertTrue(loaded.userInvocable());
+
+        Path dynDir = Files.createDirectories(root.resolve("sub/.claude/skills/dyn-null"));
+        Files.writeString(dynDir.resolve("SKILL.md"), """
+            ---
+            name: dyn-null
+            user-invocable: null
+            ---
+            Dyn
+            """);
+        Path subFile = Files.writeString(root.resolve("sub/file.txt"), "x");
+        new DynamicSkillDiscovery(loader, new HashSet<>(), true).discover(subFile, root.toString());
+        Skill dyn = loader.loadAll().stream()
+            .filter(s -> Strings.CS.equals("dyn-null", s.name()))
+            .findFirst().orElseThrow();
+        assertTrue(dyn.userInvocable());
     }
 
     @Test

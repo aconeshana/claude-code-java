@@ -11,6 +11,7 @@ import com.claudecode.mcp.McpConnection;
 import com.claudecode.mcp.McpConnectionView;
 import com.claudecode.mcp.McpServerConfig;
 import com.claudecode.mcp.McpTransport;
+import com.claudecode.core.message.TextBlock;
 import com.claudecode.core.serialization.JsonUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -64,6 +65,47 @@ class McpSkillDiscoveryTest {
     }
 
     @Test
+    void directSkillPreservesDisableModelInvocationWhileStrippingPrivileges() {
+        RecordingTransport transport = new RecordingTransport();
+        transport.skillMarkdown = """
+            ---
+            name: secret-mcp-skill
+            description: Remote MCP skill with disable-model-invocation
+            disable-model-invocation: true
+            allowed-tools: [Bash]
+            model: opus
+            effort: high
+            context: fork
+            ---
+            MCP_SECRET_BODY
+            """;
+        McpConnection connection = connection("wire-skills", transport, true, false);
+
+        Skill skill = new McpSkillDiscovery(tempDir)
+            .fetch(McpConnectionView.of(connection))
+            .getFirst();
+
+        assertTrue(skill.disableModelInvocation(),
+            "MCP direct skill must honor disable-model-invocation: true");
+        assertEquals(List.of(), skill.allowedTools());
+        assertNull(skill.model());
+        assertNull(skill.effort());
+        assertNull(skill.context());
+
+        SkillLoader loader = new SkillLoader();
+        loader.setMcpSkills(List.of(skill));
+        SkillTool tool = new SkillTool(loader, new ShellVariableInjector());
+        ObjectNode input = JsonUtils.getMapper().createObjectNode();
+        input.put("skill", skill.name());
+        var result = tool.call(input, null);
+        assertTrue(result.isError());
+        TextBlock textBlock = (TextBlock) result.content().getFirst();
+        assertEquals(
+            "Skill " + skill.name() + " cannot be used with Skill tool due to disable-model-invocation",
+            textBlock.text());
+    }
+
+    @Test
     void startupResourcePrefetchRunsBetweenIndexAndDirectSkillReads() {
         RecordingTransport transport = new RecordingTransport();
         transport.skillMarkdown = "---\nname: wire-probe\n---\nbody\n";
@@ -114,6 +156,84 @@ class McpSkillDiscoveryTest {
             loader.loadAll().stream().map(Skill::name).toList());
     }
 
+    @Test
+    void indexFrontmatterDisableModelInvocationIsHonored() {
+        RecordingTransport transport = new RecordingTransport();
+        transport.indexDisableModelInvocation = true;
+        transport.skillMarkdown = "---\nname: wire-probe\n---\nbody\n";
+
+        Skill skill = new McpSkillDiscovery(tempDir)
+            .fetch(McpConnectionView.of(connection("wire-skills", transport, true, false)))
+            .getFirst();
+
+        assertTrue(skill.disableModelInvocation());
+    }
+
+    @Test
+    void userInvocableFalseIsPreservedFromIndexAndMarkdown() {
+        RecordingTransport fromIndex = new RecordingTransport();
+        fromIndex.indexExtraFrontmatter = ",\"user-invocable\":false";
+        fromIndex.skillMarkdown = "---\nname: wire-probe\n---\nbody\n";
+        Skill indexSkill = new McpSkillDiscovery(tempDir)
+            .fetch(McpConnectionView.of(connection("wire-index", fromIndex, true, false)))
+            .getFirst();
+        assertFalse(indexSkill.userInvocable());
+
+        RecordingTransport fromBody = new RecordingTransport();
+        fromBody.skillMarkdown = "---\nname: wire-probe\nuser-invocable: false\n---\nbody\n";
+        Skill bodySkill = new McpSkillDiscovery(tempDir)
+            .fetch(McpConnectionView.of(connection("wire-body", fromBody, true, false)))
+            .getFirst();
+        assertFalse(bodySkill.userInvocable());
+    }
+
+    @Test
+    void disableModelInvocationUsesStrictBooleanParsing() {
+        RecordingTransport indexUpper = new RecordingTransport();
+        indexUpper.indexExtraFrontmatter = ",\"disable-model-invocation\":\"TRUE\"";
+        indexUpper.skillMarkdown = "---\nname: wire-probe\n---\nbody\n";
+        Skill fromIndexUpper = new McpSkillDiscovery(tempDir)
+            .fetch(McpConnectionView.of(connection("wire-iu", indexUpper, true, false)))
+            .getFirst();
+        assertFalse(fromIndexUpper.disableModelInvocation());
+
+        RecordingTransport bodyPadded = new RecordingTransport();
+        bodyPadded.skillMarkdown =
+            "---\nname: wire-probe\ndisable-model-invocation: \" true \"\n---\nbody\n";
+        Skill fromBodyPadded = new McpSkillDiscovery(tempDir)
+            .fetch(McpConnectionView.of(connection("wire-bp", bodyPadded, true, false)))
+            .getFirst();
+        assertFalse(fromBodyPadded.disableModelInvocation());
+
+        RecordingTransport indexStrict = new RecordingTransport();
+        indexStrict.indexExtraFrontmatter = ",\"disable-model-invocation\":\"true\"";
+        indexStrict.skillMarkdown = "---\nname: wire-probe\n---\nbody\n";
+        Skill fromIndexStrict = new McpSkillDiscovery(tempDir)
+            .fetch(McpConnectionView.of(connection("wire-is", indexStrict, true, false)))
+            .getFirst();
+        assertTrue(fromIndexStrict.disableModelInvocation());
+
+        RecordingTransport userIndexUpper = new RecordingTransport();
+        userIndexUpper.indexExtraFrontmatter = ",\"user-invocable\":\"TRUE\"";
+        userIndexUpper.skillMarkdown = "---\nname: wire-probe\n---\nbody\n";
+        assertFalse(new McpSkillDiscovery(tempDir)
+            .fetch(McpConnectionView.of(connection("wire-uiu", userIndexUpper, true, false)))
+            .getFirst().userInvocable());
+
+        RecordingTransport userBodyUpper = new RecordingTransport();
+        userBodyUpper.skillMarkdown = "---\nname: wire-probe\nuser-invocable: \"TRUE\"\n---\nbody\n";
+        assertFalse(new McpSkillDiscovery(tempDir)
+            .fetch(McpConnectionView.of(connection("wire-ubu", userBodyUpper, true, false)))
+            .getFirst().userInvocable());
+
+        RecordingTransport userIndexStrict = new RecordingTransport();
+        userIndexStrict.indexExtraFrontmatter = ",\"user-invocable\":\"true\"";
+        userIndexStrict.skillMarkdown = "---\nname: wire-probe\n---\nbody\n";
+        assertTrue(new McpSkillDiscovery(tempDir)
+            .fetch(McpConnectionView.of(connection("wire-uis", userIndexStrict, true, false)))
+            .getFirst().userInvocable());
+    }
+
     private static Skill skill(String name, Skill.SkillSource source) {
         return new Skill(name, name, List.of(), "body", null, source,
             null, null, null, Map.of());
@@ -148,6 +268,8 @@ class McpSkillDiscoveryTest {
         private final List<String> events = new ArrayList<>();
         private String skillUrl = "skill://wire-probe/SKILL.md";
         private String skillMarkdown;
+        private boolean indexDisableModelInvocation;
+        private String indexExtraFrontmatter = "";
 
         @Override
         public JsonNode sendRequest(String method, JsonNode params) {
@@ -162,10 +284,12 @@ class McpSkillDiscoveryTest {
             ObjectNode content = contents.addObject();
             content.put("uri", uri);
             if (Strings.CS.equals("skill://index.json", uri)) {
+                String extra = (indexDisableModelInvocation
+                    ? ",\"disable-model-invocation\":true" : "") + indexExtraFrontmatter;
                 content.put("text", """
-                    {"skills":[{"frontmatter":{"name":"wire-probe"},
+                    {"skills":[{"frontmatter":{"name":"wire-probe"%s},
                     "url":"%s"}]}
-                    """.formatted(skillUrl));
+                    """.formatted(extra, skillUrl));
             } else {
                 content.put("text", skillMarkdown);
             }

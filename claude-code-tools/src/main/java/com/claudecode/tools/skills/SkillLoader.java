@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,12 +28,15 @@ public class SkillLoader {
     private static final String SKILL_EXTENSION = ".md";
     private static final String SKILL_FILE = "SKILL.md";
     private static final long MAX_SKILL_FILE_BYTES = 1_000_000L;
+    private static final Set<String> INTERNAL_FRONTMATTER_KEYS =
+        Set.of("dynamicScope", "unqualifiedName", "pluginCommand", "commandProjection");
 
     private final FrontmatterParser frontmatterParser;
     private final List<SourcePath> sourcePaths;
     private final Object cacheLock = new Object();
     private volatile List<Skill> cachedSkills;
     private volatile boolean enabled = true;
+    private volatile boolean projectSourcesEnabled = true;
     private volatile BiPredicate<String, String> sessionSkillFilter;
     private enum SourceLayout { SKILLS, LEGACY_COMMANDS }
     private record SourcePath(Skill.SkillSource source, Path directory, SourceLayout layout) {}
@@ -108,6 +112,20 @@ public class SkillLoader {
         return enabled;
     }
 
+    /** Records whether {@code PROJECT} skill sources are permitted by {@code --setting-sources}. */
+    public void setProjectSourcesEnabled(boolean projectSourcesEnabled) {
+        synchronized (cacheLock) {
+            if (this.projectSourcesEnabled != projectSourcesEnabled) {
+                this.projectSourcesEnabled = projectSourcesEnabled;
+                cachedSkills = null;
+            }
+        }
+    }
+
+    public boolean isProjectSourcesEnabled() {
+        return projectSourcesEnabled;
+    }
+
     /**
      * Installs an optional per-session skill enablement filter {@code (sessionId, skillName) -> enabled}.
      * {@link #loadAll()} continues returning all discovered skills for UI catalogs, while
@@ -179,7 +197,7 @@ public class SkillLoader {
     }
 
     void mergeDynamicProjectSkills(List<Skill> skills, Path workingDirectory) {
-        if (skills == null || skills.isEmpty()) return;
+        if (!projectSourcesEnabled || skills == null || skills.isEmpty()) return;
         synchronized (dynamicProjectSkills) {
             for (Skill skill : skills) {
                 dynamicProjectSkills.put(skill.name(), withDynamicScope(skill, workingDirectory));
@@ -218,8 +236,10 @@ public class SkillLoader {
     private List<Skill> loadAllUncached() {
         List<Skill> skills = new ArrayList<>();
         Set<String> seenFileIds = new HashSet<>();
+        boolean includeProject = projectSourcesEnabled;
 
         for (SourcePath entry : sourcePaths) {
+            if (!includeProject && entry.source() == Skill.SkillSource.PROJECT) continue;
             List<Skill> loaded = entry.layout() == SourceLayout.LEGACY_COMMANDS
                 ? loadLegacyCommandsFromDirectory(entry.directory(), entry.source())
                 : loadFromDirectory(entry.directory(), entry.source());
@@ -247,37 +267,39 @@ public class SkillLoader {
 
         // its description with the path scope. A base-name collision preserves
         // both commands by qualifying the nested one as <scope>:<name>.
-        Set<String> baseNames = new HashSet<>();
-        for (Skill skill : skills) baseNames.add(skill.name());
-        List<Skill> dynamicSnapshot;
-        synchronized (dynamicProjectSkills) {
-            dynamicSnapshot = List.copyOf(dynamicProjectSkills.values());
-        }
-        for (Skill skill : dynamicSnapshot) {
-            String scope = dynamicScope(skill);
-            if (scope == null) {
-                if (baseNames.add(skill.name())) skills.add(skill);
-                continue;
+        if (includeProject) {
+            Set<String> baseNames = new HashSet<>();
+            for (Skill skill : skills) baseNames.add(skill.name());
+            List<Skill> dynamicSnapshot;
+            synchronized (dynamicProjectSkills) {
+                dynamicSnapshot = List.copyOf(dynamicProjectSkills.values());
             }
-            if (baseNames.contains(skill.name())) {
-                String scopedName = scope + ":" + skill.name();
-                if (!baseNames.add(scopedName)) continue;
-                skills.add(withDynamicIdentity(
-                    skill,
-                    scopedName,
-                    skill.description() + " (scoped to " + scope
-                        + "/ — use this instead of the unscoped \"" + skill.name()
-                        + "\" skill when the files being changed are under " + scope + "/)",
-                    skill.name()));
-            } else {
-                baseNames.add(skill.name());
-                skills.add(withDynamicIdentity(
-                    skill,
-                    skill.name(),
-                    skill.description() + " (from " + scope
-                        + "/.claude/skills — applies when working on files under "
-                        + scope + "/)",
-                    null));
+            for (Skill skill : dynamicSnapshot) {
+                String scope = dynamicScope(skill);
+                if (scope == null) {
+                    if (baseNames.add(skill.name())) skills.add(skill);
+                    continue;
+                }
+                if (baseNames.contains(skill.name())) {
+                    String scopedName = scope + ":" + skill.name();
+                    if (!baseNames.add(scopedName)) continue;
+                    skills.add(withDynamicIdentity(
+                        skill,
+                        scopedName,
+                        skill.description() + " (scoped to " + scope
+                            + "/ — use this instead of the unscoped \"" + skill.name()
+                            + "\" skill when the files being changed are under " + scope + "/)",
+                        skill.name()));
+                } else {
+                    baseNames.add(skill.name());
+                    skills.add(withDynamicIdentity(
+                        skill,
+                        skill.name(),
+                        skill.description() + " (from " + scope
+                            + "/.claude/skills — applies when working on files under "
+                            + scope + "/)",
+                        null));
+                }
             }
         }
         for (int i = firstBuiltin; i < bundledSkills.size(); i++) {
@@ -297,7 +319,7 @@ public class SkillLoader {
         return new Skill(
             skill.name(), skill.description(), skill.allowedTools(), skill.content(),
             skill.sourceFile(), skill.source(), skill.model(), skill.effort(),
-            skill.context(), Map.copyOf(metadata));
+            skill.context(), Collections.unmodifiableMap(metadata));
     }
 
     private static String nestedScope(Skill skill, Path workingDirectory) {
@@ -336,7 +358,8 @@ public class SkillLoader {
         if (unqualifiedName != null) metadata.put("unqualifiedName", unqualifiedName);
         return new Skill(
             name, description, skill.allowedTools(), skill.content(), skill.sourceFile(),
-            skill.source(), skill.model(), skill.effort(), skill.context(), Map.copyOf(metadata));
+            skill.source(), skill.model(), skill.effort(), skill.context(),
+            Collections.unmodifiableMap(metadata));
     }
 
     /**
@@ -412,15 +435,17 @@ public class SkillLoader {
         try {
             String content = Files.readString(file);
             FrontmatterParser.ParseResult parsed = frontmatterParser.parse(content);
-            Object disabled = parsed.metadata().get("disable-model-invocation");
-            if (disabled instanceof Boolean b && b
-                    || disabled instanceof String s && Strings.CI.equals("true", s.trim())) {
+            Map<String, Object> metadata = parsed.metadata();
+            if (FrontmatterParser.parseBooleanFrontmatter(metadata.get("disable-model-invocation"))
+                    || FrontmatterParser.parseBooleanFrontmatter(
+                        metadata.get("disableModelInvocation"))) {
                 return null;
             }
             String description = descriptionOrFallback(parsed, "Custom command");
             return new Skill(
                 name, description, parsed.allowedTools(), parsed.body(), file, source,
-                parsed.model(), parsed.effort(), parsed.context(), parsed.metadata());
+                parsed.model(), parsed.effort(), parsed.context(),
+                sanitizeFrontmatter(parsed.metadata()));
         } catch (IOException e) {
             LOG.warn("Failed to load legacy command skill: {}", file, e);
             return null;
@@ -491,7 +516,7 @@ public class SkillLoader {
                     parsed.model(),
                     parsed.effort(),
                     parsed.context(),
-                    parsed.metadata()
+                    sanitizeFrontmatter(parsed.metadata())
             );
         } catch (IOException e) {
             LOG.warn("Failed to load plugin skill: {}", file, e);
@@ -555,8 +580,23 @@ public class SkillLoader {
                 parsed.model(),
                 parsed.effort(),
                 parsed.context(),
-                parsed.metadata()
+                sanitizeFrontmatter(parsed.metadata())
         );
+    }
+
+    private static Map<String, Object> sanitizeFrontmatter(Map<String, Object> metadata) {
+        if (metadata == null || metadata.isEmpty()) return Map.of();
+        boolean hasInternal = false;
+        for (String key : INTERNAL_FRONTMATTER_KEYS) {
+            if (metadata.containsKey(key)) {
+                hasInternal = true;
+                break;
+            }
+        }
+        if (!hasInternal) return metadata;
+        Map<String, Object> sanitized = new LinkedHashMap<>(metadata);
+        INTERNAL_FRONTMATTER_KEYS.forEach(sanitized::remove);
+        return Collections.unmodifiableMap(sanitized);
     }
 
     private static String descriptionOrFallback(
