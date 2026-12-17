@@ -227,7 +227,7 @@ class HeadlessTurnDriverTest {
             QuerySession.Submission.class.getClassLoader(),
             new Class<?>[] {QuerySession.Submission.class},
             (_, called, args) -> {
-                if (!called.getName().equals("submitMessage")) {
+                if (!Strings.CS.equals("submitMessage", called.getName())) {
                     throw new UnsupportedOperationException(called.getName());
                 }
                 prompts.add(args[0]);
@@ -268,7 +268,7 @@ class HeadlessTurnDriverTest {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (prompts.isEmpty() && System.nanoTime() < deadline) Thread.sleep(10);
         assertThat(prompts).hasSize(1);
-        assertThat((String) prompts.get(0))
+        assertThat((String) prompts.getFirst())
             .startsWith("[SYSTEM NOTIFICATION - NOT USER INPUT]\n")
             .endsWith(NOTIFICATION);
         assertThat(sources).containsExactly("task-notification");
@@ -299,7 +299,7 @@ class HeadlessTurnDriverTest {
         deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (prompts.size() < 2 && System.nanoTime() < deadline) Thread.sleep(10);
         assertThat(prompts).hasSize(2);
-        assertThat(prompts.get(0)).isEqualTo("research it");
+        assertThat(prompts.getFirst()).isEqualTo("research it");
         assertThat((String) prompts.get(1))
             .startsWith("[SYSTEM NOTIFICATION - NOT USER INPUT]\n")
             .endsWith(NOTIFICATION);
