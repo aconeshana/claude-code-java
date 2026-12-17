@@ -8,6 +8,7 @@ import com.claudecode.core.message.SystemMessage;
 import com.claudecode.core.message.TokenEstimator;
 import com.claudecode.core.message.Usage;
 import com.claudecode.core.message.UserMessage;
+import com.claudecode.core.model.ModelContextWindows;
 import java.util.ArrayList;
 import java.util.List;
 import org.apache.commons.lang3.StringUtils;
@@ -266,5 +267,40 @@ public interface MessageCompactor {
 
     default String getAutoCompactSource(String model) {
         return "auto";
+    }
+
+    /** Resolved context window for the model (custom model config or built-in default). */
+    default long getModelContextWindow(String model) {
+        return ModelContextWindows.defaultContextWindow(model);
+    }
+
+    /** Whether the model has a built-in default auto-compact window (311 HCt/yqe). */
+    default boolean hasModelDefaultWindow(String model) {
+        return false;
+    }
+
+    /** Fixed-prefix overflow report (2.1.311 Esr): prefix alone exceeds the compact threshold. */
+    record PrefixOverflow(long prefixTokens, long thresholdTokens, long totalInputTokens,
+                          long messagesEstimate, long snipTokensFreed,
+                          int documentBlockCount, int imageBlockCount) {}
+
+    default PrefixOverflow prefixOverflow(List<Message> messages, String model, long snipTokensFreed) {
+        return null;
+    }
+
+    /**
+     * 2.1.311 reactive-compaction inputs threaded from the query loop: the provider prompt-too-long
+     * counts and the caller's system prompt / thinking type.
+     */
+    record ReactiveCompactContext(Long promptTooLongGap, Long promptTooLongActual,
+                                  String systemPrompt, String thinkingType) {
+        public static final ReactiveCompactContext EMPTY =
+            new ReactiveCompactContext(null, null, null, null);
+    }
+
+    default CompactionResult compactConversation(List<Message> messages, boolean isAutoCompact,
+                                                  String customInstructions, String model,
+                                                  ReactiveCompactContext reactiveContext) {
+        return compactConversation(messages, isAutoCompact, customInstructions, model);
     }
 }

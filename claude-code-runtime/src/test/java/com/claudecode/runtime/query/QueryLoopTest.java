@@ -641,6 +641,11 @@ class QueryLoopTest {
             }
 
             @Override
+            public boolean isAutoCompactEnabled() {
+                return true;
+            }
+
+            @Override
             public boolean isReactiveCompactEnabled() {
                 return true;
             }
@@ -880,6 +885,11 @@ class QueryLoopTest {
             public boolean shouldAutoCompact(List<Message> messages, String model,
                                              String querySource) {
                 return false;
+            }
+
+            @Override
+            public boolean isAutoCompactEnabled() {
+                return true;
             }
 
             @Override

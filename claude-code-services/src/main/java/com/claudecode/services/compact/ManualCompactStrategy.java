@@ -27,6 +27,17 @@ interface ManualCompactStrategy {
                                                CompactAttachmentContext attachmentContext,
                                                String model);
 
+    /** Compacts with the provider's prompt-too-long calibration hints (2.1.311 reactive path). */
+    default MessageCompactor.CompactionResult compact(List<Message> messages,
+                                               CompactSummarizer compactSummarizer,
+                                               boolean isAutoCompact, String customInstructions,
+                                               CompactAttachmentContext attachmentContext,
+                                               String model,
+                                               MessageCompactor.ReactiveCompactContext reactiveContext) {
+        return compact(messages, compactSummarizer, isAutoCompact, customInstructions,
+            attachmentContext, model);
+    }
+
     /**
      * Compact only a portion of the conversation messages.
      *

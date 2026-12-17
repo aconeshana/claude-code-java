@@ -77,7 +77,7 @@ public class CompactService implements MessageCompactor {
         this.autoCompactEnabled = autoCompactEnabled;
         this.microcompact = new DefaultMicrocompactStrategy();
         this.autoCompact = new DefaultAutoCompactStrategy(tokenEstimator);
-        this.manualCompact = new DefaultManualCompactStrategy(tokenEstimator);
+        this.manualCompact = new DefaultManualCompactStrategy(tokenEstimator, this::getModelContextWindow);
     }
 
     /**
@@ -242,6 +242,70 @@ public class CompactService implements MessageCompactor {
         return autoCompact.isAtBlockingLimit(messages, model, isAutoCompactEnabled());
     }
 
+    @Override
+    public long getModelContextWindow(String model) {
+        return autoCompact.getModelContextWindow(model);
+    }
+
+    @Override
+    public boolean hasModelDefaultWindow(String model) {
+        return autoCompact.hasModelDefaultWindow(model);
+    }
+
+    @Override
+    public PrefixOverflow prefixOverflow(List<Message> messages, String model, long snipTokensFreed) {
+        long lastInput = 0;
+        for (int i = messages.size() - 1; i >= 0; i--) {
+            if (messages.get(i) instanceof AssistantMessage assistant
+                    && assistant.message() != null
+                    && assistant.message().usage() != null) {
+                Usage usage = assistant.message().usage();
+                long total = usage.inputTokens() + usage.cacheReadInputTokens()
+                    + usage.cacheCreationInputTokens();
+                if (total > 0) {
+                    lastInput = total;
+                    break;
+                }
+            }
+        }
+        if (lastInput <= 0) return null;
+        long estimate = tokenEstimator.tokenCountWithEstimation(
+            messages, model, DefaultAutoCompactStrategy.charsPerTokenForModel(model));
+        long prefix = Math.max(0L, lastInput - snipTokensFreed - estimate);
+        long threshold = autoCompact.getAutoCompactThreshold(model);
+        if (prefix <= threshold) return null;
+        int documents = 0;
+        int images = 0;
+        for (Message message : messages) {
+            if (message instanceof UserMessage user && user.message() != null
+                    && user.message().blocks() != null) {
+                int[] counts = countMediaBlocks(user.message().blocks());
+                documents += counts[0];
+                images += counts[1];
+            }
+        }
+        return new PrefixOverflow(
+            prefix, threshold, lastInput, estimate, snipTokensFreed, documents, images);
+    }
+
+    private static int[] countMediaBlocks(List<ContentBlock> blocks) {
+        int documents = 0;
+        int images = 0;
+        for (ContentBlock block : blocks) {
+            if (block instanceof DocumentBlock) {
+                documents++;
+            } else if (block instanceof ImageBlock) {
+                images++;
+            } else if (block instanceof ToolResultBlock toolResult
+                    && toolResult.content() != null) {
+                int[] nested = countMediaBlocks(toolResult.content());
+                documents += nested[0];
+                images += nested[1];
+            }
+        }
+        return new int[] {documents, images};
+    }
+
     /**
      * {@inheritDoc}
      *
@@ -321,6 +385,16 @@ public class CompactService implements MessageCompactor {
                                                  boolean isAutoCompact,
                                                  String customInstructions,
                                                  String model) {
+        return compactConversation(messages, isAutoCompact, customInstructions, model,
+                MessageCompactor.ReactiveCompactContext.EMPTY);
+    }
+
+    @Override
+    public MessageCompactor.CompactionResult compactConversation(List<Message> messages,
+                                                 boolean isAutoCompact,
+                                                 String customInstructions,
+                                                 String model,
+                                                 MessageCompactor.ReactiveCompactContext reactiveContext) {
         if (summarizer == null) {
 
             if (isAutoCompact) {
@@ -341,7 +415,8 @@ public class CompactService implements MessageCompactor {
             throw new CompactException("No CompactSummarizer configured");
         }
         MessageCompactor.CompactionResult result =
-                compactConversation(messages, summarizer, isAutoCompact, customInstructions, model);
+                compactWithSummarizer(messages, summarizer, isAutoCompact, customInstructions, model,
+                        reactiveContext);
         // A completed compaction (manual /compact or auto-compact) shrinks the conversation enough
         // that the thinking-clear latch's "keep only the last turn" state should re-evaluate from
         // scratch.
@@ -368,8 +443,18 @@ public class CompactService implements MessageCompactor {
                                                  boolean isAutoCompact,
                                                  String customInstructions,
                                                  String model) {
+        return compactWithSummarizer(messages, compactSummarizer, isAutoCompact, customInstructions,
+                model, MessageCompactor.ReactiveCompactContext.EMPTY);
+    }
+
+    private MessageCompactor.CompactionResult compactWithSummarizer(List<Message> messages,
+                                                 CompactSummarizer compactSummarizer,
+                                                 boolean isAutoCompact,
+                                                 String customInstructions,
+                                                 String model,
+                                                 MessageCompactor.ReactiveCompactContext reactiveContext) {
         return manualCompact.compact(messages, compactSummarizer, isAutoCompact, customInstructions,
-                buildAttachmentContext(), model);
+                buildAttachmentContext(), model, reactiveContext);
     }
 
     /**

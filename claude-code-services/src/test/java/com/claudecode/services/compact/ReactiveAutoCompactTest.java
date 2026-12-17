@@ -11,6 +11,7 @@ import com.claudecode.core.message.TextBlock;
 import com.claudecode.core.message.TokenEstimator;
 import com.claudecode.core.message.Usage;
 import com.claudecode.core.message.UserMessage;
+import org.apache.commons.lang3.Strings;
 import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -19,11 +20,7 @@ import com.claudecode.core.serialization.JsonUtils;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /** Wire-level assembly tests for the reactive auto-compact path. */
 class ReactiveAutoCompactTest {
@@ -213,7 +210,8 @@ class ReactiveAutoCompactTest {
             () -> service.compactConversation(
                 reactiveMessages(), true, null, "claude-sonnet-4-6"));
 
-        assertEquals(1, attempts[0]);
+        assertEquals(3, attempts[0],
+            "2.1.311 ladder: opening split, then last-resort head truncation before giving up");
         assertEquals("Reactive compact exhausted all API-round groups", failure.getMessage(),
             "after a PTL response, running out of completed prefixes is exhausted, not too_few_groups");
     }
@@ -383,6 +381,87 @@ class ReactiveAutoCompactTest {
             .map(TextBlock.class::cast)
             .map(TextBlock::text)
             .anyMatch(expected::equals);
+    }
+
+    @Test
+    void summaryMissingSummaryBlockIsRetriedOnceBeforeSucceeding() {
+        int[] calls = {0};
+        CompactSummarizer summarizer = new CompactSummarizer() {
+            @Override
+            public String summarize(List<Message> messages, String compactPrompt) {
+                return summarizeWithUsage(messages, compactPrompt).text();
+            }
+
+            @Override
+            public SummaryResult summarizeWithUsage(List<Message> messages, String compactPrompt) {
+                calls[0]++;
+                return new SummaryResult(calls[0] == 1
+                    ? "I will not use the required tags"
+                    : SummaryFixtures.asModelSummary("second reply"), Usage.EMPTY);
+            }
+        };
+        CompactService service = new CompactService(TokenEstimator.getInstance(), summarizer, true);
+
+        MessageCompactor.CompactionResult result = service.compactConversation(
+            reactiveMessages(), true, null, "claude-sonnet-4-6");
+
+        assertEquals(2, calls[0]);
+        assertNotNull(result);
+    }
+
+    @Test
+    void keptTailAddsVerbatimNoteToSummaryMessage() {
+        CompactSummarizer summarizer = new CompactSummarizer() {
+            @Override
+            public String summarize(List<Message> messages, String compactPrompt) {
+                return SummaryFixtures.asModelSummary("kept tail summary");
+            }
+        };
+        CompactService service = new CompactService(TokenEstimator.getInstance(), summarizer, true);
+
+        MessageCompactor.CompactionResult result = service.compactConversation(
+            reactiveMessages(), true, null, "claude-sonnet-4-6");
+
+        assertFalse(result.messagesToKeep().isEmpty());
+        UserMessage summary = (UserMessage) result.summaryMessages().getFirst();
+        assertTrue(Strings.CS.endsWith(summary.message().text(),
+            "something it says has not happened yet may already have happened in them."));
+    }
+
+    @Test
+    void providerCountsSeedTheSplitSoFirstAttemptKeepsMoreRounds() {
+        List<List<Message>> summarized = new ArrayList<>();
+        CompactSummarizer summarizer = new CompactSummarizer() {
+            @Override
+            public String summarize(List<Message> messages, String compactPrompt) {
+                summarized.add(List.copyOf(messages));
+                return SummaryFixtures.asModelSummary("seeded");
+            }
+        };
+        CompactService service = new CompactService(TokenEstimator.getInstance(), summarizer, true);
+        List<Message> history = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            history.add(user("u" + i, "question " + i + " " + "x".repeat(4000)));
+            history.add(assistant("a" + i, "msg-" + i, "answer " + i + " " + "y".repeat(4000),
+                Usage.EMPTY));
+        }
+        history.add(user("last", "go"));
+
+        service.compactConversation(history, true, null, "claude-sonnet-4-6",
+            new MessageCompactor.ReactiveCompactContext(40_000L, 240_000L, "sys", "adaptive"));
+        List<List<Message>> unseeded = new ArrayList<>();
+        CompactSummarizer plain = new CompactSummarizer() {
+            @Override
+            public String summarize(List<Message> messages, String compactPrompt) {
+                unseeded.add(List.copyOf(messages));
+                return SummaryFixtures.asModelSummary("plain");
+            }
+        };
+        new CompactService(TokenEstimator.getInstance(), plain, true)
+            .compactConversation(history, true, null, "claude-sonnet-4-6");
+
+        assertTrue(summarized.getFirst().size() < unseeded.getFirst().size(),
+            "a provider overflow gap must move older rounds into the kept tail before the first call");
     }
 
     private static AssistantMessage assistant(String uuid, String apiId, String text, Usage usage) {

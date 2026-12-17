@@ -1,6 +1,7 @@
 package com.claudecode.services.config;
 
 import com.claudecode.core.annotation.Explanation;
+import com.claudecode.core.coordinator.CoordinatorMode;
 import com.claudecode.permissions.RuleSource;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.file.Path;
@@ -22,15 +23,26 @@ public final class RuntimeSettings {
         return Math.max(1, GlobalConfigStore.getInt("messageIdleNotifThresholdMs", 60_000));
     }
 
-    /** Opt-in for provider-error-triggered compaction recovery. */
-    @Explanation("Opt-in bridge for ant-only REACTIVE_COMPACT")
+    /** Provider-error-triggered compaction recovery, enabled by default like 2.1.311. */
+    @Explanation("Reactive compaction is enabled by default; the setting only exists to opt out")
     public static boolean loadReactiveCompactEnabled() {
-        return booleanSetting("reactiveCompactEnabled", false);
+        return booleanSetting("reactiveCompactEnabled", true);
     }
 
     /** Reads the effective extended-thinking preference, defaulting to enabled. */
     public static boolean loadAlwaysThinkingEnabled() {
         return booleanSetting("alwaysThinkingEnabled", true);
+    }
+
+    /**
+     * Returns {@code showThinkingSummaries}, or {@code null} when the user never
+     * set it. 2.1.311 distinguishes "unset" from {@code false} here: an unset
+     * value leaves {@code thinking.display} off the wire so newer models take
+     * their own default ({@code omitted}), while an explicit value forces the
+     * matching display mode.
+     */
+    public static Boolean loadShowThinkingSummaries() {
+        return optionalBooleanSetting("showThinkingSummaries");
     }
 
     /** Reads the persisted Fast Mode preference; absent settings default to off. */
@@ -194,7 +206,8 @@ public final class RuntimeSettings {
         JsonNode user = SettingsSources.settingsForSource(
             RuleSource.USER_SETTINGS, SettingsPaths.currentSessionProjectRoot()).get("subagentMaxDepth");
         Integer value = user != null && user.isIntegralNumber() ? user.asInt() : null;
-        return value != null && value >= 1 && value <= 5 ? value : 2;
+        return value != null && value >= 1 && value <= 5
+            ? value : CoordinatorMode.defaultSpawnDepth();
     }
 
     /** Persists the user-global ordinary sub-agent nesting depth. */

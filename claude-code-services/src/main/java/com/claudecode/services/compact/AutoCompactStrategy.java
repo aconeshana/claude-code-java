@@ -1,6 +1,7 @@
 package com.claudecode.services.compact;
 
 import com.claudecode.core.message.Message;
+import com.claudecode.core.model.ModelContextWindows;
 
 import java.util.List;
 
@@ -47,4 +48,14 @@ interface AutoCompactStrategy {
     boolean isAtBlockingLimit(long tokenUsage, String model, boolean autoCompactEnabled);
 
     boolean isAtBlockingLimit(List<Message> messages, String model, boolean autoCompactEnabled);
+
+    /** Resolved context window for the model (custom model config or built-in default). */
+    default long getModelContextWindow(String model) {
+        return ModelContextWindows.defaultContextWindow(model);
+    }
+
+    /** Whether the model has a built-in default auto-compact window. */
+    default boolean hasModelDefaultWindow(String model) {
+        return false;
+    }
 }

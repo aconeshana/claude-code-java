@@ -21,7 +21,7 @@ class DefaultAutoCompactStrategyTest {
 
     @Test
     void sonnet46UsesThe200kModelDefaultAnd167kTrigger() {
-        assertEquals(200_000, DefaultAutoCompactStrategy.getModelContextWindow("claude-sonnet-4-6"));
+        assertEquals(200_000, DefaultAutoCompactStrategy.defaultModelContextWindow("claude-sonnet-4-6"));
         assertEquals(180_000, strategy.getEffectiveContextWindowSize("claude-sonnet-4-6"));
         assertEquals(167_000, strategy.getAutoCompactThreshold("claude-sonnet-4-6"));
         assertEquals("model-default", strategy.getAutoCompactSource("claude-sonnet-4-6"));
@@ -45,7 +45,7 @@ class DefaultAutoCompactStrategyTest {
     @Test
     void sonnet5UsesFallbackWindowAndTriggersAutoCompact() {
         assertEquals(200_000L,
-            DefaultAutoCompactStrategy.getModelContextWindow("anthropic.claude-sonnet-5"));
+            DefaultAutoCompactStrategy.defaultModelContextWindow("anthropic.claude-sonnet-5"));
         assertEquals(167_000L,
             strategy.getAutoCompactThreshold("anthropic.claude-sonnet-5"));
         assertTrue(strategy.shouldTrigger(
@@ -83,7 +83,7 @@ class DefaultAutoCompactStrategyTest {
     @Test
     void gpt56Uses372kModelDefaultAnd339kTrigger() {
         assertEquals(372_000L,
-            DefaultAutoCompactStrategy.getModelContextWindow("gpt-5.6-sol"));
+            DefaultAutoCompactStrategy.defaultModelContextWindow("gpt-5.6-sol"));
         assertEquals(352_000L, strategy.getEffectiveContextWindowSize("gpt-5.6-sol"));
         assertEquals(339_000L, strategy.getAutoCompactThreshold("gpt-5.6-sol"));
         assertEquals("model-default", strategy.getAutoCompactSource("gpt-5.6-sol"));

@@ -82,4 +82,23 @@ class AutoCompactTrackingStateTest {
         assertTrue(s.shouldRetry(), "a successful compact recloses the breaker");
         assertEquals(0, s.consecutiveFailures());
     }
+
+    @Test
+    void rapidRefillCounterTripsAfterThreeConsecutiveQuickRefills() {
+        AutoCompactTrackingState state = AutoCompactTrackingState.initial();
+        assertFalse(state.rapidRefillBreakerTripped());
+        for (int i = 1; i <= 3; i++) {
+            state = state.withSuccess("t" + i, state.nextConsecutiveRapidRefills())
+                .withTurnCounter(1);
+            assertEquals(i, state.nextConsecutiveRapidRefills());
+            assertEquals(i == 3, state.rapidRefillBreakerTripped());
+        }
+    }
+
+    @Test
+    void slowRefillResetsRapidRefillCounter() {
+        AutoCompactTrackingState state = AutoCompactTrackingState.initial()
+            .withSuccess("t1", 2).withTurnCounter(3);
+        assertEquals(0, state.nextConsecutiveRapidRefills());
+    }
 }

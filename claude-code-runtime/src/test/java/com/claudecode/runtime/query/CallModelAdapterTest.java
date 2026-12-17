@@ -40,6 +40,11 @@ class CallModelAdapterTest {
             }
 
             @Override
+            public boolean isAutoCompactEnabled() {
+                return true;
+            }
+
+            @Override
             public CompactionResult compactConversation(List<Message> messages,
                                                         boolean isAutoCompact) {
                 return compacted;

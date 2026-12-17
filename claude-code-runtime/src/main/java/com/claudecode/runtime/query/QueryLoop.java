@@ -22,7 +22,9 @@ import com.claudecode.core.engine.ToolResultBudget;
 import com.claudecode.core.engine.ToolSearchGate;
 import com.claudecode.core.engine.TranscriptSink;
 import com.claudecode.core.error.ErrorUtils;
+import com.claudecode.core.feature.CompactFeatureGate;
 import com.claudecode.core.imagestore.ImageResizer;
+import com.claudecode.core.model.ModelContextWindows;
 import com.claudecode.core.imagestore.ImageStore;
 import com.claudecode.core.message.AgentListingDeltaAttachment;
 import com.claudecode.core.message.ApiErrorMessages;
@@ -81,12 +83,15 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -233,7 +238,21 @@ class QueryLoop implements SdkEventSequencedIterator {
         }
     }
 
-    private record AutoCompactStep(QueryState state, boolean compacted) {}
+    private enum AutoCompactOutcome {
+        NONE,
+        NOT_NEEDED,
+        COMPACTED,
+        FAILED,
+        RAPID_REFILL_BREAKER
+    }
+
+    private record AutoCompactStep(QueryState state, boolean compacted,
+                                   AutoCompactOutcome outcome, String compactFailureDetail) {
+        AutoCompactStep(QueryState state, boolean compacted) {
+            this(state, compacted,
+                compacted ? AutoCompactOutcome.COMPACTED : AutoCompactOutcome.NONE, null);
+        }
+    }
 
     private record StreamResult(
         List<ContentBlock> toolUseBlocks,
@@ -583,6 +602,11 @@ class QueryLoop implements SdkEventSequencedIterator {
         if (!(ctx.state.transition() instanceof Continue.StopHookReentry)) {
             ctx.stopHookBlockingCount = 0;
         }
+        AutoCompactTrackingState trackingAtTop = ctx.state.autoCompactTracking();
+        if (trackingAtTop != null && trackingAtTop.compacted()) {
+            ctx.state = ctx.state.withAutoCompactTracking(
+                trackingAtTop.withTurnCounter(trackingAtTop.turnCounter() + 1));
+        }
         for (SystemMessage pending : engine.drainNotifications()) {
             emit(new SDKMessage.System(pending));
         }
@@ -623,29 +647,42 @@ class QueryLoop implements SdkEventSequencedIterator {
             engine.setCompactionOccurred(true);
         }
 
-        // /compact when proactive compaction did not produce a smaller
-        // conversation. Keep compact/session_memory fork queries exempt: they
-        // need to call the model precisely in order to reduce the context.
-        if (!compactionHappened
-                && compactService != null
-                && !Strings.CS.equals("compact", ctx.params.querySource())
-                && !Strings.CS.equals("session_memory", ctx.params.querySource())
-                && !(compactService.isReactiveCompactEnabled()
-                    && compactService.isAutoCompactEnabled())
-                && compactService.isAtBlockingLimit(
-                    engine.getMutableMessages(), config.model())) {
-            AssistantMessage errorMessage =
-                MessageFactory.createAssistantAPIErrorMessage(
-                    "Prompt is too long", null, "invalid_request");
-            engine.getMutableMessages().add(errorMessage);
-            emit(new SDKMessage.Assistant(errorMessage, engine.getTotalUsage()));
-            QueryHelpers.recordTranscript(engine, errorMessage);
-            QueryHelpers.dispatchStopFailure(engine);
-            Terminal terminal = new Terminal.PromptTooLong();
-            recordTraceDone(ctx, new LoopTraceObserver.EventSnapshot.BlockingLimitReached(), terminal);
-            emitResult(engine, terminal, null,
-                ctx.state.turnCount(), ctx.lastStopReason, ctx.loopStartTime);
-            return false;
+        // 2.1.311 blocking-limit pre-check. The check is suppressed when reactive
+        // compaction is available and the window comes from an explicit source
+        // (settings/model.json/env), when the query source is a suppressed side
+        // query, or when the plain-heron / gentle-anchor bypass applies — in all
+        // of those cases the provider decides and reactive compaction recovers.
+        if (!compactionHappened && compactService != null) {
+            String querySource = ctx.params.querySource();
+            boolean suppressedSource = CompactFeatureGate.isSuppressedQuerySource(querySource);
+            if (!suppressedSource
+                    && !Strings.CS.equals("compact", querySource)
+                    && !Strings.CS.equals("session_memory", querySource)) {
+                boolean autoCompactAndRemote =
+                    compactService.isAutoCompactEnabled() && CompactFeatureGate.remoteAllowed();
+                boolean autoWindowSource =
+                    Strings.CS.equals("auto", compactService.getAutoCompactSource(config.model()));
+                boolean skipPreempt = autoCompactAndRemote && autoWindowSource;
+                if (!skipPreempt
+                        && compactService.isAtBlockingLimit(
+                            engine.getMutableMessages(), config.model())
+                        && !(autoCompactAndRemote
+                            && (canBypassBlockingPreempt(ctx)
+                                || isCompactNotNeededAtBlockingLimit(ctx, acStep)))) {
+                    AssistantMessage errorMessage =
+                        MessageFactory.createAssistantAPIErrorMessage(
+                            blockingLimitErrorContent(acStep), null, "invalid_request");
+                    engine.getMutableMessages().add(errorMessage);
+                    emit(new SDKMessage.Assistant(errorMessage, engine.getTotalUsage()));
+                    QueryHelpers.recordTranscript(engine, errorMessage);
+                    QueryHelpers.dispatchStopFailure(engine);
+                    Terminal terminal = new Terminal.PromptTooLong();
+                    recordTraceDone(ctx, new LoopTraceObserver.EventSnapshot.BlockingLimitReached(), terminal);
+                    emitResult(engine, terminal, null,
+                        ctx.state.turnCount(), ctx.lastStopReason, ctx.loopStartTime);
+                    return false;
+                }
+            }
         }
 
         if (ctx.firstTurn) {
@@ -929,14 +966,39 @@ class QueryLoop implements SdkEventSequencedIterator {
                 || !ctx.compactService.isReactiveCompactEnabled()) {
             return null;
         }
-        if (ctx.hasAttemptedReactiveCompact) {
-            recordTraceDone(ctx, new LoopTraceObserver.EventSnapshot.ReactiveCompactAttempt(false),
-                new Terminal.StreamError("Automatic compaction failed", error));
-            emitAutomaticCompactionFailure(ctx.engine, ctx.state, ctx.lastStopReason,
-                ctx.loopStartTime, error);
-            return new ModelCallOutcome.Terminated();
-        }
-        AutoCompactStep recovery = runAutoCompactPhase(ctx.engine, ctx.params, ctx.state, true);
+            if (ctx.hasAttemptedReactiveCompact) {
+                recordTraceDone(ctx, new LoopTraceObserver.EventSnapshot.ReactiveCompactAttempt(false),
+                    new Terminal.StreamError("Automatic compaction failed", error));
+                emitAutomaticCompactionFailure(ctx.engine, ctx.state, ctx.lastStopReason,
+                    ctx.loopStartTime, error);
+                return new ModelCallOutcome.Terminated();
+            }
+            // 2.1.311 A3n: reactive compaction is eligible only while auto-compact
+            // (and its remote gate) is enabled and the query source is not excluded
+            // (compact / suppressed side queries / session_memory).
+            String querySource = ctx.params.querySource();
+            if (!ctx.compactService.isAutoCompactEnabled()
+                    || !CompactFeatureGate.remoteAllowed()
+                    || CompactFeatureGate.isCompactQuerySource(querySource)
+                    || CompactFeatureGate.isSuppressedQuerySource(querySource)) {
+                recordTraceDone(ctx, new LoopTraceObserver.EventSnapshot.ReactiveCompactAttempt(false),
+                    new Terminal.StreamError("Automatic compaction failed", error));
+                emitAutomaticCompactionFailure(ctx.engine, ctx.state, ctx.lastStopReason,
+                    ctx.loopStartTime, error);
+                return new ModelCallOutcome.Terminated();
+            }
+            long[] counts = parsePromptTooLongCounts(error.getMessage());
+            String thinkingType = ctx.config.isThinkingEnabled()
+                ? (ctx.config.thinkingBudgetTokens() == null ? "adaptive" : "enabled")
+                : "disabled";
+            MessageCompactor.ReactiveCompactContext reactiveContext =
+                new MessageCompactor.ReactiveCompactContext(
+                    counts != null ? counts[0] : null,
+                    counts != null ? counts[1] : null,
+                    ctx.systemPrompt,
+                    thinkingType);
+            AutoCompactStep recovery = runAutoCompactPhase(
+                ctx.engine, ctx.params, ctx.state, true, reactiveContext);
         ctx.state = recovery.state();
         if (recovery.compacted()) {
             ctx.apiRetryChainStartMs = null;
@@ -1561,6 +1623,13 @@ class QueryLoop implements SdkEventSequencedIterator {
 
     private AutoCompactStep runAutoCompactPhase(DefaultQuerySession engine, QueryParams params,
         QueryState state, boolean reactive) {
+        return runAutoCompactPhase(engine, params, state, reactive,
+            MessageCompactor.ReactiveCompactContext.EMPTY);
+    }
+
+    private AutoCompactStep runAutoCompactPhase(DefaultQuerySession engine, QueryParams params,
+        QueryState state, boolean reactive,
+        MessageCompactor.ReactiveCompactContext reactiveContext) {
         AutoCompactTrackingState tracking = state.autoCompactTracking();
         AutoCompactTrackingState effective = !reactive && tracking != null
             ? tracking : AutoCompactTrackingState.initial();
@@ -1577,8 +1646,25 @@ class QueryLoop implements SdkEventSequencedIterator {
         // so repeating the estimate here would recreate the dead session.
         if (!reactive && !compact.shouldAutoCompact(
                 engine.getMutableMessages(), params.model(), params.querySource())) {
-            return new AutoCompactStep(state, false);
+            return new AutoCompactStep(state, false, AutoCompactOutcome.NOT_NEEDED, null);
         }
+        if (!reactive) {
+            MessageCompactor.PrefixOverflow overflow =
+                compact.prefixOverflow(engine.getMutableMessages(), params.model(), 0L);
+            if (overflow != null) {
+                log.warn("autocompact: fixed prefix ~{} > threshold {} — compaction cannot help",
+                    overflow.prefixTokens(), overflow.thresholdTokens());
+            }
+            if (effective.rapidRefillBreakerTripped()) {
+                log.warn("autocompact: rapid-refill breaker tripped — {} consecutive refills "
+                        + "within <{} turns each (last was {} turns)",
+                    effective.nextConsecutiveRapidRefills(),
+                    AutoCompactTrackingState.RAPID_REFILL_TURNS, effective.turnCounter());
+                return new AutoCompactStep(state, false,
+                    AutoCompactOutcome.RAPID_REFILL_BREAKER, null);
+            }
+        }
+        int rapidRefills = reactive ? 0 : effective.nextConsecutiveRapidRefills();
         Consumer<CompactProgressEvent> notify = engine.getOnCompactProgress();
         HookDispatcher hooks = engine.getHookDispatcher();
 
@@ -1610,7 +1696,7 @@ class QueryLoop implements SdkEventSequencedIterator {
                 () -> reactive
                     ? params.deps().reactiveCompact(
                         engine.getMutableMessages(), params.model(), params.querySource(), effective,
-                        effectiveHookInstructions)
+                        effectiveHookInstructions, reactiveContext)
                     : params.deps().autocompact(
                         engine.getMutableMessages(), params.model(), params.querySource(), effective,
                         effectiveHookInstructions, snipTokensFreed));
@@ -1661,7 +1747,7 @@ class QueryLoop implements SdkEventSequencedIterator {
             }
             engine.loadCompactedMessages(post);
             state = state.withAutoCompactTracking(
-                    reactive ? null : effective.withSuccess(params.deps().uuid()))
+                    reactive ? null : effective.withSuccess(params.deps().uuid(), rapidRefills))
                 .withMaxOutputTokensOverride(null)
                 .withTransition(new Continue.Compact());
 
@@ -1715,7 +1801,7 @@ class QueryLoop implements SdkEventSequencedIterator {
             }
 
             state = state.withTurnCount(state.turnCount() + 1);
-            return new AutoCompactStep(state, true);
+            return new AutoCompactStep(state, true, AutoCompactOutcome.COMPACTED, null);
         } else if (result.consecutiveFailures() != null) {
             Usage compactionUsage = result.compactionUsage() != null
                 ? result.compactionUsage() : Usage.EMPTY;
@@ -1731,7 +1817,8 @@ class QueryLoop implements SdkEventSequencedIterator {
             }
             if (notify != null) notify.accept(new CompactProgressEvent.CompactEnd());
             emit(new SDKMessage.Status(null, "failed", result.compactError()));
-            return new AutoCompactStep(state, false);
+            return new AutoCompactStep(state, false, AutoCompactOutcome.FAILED,
+                compactFailureDetail(result.compactError()));
         }
         if (notify != null) notify.accept(new CompactProgressEvent.CompactEnd());
         emit(new SDKMessage.Status(null, null, null));
@@ -2463,6 +2550,77 @@ class QueryLoop implements SdkEventSequencedIterator {
         return error != null
             && ApiErrorMessages.classify(error.getMessage())
                 == ApiErrorMessages.TooLargeKind.PROMPT_TOO_LONG;
+    }
+
+    private static final Pattern PROMPT_TOO_LONG_COUNTS = Pattern.compile(
+        "(\\d+)\\s*tokens?\\s*>\\s*(\\d+)", Pattern.CASE_INSENSITIVE);
+
+    private static long[] parsePromptTooLongCounts(String message) {
+        if (message == null) return null;
+        Matcher matcher = PROMPT_TOO_LONG_COUNTS.matcher(message);
+        if (!matcher.find()) return null;
+        try {
+            long actual = Long.parseLong(matcher.group(1));
+            long limit = Long.parseLong(matcher.group(2));
+            long gap = actual - limit;
+            return new long[] {gap > 0 ? gap : 0L, actual};
+        } catch (NumberFormatException _) {
+            return null;
+        }
+    }
+
+    private static String compactFailureDetail(String compactError) {
+        if (StringUtils.isBlank(compactError)) return null;
+        return switch (compactError) {
+            case "too_few_groups", "aborted", "exhausted", "media_unstrippable", "error" -> null;
+            default -> compactError;
+        };
+    }
+
+    private static String blockingLimitErrorContent(AutoCompactStep step) {
+        String detail = step.compactFailureDetail();
+        if (detail == null) return "Prompt is too long";
+        String clipped = detail.length() <= 300 ? detail : detail.substring(0, 300) + "…";
+        return "Prompt is too long · automatic compaction failed: " + clipped;
+    }
+
+    /** 2.1.311 Cl / m1s: skip the local preempt so the provider can reject the real request. */
+    private boolean canBypassBlockingPreempt(LoopContext ctx) {
+        if (!CompactFeatureGate.plainHeron()) return false;
+        if (!ApiProviderScope.usesFirstPartyModelIds(ctx.config.llmClient().provider())) return false;
+        if (SubprocessEnvironment.get("ANTHROPIC_UNIX_SOCKET") != null) return false;
+        long window = ctx.compactService.getModelContextWindow(ctx.currentModel);
+        if (window >= 1_000_000L) return false;
+        String maxContext = SubprocessEnvironment.get("CLAUDE_CODE_MAX_CONTEXT_TOKENS");
+        if (StringUtils.isNotBlank(maxContext)) {
+            try {
+                if (Long.parseLong(maxContext.trim()) > 0) return false;
+            } catch (NumberFormatException _) {
+                // Non-numeric override is ignored, matching the original env parse.
+            }
+        }
+        if (ctx.compactService.hasModelDefaultWindow(ctx.currentModel)) return false;
+        return !isRecognizedModel(ctx.currentModel);
+    }
+
+    private static boolean isRecognizedModel(String model) {
+        if (StringUtils.isBlank(model)) return false;
+        String normalized = model.toLowerCase(Locale.ROOT);
+        return Strings.CS.contains(normalized, "claude") || Strings.CS.contains(normalized, "gpt-");
+    }
+
+    /** 2.1.311 El: auto-compact decided nothing was needed at the blocking limit. */
+    private boolean isCompactNotNeededAtBlockingLimit(LoopContext ctx, AutoCompactStep step) {
+        if (step.outcome() != AutoCompactOutcome.NOT_NEEDED) return false;
+        if (step.compactFailureDetail() != null) return false;
+        AutoCompactTrackingState tracking = ctx.state.autoCompactTracking();
+        if (tracking != null && tracking.consecutiveFailures() != 0) return false;
+        if (ctx.compactService.hasModelDefaultWindow(ctx.currentModel)) return false;
+        if (ctx.compactService.getModelContextWindow(ctx.currentModel)
+                < ModelContextWindows.DEFAULT_CONTEXT_WINDOW) return false;
+        if (!CompactFeatureGate.gentleAnchor()) return false;
+        log.debug("compact_not_needed_at_blocking_limit");
+        return true;
     }
 
     private String cacheTrajectoryHeader(

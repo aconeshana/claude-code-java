@@ -40,6 +40,15 @@ interface QueryDeps {
             customInstructions, 0);
     }
 
+    /** 2.1.311 reactive compaction with provider prompt-too-long calibration hints. */
+    default AutoCompactResult reactiveCompact(List<Message> messages, String model,
+                                               String querySource,
+                                               AutoCompactTrackingState tracking,
+                                               String customInstructions,
+                                               MessageCompactor.ReactiveCompactContext reactiveContext) {
+        return reactiveCompact(messages, model, querySource, tracking, customInstructions);
+    }
+
     /** Returns a new random UUID string. */
     String uuid();
 

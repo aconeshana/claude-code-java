@@ -127,6 +127,16 @@ final class DefaultAutoCompactStrategy implements AutoCompactStrategy {
         return isAtBlockingLimit(tokenUsage, model, autoCompactEnabled);
     }
 
+    @Override
+    public long getModelContextWindow(String model) {
+        return resolveModelContextWindow(model);
+    }
+
+    @Override
+    public boolean hasModelDefaultWindow(String model) {
+        return hasModelDefaultWindowStatic(model);
+    }
+
     static int charsPerTokenForModel(String model) {
         if (StringUtils.isBlank(model)) return 4;
         if (TokenEstimator.isGptModel(model)) return 4;
@@ -218,10 +228,10 @@ final class DefaultAutoCompactStrategy implements AutoCompactStrategy {
     private long resolveModelContextWindow(String model) {
         Long customWindow = customContextWindow(model);
         if (customWindow != null) return customWindow;
-        return getModelContextWindow(model);
+        return defaultModelContextWindow(model);
     }
 
-    static long getModelContextWindow(String model) {
+    static long defaultModelContextWindow(String model) {
         return ModelContextWindows.defaultContextWindow(model);
     }
 
@@ -230,7 +240,7 @@ final class DefaultAutoCompactStrategy implements AutoCompactStrategy {
         return value != null && value > 0 ? value : null;
     }
 
-    private static boolean hasModelDefaultWindow(String model) {
+    static boolean hasModelDefaultWindowStatic(String model) {
         if (StringUtils.isBlank(model)) return false;
         String normalized = model.toLowerCase(Locale.ROOT)
             .replace('_', '-')

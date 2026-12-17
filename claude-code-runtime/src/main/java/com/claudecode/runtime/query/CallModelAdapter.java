@@ -5,6 +5,7 @@ import org.apache.commons.lang3.Strings;
 import com.claudecode.core.engine.FallbackTriggeredError;
 import com.claudecode.core.engine.MessageCompactor;
 import com.claudecode.core.engine.StreamingClient;
+import com.claudecode.core.feature.CompactFeatureGate;
 import com.claudecode.core.message.Message;
 import com.claudecode.core.message.Usage;
 
@@ -69,14 +70,29 @@ class CallModelAdapter implements QueryDeps {
                                               String querySource,
                                               AutoCompactTrackingState tracking,
                                               String customInstructions) {
+        return reactiveCompact(messages, model, querySource, tracking, customInstructions,
+            MessageCompactor.ReactiveCompactContext.EMPTY);
+    }
+
+    @Override
+    public AutoCompactResult reactiveCompact(List<Message> messages, String model,
+                                              String querySource,
+                                              AutoCompactTrackingState tracking,
+                                              String customInstructions,
+                                              MessageCompactor.ReactiveCompactContext reactiveContext) {
         if (compactor == null
                 || Strings.CS.equals("compact", querySource)
-                || Strings.CS.equals("session_memory", querySource)) {
+                || Strings.CS.equals("session_memory", querySource)
+                || CompactFeatureGate.isSuppressedQuerySource(querySource)
+                || !compactor.isAutoCompactEnabled()
+                || !CompactFeatureGate.remoteAllowed()) {
             return new AutoCompactResult(null, null);
         }
         try {
             MessageCompactor.CompactionResult result =
-                compactor.compactConversation(messages, true, customInstructions, model);
+                compactor.compactConversation(messages, true, customInstructions, model,
+                    reactiveContext != null
+                        ? reactiveContext : MessageCompactor.ReactiveCompactContext.EMPTY);
             return new AutoCompactResult(result, 0, null);
         } catch (Exception e) {
             Usage failureUsage = e instanceof MessageCompactor.UsageBearingFailure usageFailure

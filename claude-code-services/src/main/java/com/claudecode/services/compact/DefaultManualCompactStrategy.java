@@ -2,6 +2,7 @@ package com.claudecode.services.compact;
 
 import com.claudecode.core.engine.FileStateCache;
 import com.claudecode.core.engine.MessageCompactor;
+import com.claudecode.core.feature.CompactFeatureGate;
 import com.claudecode.core.message.*;
 import com.claudecode.core.plan.PlanCatalogContext;
 import com.claudecode.services.compact.CompactAttachmentStateProvider.AsyncTask;
@@ -21,8 +22,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.function.ToLongFunction;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
@@ -41,20 +41,25 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
 
     private static final int MAX_RELEASED_MEDIA_CARRIER_RETRIES = 3;
 
-    private static final String PTL_RETRY_MARKER =
-        "[earlier conversation truncated for compaction retry]";
-
-    private static final Pattern PTL_TOKEN_COUNTS = Pattern.compile(
-        "prompt is too long[^0-9]*(\\d+)\\s*tokens?\\s*>\\s*(\\d+)",
-        Pattern.CASE_INSENSITIVE);
-
     private static final String SKILL_TRUNCATION_MARKER =
         "\n\n[... skill content truncated for compaction; use Read on the skill path if you need the full text]";
 
+    private static final String KEPT_TAIL_NOTE =
+        "The messages after this summary are the most recent messages from before compaction, "
+            + "kept verbatim. The summary was written without seeing them, so something it says "
+            + "has not happened yet may already have happened in them.";
+
     private final TokenEstimator tokenEstimator;
+    private final ReactiveCompactLadder ladder;
 
     DefaultManualCompactStrategy(TokenEstimator tokenEstimator) {
+        this(tokenEstimator, DefaultAutoCompactStrategy::defaultModelContextWindow);
+    }
+
+    DefaultManualCompactStrategy(TokenEstimator tokenEstimator,
+                                 ToLongFunction<String> contextWindow) {
         this.tokenEstimator = tokenEstimator;
+        this.ladder = new ReactiveCompactLadder(tokenEstimator, contextWindow);
     }
 
     @Override
@@ -62,9 +67,19 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
                                                        boolean isAutoCompact, String customInstructions,
                                                        CompactAttachmentContext attachmentContext,
                                                        String model) {
+        return compact(messages, compactSummarizer, isAutoCompact, customInstructions,
+                attachmentContext, model, MessageCompactor.ReactiveCompactContext.EMPTY);
+    }
+
+    @Override
+    public MessageCompactor.CompactionResult compact(List<Message> messages, CompactSummarizer compactSummarizer,
+                                                       boolean isAutoCompact, String customInstructions,
+                                                       CompactAttachmentContext attachmentContext,
+                                                       String model,
+                                                       MessageCompactor.ReactiveCompactContext reactiveContext) {
         return compactWithPrompt(messages, compactSummarizer, isAutoCompact,
                 CompactService.buildCompactPrompt(customInstructions), attachmentContext, model,
-                null);
+                null, reactiveContext);
     }
 
     private MessageCompactor.CompactionResult compactWithPrompt(List<Message> messages, CompactSummarizer compactSummarizer,
@@ -72,6 +87,17 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
                                                                   CompactAttachmentContext attachmentContext,
                                                                   String model,
                                                                   List<Message> attachmentPreservedMessages) {
+        return compactWithPrompt(messages, compactSummarizer, isAutoCompact, compactPrompt,
+            attachmentContext, model, attachmentPreservedMessages,
+            MessageCompactor.ReactiveCompactContext.EMPTY);
+    }
+
+    private MessageCompactor.CompactionResult compactWithPrompt(List<Message> messages, CompactSummarizer compactSummarizer,
+                                                                  boolean isAutoCompact, String compactPrompt,
+                                                                  CompactAttachmentContext attachmentContext,
+                                                                  String model,
+                                                                  List<Message> attachmentPreservedMessages,
+                                                                  MessageCompactor.ReactiveCompactContext reactiveContext) {
         if (messages.isEmpty()) {
 
             throw new CompactException("Not enough messages to compact.");
@@ -86,7 +112,8 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
         long compactStartedNanos = System.nanoTime();
 
         ReactiveSummary reactive = isAutoCompact
-            ? streamReactiveCompactSummary(messages, compactPrompt, compactSummarizer)
+            ? streamReactiveCompactSummary(
+                messages, compactPrompt, compactSummarizer, model, reactiveContext)
             : null;
         CompactSummarizer.SummaryResult result = reactive != null
             ? reactive.summary()
@@ -114,13 +141,16 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
         // session-continuation wrapper (analysis stripped, "This session is
         // being continued..." preamble; auto-compact adds the resume-directly
 
-        UserMessage summaryMessage = CompactService.createCompactSummaryMessage(
-                CompactService.buildCompactUserSummaryText(summary, true,
-                    attachmentContext != null ? attachmentContext.transcriptPath() : null));
-
         List<Message> messagesToKeep = reactive != null
-            ? clearPreservedAssistantUsage(reactive.messagesToKeep())
+            ? prepareKeptTail(reactive.messagesToKeep(), reactiveContext)
             : List.of();
+
+        String summaryText = CompactService.buildCompactUserSummaryText(summary, true,
+            attachmentContext != null ? attachmentContext.transcriptPath() : null);
+        if (!messagesToKeep.isEmpty()) {
+            summaryText = summaryText + "\n\n" + KEPT_TAIL_NOTE;
+        }
+        UserMessage summaryMessage = CompactService.createCompactSummaryMessage(summaryText);
 
         // Generate post-compact attachments — see the 5 producer methods below.
         List<Message> attachments = buildPostCompactAttachments(
@@ -159,37 +189,27 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
                                    List<Message> messagesToKeep) {}
 
     private ReactiveSummary streamReactiveCompactSummary(
-            List<Message> messages, String compactPrompt, CompactSummarizer compactSummarizer) {
-        List<Message> projected = MessageConstants.getMessagesAfterCompactBoundary(messages).stream()
-            .filter(message -> !(message instanceof ProgressMessage))
-            .toList();
-        List<List<Message>> groups = MessageGrouping.groupByApiRound(projected);
-        if (groups.size() < 2) {
-            throw new CompactException("Not enough API-round groups for reactive compact");
-        }
+            List<Message> messages, String compactPrompt, CompactSummarizer compactSummarizer,
+            String model, MessageCompactor.ReactiveCompactContext reactiveContext) {
+        ReactiveCompactLadder.Result outcome = ladder.run(
+            messages, compactPrompt, model, reactiveContext,
+            (payload, alreadyStripped) -> summarizeWithMediaRetry(
+                payload, compactPrompt, compactSummarizer, alreadyStripped));
+        return new ReactiveSummary(outcome.summary(), outcome.messagesToKeep());
+    }
 
-        int groupsToPreserve = 1;
+    private ReactiveCompactLadder.Attempt summarizeWithMediaRetry(
+            List<Message> toSummarize, String compactPrompt, CompactSummarizer compactSummarizer,
+            boolean alreadyStripped) {
         List<Message> mediaRetryMessages = null;
         int releasedCarrierRetries = 0;
         boolean genericMediaRetry = false;
-        boolean sawPromptTooLong = false;
-        while (groupsToPreserve < groups.size()) {
-            int split = groups.size() - groupsToPreserve;
-            List<Message> toSummarize = groups.subList(0, split).stream()
-                .flatMap(List::stream)
-                .toList();
-            if (toSummarize.stream().noneMatch(AssistantMessage.class::isInstance)) {
-                if (sawPromptTooLong) {
-                    throw new CompactException("Reactive compact exhausted all API-round groups");
-                }
-                throw new CompactException("Not enough completed API rounds for reactive compact");
-            }
-
-            CompactSummarizer.SummaryResult response;
+        while (true) {
             try {
-                response = compactSummarizer.summarizeWithUsage(
-                    mediaRetryMessages != null ? mediaRetryMessages : toSummarize,
-                    compactPrompt);
+                CompactSummarizer.SummaryResult response = compactSummarizer.summarizeWithUsage(
+                    mediaRetryMessages != null ? mediaRetryMessages : toSummarize, compactPrompt);
+                return new ReactiveCompactLadder.Attempt(
+                    response, alreadyStripped || genericMediaRetry);
             } catch (RuntimeException failure) {
                 ReleasedMediaRetry.MediaError mediaError = ReleasedMediaRetry.classify(failure);
                 if (mediaError == null) throw failure;
@@ -217,24 +237,31 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
                 }
                 throw new CompactException("media_unstrippable");
             }
-            mediaRetryMessages = null;
-            releasedCarrierRetries = 0;
-            genericMediaRetry = false;
-            if (StringUtils.isBlank(response.text())) {
-                throw new CompactException(
-                    "summarization produced empty response", response.usage());
-            }
-            if (!Strings.CS.startsWith(response.text(), CompactService.PROMPT_TOO_LONG_MARKER)) {
-                List<Message> keep = groups.subList(split, groups.size()).stream()
-                    .flatMap(List::stream)
-                    .toList();
-                return new ReactiveSummary(response, keep);
-            }
-
-            sawPromptTooLong = true;
-            groupsToPreserve++;
         }
-        throw new CompactException("Reactive compact exhausted all API-round groups");
+    }
+
+    private static List<Message> prepareKeptTail(List<Message> kept,
+                                                 MessageCompactor.ReactiveCompactContext context) {
+        List<Message> cleared = clearPreservedAssistantUsage(kept);
+        String thinkingType = context != null ? context.thinkingType() : null;
+        if (!CompactFeatureGate.thinkingStripDecision(thinkingType).strip()) return cleared;
+        return cleared.stream().map(message -> {
+            if (!(message instanceof AssistantMessage assistant) || assistant.message() == null
+                    || assistant.message().content() == null) {
+                return message;
+            }
+            List<ContentBlock> remaining = assistant.message().content().stream()
+                .filter(block -> !(block instanceof ThinkingBlock)
+                    && !(block instanceof RedactedThinkingBlock))
+                .toList();
+            if (remaining.isEmpty() || remaining.size() == assistant.message().content().size()) {
+                return message;
+            }
+            AssistantContent content = assistant.message();
+            return assistant.withMessage(new AssistantContent(content.id(), remaining,
+                content.usage(), content.model(), content.stopReason(), content.stopSequence(),
+                content.stopDetails()));
+        }).toList();
     }
 
     private static List<Message> clearPreservedAssistantUsage(List<Message> messages) {
@@ -243,22 +270,12 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
                 return message;
             }
             AssistantContent content = assistant.message();
-            return new AssistantMessage(
-                assistant.uuid(),
-                AssistantContent.of(content.id(), content.content(), Usage.EMPTY),
-                assistant.isApiErrorMessage(),
-                assistant.parentUuidValue(),
-                assistant.timestampValue(),
-                assistant.attributionSkill(),
-                assistant.attributionPlugin(),
-                assistant.attributionMcpServer(),
-                assistant.attributionMcpTool(),
-                assistant.apiError(),
-                assistant.error());
+            return assistant.withMessage(
+                AssistantContent.of(content.id(), content.content(), Usage.EMPTY));
         }).toList();
     }
 
-    private static List<Message> stripImagesFromMessages(List<Message> messages) {
+    static List<Message> stripImagesFromMessages(List<Message> messages) {
         List<Message> result = new ArrayList<>(messages.size());
         boolean changed = false;
         for (Message msg : messages) {
@@ -386,60 +403,13 @@ final class DefaultManualCompactStrategy implements ManualCompactStrategy {
      * a synthetic user marker when the retained suffix would otherwise begin with an assistant.
      */
     List<Message> truncateHeadForPTLRetry(List<Message> messages, String promptTooLongResponse) {
-        List<Message> input = messages;
-        if (!messages.isEmpty() && messages.getFirst() instanceof UserMessage user
-                && user.isMeta() && user.message() != null
-                && Strings.CS.equals(PTL_RETRY_MARKER, user.message().text())) {
-            input = messages.subList(1, messages.size());
-        }
-
-        List<List<Message>> groups = MessageGrouping.groupByApiRound(input);
-        if (groups.size() < 2) {
+        List<Message> truncated = ladder.truncateHead(
+            messages, ReactiveCompactLadder.parseGap(promptTooLongResponse), false);
+        if (truncated == null) {
             throw new CompactException(
                 "Cannot truncate further — only one message group remaining");
         }
-
-        Long tokenGap = promptTooLongTokenGap(promptTooLongResponse);
-        int dropCount;
-        if (tokenGap != null) {
-            long accumulated = 0;
-            dropCount = 0;
-            for (List<Message> group : groups) {
-                accumulated += tokenEstimator.estimateTokenCount(group);
-                dropCount++;
-                if (accumulated >= tokenGap) break;
-            }
-        } else {
-            dropCount = Math.max(1, Math.floorDiv(groups.size(), 5));
-        }
-        dropCount = Math.min(dropCount, groups.size() - 1);
-        if (dropCount < 1) {
-            throw new CompactException(
-                "Cannot truncate further — only one message group remaining");
-        }
-
-        List<Message> result = new ArrayList<>();
-        for (int index = dropCount; index < groups.size(); index++) {
-            result.addAll(groups.get(index));
-        }
-        if (!result.isEmpty() && result.getFirst() instanceof AssistantMessage) {
-            result.addFirst(MessageFactory.createUserMessage(PTL_RETRY_MARKER, true));
-        }
-        return result;
-    }
-
-    private static Long promptTooLongTokenGap(String response) {
-        if (response == null) return null;
-        Matcher matcher = PTL_TOKEN_COUNTS.matcher(response);
-        if (!matcher.find()) return null;
-        try {
-            long actual = Long.parseLong(matcher.group(1));
-            long limit = Long.parseLong(matcher.group(2));
-            long gap = actual - limit;
-            return gap > 0 ? gap : null;
-        } catch (NumberFormatException _) {
-            return null;
-        }
+        return truncated;
     }
 
     @Override
