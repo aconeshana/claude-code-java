@@ -69,6 +69,20 @@ BASE_URL=$(awk '/^READY /{print $2}' "$RUN/fake-model.log")
 - One fake server scripts one tool call. For a second script, start a second server with its own `--requests-dir` and point the steps file's `ANTHROPIC_BASE_URL` at it.
 - The server records every body as `$RUN/requests/request-NN.json`. That is the wire-level cross-check.
 
+### Injected LLM endpoint (multi-turn, custom models, or hooks)
+
+When a journey needs multi-turn interactions, custom protocols (`anthropic`, `chat`, `responses`, `gemini`), or pre-configured `settings.json` hooks (`Stop`, `SubagentStop`, `SessionStart`, …), inject any standard LLM server by its `base_url`, `api_key`, `model`, and `protocol` via `helpers/llm_config.py` (or directly in `tui-steps.json` under `"llm"` and `"settings"`). The skill treats every injected endpoint uniformly as a standard LLM provider:
+
+```bash
+python3 .claude/skills/verify-poco/helpers/llm_config.py \
+  --config "$RUN/config" --workspace "$RUN/workspace" \
+  --base-url "$LLM_BASE_URL" --api-key "$LLM_API_KEY" \
+  --model "${LLM_MODEL:-claude-sonnet-4-5}" --protocol "${LLM_PROTOCOL:-anthropic}" \
+  --settings-file "$RUN/hooks-settings.json"
+```
+
+This writes `$RUN/config/.claude.json` (trust + onboarding), `$RUN/config/model.json` (routing both main turns and side queries to the injected server), and merges `$RUN/config/settings.json` without clobbering existing hooks. Pass `--shell-exports` to emit `ANTHROPIC_BASE_URL`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, and `JAVA_HOME` for `poco.jar web -d` or CLI invocations.
+
 ### TUI
 
 There is no long-lived server. Each drive launches its own PTY process through the helper, which always stops its child. The isolated config (`$RUN/config/.claude.json`, which trusts the workspace and skips onboarding) is written on launch. Run the helper once with `--prepare` to write it without launching, so doctor can pass before the first drive:
@@ -159,6 +173,7 @@ It checks: JDK 25 (resolved the same way `tui_drive.py` resolves it), the copied
 | `{"wait": {"prompt_empty": true, "timeout": 20}}` | Ready: empty `❯` prompt at the bottom |
 | `{"wait": {"text": "..."}}` | Substring appears anywhere on the rendered screen |
 | `{"wait": {"prompt": "/config"}}` | Substring appears in the bottom prompt line (menu filtering) |
+| `{"wait": {"file": "/path", "min_lines": 3, "contains": "..."}}` | Wait for an observable workspace or hook side-effect file; add `"allow_timeout": true` on any `wait` step to capture mid-loop screenshots without aborting |
 | `{"send": "text"}` | Literal typing; `"paste": true` wraps it in bracketed paste |
 | `{"key": "enter"}` | Named key: `enter`, `escape`, `tab`, `shift-tab`, `backspace`, `up`, `down`, `left`, `right`, `pageup`, `pagedown`, `home`, `end`, `ctrl-home`, `ctrl-end`, `ctrl-c`, `ctrl-d`, `ctrl-o`; `"repeat": n` |
 | `{"sleep": 1.5}` | Seconds |
@@ -258,7 +273,8 @@ All helpers are Python 3 with no install beyond the two documented prerequisites
 | Helper | Requires | Purpose |
 |--------|----------|---------|
 | `helpers/fake_model.py` | stdlib | Anthropic Messages server: text or scripted tool_use, records requests |
-| `helpers/tui_drive.py` | pexpect, pyte, psutil, pillow from `/tmp/ccj-perf/pydeps` | Launch the TUI in a PTY, run a step list, dump text and render PNG screenshots (`--prepare` writes the config only) |
+| `helpers/llm_config.py` | stdlib | Seed `.claude.json`, `model.json`, and merged `settings.json` for any injected standard LLM endpoint (`base_url`, `api_key`, `model`, `protocol`) |
+| `helpers/tui_drive.py` | pexpect, pyte, psutil, pillow from `/tmp/ccj-perf/pydeps` | Launch the TUI in a PTY, run a step list (including `"llm"`/`"settings"` injection and `wait.file` bounded loop observation), dump text and render PNG screenshots |
 | `helpers/tui_screenshot.py` | pillow (and pyte for `--ansi`) | Render a `pyte.Screen` buffer or raw ANSI capture to PNG, and stack before/after comparison PNGs |
 | `helpers/web_drive.py` | `websocket-client` | Headless Chrome CDP driver for the Web UI (includes `screenshot [--full-page]`) |
 | `helpers/doctor.py` | stdlib | Read-only readiness check for a run directory (`--web-config` for cross-surface) |

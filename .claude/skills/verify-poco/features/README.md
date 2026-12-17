@@ -51,3 +51,4 @@ Keep implementation details out of the map. Name only user paths, stable handles
 - [Resume and rewind](./resume-rewind.md) — resume a saved session from the command line and from inside the TUI, then rewind to an earlier message.
 - [The web turn reaches the TUI](./web-to-tui.md) — send from the Web UI, then find and resume that same session in the TUI.
 - [Web composer controls](./web-composer.md) — switch model, reasoning effort, and permission mode from the composer chips.
+- [Goal and stop hooks](./goal-and-stop-hooks.md) — set `/goal` stopping conditions, run `Stop` and `SubagentStop` hooks, and capture bounded loop evidence across TUI and Web UI.

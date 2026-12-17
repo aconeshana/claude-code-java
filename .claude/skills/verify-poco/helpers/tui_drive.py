@@ -1,39 +1,15 @@
 #!/usr/bin/env python3
 """Drive the poco TUI through a real PTY with a scripted step list.
 
-Reuses ``scripts/pty_ui_benchmark.py`` (PtySession, isolated_config, screen
-predicates) so verification and the latency benchmark see the same terminal.
-One invocation owns one process: it launches, runs every step, dumps the
-requested screens, and always stops the child.
+Reuses ``scripts/pty_ui_benchmark.py`` (PtySession, screen predicates) so
+verification and the latency benchmark see the same terminal. One invocation
+owns one process: it launches, runs every step, dumps the requested screens,
+and always stops the child.
 
-Setup (one-time, outside the repository)::
-
-    python3 -m pip install --target /tmp/ccj-perf/pydeps pexpect pyte psutil
-
-Usage::
-
-    python3 .claude/skills/verify-poco/helpers/tui_drive.py --steps steps.json
-
-``steps.json``::
-
-    {
-      "jar": "claude-code-app/build/libs/poco-<version>.jar",
-      "workspace": "/tmp/poco-verify-run/workspace",
-      "config": "/tmp/poco-verify-run/config",
-      "evidence": "/tmp/poco-verify-run/evidence",
-      "args": ["--strict-mcp-config"],
-      "env": {
-        "ANTHROPIC_BASE_URL": "http://127.0.0.1:<port>",
-        "ANTHROPIC_API_KEY": "poco-verify-key"
-      },
-      "steps": [
-        {"wait": {"prompt_empty": true, "timeout": 15}},
-        {"send": "hello"},
-        {"key": "enter"},
-        {"wait": {"text": "FAKE_MODEL_TURN_OK", "timeout": 15}},
-        {"dump": "tui-turn.txt"}
-      ]
-    }
+Supports standard dependency-injected LLM endpoints via top-level ``"llm"``
+(``{"base_url": "...", "api_key": "...", "model": "...", "protocol": "anthropic"}``)
+and non-destructive ``"settings"`` overlays (preserving pre-seeded ``settings.json``
+and ``model.json`` files under ``config``).
 
 Step keys (one per object):
 
@@ -43,7 +19,9 @@ Step keys (one per object):
   ``end``, ``ctrl-end``, ``ctrl-home``, ``ctrl-c``, ``ctrl-d``, ``ctrl-o``,
   or any single character. ``"repeat"`` sends it more than once.
 * ``wait`` — ``text`` (whole screen), ``prompt`` (bottom prompt contains),
-  ``prompt_empty``, with ``timeout`` seconds (default 5).
+  ``prompt_empty``, or ``file`` (side-effect path, with optional ``min_lines``
+  and ``contains``), with ``timeout`` seconds (default 5) and optional
+  ``allow_timeout: true`` for bounded observation of non-terminating loops.
 * ``sleep`` — seconds.
 * ``dump`` — write the rendered screen text to ``<evidence>/<name>``.
 * ``screenshot`` — render the current colored terminal buffer (via
@@ -51,7 +29,8 @@ Step keys (one per object):
   string or ``{"path": "name.png", "title": "...", "cursor": true, "theme": "dark"}``.
 * ``print`` — print the rendered screen to stdout.
 
-Optional top-level ``steps.json`` keys: ``"rows"`` (default 40), ``"cols"`` (default 120).
+Optional top-level ``steps.json`` keys: ``"rows"`` (default 40), ``"cols"`` (default 120),
+``"llm"`` (standard LLM server object), ``"settings"`` (merged into ``settings.json``).
 """
 
 from __future__ import annotations
@@ -60,6 +39,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import time
 
@@ -72,11 +52,11 @@ DEFAULT_PYDEPS = Path(os.environ.get("CCJ_PERF_PYDEPS", "/tmp/ccj-perf/pydeps"))
 if DEFAULT_PYDEPS.is_dir():
     sys.path.insert(0, str(DEFAULT_PYDEPS))
 
+from llm_config import apply_llm_and_settings  # noqa: E402
 from pty_ui_benchmark import (  # noqa: E402 - path setup must run first
     COLS,
     ROWS,
     PtySession,
-    isolated_config,
     prompt_is_empty,
 )
 
@@ -102,7 +82,23 @@ KEYS = {
 }
 
 
-def run(wait_for, session: PtySession, step: dict[str, object]) -> None:
+def file_predicate(path: Path, min_lines: int, contains: str | None) -> bool:
+    if not path.is_file():
+        return False
+    try:
+        content = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    if min_lines > 0:
+        non_empty = [ln for ln in content.splitlines() if ln.strip()]
+        if len(non_empty) < min_lines:
+            return False
+    if contains is not None and contains not in content:
+        return False
+    return True
+
+
+def run(wait_fn, session: PtySession, step: dict[str, object]) -> None:
     if "send" in step:
         text = str(step["send"]).encode()
         if step.get("paste"):
@@ -120,35 +116,59 @@ def run(wait_for, session: PtySession, step: dict[str, object]) -> None:
         return
     if "wait" in step:
         spec = step["wait"]
+        if not isinstance(spec, dict):
+            raise SystemExit(f"wait step must be an object: {spec}")
         timeout = float(spec.get("timeout", 5.0))
+        allow_timeout = bool(spec.get("allow_timeout", False))
         if spec.get("prompt_empty"):
-            wait_for(session, prompt_is_empty, timeout, f"prompt_empty after {timeout}s")
+            wait_fn(session, prompt_is_empty, timeout,
+                    f"prompt_empty after {timeout}s", allow_timeout)
         elif "prompt" in spec:
             needle = str(spec["prompt"])
-            wait_for(session, lambda c: needle in c.bottom_prompt(), timeout,
-                     f"prompt containing {needle!r} after {timeout}s")
+            wait_fn(session, lambda c: needle in c.bottom_prompt(), timeout,
+                    f"prompt containing {needle!r} after {timeout}s", allow_timeout)
         elif "text" in spec:
             needle = str(spec["text"])
-            wait_for(session, lambda c: needle in c.text(), timeout,
-                     f"screen containing {needle!r} after {timeout}s")
+            wait_fn(session, lambda c: needle in c.text(), timeout,
+                    f"screen containing {needle!r} after {timeout}s", allow_timeout)
+        elif "file" in spec:
+            target_file = Path(str(spec["file"]))
+            min_lines = int(spec.get("min_lines", 1))
+            contains = str(spec["contains"]) if "contains" in spec else None
+            wait_fn(
+                session,
+                lambda _c: file_predicate(target_file, min_lines, contains),
+                timeout,
+                f"file {target_file} (min_lines={min_lines}, contains={contains!r}) after {timeout}s",
+                allow_timeout,
+            )
         else:
-            raise SystemExit(f"wait step needs text, prompt, or prompt_empty: {spec}")
+            raise SystemExit(f"wait step needs text, prompt, prompt_empty, or file: {spec}")
         return
     if "dump" in step or "screenshot" in step or "print" in step:
         return
     raise SystemExit(f"unknown step: {step}")
 
 
-def wait_for(session: PtySession, predicate, timeout: float, detail: str) -> None:
+def wait_for(
+    session: PtySession,
+    predicate,
+    timeout: float,
+    detail: str,
+    allow_timeout: bool = False,
+) -> None:
     try:
         session.wait_for(predicate, timeout)
     except TimeoutError as error:
+        if allow_timeout:
+            print(f"WAIT_TIMEOUT_ALLOWED: {detail}", flush=True)
+            return
         screen = " | ".join(line for line in session.capture.lines() if line)
         raise SystemExit(f"timed out waiting for {detail}\nlast screen:\n{screen[-2000:]}") from error
 
 
 def java_executable() -> str:
-    """Honor JAVA_HOME first: a `java` on PATH can be older than the JDK 25 toolchain."""
+    """Honor JAVA and JAVA_HOME first, then auto-resolve JDK 25 on macOS if available."""
     override = os.environ.get("JAVA")
     if override:
         return override
@@ -157,16 +177,33 @@ def java_executable() -> str:
         candidate = Path(home) / "bin" / "java"
         if candidate.is_file():
             return str(candidate)
+    java_home_tool = Path("/usr/libexec/java_home")
+    if java_home_tool.is_file():
+        proc = subprocess.run([str(java_home_tool), "-v", "25"],
+                              capture_output=True, text=True, check=False)
+        resolved = proc.stdout.strip()
+        if proc.returncode == 0 and resolved and (Path(resolved) / "bin" / "java").is_file():
+            return str(Path(resolved) / "bin" / "java")
     return "java"
 
 
-def prepare(spec: dict[str, object]) -> None:
-    """Write the isolated config without launching, so doctor can pass first."""
+def seed_config(spec: dict[str, object]) -> dict[str, str]:
     workspace = Path(str(spec["workspace"]))
     config = Path(str(spec["config"]))
-    workspace.mkdir(parents=True, exist_ok=True)
-    isolated_config(config, workspace)
-    print(f"prepared config {config} for workspace {workspace}", flush=True)
+    llm = spec.get("llm") if isinstance(spec.get("llm"), dict) else None
+    settings_overlay = spec.get("settings") if isinstance(spec.get("settings"), dict) else None
+    return apply_llm_and_settings(
+        config_dir=config,
+        workspace=workspace,
+        llm=llm,
+        settings_overlay=settings_overlay,
+    )
+
+
+def prepare(spec: dict[str, object]) -> None:
+    """Write or merge the isolated config without launching, so doctor can pass first."""
+    seed_config(spec)
+    print(f"prepared config {spec['config']} for workspace {spec['workspace']}", flush=True)
 
 
 def main() -> int:
@@ -180,17 +217,18 @@ def main() -> int:
         prepare(spec)
         return 0
 
-    jar = REPO / spec["jar"]
+    raw_jar = Path(str(spec["jar"])).expanduser()
+    jar = raw_jar if raw_jar.is_absolute() else (REPO / raw_jar)
     if not jar.is_file():
         raise SystemExit(f"jar not found: {jar} (build it first, see SKILL.md Launch)")
-    workspace = Path(spec["workspace"])
-    config = Path(spec["config"])
-    evidence = Path(spec.get("evidence", workspace.parent / "evidence"))
-    workspace.mkdir(parents=True, exist_ok=True)
+    workspace = Path(str(spec["workspace"]))
+    config = Path(str(spec["config"]))
+    evidence = Path(str(spec.get("evidence", workspace.parent / "evidence")))
     evidence.mkdir(parents=True, exist_ok=True)
-    isolated_config(config, workspace)
+    injected_env = seed_config(spec)
 
-    env = dict(spec.get("env", {}))
+    env = dict(injected_env)
+    env.update(dict(spec.get("env", {})))
     env.setdefault("DISABLE_AUTOUPDATER", "1")
     rows = int(spec.get("rows", ROWS))
     cols = int(spec.get("cols", COLS))

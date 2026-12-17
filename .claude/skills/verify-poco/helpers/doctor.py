@@ -63,6 +63,13 @@ def java_executable() -> str:
     home = os.environ.get("JAVA_HOME")
     if home and (Path(home) / "bin" / "java").is_file():
         return str(Path(home) / "bin" / "java")
+    java_home_tool = Path("/usr/libexec/java_home")
+    if java_home_tool.is_file():
+        proc = subprocess.run([str(java_home_tool), "-v", "25"],
+                              capture_output=True, text=True, check=False)
+        candidate = proc.stdout.strip()
+        if proc.returncode == 0 and candidate and (Path(candidate) / "bin" / "java").is_file():
+            return str(Path(candidate) / "bin" / "java")
     return "java"
 
 
