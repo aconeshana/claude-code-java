@@ -146,6 +146,19 @@ final class CliBackgroundTasksPort implements GatewayBackgroundTasksPort {
             .orElse(false);
     }
 
+    @Override
+    public AgentState agentState(String agentId) {
+        if (StringUtils.isBlank(agentId)) return AgentState.UNKNOWN;
+        return taskRegistry.get(agentId)
+            .filter(task -> task.type() == TaskType.LOCAL_AGENT)
+            .map(task -> switch (task.status()) {
+                case COMPLETED -> AgentState.COMPLETED;
+                case FAILED, KILLED -> AgentState.FAILED;
+                case PENDING, RUNNING, PAUSED -> AgentState.RUNNING;
+            })
+            .orElse(AgentState.UNKNOWN);
+    }
+
     private ShellEntry toShellEntry(TaskState task) {
         LocalShellTask handle = taskRegistry.getShellHandle(task.id()).orElse(null);
         String command = handle != null && StringUtils.isNotBlank(handle.getCommand())

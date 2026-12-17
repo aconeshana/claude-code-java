@@ -67,6 +67,31 @@ describe('sessionStatus', () => {
   })
 })
 
+describe('sessionStatus with running subagents', () => {
+  it('shows an ongoing dot for an idle owner whose background subagent still runs', () => {
+    expect(sessionStatus(IDLE, undefined, 1)).toEqual({
+      state: 'ongoing', labelKey: 'status.subagentsRunning.one', labelParams: { n: 1 },
+    })
+    expect(sessionStatus(undefined, undefined, 3)).toEqual({
+      state: 'ongoing', labelKey: 'status.subagentsRunning.other', labelParams: { n: 3 },
+    })
+  })
+
+  it('ranks pending interaction and a running turn above running subagents', () => {
+    expect(sessionStatus(RUNNING, 'approval', 2).state).toBe('warning')
+    expect(sessionStatus(RUNNING, undefined, 2).labelKey).toBe('status.running')
+  })
+
+  it('ranks running subagents above an unread completion', () => {
+    expect(sessionStatus(COMPLETED, undefined, 1).labelKey).toBe('status.subagentsRunning.one')
+  })
+
+  it('treats zero and absent counts as no subagents', () => {
+    expect(sessionStatus(IDLE, undefined, 0).state).toBe('idle')
+    expect(sessionStatus(IDLE, undefined, undefined).state).toBe('idle')
+  })
+})
+
 describe('showSessionStatus', () => {
   it('hides the dot when idle, regardless of Web or TUI ownership', () => {
     expect(showSessionStatus(session(), IDLE)).toBe(false)
@@ -80,5 +105,10 @@ describe('showSessionStatus', () => {
     expect(showSessionStatus(session(), COMPLETED)).toBe(true)
     expect(showSessionStatus(session(), undefined, 'approval')).toBe(true)
     expect(showSessionStatus(session(), undefined, 'question')).toBe(true)
+  })
+
+  it('shows the dot while the session still has running subagents', () => {
+    expect(showSessionStatus(session({ running_subagent_count: 2 }), IDLE)).toBe(true)
+    expect(showSessionStatus(session({ running_subagent_count: 0 }), IDLE)).toBe(false)
   })
 })

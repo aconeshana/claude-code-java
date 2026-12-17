@@ -2,7 +2,15 @@ package com.claudecode.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claudecode.core.message.AssistantContent;
+import com.claudecode.core.message.AssistantMessage;
 import com.claudecode.core.message.Message;
+import com.claudecode.core.message.MessageOrigin;
+import com.claudecode.core.message.TextBlock;
+import com.claudecode.core.message.ToolResultBlock;
+import com.claudecode.core.message.ToolUseBlock;
+import com.claudecode.core.message.Usage;
+import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.core.message.MessageContent;
 import com.claudecode.core.message.SDKMessage;
 import com.claudecode.core.message.UserMessage;
@@ -22,6 +30,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 /** Ledger lifecycle around the port and registry, without the HTTP layer. */
@@ -97,6 +106,35 @@ class ContextTimelineLedgerTest {
 
         assertThat(ledger.timeline("tui-a")).isPresent();
         assertThat(port.breakdownCalls).isEqualTo(1);
+        ledger.close();
+    }
+
+    @Test
+    void runningSubagentCountFollowsTheTaskRegistryUntilTheAgentSettles() {
+        MultiPort port = new MultiPort();
+        AtomicReference<GatewayBackgroundTasksPort.AgentState> state =
+            new AtomicReference<>(GatewayBackgroundTasksPort.AgentState.RUNNING);
+        ContextTimelineLedger ledger = new ContextTimelineLedger(
+            registry, port, _ -> state.get(), _ -> false);
+        port.rows.put("headless", List.of(
+            user("research it"),
+            new AssistantMessage(UUID.randomUUID().toString(),
+                new AssistantContent("r1", List.of(new ToolUseBlock("call-1", "Agent",
+                    JsonUtils.getMapper().createObjectNode())), Usage.EMPTY, "m", "tool_use", null),
+                false, null, Instant.now()),
+            new UserMessage(UUID.randomUUID().toString(),
+                MessageContent.ofBlocks(List.of(new ToolResultBlock("call-1",
+                    List.of(new TextBlock("launched")), false))),
+                false, false,
+                Map.of("isAsync", true, "status", "async_launched", "agentId", "agent-1"),
+                MessageOrigin.TOOL_RESULT, null, Instant.now(), null, null)));
+        ledger.attach(session("headless"));
+
+        assertThat(ledger.runningSubagentCount("headless")).isEqualTo(1);
+        assertThat(ledger.runningSubagentCount("unfollowed")).isZero();
+
+        state.set(GatewayBackgroundTasksPort.AgentState.COMPLETED);
+        assertThat(ledger.runningSubagentCount("headless")).isZero();
         ledger.close();
     }
 

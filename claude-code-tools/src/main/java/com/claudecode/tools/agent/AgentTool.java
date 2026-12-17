@@ -850,6 +850,7 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
             launchedAgentId, handle, startedAt);
         registry.registerAgent(handle);
         registry.registerAgentName(agentName, launchedAgentId);
+        registry.routeNotification(launchedAgentId, context.messageQueueManager());
 
         Path outputPath = outputDirOverride != null
             ? outputDirOverride.resolve(task.id() + ".output")

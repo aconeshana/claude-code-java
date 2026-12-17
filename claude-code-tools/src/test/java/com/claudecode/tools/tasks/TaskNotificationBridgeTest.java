@@ -46,6 +46,43 @@ class TaskNotificationBridgeTest {
     }
 
     @Test
+    void routedBackgroundAgentNotifiesItsOwnerQueueWhenNoGlobalQueueIsWired() {
+        TaskRegistry registry = new TaskRegistry(TaskStore.inMemory());
+        TaskRegistry.setGlobalForTest(registry);
+        MessageQueueManager owner = new MessageQueueManager();
+        MessageQueueManager other = new MessageQueueManager();
+
+        TaskState task = registry.store().create(TaskType.LOCAL_AGENT, "research");
+        registry.store().updateStatus(task.id(), TaskStatus.RUNNING);
+        registry.routeNotification(task.id(), owner);
+        registry.store().updateStatus(task.id(), TaskStatus.COMPLETED);
+
+        assertEquals(1, owner.size(), "the launching session's queue gets the completion");
+        assertEquals(0, other.size());
+        QueuedCommand cmd = owner.peek();
+        assertEquals("task-notification", cmd.mode());
+        assertTrue(Strings.CS.contains(cmd.text(), "<task-id>" + task.id() + "</task-id>"), cmd.text());
+        assertTrue(Strings.CS.contains(cmd.text(), "<status>completed</status>"), cmd.text());
+    }
+
+    @Test
+    void routeIsIgnoredWhenAGlobalQueueAlreadyOwnsDelivery() {
+        TaskRegistry registry = new TaskRegistry(TaskStore.inMemory());
+        TaskRegistry.setGlobalForTest(registry);
+        MessageQueueManager global = new MessageQueueManager();
+        new TaskNotificationBridge(global).register();
+        MessageQueueManager owner = new MessageQueueManager();
+
+        TaskState task = registry.store().create(TaskType.LOCAL_AGENT, "research");
+        registry.store().updateStatus(task.id(), TaskStatus.RUNNING);
+        registry.routeNotification(task.id(), owner);
+        registry.store().updateStatus(task.id(), TaskStatus.COMPLETED);
+
+        assertEquals(1, global.size());
+        assertEquals(0, owner.size());
+    }
+
+    @Test
     void enqueuesSubagentNotification_withAgentType() {
         TaskRegistry.setGlobalForTest(new TaskRegistry(TaskStore.inMemory()));
         MessageQueueManager queue = new MessageQueueManager();

@@ -105,4 +105,18 @@ public interface GatewayBackgroundTasksPort {
     default boolean isAgentRunning(String agentId) {
         return false;
     }
+
+    /** Where a background sub-agent stands in this process's task registry. */
+    enum AgentState {
+        RUNNING,
+        COMPLETED,
+        FAILED,
+        /** The registry no longer knows the agent (evicted, or another process owned it). */
+        UNKNOWN
+    }
+
+    /** The sub-agent's registry state; defaults to {@link #isAgentRunning} for simple ports. */
+    default AgentState agentState(String agentId) {
+        return isAgentRunning(agentId) ? AgentState.RUNNING : AgentState.UNKNOWN;
+    }
 }

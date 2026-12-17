@@ -12,6 +12,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 
@@ -27,6 +28,7 @@ final class GatewaySessionListingProjection {
     private final MirrorHub mirror;
     private final TranscriptSessionActions sessionActions;
     private final RemoteWorkerPool remoteWorkers;
+    private final ToIntFunction<String> runningSubagents;
 
     GatewaySessionListingProjection(
             GatewaySessionCatalogPort catalog,
@@ -34,13 +36,15 @@ final class GatewaySessionListingProjection {
             GatewayHeadlessSessions headless,
             MirrorHub mirror,
             TranscriptSessionActions sessionActions,
-            RemoteWorkerPool remoteWorkers) {
+            RemoteWorkerPool remoteWorkers,
+            ToIntFunction<String> runningSubagents) {
         this.catalog = catalog;
         this.registry = registry;
         this.headless = headless;
         this.mirror = mirror;
         this.sessionActions = sessionActions;
         this.remoteWorkers = remoteWorkers;
+        this.runningSubagents = runningSubagents;
     }
 
     /**
@@ -103,6 +107,7 @@ final class GatewaySessionListingProjection {
                     if (mirror.runningSince(entry.id()).isPresent()) {
                         sessionNode.put("running", true);
                     }
+                    putRunningSubagents(sessionNode, entry.id());
                     sessionNode.put("interactive", isInteractive(entry.id(), remoteIds));
                     sessionArray.add(sessionNode);
                 }
@@ -137,10 +142,17 @@ final class GatewaySessionListingProjection {
             if (registry.isCurrent(info.id())) node.put("active", true);
             if (headless.isOpen(info.id())) node.put("headless_open", true);
             if (mirror.runningSince(info.id()).isPresent()) node.put("running", true);
+            putRunningSubagents(node, info.id());
             node.put("interactive", isInteractive(info.id(), remoteIds));
             array.add(node);
         }
         return body;
+    }
+
+    /** Omit-when-zero, like {@code running}: background sub-agents outlive the main turn. */
+    private void putRunningSubagents(ObjectNode node, String sessionId) {
+        int count = runningSubagents.applyAsInt(sessionId);
+        if (count > 0) node.put("running_subagent_count", count);
     }
 
     private boolean isInteractive(String sessionId, Set<String> remoteIds) {

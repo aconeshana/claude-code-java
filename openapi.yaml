@@ -2755,6 +2755,13 @@ components:
             headless_open (routable): a session can be open and idle, or running
             while not the one on screen. Only sessions the gateway follows (the
             active session and open headless sessions) can report it.
+        running_subagent_count:
+          type: integer
+          minimum: 1
+          description: |
+            Background subagents of this session still running after the main
+            turn ended; omitted when zero. Only sessions the gateway follows
+            can report it.
     OpenedSession:
       type: object
       properties:

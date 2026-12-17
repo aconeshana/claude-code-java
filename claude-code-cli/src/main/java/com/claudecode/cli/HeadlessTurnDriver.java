@@ -20,6 +20,8 @@ import com.claudecode.core.message.MessageFactory;
 import com.claudecode.core.message.SDKMessage;
 import com.claudecode.core.message.SystemMessage;
 import com.claudecode.core.message.TextBlock;
+import com.claudecode.core.queue.MessageQueueManager;
+import com.claudecode.core.queue.QueuedCommand;
 import com.claudecode.permissions.PermissionGate;
 import com.claudecode.permissions.PermissionRule;
 import com.claudecode.permissions.RuleSource;
@@ -29,6 +31,7 @@ import com.claudecode.runtime.sessionhost.SessionHostSubmission;
 import com.claudecode.runtime.turn.SessionEventHub;
 import com.claudecode.runtime.turn.TurnOutcome;
 import com.claudecode.runtime.turn.UserInput;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -62,6 +65,9 @@ final class HeadlessTurnDriver {
     private final Consumer<String> onSummaryChanged;
     private final PermissionGate permissionGate;
     private final AtomicBoolean fallbackSummaryApplied;
+    private final Object wakeLock = new Object();
+    private boolean turnInFlight;
+    private MessageQueueManager wakeQueue;
 
     HeadlessTurnDriver(QuerySession engine, SessionEventHub events,
             RemoteSubmissionPrompt.FilePersister persister) {
@@ -148,23 +154,67 @@ final class HeadlessTurnDriver {
         }
     }
 
+    /**
+     * Wakes this idle session with a turn when a background task's
+     * {@code <task-notification>} lands in {@code queue} (the TUI's idle queue
+     * wakeup). A notification arriving mid-turn waits for that turn to end.
+     */
+    void bindNotificationWakeup(MessageQueueManager queue) {
+        synchronized (wakeLock) {
+            wakeQueue = queue;
+        }
+        queue.addListener(this::wakeForQueuedNotification);
+        wakeForQueuedNotification();
+    }
+
+    private void wakeForQueuedNotification() {
+        synchronized (wakeLock) {
+            if (wakeQueue == null || turnInFlight) return;
+            // Claimed before the dequeue: the dequeue itself notifies listeners.
+            turnInFlight = true;
+            QueuedCommand command = wakeQueue.dequeue(cmd -> cmd.agentId() == null
+                && Strings.CS.equals("task-notification", cmd.mode()));
+            if (command == null) {
+                turnInFlight = false;
+                return;
+            }
+            if (transcriptSink != null && StringUtils.isNotBlank(sessionId)) {
+                transcriptSink.recordPromptStart(sessionId, "sdk");
+            }
+            start(new SessionHostSubmission(command.text(), null, null, null), true);
+        }
+    }
+
     /** Runs one turn; the returned stage completes when the turn ends. */
     CompletionStage<Void> submit(SessionHostSubmission submission) {
+        synchronized (wakeLock) {
+            turnInFlight = true;
+        }
+        return start(submission, false);
+    }
+
+    private CompletionStage<Void> start(SessionHostSubmission submission, boolean notification) {
         RemoteSubmissionPrompt assembled =
             RemoteSubmissionPrompt.assemble(submission, persister);
         String prompt = assembled.prompt();
         CompletableFuture<Void> done = new CompletableFuture<>();
+        done.whenComplete((_, _) -> {
+            synchronized (wakeLock) {
+                turnInFlight = false;
+            }
+            wakeForQueuedNotification();
+        });
         long startedNanos = System.nanoTime();
         String mode = StringUtils.defaultIfBlank(permissionModeSupplier.get(), "default");
         // Synchronous on the caller thread: the gateway's turn-scoped
         // subscription must observe onTurnStart before any message.
         events.onTurnStart(UserInput.of(prompt, prompt,
             assembled.pasted().isEmpty() ? null : assembled.pasted(), mode)
-            .withInputOrigin("web"));
+            .withInputOrigin(notification ? "task-notification" : "web"));
         triggerSessionTitling(prompt);
         Thread.ofVirtual().name("headless-turn", 0).start(() ->
             SessionCostState.runWith(costState, () -> runTurn(
-                prompt, assembled, startedNanos, done)));
+                prompt, assembled, startedNanos, done, notification)));
         return done;
     }
 
@@ -205,14 +255,17 @@ final class HeadlessTurnDriver {
             String prompt,
             RemoteSubmissionPrompt assembled,
             long startedNanos,
-            CompletableFuture<Void> done) {
+            CompletableFuture<Void> done,
+            boolean notification) {
         boolean userCancel;
         boolean recordedApiError = false;
         ActiveInvocation active = new ActiveInvocation(permissionGate);
         try {
             Object effectivePrompt = prompt;
-            SubmitOptions submitOptions = SubmitOptions.withPastedContents(
-                "user", assembled.pasted());
+            SubmitOptions submitOptions = notification
+                ? SubmitOptions.of("task-notification")
+                    .withPromptIdentity(UUID.randomUUID().toString(), Instant.now())
+                : SubmitOptions.withPastedContents("user", assembled.pasted());
 
             Optional<ParsedSlashCommand> parsedSlash = commandRegistry != null && commandContext != null
                 ? SlashCommandParser.parse(prompt)

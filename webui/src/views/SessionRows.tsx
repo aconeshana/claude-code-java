@@ -9,9 +9,10 @@
  * "..." row menu (rename/fork/archive/delete — see below) ported from
  * upstream's `sessionMenuItems`.
  * - `sessionStatuses` — the pending-interaction-first status ordering, for the
- * two kinds this gateway produces (approval, question). `plan-review` and the
- * subagent counts have no wire equivalent; `running` and `completed` do, via
- * {@link SessionActivity} — see `sessionStatus` and `showSessionStatus`.
+ * two kinds this gateway produces (approval, question). `plan-review` has no
+ * wire equivalent; `running` and `completed` come via {@link SessionActivity},
+ * and the running-subagent count via the catalog's `running_subagent_count` —
+ * see `sessionStatus` and `showSessionStatus`.
  * - `timeLabel`/`displayTitle` helpers (search-result and hover-card variants
  * dropped — no search, no HoverCard in this port).
  * Dropped by subtraction (no backend surface): workspace rename/delete menus,
@@ -50,14 +51,29 @@ export function timeLabel(updatedAt: number, now: number, t: RowTranslate): stri
   return unit === 'now' ? t('time.now') : t(`time.${unit}`, { n })
 }
 
-/** Session status presentation, reduced from upstream's `sessionStatuses`. */
+/**
+ * Session status presentation, reduced from upstream's `sessionStatuses`.
+ * Precedence matches upstream: pending interaction, running turn, running
+ * subagents, unread completion, idle. A background subagent outlives the main
+ * turn, so an idle owner row keeps its ongoing dot while one still runs.
+ */
 export function sessionStatus(
   activity: SessionActivity | undefined,
   pending?: PendingInteraction,
-): { state: StateDotState; labelKey: string } {
+  runningSubagentCount?: number,
+): { state: StateDotState; labelKey: string; labelParams?: { n: number } } {
   if (pending === 'approval') return { state: 'warning', labelKey: 'status.waitingApproval' }
   if (pending === 'question') return { state: 'warning', labelKey: 'status.waitingAnswer' }
   if (activity?.running === true) return { state: 'ongoing', labelKey: 'status.running' }
+  if (runningSubagentCount !== undefined && runningSubagentCount > 0) {
+    return {
+      state: 'ongoing',
+      labelKey: runningSubagentCount === 1
+        ? 'status.subagentsRunning.one'
+        : 'status.subagentsRunning.other',
+      labelParams: { n: runningSubagentCount },
+    }
+  }
   if (activity?.completed === true) return { state: 'done', labelKey: 'status.completed' }
   return { state: 'idle', labelKey: 'status.idle' }
 }
@@ -69,14 +85,14 @@ export function sessionStatus(
  * (`primaryStatus.state !== 'idle'`), leaving the 16px slot blank rather than
  * showing a grey dot. Active signals use StateDot's native semantics:
  * amber (`warning`) for pending approval/question, blue chase (`ongoing`) for
- * running, and green (`done`) for an unread completion.
+ * a running turn or running subagents, and green (`done`) for an unread completion.
  */
 export function showSessionStatus(
-  _session: CatalogSession,
+  session: CatalogSession,
   activity: SessionActivity | undefined,
   pending?: PendingInteraction,
 ): boolean {
-  return sessionStatus(activity, pending).state !== 'idle'
+  return sessionStatus(activity, pending, session.running_subagent_count).state !== 'idle'
 }
 
 /**
@@ -260,7 +276,7 @@ export function SessionNodeItem({ session, selected, pinned = false, now, activi
   onTogglePin?: ((session: CatalogSession) => void) | undefined
   t: RowTranslate
 }) {
-  const status = sessionStatus(activity, pending)
+  const status = sessionStatus(activity, pending, session.running_subagent_count)
   const showStatus = showSessionStatus(session, activity, pending)
   const [menuOpen, setMenuOpen] = useState(false)
   const titleRef = useRef<HTMLSpanElement>(null)

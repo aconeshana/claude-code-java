@@ -354,7 +354,7 @@ public final class GatewayServer implements AutoCloseable {
         // does: it must observe every hub message so compaction's in-place
         // rewrite of the live rows is archived before they are gone.
         this.contextTimeline = new ContextTimelineLedger(
-            registry, sessionContext, builder.backgroundTasks::isAgentRunning,
+            registry, sessionContext, builder.backgroundTasks::agentState,
             id -> mirror.runningSince(id).isPresent());
         this.contextTimelineApi = new GatewayContextTimelineHandler(contextTimeline);
         // One in-flight guard shared by every protocol face: the busy error is
@@ -573,7 +573,8 @@ public final class GatewayServer implements AutoCloseable {
             pluginsApi,
             contextTimelineApi,
             localMachineHostName,
-            new GatewaySessionListingProjection(catalog, registry, headless, mirror, sessionActions, remoteWorkers));
+            new GatewaySessionListingProjection(catalog, registry, headless, mirror, sessionActions, remoteWorkers,
+                contextTimeline::runningSubagentCount));
     }
 
     /** Binds the port and starts serving; returns once the socket is live. */

@@ -21,6 +21,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
@@ -49,7 +50,7 @@ public final class ContextTimelineLedger {
 
     private final SessionHostRegistry registry;
     private final GatewaySessionContextPort port;
-    private final Predicate<String> isAgentRunning;
+    private final Function<String, GatewayBackgroundTasksPort.AgentState> agentState;
     private final Predicate<String> isSessionRunning;
     private final Map<String, Entry> entries = new ConcurrentHashMap<>();
     private final Map<String, AutoCloseable> subscriptions = new ConcurrentHashMap<>();
@@ -65,11 +66,11 @@ public final class ContextTimelineLedger {
     public ContextTimelineLedger(
             SessionHostRegistry registry,
             GatewaySessionContextPort port,
-            Predicate<String> isAgentRunning,
+            Function<String, GatewayBackgroundTasksPort.AgentState> agentState,
             Predicate<String> isSessionRunning) {
         this.registry = Objects.requireNonNull(registry, "registry");
         this.port = Objects.requireNonNull(port, "port");
-        this.isAgentRunning = isAgentRunning;
+        this.agentState = agentState;
         this.isSessionRunning = isSessionRunning;
     }
 
@@ -147,6 +148,21 @@ public final class ContextTimelineLedger {
         entries.clear();
         headlessAttached.clear();
         activeAttached = null;
+    }
+
+    /**
+     * How many sub-agents of {@code sessionId} are still running, reconciled
+     * against the live task registry first. Zero for a session this gateway
+     * does not follow.
+     */
+    public int runningSubagentCount(String sessionId) {
+        if (StringUtils.isBlank(sessionId)) return 0;
+        Entry entry = entries.get(sessionId);
+        if (entry == null) return 0;
+        sync(sessionId, entry, false);
+        synchronized (entry.lock) {
+            return entry.fold.runningAgentCount();
+        }
     }
 
     /** The slim head for {@code sessionId} (blank = active TUI session), or empty when cold. */
@@ -331,7 +347,7 @@ public final class ContextTimelineLedger {
                 if (subscriptions.containsKey(id)) {
                     boolean sessionRunning = entry.running
                         || (isSessionRunning != null && isSessionRunning.test(id));
-                    if (entry.fold.reconcileRunningAgents(isAgentRunning, sessionRunning)) {
+                    if (entry.fold.reconcileRunningAgents(agentState, sessionRunning)) {
                         changed = true;
                     }
                 }

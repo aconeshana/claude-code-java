@@ -109,6 +109,11 @@ export function App() {
       if (frame.event === 'turn.completed' || frame.event === 'tool.started' || frame.event === 'tool.completed') {
         void useShells.getState().refresh()
       }
+      if (frame.event === 'turn.completed') {
+        // Background subagents outlive the turn: pull their running count into
+        // the row now rather than at the next catalog poll.
+        void useSessions.getState().refresh()
+      }
       const frameSessionId = frame.data.session_id
       if (frameSessionId != null && frameSessionId !== '') {
         if (frame.event === 'turn.started') {

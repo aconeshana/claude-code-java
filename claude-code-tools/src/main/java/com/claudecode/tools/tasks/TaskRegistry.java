@@ -50,6 +50,7 @@ public final class TaskRegistry {
     private volatile AutoCloseable completionSubscription;
 
     private volatile MessageQueueManager messageQueue;
+    private final Map<String, MessageQueueManager> notificationRoutes = new ConcurrentHashMap<>();
 
     public TaskRegistry(TaskStore taskStore) {
         this.taskStore = taskStore;
@@ -92,6 +93,22 @@ public final class TaskRegistry {
             .forEach(this::handleTerminalCompletion);
     }
 
+    /**
+     * Routes one task's completion notification to the queue of the session that launched it.
+     * Only meaningful where no process-wide queue owns delivery (the multi-session web daemon);
+     * with a global queue wired this is a no-op so TUI/SDK delivery is unchanged.
+     */
+    public void routeNotification(String taskId, MessageQueueManager owner) {
+        if (taskId == null || owner == null || messageQueue != null) return;
+        notificationRoutes.put(taskId, owner);
+        synchronized (notificationBindingLock) {
+            if (completionSubscription == null) {
+                completionSubscription = taskStore.onCompletion(this::handleTerminalCompletion);
+            }
+        }
+        taskStore.get(taskId).ifPresent(this::handleTerminalCompletion);
+    }
+
     private void handleTerminalCompletion(TaskState task) {
         if (task == null || !task.status().hasResult()) return;
         if (foregroundAgentIds.contains(task.id())) {
@@ -103,7 +120,8 @@ public final class TaskRegistry {
             scheduleTerminalEviction(task.id());
             return;
         }
-        MessageQueueManager queue = messageQueue;
+        MessageQueueManager routed = notificationRoutes.get(task.id());
+        MessageQueueManager queue = messageQueue != null ? messageQueue : routed;
         if (queue == null || !notificationClaims.add(task.id())) return;
         try {
             TaskState latest = taskStore.get(task.id()).orElse(null);
@@ -126,7 +144,7 @@ public final class TaskRegistry {
         pendingAgentMessages.remove(taskId);
         dreamHandles.remove(taskId);
         monitorHandles.remove(taskId);
-
+        notificationRoutes.remove(taskId);
     }
 
     private void scheduleTerminalEviction(String taskId) {
@@ -206,6 +224,7 @@ public final class TaskRegistry {
         registry.completionSubscription = null;
         IoUtils.closeQuietly(subscription);
         registry.messageQueue = null;
+        registry.notificationRoutes.clear();
     }
 
     public TaskStore store() {

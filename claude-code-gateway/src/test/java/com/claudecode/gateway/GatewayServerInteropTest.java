@@ -332,6 +332,57 @@ class GatewayServerInteropTest {
         assertThat(sessionsBody()).doesNotContain("\"running\"");
     }
 
+    @Test
+    @Timeout(20)
+    void sessionsEndpointCountsRunningSubagentsAfterTheMainTurnEnds() throws Exception {
+        RecordingSessionContextPort context = new RecordingSessionContextPort();
+        context.messages = List.of(
+            new UserMessage(UUID.randomUUID().toString(), MessageContent.ofText("research"), false,
+                false, null, MessageOrigin.USER, null, Instant.now(), null, null),
+            new AssistantMessage(UUID.randomUUID().toString(),
+                new AssistantContent("r1", List.of(new ToolUseBlock("call-1", "Agent",
+                    JsonUtils.getMapper().createObjectNode())), Usage.EMPTY, "m", "tool_use", null),
+                false, null, Instant.now()),
+            new UserMessage(UUID.randomUUID().toString(),
+                MessageContent.ofBlocks(List.of(new ToolResultBlock("call-1",
+                    List.of(new TextBlock("launched")), false))),
+                false, false,
+                Map.of("isAsync", true, "status", "async_launched", "agentId", "agent-1"),
+                MessageOrigin.TOOL_RESULT, null, Instant.now(), null, null));
+        java.util.concurrent.atomic.AtomicReference<GatewayBackgroundTasksPort.AgentState> state =
+            new java.util.concurrent.atomic.AtomicReference<>(
+                GatewayBackgroundTasksPort.AgentState.RUNNING);
+        server = GatewayServer.builder(new GatewayServer.Config("127.0.0.1", 0), TOKEN, registry)
+            .sessionContext(context)
+            .backgroundTasks(new GatewayBackgroundTasksPort() {
+                @Override public AgentState agentState(String agentId) {
+                    return state.get();
+                }
+            })
+            .catalog(new GatewaySessionCatalogPort() {
+                @Override public List<ProjectEntry> listProjects() {
+                    return List.of(new ProjectEntry(
+                        "/work/project-a", "project-a", 1, 1_700_000_000_000L,
+                        List.of(new SessionEntry(activeSessionId, "active session", 3,
+                            1_700_000_000_001L, "main", "/work/project-a", "", ""))));
+                }
+            })
+            .build();
+        server.start();
+        registry.activateLocal(new SessionHostSession(
+            new SessionHostInfo(activeSessionId, "/work", "a session", 3,
+                Instant.now(), "main"),
+            hub, _ -> CompletableFuture.completedFuture(null)));
+
+        // No turn is running, yet the background sub-agent still is.
+        String body = sessionsBody();
+        assertThat(body).doesNotContain("\"running\"");
+        assertThat(body).contains("\"running_subagent_count\":1");
+
+        state.set(GatewayBackgroundTasksPort.AgentState.COMPLETED);
+        assertThat(sessionsBody()).doesNotContain("running_subagent_count");
+    }
+
     private String sessionsBody() throws IOException {
         try (Response authed = client.newCall(new Request.Builder()
                 .url(url("/api/sessions?token=" + TOKEN)).build()).execute()) {

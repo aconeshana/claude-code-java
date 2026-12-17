@@ -221,6 +221,85 @@ class HeadlessTurnDriverTest {
             }));
     }
 
+    private static QuerySession engineRecordingPrompts(
+            List<Object> prompts, List<String> querySources, CompletableFuture<Void> firstTurnGate) {
+        QuerySession.Submission submission = (QuerySession.Submission) Proxy.newProxyInstance(
+            QuerySession.Submission.class.getClassLoader(),
+            new Class<?>[] {QuerySession.Submission.class},
+            (_, called, args) -> {
+                if (!called.getName().equals("submitMessage")) {
+                    throw new UnsupportedOperationException(called.getName());
+                }
+                prompts.add(args[0]);
+                querySources.add(((com.claudecode.core.engine.SubmitOptions) args[1]).querySource());
+                if (prompts.size() == 1 && firstTurnGate != null) firstTurnGate.get(5, TimeUnit.SECONDS);
+                return List.<SDKMessage>of().iterator();
+            });
+        return proxy(QuerySession.class, "submission", submission);
+    }
+
+    private static final String NOTIFICATION =
+        "<task-notification><task-id>a1</task-id><status>completed</status></task-notification>";
+
+    private static SessionEventHub quietEvents() {
+        return new SessionEventHub(new SessionSink() {
+            @Override public void onTurnStart(UserInput input) { }
+            @Override public void onMessage(SDKMessage msg) { }
+            @Override public void onError(Throwable error, boolean userCancel) { }
+            @Override public void onTurnComplete(TurnOutcome outcome) { }
+            @Override public void onIdle() { }
+        }, null);
+    }
+
+    @Test
+    @Timeout(10)
+    void aTaskNotificationQueuedWhileIdleWakesTheSessionWithANotificationTurn() throws Exception {
+        List<Object> prompts = new CopyOnWriteArrayList<>();
+        List<String> sources = new CopyOnWriteArrayList<>();
+        HeadlessTurnDriver driver = new HeadlessTurnDriver(
+            engineRecordingPrompts(prompts, sources, null), quietEvents(), null);
+        com.claudecode.core.queue.MessageQueueManager queue =
+            new com.claudecode.core.queue.MessageQueueManager();
+        driver.bindNotificationWakeup(queue);
+
+        queue.enqueuePendingNotification(
+            com.claudecode.core.queue.QueuedCommand.notification(NOTIFICATION));
+
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (prompts.isEmpty() && System.nanoTime() < deadline) Thread.sleep(10);
+        assertThat(prompts).containsExactly(NOTIFICATION);
+        assertThat(sources).containsExactly("task-notification");
+        assertThat(queue.hasCommands()).isFalse();
+    }
+
+    @Test
+    @Timeout(10)
+    void aTaskNotificationQueuedDuringATurnWaitsUntilThatTurnEnds() throws Exception {
+        List<Object> prompts = new CopyOnWriteArrayList<>();
+        List<String> sources = new CopyOnWriteArrayList<>();
+        CompletableFuture<Void> gate = new CompletableFuture<>();
+        HeadlessTurnDriver driver = new HeadlessTurnDriver(
+            engineRecordingPrompts(prompts, sources, gate), quietEvents(), null);
+        com.claudecode.core.queue.MessageQueueManager queue =
+            new com.claudecode.core.queue.MessageQueueManager();
+        driver.bindNotificationWakeup(queue);
+
+        driver.submit(new SessionHostSubmission("research it", null, null, null));
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (prompts.isEmpty() && System.nanoTime() < deadline) Thread.sleep(10);
+        queue.enqueuePendingNotification(
+            com.claudecode.core.queue.QueuedCommand.notification(NOTIFICATION));
+        Thread.sleep(100);
+        assertThat(prompts).hasSize(1);
+
+        gate.complete(null);
+        deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (prompts.size() < 2 && System.nanoTime() < deadline) Thread.sleep(10);
+        assertThat(prompts).containsExactly("research it", NOTIFICATION);
+        assertThat(sources).containsExactly("user", "task-notification");
+    }
+
+
     @Test
     @Timeout(10)
     void firstPromptUpdatesLiveSummaryImmediatelyAndThenWithGeneratedAiTitle() throws Exception {

@@ -46,7 +46,7 @@ Every directory under `webui/vendor/` is enforced against the table above by `sr
 3. **`@path` mention escaping**: Unlike upstream's quoted `@"my file"`, `formatMention` backslash-escapes spaces (`@my\ file.ts`) to match Java's `AtMentionedFilesProvider` grammar (`atReference.test.ts` + `AtMentionedFilesProviderTest`).
 4. **Workspace resource URIs**: `dsh-resource://file/…` resolves strictly within the active session's workspace root via `GET /api/workspace-{tree,file}` and `GET /api/changes.{summary,diff}`.
 5. **Isolated Tailwind for `dsh-context`**: `vendor/dsh-context/styles/tailwind.css` sets `@tailwind utilities source(none)` and `@source "../client"` with no preflight (`GuideOwnershipTest`), and `/api/session/context/{timeline,detail,content,overview}` intentionally preserve `dsh-context`'s camelCase JSON schema.
-6. **In-session subagents**: Upstream subagents are child sessions; here subagents are in-session `Task`/`Agent` sidechains (`sidechains/<agentId>.jsonl`), so `vendor/ui-subagent/` flattens child-session trees onto `/api/sessions/{id}/agents/{agentId}/{transcript,prompt,stop,trajectory}`.
+6. **In-session subagents**: Upstream subagents are child sessions; here subagents are in-session `Task`/`Agent` sidechains (`sidechains/<agentId>.jsonl`), so `vendor/ui-subagent/` flattens child-session trees onto `/api/sessions/{id}/agents/{agentId}/{transcript,prompt,stop,trajectory}`. The sidebar row status therefore reads `running_subagent_count` from `GET /api/sessions` (omitted when zero, like `running`) for upstream `SessionNode.runningSubagentCount`, because the gateway has no child-session tree to count.
 
 ## Local Modifications & Refresh
 

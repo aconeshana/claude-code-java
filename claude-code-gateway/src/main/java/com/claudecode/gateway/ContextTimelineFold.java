@@ -44,7 +44,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.function.Predicate;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
@@ -770,21 +770,39 @@ final class ContextTimelineFold {
         return changed;
     }
 
+    /** Agent calls of this session that have not settled yet. */
+    int runningAgentCount() {
+        int running = 0;
+        for (AgentRecord agent : agentsByCall.values()) {
+            if (Strings.CS.equals(agent.status, "running")) running++;
+        }
+        return running;
+    }
+
     /**
      * Reconciles {@code running} records against live process state so an
      * agent orphaned by a process restart or mid-turn abort does not stay
-     * spinning forever when replayed from disk. Does not fabricate wall-clock
-     * duration for dead/orphaned records whose actual end time is unknown.
+     * spinning forever when replayed from disk. A registry that reports the
+     * agent finished normally settles it {@code done}; only failed, killed, or
+     * vanished agents settle {@code failed}. Does not fabricate wall-clock
+     * duration for records whose actual end time is unknown.
      */
-    boolean reconcileRunningAgents(Predicate<String> isAgentRunning, boolean sessionRunning) {
+    boolean reconcileRunningAgents(
+            Function<String, GatewayBackgroundTasksPort.AgentState> agentState,
+            boolean sessionRunning) {
         boolean changed = false;
         for (AgentRecord agent : agentsByCall.values()) {
             if (!Strings.CS.equals(agent.status, "running")) continue;
-            boolean deadForeground = !agent.background && !sessionRunning;
-            boolean deadBackground = agent.background && isAgentRunning != null
-                && StringUtils.isNotBlank(agent.agentId) && !isAgentRunning.test(agent.agentId);
-            if (!deadForeground && !deadBackground) continue;
-            agent.status = "failed";
+            if (!agent.background) {
+                if (sessionRunning) continue;
+                agent.status = "failed";
+                changed = true;
+                continue;
+            }
+            if (agentState == null || StringUtils.isBlank(agent.agentId)) continue;
+            GatewayBackgroundTasksPort.AgentState state = agentState.apply(agent.agentId);
+            if (state == null || state == GatewayBackgroundTasksPort.AgentState.RUNNING) continue;
+            agent.status = state == GatewayBackgroundTasksPort.AgentState.COMPLETED ? "done" : "failed";
             changed = true;
         }
         if (changed) bump();

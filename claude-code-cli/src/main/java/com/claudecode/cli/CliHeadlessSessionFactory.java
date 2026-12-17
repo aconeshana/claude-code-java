@@ -509,6 +509,8 @@ final class CliHeadlessSessionFactory {
             titleCoordinator,
             liveSummary::set,
             gate);
+        var sessionQueue = engine.conversation().getMessageQueue();
+        if (sessionQueue != null) driver.bindNotificationWakeup(sessionQueue);
         SessionHostCompactController compactController = instructions ->
             CompletableFuture.supplyAsync(() -> {
                 try {

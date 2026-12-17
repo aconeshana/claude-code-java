@@ -568,9 +568,49 @@ class ContextTimelineFoldTest {
 
         // Reconcile against live TaskRegistry settles dead id-b when not running
         // without fabricating an inflated duration from wall-clock now.
-        assertThat(fold.reconcileRunningAgents(_ -> false, false)).isTrue();
+        assertThat(fold.reconcileRunningAgents(_ -> GatewayBackgroundTasksPort.AgentState.UNKNOWN, false)).isTrue();
         assertThat(agents(fold).get(1).path("status").asText()).isEqualTo("failed");
         assertThat(agents(fold).get(1).has("durationMs")).isFalse();
+    }
+
+    private static ContextTimelineFold foldWithBackgroundAgents(String... ids) {
+        ContextTimelineFold fold = new ContextTimelineFold(ZoneOffset.UTC);
+        List<Message> rows = new ArrayList<>();
+        rows.add(user("delegate", T0));
+        List<ContentBlock> calls = new ArrayList<>();
+        for (String id : ids) {
+            calls.add(new ToolUseBlock("call-" + id, "Agent", JsonUtils.getMapper().createObjectNode()));
+        }
+        rows.add(assistant("r1", calls, usage(10, 5, 0, 0), "m", T0.plusSeconds(1)));
+        for (String id : ids) {
+            rows.add(new UserMessage(UUID.randomUUID().toString(),
+                MessageContent.ofBlocks(List.of(new ToolResultBlock("call-" + id,
+                    List.of(new TextBlock("launched")), false))),
+                false, false, Map.of("isAsync", true, "status", "async_launched", "agentId", id),
+                MessageOrigin.TOOL_RESULT, null, T0.plusSeconds(2), null, null));
+        }
+        fold.sync(rows);
+        return fold;
+    }
+
+    @Test
+    void reconcileSettlesACompletedBackgroundAgentAsDoneNotFailed() {
+        ContextTimelineFold fold = foldWithBackgroundAgents("id-ok", "id-bad", "id-gone", "id-live");
+        assertThat(fold.runningAgentCount()).isEqualTo(4);
+
+        boolean changed = fold.reconcileRunningAgents(id -> switch (id) {
+            case "id-ok" -> GatewayBackgroundTasksPort.AgentState.COMPLETED;
+            case "id-bad" -> GatewayBackgroundTasksPort.AgentState.FAILED;
+            case "id-live" -> GatewayBackgroundTasksPort.AgentState.RUNNING;
+            default -> GatewayBackgroundTasksPort.AgentState.UNKNOWN;
+        }, true);
+
+        assertThat(changed).isTrue();
+        assertThat(agents(fold).get(0).path("status").asText()).isEqualTo("done");
+        assertThat(agents(fold).get(1).path("status").asText()).isEqualTo("failed");
+        assertThat(agents(fold).get(2).path("status").asText()).isEqualTo("failed");
+        assertThat(agents(fold).get(3).path("status").asText()).isEqualTo("running");
+        assertThat(fold.runningAgentCount()).isEqualTo(1);
     }
 
     @Test

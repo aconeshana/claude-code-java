@@ -27,6 +27,11 @@ export interface CatalogSession {
    */
   readonly running?: boolean
   /**
+   * Background subagents of this session that are still running, which keep
+   * going after the main turn ends. Omitted when zero, like `running`.
+   */
+  readonly running_subagent_count?: number
+  /**
    * The session is hosted by another running Claude Code process rather than
    * this gateway's own TUI. Omitted for local sessions.
    */
@@ -71,6 +76,8 @@ export interface FlatSession {
   readonly headless_open: boolean | undefined
   /** See {@link CatalogSession.running}; omitted when not running. */
   readonly running?: boolean | undefined
+  /** See {@link CatalogSession.running_subagent_count}; omitted when zero. */
+  readonly running_subagent_count?: number | undefined
   /** Hosted by another running Claude Code process; the gateway omits the field otherwise. */
   readonly remote?: boolean | undefined
   /** See {@link CatalogSession.interactive}. */

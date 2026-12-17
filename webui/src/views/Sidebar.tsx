@@ -575,7 +575,7 @@ export function Sidebar() {
                         <div className={rowCss.searchResultHeading}>
                           <span className={rowCss.slot} aria-hidden="true">
                             {(() => {
-                              const status = sessionStatus(activity[session.id], pending.get(session.id))
+                              const status = sessionStatus(activity[session.id], pending.get(session.id), session.running_subagent_count)
                               return status.state !== 'idle'
                                 ? <StateDot state={status.state} className={rowCss.dot} />
                                 : null
