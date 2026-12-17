@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { DocumentFileIcon, IconCloseFill14 } from '@primitives'
 import { formatBytes, type DraftAttachment } from '../attachments/attachments'
 import css from '@chat-styles/InputBar.module.css'
@@ -7,7 +6,8 @@ import css from '@chat-styles/InputBar.module.css'
  * The pending-attachment strip above the composer text area: one row of
  * thumbnail chips for picked/pasted/dropped files. Image chips show the
  * object-URL preview; document chips show the vendored document glyph.
- * Removal releases the preview URL.
+ * Preview URL lifecycle is owned by `useComposerDrafts`, not chip mount state,
+ * so switching sessions never revokes a still-pending draft's thumbnail.
  */
 export function AttachmentStrip({ attachments, onRemove }: {
   attachments: readonly DraftAttachment[]
@@ -41,13 +41,6 @@ function AttachmentChip({ attachment, onRemove }: {
   attachment: DraftAttachment
   onRemove: (id: number) => void
 }) {
-  // object URLs are revoked when the chip unmounts (removal or submit-clear).
-  useEffect(() => {
-    return () => {
-      if (attachment.previewUrl != null) URL.revokeObjectURL(attachment.previewUrl)
-    }
-  }, [attachment.previewUrl])
-
   return (
     <div
       style={{

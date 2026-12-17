@@ -2,6 +2,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { InputBar } from './InputBar'
+import type { DraftAttachment } from '../attachments/attachments'
 import { useComposerDrafts } from '../store/composerDrafts'
 import { useQueuedMessages } from '../store/queuedMessages'
 import { useEnterBehavior } from '../store/enterBehavior'
@@ -101,5 +102,115 @@ describe('InputBar per-session draft isolation and queued auto-flush', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1)
     expect(onSubmit).toHaveBeenCalledWith('send after agent loop', { fromQueue: true })
     expect(useQueuedMessages.getState().getItems('sess-a')).toEqual([])
+  })
+
+  it('preserves pasted image previewUrl across session switches and revokes it only on remove or submit', async () => {
+    const originalRevoke = URL.revokeObjectURL
+    const revokeSpy = vi.fn()
+    URL.revokeObjectURL = revokeSpy as unknown as typeof URL.revokeObjectURL
+
+    try {
+      const onSubmit = vi.fn().mockResolvedValue(undefined)
+      const imageDraft: DraftAttachment = {
+        id: 101,
+        name: 'screenshot.png',
+        mediaType: 'image/png',
+        isImage: true,
+        bytes: 4,
+        base64: 'iVBORw==',
+        previewUrl: 'blob:mock-session-a-img',
+      }
+
+      // 1. Open new session (Hero / null) or session A with a pasted image attachment
+      useComposerDrafts.getState().setDraft('sess-a', '', [imageDraft])
+      await act(async () => {
+        root.render(<InputBar disabled={false} placeholder="Type…" onSubmit={onSubmit} sessionId="sess-a" busy={false} />)
+        await Promise.resolve()
+      })
+      expect(container.querySelector('img')?.getAttribute('src')).toBe('blob:mock-session-a-img')
+      expect(revokeSpy).not.toHaveBeenCalled()
+
+      // 2. Switch to another session B — AttachmentChip unmounts, but previewUrl MUST NOT be revoked
+      await act(async () => {
+        root.render(<InputBar disabled={false} placeholder="Type…" onSubmit={onSubmit} sessionId="sess-b" busy={false} />)
+        await Promise.resolve()
+      })
+      expect(container.querySelector('img')).toBeNull()
+      expect(revokeSpy).not.toHaveBeenCalled()
+
+      // 3. Switch back to session A — preview thumbnail still has the valid, unrevoked blob URL
+      await act(async () => {
+        root.render(<InputBar disabled={false} placeholder="Type…" onSubmit={onSubmit} sessionId="sess-a" busy={false} />)
+        await Promise.resolve()
+      })
+      expect(container.querySelector('img')?.getAttribute('src')).toBe('blob:mock-session-a-img')
+      expect(revokeSpy).not.toHaveBeenCalled()
+
+      // 4. Removing the attachment explicitly revokes its previewUrl
+      const removeBtn = container.querySelector<HTMLButtonElement>('button[aria-label="移除附件 screenshot.png"]')
+      expect(removeBtn).not.toBeNull()
+      await act(async () => {
+        removeBtn!.click()
+        await Promise.resolve()
+      })
+      expect(container.querySelector('img')).toBeNull()
+      expect(revokeSpy).toHaveBeenCalledTimes(1)
+      expect(revokeSpy).toHaveBeenCalledWith('blob:mock-session-a-img')
+    } finally {
+      URL.revokeObjectURL = originalRevoke
+    }
+  })
+
+  it('preserves Hero (new session) image previewUrl across full InputBar unmount/remount and revokes on submit', async () => {
+    const originalRevoke = URL.revokeObjectURL
+    const revokeSpy = vi.fn()
+    URL.revokeObjectURL = revokeSpy as unknown as typeof URL.revokeObjectURL
+
+    try {
+      const onSubmit = vi.fn().mockResolvedValue(undefined)
+      const heroImage: DraftAttachment = {
+        id: 202,
+        name: 'hero-paste.png',
+        mediaType: 'image/png',
+        isImage: true,
+        bytes: 4,
+        base64: 'iVBORw==',
+        previewUrl: 'blob:mock-hero-img',
+      }
+
+      useComposerDrafts.getState().setDraft(null, '', [heroImage])
+      await act(async () => {
+        root.render(<InputBar disabled={false} placeholder="Type…" onSubmit={onSubmit} sessionId={null} busy={false} />)
+        await Promise.resolve()
+      })
+      expect(container.querySelector('img')?.getAttribute('src')).toBe('blob:mock-hero-img')
+
+      // Simulate navigating away from HeroHome (unmounting InputBar) and returning
+      await act(async () => {
+        root.render(<div />)
+        await Promise.resolve()
+      })
+      expect(revokeSpy).not.toHaveBeenCalled()
+
+      await act(async () => {
+        root.render(<InputBar disabled={false} placeholder="Type…" onSubmit={onSubmit} sessionId={null} busy={false} />)
+        await Promise.resolve()
+      })
+      expect(container.querySelector('img')?.getAttribute('src')).toBe('blob:mock-hero-img')
+      expect(revokeSpy).not.toHaveBeenCalled()
+
+      // Submitting clears the draft and revokes the previewUrl
+      const sendBtn = container.querySelector<HTMLButtonElement>('button[aria-label="发送"]')
+      expect(sendBtn).not.toBeNull()
+      await act(async () => {
+        sendBtn!.click()
+        await Promise.resolve()
+      })
+      expect(onSubmit).toHaveBeenCalledTimes(1)
+      expect(revokeSpy).toHaveBeenCalledTimes(1)
+      expect(revokeSpy).toHaveBeenCalledWith('blob:mock-hero-img')
+    } finally {
+      URL.revokeObjectURL = originalRevoke
+    }
   })
 })

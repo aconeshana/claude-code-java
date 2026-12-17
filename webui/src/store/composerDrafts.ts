@@ -13,6 +13,28 @@ function draftKey(sessionId: string | null | undefined): string {
   return sessionId == null || sessionId === '' ? HERO_DRAFT_KEY : sessionId
 }
 
+function revokePreviewUrl(url: string | null): void {
+  if (url != null && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+    URL.revokeObjectURL(url)
+  }
+}
+
+function revokeUnusedPreviews(
+  previous: readonly DraftAttachment[] | undefined,
+  kept: readonly DraftAttachment[] = [],
+): void {
+  if (previous == null || previous.length === 0) return
+  const keptUrls = new Set<string>()
+  for (const attachment of kept) {
+    if (attachment.previewUrl != null) keptUrls.add(attachment.previewUrl)
+  }
+  for (const attachment of previous) {
+    if (attachment.previewUrl != null && !keptUrls.has(attachment.previewUrl)) {
+      revokePreviewUrl(attachment.previewUrl)
+    }
+  }
+}
+
 export interface ComposerDraftsStore {
   readonly drafts: Readonly<Record<string, ComposerDraft>>
   getDraft(sessionId: string | null | undefined): ComposerDraft
@@ -34,8 +56,10 @@ export const useComposerDrafts = create<ComposerDraftsStore>((set, get) => ({
 
   setDraft(sessionId, text, attachments) {
     const key = draftKey(sessionId)
+    const prev = get().drafts[key]
+    revokeUnusedPreviews(prev?.attachments, attachments)
     if (text === '' && attachments.length === 0) {
-      if (get().drafts[key] === undefined) return
+      if (prev === undefined) return
       set((state) => {
         const next = { ...state.drafts }
         delete next[key]
@@ -53,7 +77,9 @@ export const useComposerDrafts = create<ComposerDraftsStore>((set, get) => ({
 
   clearDraft(sessionId) {
     const key = draftKey(sessionId)
-    if (get().drafts[key] === undefined) return
+    const prev = get().drafts[key]
+    if (prev === undefined) return
+    revokeUnusedPreviews(prev.attachments)
     set((state) => {
       const next = { ...state.drafts }
       delete next[key]
@@ -62,6 +88,9 @@ export const useComposerDrafts = create<ComposerDraftsStore>((set, get) => ({
   },
 
   reset() {
+    for (const draft of Object.values(get().drafts)) {
+      revokeUnusedPreviews(draft.attachments)
+    }
     set({ drafts: {} })
   },
 }))
