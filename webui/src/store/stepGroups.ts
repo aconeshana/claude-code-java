@@ -91,7 +91,8 @@ export function buildChatFlowEntries(
       continue
     }
 
-    const hasThinking = hasNonBlankText(message.thinkingBlocks)
+    // A signature-only (omitted) thinking block has empty text but is still a process step.
+    const hasThinking = message.thinkingBlocks.length > 0
     const hasTools = message.toolCalls.length > 0
     const hasReply = hasNonBlankText(message.textBlocks)
 

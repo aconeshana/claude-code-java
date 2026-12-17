@@ -38,17 +38,29 @@ final class DetachedWebGateway implements GatewaySupervisorPort {
 
     private final Path recordFile;
     private final Path logFile;
+    private final List<String> childArgs;
     private final ProcessLauncher launcher;
     private final long readyTimeoutMillis;
 
     DetachedWebGateway(Path recordFile, Path logFile) {
-        this(recordFile, logFile, DetachedWebGateway::spawn, DEFAULT_READY_TIMEOUT_MILLIS);
+        this(recordFile, logFile, List.of());
+    }
+
+    DetachedWebGateway(Path recordFile, Path logFile, List<String> childArgs) {
+        this(recordFile, logFile, childArgs, DetachedWebGateway::spawn,
+            DEFAULT_READY_TIMEOUT_MILLIS);
     }
 
     DetachedWebGateway(Path recordFile, Path logFile, ProcessLauncher launcher,
             long readyTimeoutMillis) {
+        this(recordFile, logFile, List.of(), launcher, readyTimeoutMillis);
+    }
+
+    DetachedWebGateway(Path recordFile, Path logFile, List<String> childArgs,
+            ProcessLauncher launcher, long readyTimeoutMillis) {
         this.recordFile = recordFile;
         this.logFile = logFile;
+        this.childArgs = childArgs == null ? List.of() : List.copyOf(childArgs);
         this.launcher = launcher;
         this.readyTimeoutMillis = readyTimeoutMillis;
     }
@@ -71,6 +83,7 @@ final class DetachedWebGateway implements GatewaySupervisorPort {
         if (Files.isExecutable(NOHUP)) command.add(NOHUP.toString());
         command.addAll(CurrentCliCommand.resolve());
         command.add("web");
+        command.addAll(childArgs);
         try {
             return launcher.launch(command, logFile);
         } catch (IOException failure) {

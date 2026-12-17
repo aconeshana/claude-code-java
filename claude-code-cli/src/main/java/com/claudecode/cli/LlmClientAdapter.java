@@ -167,14 +167,33 @@ public class LlmClientAdapter implements StreamingClient {
         }
         if (!isEnvTruthy(disableAdaptiveThinkingEnv)
                 && CreateMessageRequest.supportsAdaptiveThinking(request.model())) {
-            return new ThinkingSelection(CreateMessageRequest.ThinkingConfig.adaptive(), true);
+            return new ThinkingSelection(resolveThinkingDisplay(
+                CreateMessageRequest.ThinkingConfig.adaptive(), request.thinkingDisplay()), true);
         }
         int maxBudget = Math.max(1, effectiveMaxTokens - 1);
         Integer requestedBudget = request.thinkingBudgetTokens();
         int budget = requestedBudget != null
             ? Math.min(maxBudget, requestedBudget)
             : maxBudget;
-        return new ThinkingSelection(CreateMessageRequest.ThinkingConfig.enabled(budget), true);
+        return new ThinkingSelection(resolveThinkingDisplay(
+            CreateMessageRequest.ThinkingConfig.enabled(budget), request.thinkingDisplay()), true);
+    }
+
+    /**
+     * Carries the session's requested thinking visibility onto the wire config.
+     *
+     * <p>The value is resolved once per session (see {@code QuerySessionSpec}):
+     * the Web UI asks for {@code "summarized"} like pi-ai does for dsh, while a
+     * terminal session leaves it unset so the API default applies — which is
+     * {@code "omitted"} on Opus 4.7+/Sonnet 5/Fable 5, the silent change that
+     * made Opus renders show empty thinking rows. 2.1.311's {@code MXo} does the
+     * same: {@code --thinking-display} wins, then {@code showThinkingSummaries},
+     * otherwise nothing is sent in interactive mode.
+     */
+    static CreateMessageRequest.ThinkingConfig resolveThinkingDisplay(
+            CreateMessageRequest.ThinkingConfig config, String display) {
+        if (config == null || StringUtils.isBlank(display)) return config;
+        return config.withDisplay(display);
     }
 
     @Override
@@ -350,7 +369,7 @@ public class LlmClientAdapter implements StreamingClient {
         if (thinking != null && Strings.CS.equals("enabled", thinking.type())
                 && thinking.budgetTokens() != null && thinking.budgetTokens() > 0) {
             thinking = CreateMessageRequest.ThinkingConfig.enabled(
-                Math.min(thinking.budgetTokens(), cappedMaxTokens - 1));
+                Math.min(thinking.budgetTokens(), cappedMaxTokens - 1), thinking.display());
         }
         return new CreateMessageRequest(
             request.model(), cappedMaxTokens, request.systemPrompt(), request.messages(),

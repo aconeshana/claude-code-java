@@ -39,7 +39,8 @@ class ForkFallbackRetryTest {
             null,                   // abortController
             null,                   // thinkingBudgetTokens
             true,                   // fastMode
-            ON_FAST_MODE_FAILURE);  // onFastModeFailure
+            ON_FAST_MODE_FAILURE,   // onFastModeFailure
+            null);                  // thinkingDisplay
     }
 
     @Test

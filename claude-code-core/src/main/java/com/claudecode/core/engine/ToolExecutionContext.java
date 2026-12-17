@@ -88,7 +88,13 @@ public record ToolExecutionContext(
      */
     boolean thinkingEnabled,
     /** Legacy explicit thinking budget of the owning engine, or null for the default mode. */
-    Integer thinkingBudgetTokens
+    Integer thinkingBudgetTokens,
+    /**
+     * Snapshot of the owning engine's requested thinking visibility
+     * ({@code "summarized"} / {@code "omitted"} / null). A sub-agent inherits it
+     * so its thinking rows render the same way the parent's do.
+     */
+    String thinkingDisplay
 ) {
 
     public ToolExecutionContext {
@@ -227,6 +233,7 @@ public record ToolExecutionContext(
         private String renderedSystemPrompt;
         private boolean thinkingEnabled = true;
         private Integer thinkingBudgetTokens;
+        private String thinkingDisplay;
 
         private Builder(AbortController abortController, String sessionId) {
             this.abortController = abortController;
@@ -263,6 +270,7 @@ public record ToolExecutionContext(
             renderedSystemPrompt = source.renderedSystemPrompt;
             thinkingEnabled = source.thinkingEnabled;
             thinkingBudgetTokens = source.thinkingBudgetTokens;
+            thinkingDisplay = source.thinkingDisplay;
         }
 
         public Builder abortController(AbortController value) { abortController = value; return this; }
@@ -294,6 +302,7 @@ public record ToolExecutionContext(
         public Builder renderedSystemPrompt(String value) { renderedSystemPrompt = value; return this; }
         public Builder thinkingEnabled(boolean value) { thinkingEnabled = value; return this; }
         public Builder thinkingBudgetTokens(Integer value) { thinkingBudgetTokens = value; return this; }
+        public Builder thinkingDisplay(String value) { thinkingDisplay = value; return this; }
 
         public ToolExecutionContext build() {
             return new ToolExecutionContext(abortController, sessionId, workingDirectory,
@@ -305,7 +314,7 @@ public record ToolExecutionContext(
                 readDenyIgnorePatterns, toolUseId, toolDurationTiming, turnTokenBudget,
                 workingDirectoryController, enabledTools, permissionDenialSink,
                 currentPermissionMode, conversationMessages, renderedSystemPrompt,
-                thinkingEnabled, thinkingBudgetTokens);
+                thinkingEnabled, thinkingBudgetTokens, thinkingDisplay);
         }
     }
 

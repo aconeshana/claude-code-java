@@ -463,6 +463,7 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
         if (parent != null) {
             config.setThinkingBudgetTokens(parent.thinkingEnabled()
                 ? parent.thinkingBudgetTokens() : Integer.valueOf(0));
+            config.setThinkingDisplay(parent.thinkingDisplay());
         }
         return config;
     }

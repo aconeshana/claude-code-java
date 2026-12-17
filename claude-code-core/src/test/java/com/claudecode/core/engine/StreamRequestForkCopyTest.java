@@ -49,12 +49,13 @@ class StreamRequestForkCopyTest {
             new AbortController(),
             4_096,
             true,
-            ON_FAST_MODE_FAILURE);
+            ON_FAST_MODE_FAILURE,
+            "summarized");
     }
 
     @Test
-    void streamRequestStillHas22Components() {
-        assertEquals(22, StreamingClient.StreamRequest.class.getRecordComponents().length,
+    void streamRequestStillHas23Components() {
+        assertEquals(23, StreamingClient.StreamRequest.class.getRecordComponents().length,
             "a new component must also be carried by asFork/withModel/withFastMode");
     }
 
@@ -83,6 +84,8 @@ class StreamRequestForkCopyTest {
         assertEquals(parent.thinkingEnabled(), fork.thinkingEnabled());
         assertEquals(parent.sessionId(), fork.sessionId());
         assertEquals(parent.thinkingBudgetTokens(), fork.thinkingBudgetTokens());
+        assertEquals("summarized", fork.thinkingDisplay(),
+            "a fork keeps the session's thinking visibility, so its summary rows still render");
 
         // The regression this helper exists for.
         assertTrue(fork.fastMode(), "a fork of a Fast Mode turn is itself a fast request");
@@ -128,6 +131,7 @@ class StreamRequestForkCopyTest {
         assertEquals(parent.querySource(), retried.querySource());
         assertSame(parent.abortController(), retried.abortController());
         assertEquals(parent.thinkingBudgetTokens(), retried.thinkingBudgetTokens());
+        assertEquals(parent.thinkingDisplay(), retried.thinkingDisplay());
         assertEquals(parent.fastMode(), retried.fastMode());
         assertSame(parent.onFastModeFailure(), retried.onFastModeFailure());
     }

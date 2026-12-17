@@ -129,6 +129,8 @@ final class CliHeadlessSessionFactory {
     private final CliSessionCapabilityService capabilityService;
     private final SkillLoader skillLoader;
     private final TerminalSessionTitleGenerator titleGenerator;
+    /** Explicit {@code --thinking-display} override, or null to resolve from settings. */
+    private final String thinkingDisplay;
 
     CliHeadlessSessionFactory(
             StreamingClient client,
@@ -205,6 +207,24 @@ final class CliHeadlessSessionFactory {
             CliSessionCapabilityService capabilityService,
             SkillLoader skillLoader,
             TerminalSessionTitleGenerator titleGenerator) {
+        this(client, toolRegistry, querySessionFactory, sharedGate, defaultModel,
+            customModels, showBuiltInModelFamilies, interactions, capabilityService, skillLoader,
+            titleGenerator, null);
+    }
+
+    CliHeadlessSessionFactory(
+            StreamingClient client,
+            ToolRegistry toolRegistry,
+            QuerySessionFactory querySessionFactory,
+            PermissionGate sharedGate,
+            Supplier<String> defaultModel,
+            CustomModelCatalog customModels,
+            boolean showBuiltInModelFamilies,
+            InteractionCoordinator interactions,
+            CliSessionCapabilityService capabilityService,
+            SkillLoader skillLoader,
+            TerminalSessionTitleGenerator titleGenerator,
+            String thinkingDisplay) {
         this.client = client;
         this.toolRegistry = toolRegistry;
         this.querySessionFactory = querySessionFactory;
@@ -216,6 +236,7 @@ final class CliHeadlessSessionFactory {
         this.capabilityService = capabilityService;
         this.skillLoader = skillLoader;
         this.titleGenerator = titleGenerator;
+        this.thinkingDisplay = thinkingDisplay;
     }
 
     /** One assembled headless session: the host record plus its engine. */
@@ -307,6 +328,14 @@ final class CliHeadlessSessionFactory {
             .abortController(abort)
             .sessionIdentity(identity)
             .claudeMdContentSupplier(() -> loadClaudeMd(Path.of(projectPath)));
+
+        // Every session this factory assembles is driven through the gateway by the
+        // Web UI (the `claude web` daemon, or a TUI-hosted gateway the browser
+        // attached to), so it asks for summarized thinking the way pi-ai does for
+        // dsh. A terminal TUI session leaves the field unset instead — see
+        // CliEngineAssembler. An explicit showThinkingSummaries still wins.
+        builder.thinkingDisplay(
+            CliEngineAssembler.resolveSessionThinkingDisplay(thinkingDisplay, true));
         if (capabilityService != null) {
             FeatureFlagRegistry flags = FeatureFlagRegistry.builder()
                 .enable(FeatureFlag.DEFERRED_TOOLS_DELTA)

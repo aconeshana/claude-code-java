@@ -280,14 +280,18 @@ function AssistantItem({ message, t, hideReasoning, showTail, changesTurn, sessi
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
-      {showReasoning && !hideReasoning && message.thinkingBlocks.map((text: string, index: number) => (
-        <ReasoningRow
-          key={index}
-          text={text}
-          running={message.open && index === message.thinkingBlocks.length - 1}
-          defaultOpen={defaultOpen}
-        />
-      ))}
+      {showReasoning && !hideReasoning && message.thinkingBlocks.map((text: string, index: number) => {
+        const running = message.open && index === message.thinkingBlocks.length - 1
+        if (text.trim() === '' && !running) return null
+        return (
+          <ReasoningRow
+            key={index}
+            text={text}
+            running={running}
+            defaultOpen={defaultOpen}
+          />
+        )
+      })}
       {showResponse && message.textBlocks.map((text: string, index: number) => (
         <MarkdownText
           key={index}

@@ -89,6 +89,38 @@ class CliHeadlessSessionEffortTest {
             new GatewayHeadlessSessions.OpenRequest("effort-session", project.toString()));
     }
 
+    @Test
+    void headlessSessionsAskForSummarizedThinkingLikeTheWebUiNeeds() {
+        // WebUI sessions are always assembled through this factory. Without an
+        // explicit display the API default on Opus 4.7+/Sonnet 5 is "omitted",
+        // which is what made Opus thinking rows render blank next to glm's text.
+        CliHeadlessSessionFactory factory = new CliHeadlessSessionFactory(
+            new EmptyStreamingClient(), new ToolRegistry(), new DefaultQuerySessionFactory(),
+            new PermissionGate(ToolPermissionContext.of(project)),
+            MODEL, null, true);
+
+        CliHeadlessSessionFactory.Assembled assembled =
+            factory.assemble("thinking-display-session", project.toString(), List.of());
+
+        assertThat(assembled.engine().configuration().getConfig().thinkingDisplay())
+            .as("the WebUI renders thinking rows, so it must ask for readable summaries")
+            .isEqualTo("summarized");
+    }
+
+    @Test
+    void explicitThinkingDisplayOverridesTheWebDefault() {
+        CliHeadlessSessionFactory factory = new CliHeadlessSessionFactory(
+            new EmptyStreamingClient(), new ToolRegistry(), new DefaultQuerySessionFactory(),
+            new PermissionGate(ToolPermissionContext.of(project)),
+            () -> MODEL, null, true, null, null, null, null, "omitted");
+
+        CliHeadlessSessionFactory.Assembled assembled =
+            factory.assemble("thinking-display-override", project.toString(), List.of());
+
+        assertThat(assembled.engine().configuration().getConfig().thinkingDisplay())
+            .isEqualTo("omitted");
+    }
+
     private static boolean workflowsEnabled() {
         return CliEngineAssembler.workflowsEnabled();
     }

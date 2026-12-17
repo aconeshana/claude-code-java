@@ -40,6 +40,7 @@ import com.claudecode.tools.tasks.TaskRegistry;
 import org.apache.commons.lang3.StringUtils;
 import com.claudecode.tools.mcp.ManagedMcpRuntime;
 import com.claudecode.tools.mcp.McpToolProvider;
+import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 
@@ -60,6 +61,9 @@ public class WebCliCommand implements Callable<Integer> {
     @Option(names = {"-d", "--detach"},
         description = "Start the gateway in the background and return; end it with 'claude web stop'")
     boolean detach;
+
+    @CommandLine.Mixin
+    ThinkingDisplayOption thinkingDisplayOption;
 
     /**
      * Runs {@code call()} and flushes the streams before its result decides the
@@ -94,7 +98,9 @@ public class WebCliCommand implements Callable<Integer> {
             // still converge on one gateway.
             Path log = ClaudePaths.WEB_GATEWAY_JSON.resolveSibling("web-gateway.log");
             return WebCliLifecycle.detach(
-                new DetachedWebGateway(ClaudePaths.WEB_GATEWAY_JSON, log), log, out, err);
+                new DetachedWebGateway(ClaudePaths.WEB_GATEWAY_JSON, log,
+                    thinkingDisplayOption.forwardedArgs()),
+                log, out, err);
         }
         Path lockFile = ClaudePaths.WEB_GATEWAY_JSON.resolveSibling("web-gateway.lock");
         Files.createDirectories(lockFile.getParent());
@@ -144,7 +150,8 @@ public class WebCliCommand implements Callable<Integer> {
             InteractionCoordinator interactions =
                 new InteractionCoordinator(CliHeadlessSessionFactory::currentSessionIdOrEmpty);
             CliHeadlessGatewaySessions headless =
-                WebHeadlessSessions.create(mcpRuntime, resources, interactions, err);
+                WebHeadlessSessions.create(mcpRuntime, resources, interactions,
+                    thinkingDisplayOption.value(), err);
             CustomModelCatalog modelCatalog = headless.modelCatalog();
             CliPluginRuntimeView pluginRuntime = headless.pluginRuntime();
             try (CliWebCronDaemon cronDaemon = new CliWebCronDaemon(headless, cwd);

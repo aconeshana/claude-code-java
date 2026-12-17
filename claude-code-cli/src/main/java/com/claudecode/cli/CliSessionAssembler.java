@@ -1,14 +1,11 @@
 package com.claudecode.cli;
 
-import static com.claudecode.core.config.EnvUtils.isEnvTruthy;
-
 import com.claudecode.api.LlmClient;
 import com.claudecode.core.agent.BuiltInAgentDefinitions;
 import org.apache.commons.lang3.StringUtils;
 import com.claudecode.runtime.query.QuerySession;
 import com.claudecode.core.feature.FeatureGate;
 import com.claudecode.core.feature.FeatureGate.Flag;
-import com.claudecode.core.process.SubprocessEnvironment;
 import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.core.telemetry.TelemetryBridge;
 import com.claudecode.services.config.ManagedEnvironmentApplier;
@@ -391,6 +388,7 @@ final class CliSessionAssembler {
             runtime.errorOutput(), runtime.restoration().pickerRequested(),
             runtime.restoration().pickerSearchTerm(),
             runtime.toolchain().workflowsEnabled(),
-            runtime.toolchain().capabilityService()));
+            runtime.toolchain().capabilityService(),
+            model.thinkingDisplay()));
     }
 }

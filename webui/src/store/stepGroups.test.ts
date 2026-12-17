@@ -292,4 +292,26 @@ describe('buildChatFlowEntries', () => {
     expect(g2.summary.totalCalls).toBe(1)
     expect(g1.key).not.toBe(g2.key)
   })
+
+  it('keeps signature-only (blank) thinking rows inside one group instead of splitting at each step', () => {
+    const step = (id: string, thinkingBlocks: string[], toolCalls: ReturnType<typeof bashCall>[]): MessageState => ({
+      kind: 'assistant',
+      id,
+      textBlocks: [],
+      thinkingBlocks,
+      toolCalls,
+      open: false,
+      turn: 1,
+    })
+    const messages: MessageState[] = [
+      step('t0', [''], []),
+      step('c0', [], [bashCall('tu-0', 'pwd', '查看目录')]),
+      step('t1', [''], []),
+      step('c1', [], [bashCall('tu-1', 'ls', '列出文件')]),
+    ]
+    const entries = buildChatFlowEntries(messages, false)
+    expect(entries.map((e) => e.kind)).toEqual(['step-group'])
+    if (entries[0]?.kind !== 'step-group') throw new Error('expected a single step-group')
+    expect(entries[0].summary.totalCalls).toBe(2)
+  })
 })

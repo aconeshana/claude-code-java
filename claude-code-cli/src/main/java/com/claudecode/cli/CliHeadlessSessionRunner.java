@@ -1,7 +1,5 @@
 package com.claudecode.cli;
 
-import static com.claudecode.core.config.EnvUtils.isEnvTruthy;
-
 import com.claudecode.api.LlmClient;
 import com.claudecode.commands.CommandContext;
 import com.claudecode.commands.bootstrap.CommandFactory;

@@ -297,6 +297,7 @@ final class ToolExecution {
             .renderedSystemPrompt(engine.fetchSystemPromptParts())
             .thinkingEnabled(engine.getConfig().isThinkingEnabled())
             .thinkingBudgetTokens(engine.getConfig().thinkingBudgetTokens())
+            .thinkingDisplay(engine.getConfig().thinkingDisplay())
             .build();
 
         ToolExecutor executor = engine.getConfig().toolExecutor();
@@ -722,6 +723,7 @@ final class ToolExecution {
             .renderedSystemPrompt(ctx.renderedSystemPrompt())
             .thinkingEnabled(ctx.thinkingEnabled())
             .thinkingBudgetTokens(ctx.thinkingBudgetTokens())
+            .thinkingDisplay(ctx.thinkingDisplay())
             .build();
     }
 

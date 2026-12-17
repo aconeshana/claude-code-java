@@ -734,6 +734,81 @@ class LlmClientAdapterTest {
     }
 
     @Test
+    void sessionThinkingDisplayIsForwardedOntoTheWireConfig() {
+        StreamingClient.StreamRequest request = new StreamingClient.StreamRequest(
+            "claude-opus-4-8", 32_000, "sys",
+            List.of(new StreamingClient.StreamRequest.RequestMessage("user", "hi")), true,
+            List.of(), null, null, null, null, null, null, null, true,
+            null, null, false, null, null, null, false, null, "summarized");
+
+        CreateMessageRequest captured = capture(request);
+
+        assertEquals("adaptive", captured.thinking().type());
+        assertEquals("summarized", captured.thinking().display(),
+            "the Web UI asks for readable thinking instead of signature-only blocks");
+    }
+
+    @Test
+    void absentThinkingDisplayLeavesTheFieldOffTheWire() {
+        StreamingClient.StreamRequest request = new StreamingClient.StreamRequest(
+            "claude-opus-4-8", 32_000, "sys",
+            List.of(new StreamingClient.StreamRequest.RequestMessage("user", "hi")), true);
+
+        CreateMessageRequest captured = capture(request);
+
+        assertEquals("adaptive", captured.thinking().type());
+        assertNull(captured.thinking().display(),
+            "a terminal session sends no display, so the API default (omitted on 4.7+) applies");
+    }
+
+    @Test
+    void disabledThinkingNeverCarriesADisplay() {
+        StreamingClient.StreamRequest request = new StreamingClient.StreamRequest(
+            "claude-sonnet-4-5-20250929", 32_000, "sys",
+            List.of(new StreamingClient.StreamRequest.RequestMessage("user", "hi")), true,
+            List.of(), null, null, null, null, null, null, null, false,
+            null, null, false, null, null, null, false, null, "summarized");
+
+        CreateMessageRequest captured = capture(request);
+
+        assertEquals("disabled", captured.thinking().type());
+        assertNull(captured.thinking().display());
+    }
+
+    @Test
+    void nonStreamingFallbackKeepsTheDisplayMode() {
+        CreateMessageRequest adaptive = CreateMessageRequest.builder()
+            .model("claude-opus-4-8")
+            .maxTokens(100_000)
+            .thinking(CreateMessageRequest.ThinkingConfig.adaptive("summarized"))
+            .build();
+
+        assertEquals("summarized",
+            LlmClientAdapter.nonStreamingRequest(adaptive).thinking().display());
+
+        CreateMessageRequest budgeted = CreateMessageRequest.builder()
+            .model("claude-sonnet-4-5-20250929")
+            .maxTokens(100_000)
+            .thinking(CreateMessageRequest.ThinkingConfig.enabled(100_000, "summarized"))
+            .build();
+        CreateMessageRequest clamped = LlmClientAdapter.nonStreamingRequest(budgeted);
+
+        assertEquals(63_999, clamped.thinking().budgetTokens());
+        assertEquals("summarized", clamped.thinking().display(),
+            "clamping the budget must not drop the display mode");
+    }
+
+    @Test
+    void sessionDisplayResolutionMatches311Precedence() {
+        // --thinking-display wins outright.
+        assertEquals("omitted", CliEngineAssembler.resolveSessionThinkingDisplay("omitted", true));
+        // No flag: the Web UI's summarized default applies.
+        assertEquals("summarized", CliEngineAssembler.resolveSessionThinkingDisplay(null, true));
+        // No flag and no Web UI: the field is omitted so the API default applies.
+        assertNull(CliEngineAssembler.resolveSessionThinkingDisplay(null, false));
+    }
+
+    @Test
     void thinkingEnvironmentGatesMatch197PresenceRules() {
         StreamingClient.StreamRequest request = new StreamingClient.StreamRequest(
             "claude-sonnet-4-6", 32_000, "sys",
@@ -892,7 +967,7 @@ class LlmClientAdapterTest {
             List.of(new StreamingClient.StreamRequest.RequestMessage("user", "hello")),
             true, List.of(), null, null, null, null, null, null, null, false,
             null, null, false, "repl_main_thread", new AbortController(), null,
-            true, (status, _) -> cooldownStatus.set(status));
+            true, (status, _) -> cooldownStatus.set(status), null);
 
         new LlmClientAdapter(client).createStream(request);
 

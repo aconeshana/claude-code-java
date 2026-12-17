@@ -190,7 +190,9 @@ final class CliInteractiveSessionRunner {
             String startupResumeSearchTerm,
             /** Gates the {@code ultracode} effort level, which needs workflow orchestration. */
             boolean workflowsEnabled,
-            CliSessionCapabilityService capabilityService) {}
+            CliSessionCapabilityService capabilityService,
+            /** Explicit {@code --thinking-display} override, or null to resolve from settings. */
+            String thinkingDisplay) {}
 
     private record OptionalInteractiveSettings(
             long idlePromptThresholdMs, boolean awaySummaryEnabled) {
@@ -365,10 +367,12 @@ final class CliInteractiveSessionRunner {
             CliHeadlessGatewaySessions headlessSessions = new CliHeadlessGatewaySessions(
                 new CliHeadlessSessionFactory(
                     client, toolRegistry, input.querySessionFactory(),
-                    permissionGate, resolvedModel, customModelCatalog,
+                    permissionGate, () -> resolvedModel, customModelCatalog,
                     showBuiltInModelFamilies, null,
                     input.capabilityService(),
-                    skillToolProvider.getSkillLoader()),
+                    skillToolProvider.getSkillLoader(),
+                    null,
+                    input.thinkingDisplay()),
                 interactiveCwd,
                 new CliLanProxyAdapter(
                     customModelCatalog, llmClient, resolvedModel, showBuiltInModelFamilies));
@@ -602,7 +606,9 @@ final class CliInteractiveSessionRunner {
                 skillHookRegistrar, permissionExplainer);
             DetachedWebGateway detachedWebGateway = new DetachedWebGateway(
                 ClaudePaths.WEB_GATEWAY_JSON,
-                ClaudePaths.WEB_GATEWAY_JSON.resolveSibling("web-gateway.log"));
+                ClaudePaths.WEB_GATEWAY_JSON.resolveSibling("web-gateway.log"),
+                input.thinkingDisplay() == null ? List.of()
+                    : List.of("--thinking-display", input.thinkingDisplay()));
             var collaborationBridge =
                 WebGatewayCollaborationBridge.standard(detachedWebGateway, interactiveCwd);
             var launchState = interactiveRuntime.launch(

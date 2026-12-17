@@ -304,11 +304,30 @@ public record CreateMessageRequest(
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record ThinkingConfig(
             @JsonProperty("type") String type,
-            @JsonProperty("budget_tokens") Integer budgetTokens
+            @JsonProperty("budget_tokens") Integer budgetTokens,
+            /**
+             * Thinking visibility: {@code "summarized"} streams a readable summary
+             * instead of signature-only blocks, {@code "omitted"} forces signature-only
+             * blocks. {@code null} omits the field so the API default applies — which
+             * is {@code "omitted"} on newer models (Opus 4.7+, Sonnet 5, Fable 5) and
+             * {@code "summarized"} on Opus 4.6 / Sonnet 4.6. Never sent for
+             * {@code "disabled"}. Mirrors 2.1.311's {@code thinking.display}.
+             */
+            @JsonProperty("display") String display
     ) {
+        /** Source-compatible shape before {@code display} was carried. */
+        public ThinkingConfig(String type, Integer budgetTokens) {
+            this(type, budgetTokens, null);
+        }
+
         /** Creates an enabled thinking config with a token budget. */
         public static ThinkingConfig enabled(int budgetTokens) {
-            return new ThinkingConfig("enabled", budgetTokens);
+            return enabled(budgetTokens, null);
+        }
+
+        /** Creates an enabled thinking config with a token budget and display mode. */
+        public static ThinkingConfig enabled(int budgetTokens, String display) {
+            return new ThinkingConfig("enabled", budgetTokens, display);
         }
 
         /** Creates a disabled thinking config. */
@@ -322,7 +341,18 @@ public record CreateMessageRequest(
          * see {@link #supportsAdaptiveThinking(String)}.
          */
         public static ThinkingConfig adaptive() {
-            return new ThinkingConfig("adaptive", null);
+            return adaptive(null);
+        }
+
+        /** Creates an adaptive thinking config with an explicit display mode. */
+        public static ThinkingConfig adaptive(String display) {
+            return new ThinkingConfig("adaptive", null, display);
+        }
+
+        /** Copy of this config with {@code display} replaced (ignored for disabled thinking). */
+        public ThinkingConfig withDisplay(String display) {
+            if (Strings.CS.equals("disabled", type)) return this;
+            return new ThinkingConfig(type, budgetTokens, display);
         }
     }
 

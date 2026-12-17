@@ -50,6 +50,7 @@ import com.claudecode.runtime.query.QuerySessionSpec;
 import com.claudecode.runtime.query.QuerySessionFactory;
 import com.claudecode.core.engine.SessionIdentity;
 import com.claudecode.core.engine.StreamingClient;
+import com.claudecode.core.engine.ThinkingDisplay;
 import com.claudecode.core.engine.ToolExecutionContext;
 import com.claudecode.core.memdir.AutoMemoryPrompt;
 import com.claudecode.core.message.TodoItem;
@@ -677,7 +678,8 @@ final class CliEngineAssembler {
                 : null);
             // Resolve settings, hidden CLI flags and MAX_THINKING_TOKENS with the
             // exact.
-            configureInitialThinking(engine.configuration().getConfig(), thinkingMode, maxThinkingTokens);
+            configureInitialThinking(engine.configuration().getConfig(), thinkingMode,
+                maxThinkingTokens, modelOptions.thinkingDisplay());
             // A refused turn only asks the user first when this is turned off.
             engine.configuration().getConfig().setSwitchModelsOnFlag(
                 RuntimeSettings.loadSwitchModelsOnFlagEnabled());
@@ -875,8 +877,10 @@ final class CliEngineAssembler {
     }
 
     private static void configureInitialThinking(
-            QuerySessionSpec config, String thinkingMode, Integer maxThinkingTokens) {
+            QuerySessionSpec config, String thinkingMode, Integer maxThinkingTokens,
+            String thinkingDisplay) {
         config.setThinkingEnabled(RuntimeSettings.loadAlwaysThinkingEnabled());
+        config.setThinkingDisplay(resolveSessionThinkingDisplay(thinkingDisplay, false));
         if (Strings.CS.equals("enabled", thinkingMode) || Strings.CS.equals("adaptive", thinkingMode)) {
             config.setThinkingEnabled(true);
             return;
@@ -897,6 +901,32 @@ final class CliEngineAssembler {
         if (selected != null && (selected > 0 || selected == 0)) {
             config.setThinkingBudgetTokens(selected);
         }
+    }
+
+    /**
+     * Resolves the session's {@code thinking.display} request, mirroring 2.1.311's
+     * {@code kui}/{@code MXo} pair.
+     *
+     * <p>Precedence is: explicit {@code --thinking-display} flag, then an explicitly
+     * set {@code showThinkingSummaries} setting, then the entry point's own default.
+     * A terminal session passes {@code null} for {@code webDefault}, which leaves the
+     * field off the wire so the API default applies — {@code "omitted"} on
+     * Opus 4.7+/Sonnet 5/Fable 5, {@code "summarized"} on 4.6. The Web UI passes
+     * {@code "summarized"} so its thinking rows carry text, the same choice pi-ai
+     * makes for dsh.
+     *
+     * @param cliValue   raw {@code --thinking-display} value, or {@code null}
+     * @param webDefault {@code "summarized"} for Web UI sessions, {@code null} otherwise
+     * @return {@code "summarized"}, {@code "omitted"}, or {@code null} to omit the field
+     */
+    static String resolveSessionThinkingDisplay(String cliValue, boolean webDefault) {
+        String explicit = ThinkingDisplay.normalize(cliValue);
+        if (explicit != null) return explicit;
+        Boolean summaries = RuntimeSettings.loadShowThinkingSummaries();
+        if (summaries != null) {
+            return summaries ? ThinkingDisplay.SUMMARIZED : ThinkingDisplay.OMITTED;
+        }
+        return webDefault ? ThinkingDisplay.SUMMARIZED : null;
     }
 
     /**

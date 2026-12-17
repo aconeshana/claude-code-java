@@ -105,13 +105,21 @@ public interface StreamingClient {
 
         boolean fastMode,
         /** Notifies the session that a Fast Mode request must enter cooldown. */
-        BiConsumer<Integer, Long> onFastModeFailure
+        BiConsumer<Integer, Long> onFastModeFailure,
+        /**
+         * Thinking visibility for this session: {@code "summarized"} asks for a
+         * readable summary, {@code "omitted"} forces signature-only blocks, and
+         * {@code null} leaves the field off the wire so the API default applies.
+         * Resolved once per session (CLI flag, {@code showThinkingSummaries}, or
+         * the Web UI's summarized default) — see {@code LlmClientAdapter}.
+         */
+        String thinkingDisplay
     ) {
         /** Convenience constructor without tools. */
         public StreamRequest(String model, int maxTokens, String systemPrompt,
                              List<RequestMessage> messages, boolean stream) {
             this(model, maxTokens, systemPrompt, messages, stream, List.of(), null, null,
-                null, null, null, null, null, true, null, null, false);
+                null, null, null, null, null, true, null, null, false, null, null);
         }
 
         /** Convenience constructor with tools but no jsonSchema. */
@@ -119,7 +127,7 @@ public interface StreamingClient {
                              List<RequestMessage> messages, boolean stream,
                              List<ToolDef> tools) {
             this(model, maxTokens, systemPrompt, messages, stream, tools, null, null,
-                null, null, null, null, null, true, null, null, false);
+                null, null, null, null, null, true, null, null, false, null, null);
         }
 
         /** Convenience constructor without effort (pre-effort callers). */
@@ -127,7 +135,7 @@ public interface StreamingClient {
                              List<RequestMessage> messages, boolean stream,
                              List<ToolDef> tools, JsonNode jsonSchema) {
             this(model, maxTokens, systemPrompt, messages, stream, tools, jsonSchema, null,
-                null, null, null, null, null, true, null, null, false);
+                null, null, null, null, null, true, null, null, false, null, null);
         }
 
         /** Full pre-Phase-1 constructor with effort (pre-fallback callers). */
@@ -135,7 +143,7 @@ public interface StreamingClient {
                              List<RequestMessage> messages, boolean stream,
                              List<ToolDef> tools, JsonNode jsonSchema, String effort) {
             this(model, maxTokens, systemPrompt, messages, stream, tools, jsonSchema, effort,
-                null, null, null, null, null, true, null, null, false);
+                null, null, null, null, null, true, null, null, false, null, null);
         }
 
         /** Pre-agentId canonical shape — callers that don't track sub-agents. */
@@ -147,7 +155,7 @@ public interface StreamingClient {
                              Runnable onStreamingFallback, boolean thinkingEnabled) {
             this(model, maxTokens, systemPrompt, messages, stream, tools, jsonSchema, effort,
                 fallbackModel, maxOutputTokensOverride, taskBudget, toolChoice,
-                onStreamingFallback, thinkingEnabled, null, null, false);
+                onStreamingFallback, thinkingEnabled, null, null, false, null, null);
         }
 
         /**
@@ -165,7 +173,7 @@ public interface StreamingClient {
                              String sessionId) {
             this(model, maxTokens, systemPrompt, messages, stream, tools, jsonSchema, effort,
                 fallbackModel, maxOutputTokensOverride, taskBudget, toolChoice,
-                onStreamingFallback, thinkingEnabled, sessionId, null, false);
+                onStreamingFallback, thinkingEnabled, sessionId, null, false, null, null);
         }
 
         /** Pre-skipCacheWrite canonical shape retained for existing callers. */
@@ -178,7 +186,7 @@ public interface StreamingClient {
                              String sessionId, String agentId) {
             this(model, maxTokens, systemPrompt, messages, stream, tools, jsonSchema, effort,
                 fallbackModel, maxOutputTokensOverride, taskBudget, toolChoice,
-                onStreamingFallback, thinkingEnabled, sessionId, agentId, false);
+                onStreamingFallback, thinkingEnabled, sessionId, agentId, false, null, null);
         }
 
         /** Pre-query-context canonical shape retained for existing callers. */
@@ -235,7 +243,7 @@ public interface StreamingClient {
             this(model, maxTokens, systemPrompt, messages, stream, tools, jsonSchema, effort,
                 fallbackModel, maxOutputTokensOverride, taskBudget, toolChoice,
                 onStreamingFallback, thinkingEnabled, sessionId, agentId, skipCacheWrite,
-                querySource, abortController, thinkingBudgetTokens, false, null);
+                querySource, abortController, thinkingBudgetTokens, false, null, null);
         }
 
         /**
@@ -255,7 +263,7 @@ public interface StreamingClient {
                 null, effort, fallbackModel, maxOutputTokensOverride, taskBudget,
                 toolChoice, onStreamingFallback, thinkingEnabled, sessionId, null,
                 true, querySource, abortController, thinkingBudgetTokens,
-                fastMode, onFastModeFailure);
+                fastMode, onFastModeFailure, thinkingDisplay);
         }
 
         /**
@@ -268,7 +276,7 @@ public interface StreamingClient {
                 effort, null, maxOutputTokensOverride, taskBudget, toolChoice,
                 onStreamingFallback, thinkingEnabled, sessionId, agentId,
                 skipCacheWrite, querySource, abortController, thinkingBudgetTokens,
-                fastMode, onFastModeFailure);
+                fastMode, onFastModeFailure, thinkingDisplay);
         }
 
         /**
@@ -282,7 +290,7 @@ public interface StreamingClient {
                 effort, fallbackModel, maxOutputTokensOverride, taskBudget, toolChoice,
                 onStreamingFallback, thinkingEnabled, sessionId, agentId,
                 skipCacheWrite, querySource, abortController, thinkingBudgetTokens,
-                fastMode, onFastModeFailure);
+                fastMode, onFastModeFailure, thinkingDisplay);
         }
 
         /**
@@ -295,7 +303,7 @@ public interface StreamingClient {
                 effort, fallbackModel, maxOutputTokensOverride, taskBudget, toolChoice,
                 onStreamingFallback, thinkingEnabled, sessionId, agentId,
                 skipCacheWrite, querySource, abortController, thinkingBudgetTokens,
-                fastMode, onFastModeFailure);
+                fastMode, onFastModeFailure, thinkingDisplay);
         }
 
         /** Copy of this request with its tool catalog emptied. */
@@ -305,7 +313,7 @@ public interface StreamingClient {
                 effort, fallbackModel, maxOutputTokensOverride, taskBudget, toolChoice,
                 onStreamingFallback, thinkingEnabled, sessionId, agentId,
                 skipCacheWrite, querySource, abortController, thinkingBudgetTokens,
-                fastMode, onFastModeFailure);
+                fastMode, onFastModeFailure, thinkingDisplay);
         }
 
         public record RequestMessage(String role, Object content) {}

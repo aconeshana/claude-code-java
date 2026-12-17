@@ -52,6 +52,26 @@ class DetachedWebGatewayTest {
     }
 
     @Test
+    void forwardsChildArgsAfterTheWebSubcommand() {
+        Path record = home.resolve("web-gateway.json");
+        List<List<String>> launches = new ArrayList<>();
+        DetachedWebGateway.ProcessLauncher publishing = (command, _) -> {
+            launches.add(command);
+            WebGatewayRecord.write(record, new WebGatewayRecord(ProcessHandle.current().pid(), URL, "0.2.14", 1_700_000_000_000L));
+            return null;
+        };
+
+        new DetachedWebGateway(record, home.resolve("web-gateway.log"),
+            List.of("--thinking-display", "omitted"), publishing, 2_000).start();
+
+        List<String> command = launches.getFirst();
+        int webIndex = command.indexOf("web");
+        assertThat(webIndex).isPositive();
+        assertThat(command.subList(webIndex, command.size()))
+            .containsExactly("web", "--thinking-display", "omitted");
+    }
+
+    @Test
     void failsWithTheLogPathWhenTheGatewayNeverPublishes() {
         Path record = home.resolve("web-gateway.json");
         Path log = home.resolve("web-gateway.log");

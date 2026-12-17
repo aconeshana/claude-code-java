@@ -192,6 +192,7 @@ public final class QuerySessionSpec {
             : new FastModeController(false, false, System::currentTimeMillis);
         this.sessionIdentity = builder.sessionIdentity != null
             ? builder.sessionIdentity : SessionIdentity.newRandom();
+        setThinkingDisplay(builder.thinkingDisplay);
         this.toolBatchSummarizer = builder.toolBatchSummarizer;
         this.agentId = builder.agentId;
         this.agentDepth = builder.agentDepth;
@@ -657,9 +658,31 @@ public final class QuerySessionSpec {
     private final AtomicBoolean thinkingEnabled = new AtomicBoolean(true);
     private volatile Integer thinkingBudgetTokens;
 
+    /**
+     * Requested thinking visibility for this session: {@code "summarized"},
+     * {@code "omitted"}, or {@code null} to omit the field and take the API
+     * default. Resolved once at session assembly — the Web UI asks for
+     * {@code "summarized"} the way pi-ai does for dsh, while a terminal session
+     * leaves it to the API unless {@code --thinking-display} or
+     * {@code showThinkingSummaries} says otherwise (matching 2.1.311's
+     * {@code MXo}).
+     */
+    private volatile String thinkingDisplay;
+
     public boolean isThinkingEnabled() { return thinkingEnabled.get(); }
 
     public Integer thinkingBudgetTokens() { return thinkingBudgetTokens; }
+
+    public String thinkingDisplay() { return thinkingDisplay; }
+
+    /**
+     * Sets the requested thinking visibility. Only {@code "summarized"} and
+     * {@code "omitted"} are meaningful; anything else (including blank) omits the
+     * field so the API default applies.
+     */
+    public void setThinkingDisplay(String display) {
+        thinkingDisplay = ThinkingDisplay.normalize(display);
+    }
 
     /** Sets the adaptive/default thinking state and clears any legacy explicit budget. */
     public void setThinkingEnabled(boolean enabled) {
@@ -730,6 +753,7 @@ public final class QuerySessionSpec {
         private HeadlessTurnProfiler headlessTurnProfiler;
         private FastModeController fastModeController;
         private SessionIdentity sessionIdentity;
+        private String thinkingDisplay;
         private ToolBatchSummarizer toolBatchSummarizer;
         private String agentId;
         private int agentDepth;
@@ -950,6 +974,12 @@ public final class QuerySessionSpec {
 
         public Builder sessionIdentity(SessionIdentity sessionIdentity) {
             this.sessionIdentity = sessionIdentity;
+            return this;
+        }
+
+        /** Sets the requested thinking visibility: {@code "summarized"}, {@code "omitted"}, or null. */
+        public Builder thinkingDisplay(String thinkingDisplay) {
+            this.thinkingDisplay = thinkingDisplay;
             return this;
         }
 

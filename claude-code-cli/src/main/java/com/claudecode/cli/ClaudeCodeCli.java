@@ -91,6 +91,9 @@ public class ClaudeCodeCli implements Callable<Integer> {
             description = "Maximum number of thinking tokens (only works with --print)")
     Integer maxThinkingTokens;
 
+    @CommandLine.Mixin
+    ThinkingDisplayOption thinkingDisplayOption;
+
     @Option(names = {"--fallback-model"},
             description = "Model to fall back to when the primary model is overloaded")
     String fallbackModel;
@@ -302,9 +305,6 @@ public class ClaudeCodeCli implements Callable<Integer> {
     @Option(names = "--managed-settings", hidden = true)
     private String managedSettings;
 
-    @Option(names = "--thinking-display", hidden = true)
-    private String thinkingDisplay;
-
     @Option(names = {"--agent-teams"}, hidden = true,
         description = "Enable the experimental agent-teams subsystem")
     private boolean agentTeams;
@@ -400,7 +400,9 @@ public class ClaudeCodeCli implements Callable<Integer> {
             init, initOnly, maintenance);
         return new CliLaunchRequest(
             new CliLaunchRequest.ModelOptions(
-                effort, thinkingMode, thinkingDisplay, maxThinkingTokens, taskBudget, betas,
+                effort, thinkingMode,
+                thinkingDisplayOption != null ? thinkingDisplayOption.value() : null,
+                maxThinkingTokens, taskBudget, betas,
                 fallbackModel, model, apiKey,
                 systemPrompt, systemPromptFile, appendSystemPrompt, appendSystemPromptFile,
                 planModeInstructions,

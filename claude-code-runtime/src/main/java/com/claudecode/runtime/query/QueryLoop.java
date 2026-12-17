@@ -744,7 +744,7 @@ class QueryLoop implements SdkEventSequencedIterator {
             config.isThinkingEnabled(), engine.getSessionId(), config.agentId(), ctx.params.skipCacheWrite(),
             ctx.params.querySource(), engine.getAbortController(), config.thinkingBudgetTokens(),
             config.fastModeController().isFastRequest(ctx.currentModel),
-            config.fastModeController().failureHandler());
+            config.fastModeController().failureHandler(), config.thinkingDisplay());
         return new PreparedCall(request, requestMessages, toolDefs, effectiveRequestMaxTokens);
     }
 
@@ -1467,7 +1467,7 @@ class QueryLoop implements SdkEventSequencedIterator {
             config.isThinkingEnabled(), engine.getSessionId(), null, false,
             "user", null, config.thinkingBudgetTokens(),
             config.fastModeController().isFastRequest(ctx.currentModel),
-            config.fastModeController().failureHandler()));
+            config.fastModeController().failureHandler(), config.thinkingDisplay()));
     }
 
     private static List<StreamingClient.StreamRequest.ToolDef> resolveToolDefinitions(

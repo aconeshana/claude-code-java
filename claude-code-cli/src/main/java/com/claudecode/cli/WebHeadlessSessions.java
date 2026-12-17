@@ -36,11 +36,16 @@ final class WebHeadlessSessions {
 
     static CliHeadlessGatewaySessions create(ManagedMcpRuntime mcpRuntime, CliResourceScope resources,
             CliOutput errorOutput) {
-        return create(mcpRuntime, resources, null, errorOutput);
+        return create(mcpRuntime, resources, null, null, errorOutput);
     }
 
     static CliHeadlessGatewaySessions create(ManagedMcpRuntime mcpRuntime, CliResourceScope resources,
             InteractionCoordinator interactions, CliOutput errorOutput) {
+        return create(mcpRuntime, resources, interactions, null, errorOutput);
+    }
+
+    static CliHeadlessGatewaySessions create(ManagedMcpRuntime mcpRuntime, CliResourceScope resources,
+            InteractionCoordinator interactions, String thinkingDisplay, CliOutput errorOutput) {
         CliLaunchRequest request = new CliLaunchRequest(null, null, null, null, null, null, null);
         CliWorkspaceBootstrap.Workspace workspace = CliWorkspaceBootstrap.bootstrap(
             request, CliWorkspaceBootstrap.parseSettingSources(null), errorOutput);
@@ -68,7 +73,8 @@ final class WebHeadlessSessions {
             interactions,
             toolchain.capabilityService(),
             toolchain.skillToolProvider().getSkillLoader(),
-            titleGenerator);
+            titleGenerator,
+            thinkingDisplay);
         CliLanProxyAdapter lanProxy = new CliLanProxyAdapter(
             toolchain.customModelCatalog(),
             toolchain.llmClient(),

@@ -54,7 +54,7 @@ final class QueryForkBuilder {
             null, null, config.isThinkingEnabled(), session.getSessionId(), config.agentId(),
             true, querySource, session.getAbortController(), config.thinkingBudgetTokens(),
             config.fastModeController().isFastRequest(resolvedModel),
-            config.fastModeController().failureHandler());
+            config.fastModeController().failureHandler(), config.thinkingDisplay());
     }
 
     private static List<StreamingClient.StreamRequest.ToolDef> forkToolDefs(
