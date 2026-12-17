@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
+  applyGoalSystemNotice,
+  classifyGoalSlashInput,
   extractLatestPlan,
   parseGoalSlashInput,
   useGoalPlanDock,
@@ -16,6 +18,38 @@ describe('goalPlanDock store & parsers', () => {
     expect(parseGoalSlashInput('/goal')).toBe('')
     expect(parseGoalSlashInput('/plan design')).toBeNull()
     expect(parseGoalSlashInput('normal prompt')).toBeNull()
+  })
+
+  it('classifies /goal open, set, and 2.1.311 clear aliases without treating /goal clear as a goal text', () => {
+    expect(classifyGoalSlashInput('/goal')).toEqual({ kind: 'open' })
+    expect(classifyGoalSlashInput('/goal Must create web_ok.txt')).toEqual({
+      kind: 'set',
+      condition: 'Must create web_ok.txt',
+    })
+    for (const alias of ['clear', 'stop', 'off', 'reset', 'none', 'cancel', 'CLEAR', 'Off']) {
+      expect(classifyGoalSlashInput(`/goal ${alias}`)).toEqual({
+        kind: 'clear',
+        alias: alias.toLowerCase(),
+      })
+    }
+    expect(classifyGoalSlashInput('/plan design')).toBeNull()
+  })
+
+  it('reconciles backend Goal system notices (achieved, cleared, ended) into GoalPlanDock state', () => {
+    const store = useGoalPlanDock.getState()
+    store.setGoal('s-goal', 'Must create web_ok.txt')
+    expect(useGoalPlanDock.getState().goals['s-goal']?.status).toBe('active')
+
+    applyGoalSystemNotice('s-goal', 'Goal achieved (2 turns · 1.4s · 640 tokens): suite is green')
+    expect(useGoalPlanDock.getState().goals['s-goal']?.status).toBe('completed')
+
+    store.setGoal('s-goal', 'Another goal')
+    applyGoalSystemNotice('s-goal', 'Goal cleared: Another goal')
+    expect(useGoalPlanDock.getState().goals['s-goal']).toBeUndefined()
+
+    store.setGoal('s-goal', 'Impossible goal')
+    applyGoalSystemNotice('s-goal', 'Goal cleared after an unrecoverable error (Prompt too long): "Impossible goal". Run /goal again to continue.')
+    expect(useGoalPlanDock.getState().goals['s-goal']).toBeUndefined()
   })
 
   it('manages per-session Goal lifecycle (set, complete, reopen, clear)', () => {

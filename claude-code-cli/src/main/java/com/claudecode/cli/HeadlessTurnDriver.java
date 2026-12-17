@@ -14,6 +14,7 @@ import com.claudecode.core.engine.SubmitOptions;
 import com.claudecode.core.engine.TranscriptSink;
 import com.claudecode.core.message.AssistantMessage;
 import com.claudecode.core.message.AttachmentRenderer;
+import com.claudecode.core.message.GoalStatusAttachment;
 import com.claudecode.core.message.Message;
 import com.claudecode.core.message.MessageConstants;
 import com.claudecode.core.message.MessageContent;
@@ -23,6 +24,8 @@ import com.claudecode.core.message.SystemMessage;
 import com.claudecode.core.message.TextBlock;
 import com.claudecode.core.queue.MessageQueueManager;
 import com.claudecode.core.queue.QueuedCommand;
+import com.claudecode.core.serialization.JsonUtils;
+import com.claudecode.core.text.FormatUtils;
 import com.claudecode.permissions.PermissionGate;
 import com.claudecode.permissions.PermissionRule;
 import com.claudecode.permissions.RuleSource;
@@ -386,6 +389,7 @@ final class HeadlessTurnDriver {
                     return;
                 }
                 events.onMessage(message);
+                maybeEmitGoalStatusNotice(message);
             }
             if (transcriptSink != null && StringUtils.isNotBlank(sessionId)) {
                 transcriptSink.awaitPendingWrites(sessionId, ERROR_FLUSH_TIMEOUT_MS);
@@ -439,6 +443,36 @@ final class HeadlessTurnDriver {
                 hooks = null;
                 PromptInvocationLifecycle.clear(toClear);
             }
+        }
+    }
+
+    private void maybeEmitGoalStatusNotice(SDKMessage message) {
+        if (!(message instanceof SDKMessage.Attachment att)
+                || !Strings.CS.equals("goal_status", att.attachmentType())
+                || StringUtils.isBlank(att.content())) {
+            return;
+        }
+        try {
+            GoalStatusAttachment status = JsonUtils.getMapper()
+                .readValue(att.content(), GoalStatusAttachment.class);
+            if (status.hasSentinelMarker() || (!status.met() && !status.hasFailedMarker())) {
+                return;
+            }
+            long duration = status.durationMs() != null ? status.durationMs() : 0L;
+            int turns = status.iterations() != null ? status.iterations() : 0;
+            long tokens = status.tokens() != null ? status.tokens() : 0L;
+            String stats = " (" + FormatUtils.formatDuration(duration, true, true)
+                + " · " + turns + " " + (turns == 1 ? "turn" : "turns")
+                + " · " + FormatUtils.formatTokens(tokens) + " tokens)";
+            String prefix = status.hasFailedMarker() ? "Goal could not be achieved" : "Goal achieved";
+            String detail = StringUtils.isNotBlank(status.reason()) ? ": " + status.reason().trim() : "";
+            events.onMessage(new SDKMessage.System(new SystemMessage(
+                UUID.randomUUID().toString(),
+                "informational",
+                status.hasFailedMarker() ? "warning" : "info",
+                prefix + stats + detail)));
+        } catch (Exception _) {
+            // Best-effort projection of goal_status onto WebUI system stream.
         }
     }
 

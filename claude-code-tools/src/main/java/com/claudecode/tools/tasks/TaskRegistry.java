@@ -7,8 +7,11 @@ import com.claudecode.tools.workflows.WorkflowRun;
 import com.claudecode.tools.workflows.WorkflowTask;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -641,6 +644,79 @@ public final class TaskRegistry {
                 || foregroundShellHandles.get(t.id()).isBackgrounded())
             .filter(t -> t.status() == TaskStatus.RUNNING || t.status() == TaskStatus.PENDING)
             .toList();
+    }
+
+    /**
+     * Lists in-flight background work (shell/subagent/monitor/workflow) belonging to the given
+     * session queue (or unscoped local session), excluding {@code WEB_SESSION}, {@code DREAM},
+     * and {@code main-session} placeholders.
+     */
+    public List<TaskState> listInFlightSessionWork(MessageQueueManager ownerQueue) {
+        return listBackground().stream()
+            .filter(t -> t.type() != TaskType.WEB_SESSION && t.type() != TaskType.DREAM)
+            .filter(t -> !(t.type() == TaskType.LOCAL_AGENT
+                && MAIN_SESSION_AGENT_TYPE.equals(taskStore.agentType(t.id()).orElse(null))))
+            .filter(t -> belongsToSessionQueue(t.id(), ownerQueue))
+            .toList();
+    }
+
+    private boolean belongsToSessionQueue(String taskId, MessageQueueManager ownerQueue) {
+        if (ownerQueue == null) {
+            return true;
+        }
+        MessageQueueManager routed = notificationRoutes.get(taskId);
+        if (routed != null) {
+            return routed == ownerQueue;
+        }
+        return messageQueue == null || messageQueue == ownerQueue;
+    }
+
+    /**
+     * Snapshots in-flight background work in 2.1.311 {@code HookInput.background_tasks} wire shape.
+     */
+    public List<Map<String, Object>> snapshotBackgroundTasksForHook(MessageQueueManager ownerQueue) {
+        List<TaskState> active = listInFlightSessionWork(ownerQueue);
+        if (active.isEmpty()) {
+            return List.of();
+        }
+        List<Map<String, Object>> out = new ArrayList<>(active.size());
+        for (TaskState task : active) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", task.id());
+            String typeLabel = switch (task.type()) {
+                case LOCAL_BASH -> "shell";
+                case LOCAL_AGENT, REMOTE_AGENT, IN_PROCESS_TEAMMATE -> "subagent";
+                case LOCAL_WORKFLOW -> "workflow";
+                case MONITOR_MCP, MONITOR_WS -> "monitor";
+                default -> task.type().name().toLowerCase(Locale.ROOT);
+            };
+            row.put("type", typeLabel);
+            row.put("status", task.status().name().toLowerCase(Locale.ROOT));
+            row.put("description", clipHookText(task.description() == null ? "" : task.description(), 1000));
+            if (task.type() == TaskType.LOCAL_BASH) {
+                LocalShellTask shell = shellHandles.get(task.id());
+                String cmd = shell != null ? shell.getCommand() : task.description();
+                if (StringUtils.isNotBlank(cmd)) {
+                    row.put("command", clipHookText(cmd, 1000));
+                }
+            } else if (task.type() == TaskType.LOCAL_AGENT
+                    || task.type() == TaskType.REMOTE_AGENT
+                    || task.type() == TaskType.IN_PROCESS_TEAMMATE) {
+                taskStore.agentType(task.id())
+                    .filter(StringUtils::isNotBlank)
+                    .ifPresent(at -> row.put("agent_type", at));
+            }
+            out.add(Collections.unmodifiableMap(row));
+        }
+        return List.copyOf(out);
+    }
+
+    private static String clipHookText(String text, int maxChars) {
+        if (text == null || text.length() <= maxChars) {
+            return text == null ? "" : text;
+        }
+        int omitted = text.length() - maxChars;
+        return text.substring(0, maxChars) + "… [+" + omitted + " chars]";
     }
 
     public static final String MAIN_SESSION_AGENT_TYPE = "main-session";

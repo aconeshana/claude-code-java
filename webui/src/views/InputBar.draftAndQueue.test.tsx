@@ -1,5 +1,6 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { $createParagraphNode, $createTextNode, $getRoot, type LexicalEditor } from 'lexical'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { InputBar } from './InputBar'
 import type { DraftAttachment } from '../attachments/attachments'
@@ -212,5 +213,50 @@ describe('InputBar per-session draft isolation and queued auto-flush', () => {
     } finally {
       URL.revokeObjectURL = originalRevoke
     }
+  })
+
+  it('enables Send and captures typed text immediately on a freshly mounted empty session composer', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+
+    // Exact HeroHome -> ConversationRoot transition: mount InputBar for a brand-new session with empty draft.
+    await act(async () => {
+      root.render(
+        <InputBar
+          disabled={false}
+          placeholder="Type…"
+          onSubmit={onSubmit}
+          sessionId="sess-fresh-empty"
+          busy={false}
+        />,
+      )
+      await Promise.resolve()
+    })
+
+    const editable = container.querySelector('[contenteditable="true"]') as unknown as {
+      __lexicalEditor?: LexicalEditor
+    } | null
+    expect(editable?.__lexicalEditor).toBeDefined()
+
+    // User types into the freshly mounted empty Lexical editor:
+    await act(async () => {
+      editable!.__lexicalEditor!.update(() => {
+        const rootNode = $getRoot()
+        rootNode.clear()
+        const p = $createParagraphNode()
+        p.append($createTextNode('/goal clear'))
+        rootNode.append(p)
+      })
+      await Promise.resolve()
+    })
+
+    const sendBtn = container.querySelector<HTMLButtonElement>('button[aria-label="发送"]')
+    expect(sendBtn).not.toBeNull()
+    expect(sendBtn!.disabled).toBe(false)
+
+    await act(async () => {
+      sendBtn!.click()
+      await Promise.resolve()
+    })
+    expect(onSubmit).toHaveBeenCalledWith('/goal clear')
   })
 })

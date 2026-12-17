@@ -4,7 +4,6 @@ import { PlainTextPlugin } from '@lexical/react/LexicalPlainTextPlugin'
 import { ContentEditable } from '@lexical/react/LexicalContentEditable'
 import { ClearEditorPlugin } from '@lexical/react/LexicalClearEditorPlugin'
 import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin'
-import { OnChangePlugin } from '@lexical/react/LexicalOnChangePlugin'
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext'
 import {
   $createParagraphNode,
@@ -240,10 +239,15 @@ export function InputBar({
     isSwitchingSessionRef.current = true
     const editor = editorRef.current
     if (editor != null) {
+      let hadMutation = false
       editor.update(() => {
         const root = $getRoot()
-        root.clear()
+        if (root.getChildrenSize() > 0) {
+          root.clear()
+          hadMutation = true
+        }
         if (saved.text !== '') {
+          hadMutation = true
           for (const line of saved.text.split('\n')) {
             const p = $createParagraphNode()
             if (line !== '') p.append($createTextNode(line))
@@ -255,6 +259,13 @@ export function InputBar({
           isSwitchingSessionRef.current = false
         },
       })
+      if (!hadMutation) {
+        isSwitchingSessionRef.current = false
+      } else {
+        queueMicrotask(() => {
+          isSwitchingSessionRef.current = false
+        })
+      }
     } else {
       isSwitchingSessionRef.current = false
     }
@@ -951,7 +962,7 @@ export function InputBar({
               <HistoryPlugin />
               <ClearEditorPlugin />
               <EditorRefPlugin editorRef={editorRef} />
-              <OnChangePlugin ignoreSelectionChange onChange={onChange} />
+              <ComposerChangePlugin onChange={onChange} />
               <SubmitKeyPlugin
                 disabled={disabled}
                 onSubmit={submit}
@@ -1148,6 +1159,26 @@ function EditorRefPlugin({ editorRef }: {
   useEffect(() => {
     editorRef.current = editor
   }, [editor, editorRef])
+  return null
+}
+
+/**
+ * Content-dirty change listener without Lexical's `OnChangePlugin`
+ * `prevEditorState.isEmpty()` guard — a single-shot paste, `insertText`, or
+ * slash-command insertion into a freshly mounted empty composer (`HeroHome` →
+ * `ConversationRoot`) has `prevEditorState.isEmpty() === true` and would
+ * otherwise be silently dropped, leaving `draftText` empty and Send disabled.
+ */
+function ComposerChangePlugin({ onChange }: {
+  onChange: (state: EditorState) => void
+}) {
+  const [editor] = useLexicalComposerContext()
+  useEffect(() => {
+    return editor.registerUpdateListener(({ editorState, dirtyElements, dirtyLeaves }) => {
+      if (dirtyElements.size === 0 && dirtyLeaves.size === 0) return
+      onChange(editorState)
+    })
+  }, [editor, onChange])
   return null
 }
 

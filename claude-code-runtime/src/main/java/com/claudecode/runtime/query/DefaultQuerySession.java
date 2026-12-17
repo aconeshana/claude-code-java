@@ -967,7 +967,8 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         synchronized (startupReadinessLock) {
             HookDispatcher previous = this.hookDispatcher;
             this.hookDispatcher = dispatcher;
-            dispatchSessionStart = dispatcher != null && previous == null;
+            dispatchSessionStart = dispatcher != null && previous == null
+                && StringUtils.isBlank(config.agentId());
         }
         if (dispatchSessionStart) {
             // First installation — fire SESSION_START exactly once.
@@ -997,7 +998,7 @@ public class DefaultQuerySession implements QuerySession, QuerySession.Submissio
         synchronized (startupReadinessLock) {
             HookDispatcher previous = this.hookDispatcher;
             this.hookDispatcher = dispatcher;
-            if (previous != null) return;
+            if (previous != null || StringUtils.isNotBlank(config.agentId())) return;
             if (startupReadinessSealed) {
                 this.hookDispatcher = null;
                 throw new IllegalStateException(

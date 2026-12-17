@@ -43,6 +43,7 @@ import com.claudecode.core.message.Message;
 import com.claudecode.core.message.MessageConstants;
 import com.claudecode.core.message.MessageContent;
 import com.claudecode.core.message.MessageFactory;
+import com.claudecode.core.message.ToolResultBlock;
 import com.claudecode.core.message.MessageOrigin;
 import com.claudecode.core.message.PastedContent;
 import com.claudecode.core.message.QueuedCommandAttachment;
@@ -599,9 +600,6 @@ class QueryLoop implements SdkEventSequencedIterator {
         QuerySessionSpec config = ctx.config;
         MessageCompactor compactService = ctx.compactService;
 
-        if (!(ctx.state.transition() instanceof Continue.StopHookReentry)) {
-            ctx.stopHookBlockingCount = 0;
-        }
         AutoCompactTrackingState trackingAtTop = ctx.state.autoCompactTracking();
         if (trackingAtTop != null && trackingAtTop.compacted()) {
             ctx.state = ctx.state.withAutoCompactTracking(
@@ -619,6 +617,7 @@ class QueryLoop implements SdkEventSequencedIterator {
         if (config.maxBudgetUsd() > 0) {
             double cost = engine.getCostCalculator().calculateCost(engine.getTotalUsage());
             if (cost >= config.maxBudgetUsd()) {
+                clearGoalOnUnrecoverableError(engine, "max budget exceeded");
                 Terminal terminal = new Terminal.MaxBudget(cost);
                 recordTraceDone(ctx, new LoopTraceObserver.EventSnapshot.BudgetExceeded(), terminal);
                 emitResult(engine, terminal, null,
@@ -676,6 +675,7 @@ class QueryLoop implements SdkEventSequencedIterator {
                     emit(new SDKMessage.Assistant(errorMessage, engine.getTotalUsage()));
                     QueryHelpers.recordTranscript(engine, errorMessage);
                     QueryHelpers.dispatchStopFailure(engine);
+                    clearGoalOnUnrecoverableError(engine, "context limit reached");
                     Terminal terminal = new Terminal.PromptTooLong();
                     recordTraceDone(ctx, new LoopTraceObserver.EventSnapshot.BlockingLimitReached(), terminal);
                     emitResult(engine, terminal, null,
@@ -926,6 +926,8 @@ class QueryLoop implements SdkEventSequencedIterator {
         maybeInjectTooLargeApiError(engine, e);
         emit(SDKMessage.error(e));
         QueryHelpers.dispatchStopFailure(engine);
+        clearGoalOnUnrecoverableError(engine,
+            isPromptTooLong(e) ? "context limit reached" : "API error");
         Terminal terminal = new Terminal.StreamError(e.getMessage(), e);
         recordTraceDone(ctx, new LoopTraceObserver.EventSnapshot.StreamError(), terminal);
         emitResult(engine, terminal, e,
@@ -953,6 +955,8 @@ class QueryLoop implements SdkEventSequencedIterator {
             ErrorUtils.redactedForLogging(error));
         maybeInjectTooLargeApiError(engine, error);
         QueryHelpers.dispatchStopFailure(engine);
+        clearGoalOnUnrecoverableError(engine,
+            isPromptTooLong(error) ? "context limit reached" : "API error");
         Terminal terminal = new Terminal.StreamError(error.getMessage(), error);
         recordTraceDone(ctx, new LoopTraceObserver.EventSnapshot.StreamError(), terminal);
         emitResult(engine, terminal, error,
@@ -1244,6 +1248,7 @@ class QueryLoop implements SdkEventSequencedIterator {
             return LoopAction.TERMINATED;
         }
         ctx.loopTurns = nextLoopTurns;
+        ctx.stopHookBlockingCount = 0;
         ctx.state = ctx.state.withTurnCount(nextTurnCount)
             .withMaxOutputTokensRecoveryCount(0)
             .withMaxOutputTokensOverride(null)
@@ -1293,7 +1298,6 @@ class QueryLoop implements SdkEventSequencedIterator {
         if (canEscalate) {
             ctx.state = ctx.state.withMaxOutputTokensOverride(64_000)
                 .withPendingToolUseSummary(null)
-                .withStopHookActive(null)
                 .withTransition(new Continue.MaxOutputTokensEscalate());
             recordTraceNext(ctx, new LoopTraceObserver.EventSnapshot.ApiMaxOutputTokens());
             ctx.sessionMetrics.endStep();
@@ -1314,7 +1318,6 @@ class QueryLoop implements SdkEventSequencedIterator {
             ctx.state = ctx.state.withMaxOutputTokensRecoveryCount(attempt)
                 .withMaxOutputTokensOverride(null)
                 .withPendingToolUseSummary(null)
-                .withStopHookActive(null)
                 .withTransition(new Continue.MaxOutputTokensRecovery(attempt));
             recordTraceNext(ctx, new LoopTraceObserver.EventSnapshot.ApiMaxOutputTokens());
             ctx.sessionMetrics.endStep();
@@ -1329,6 +1332,7 @@ class QueryLoop implements SdkEventSequencedIterator {
         QueryHelpers.dispatchStopFailure(engine,
             apiErrorMessage.error() != null
                 ? apiErrorMessage.error() : "max_output_tokens");
+        clearGoalOnUnrecoverableError(engine, "output token limit reached");
         Terminal terminal = new Terminal.Normal();
         recordTraceDone(ctx, new LoopTraceObserver.EventSnapshot.ApiMaxOutputTokens(), terminal);
         emitResult(engine, terminal, null, ctx.state.turnCount(),
@@ -1354,6 +1358,11 @@ class QueryLoop implements SdkEventSequencedIterator {
             stopHooks.consumeGoalTransition()
                 .ifPresent(transition -> persistGoalTransition(engine, transition));
             if (stopOutcome.preventContinuation()) {
+                if (StringUtils.isBlank(config.agentId()) && stopHooks.activeGoal().isPresent()) {
+                    emit(new SDKMessage.System(new SystemMessage(
+                        UUID.randomUUID().toString(), "informational", "notice",
+                        "Goal paused · a hook ended the turn · send a message to continue")));
+                }
                 Terminal terminal = new Terminal.StopHookPrevented(stopOutcome.stopReason());
                 recordTraceDone(ctx, new LoopTraceObserver.EventSnapshot.NaturalEndTurn(true, false), terminal);
                 emitResult(engine, terminal,
@@ -1368,20 +1377,19 @@ class QueryLoop implements SdkEventSequencedIterator {
                 stopHookAdditionalContext = stopOutcome.additionalContext();
             }
         }
-        boolean hookHadBlockingErrors = !stopBlockingErrors.isEmpty();
 
-        // StructuredOutput completion enforcement — blocks natural termination
-        // until a successful StructuredOutput tool call is recorded.
-        if (options.hasJsonSchema()
-                && !MessageConstants.hasSuccessfulToolCall(engine.getMutableMessages(), "StructuredOutput")) {
-            stopBlockingErrors.add("You MUST call the StructuredOutput tool to complete this request. Call this tool now.");
-        }
+        // 2.1.311 single-bounce StructuredOutput completion enforcement ([structured-output-enforce]).
+        boolean enforceStructuredOutput = options.hasJsonSchema()
+            && !Strings.CS.equals("auxiliary", ctx.params.querySource())
+            && !MessageConstants.hasSuccessfulToolCall(engine.getMutableMessages(), "StructuredOutput")
+            && !hasStructuredOutputEnforcementSinceLastUserPrompt(engine.getMutableMessages());
 
-        if (!stopBlockingErrors.isEmpty()) {
-            return handleStopHookBlocking(ctx, stopBlockingErrors, hookHadBlockingErrors);
-        }
-        if (stopHookAdditionalContext != null) {
-            QueryHelpers.injectHookContext(engine, stopHookAdditionalContext);
+        boolean shouldReenter = !stopBlockingErrors.isEmpty()
+            || enforceStructuredOutput
+            || stopHookAdditionalContext != null;
+        if (shouldReenter) {
+            return handleStopHookBlocking(
+                ctx, stopBlockingErrors, enforceStructuredOutput, stopHookAdditionalContext);
         }
 
         if (config.agentId() == null) {
@@ -1398,11 +1406,75 @@ class QueryLoop implements SdkEventSequencedIterator {
         return LoopAction.COMPLETE_NORMAL;
     }
 
+    private static final String STRUCTURED_OUTPUT_ENFORCE_SENTINEL = "[structured-output-enforce]";
+
+    private static boolean hasStructuredOutputEnforcementSinceLastUserPrompt(List<Message> messages) {
+        for (int i = messages.size() - 1; i >= 0; i--) {
+            Message m = messages.get(i);
+            if (!(m instanceof UserMessage user)) {
+                continue;
+            }
+            MessageContent content = user.message();
+            if (!user.isMeta()) {
+                boolean hasToolResult = content != null
+                    && content.blocks() != null
+                    && content.blocks().stream().anyMatch(ToolResultBlock.class::isInstance);
+                if (!hasToolResult) {
+                    return false;
+                }
+                continue;
+            }
+            if (content != null) {
+                if (Strings.CS.contains(content.text(), STRUCTURED_OUTPUT_ENFORCE_SENTINEL)) {
+                    return true;
+                }
+                if (content.blocks() != null) {
+                    for (ContentBlock block : content.blocks()) {
+                        if (block instanceof TextBlock(var text)
+                                && Strings.CS.contains(text, STRUCTURED_OUTPUT_ENFORCE_SENTINEL)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private void clearGoalOnUnrecoverableError(DefaultQuerySession engine, String reasonLabel) {
+        HookDispatcher hooks = engine.getHookDispatcher();
+        if (hooks == null || StringUtils.isNotBlank(engine.getConfig().agentId())) {
+            return;
+        }
+        if (hooks.activeGoal().isEmpty()) {
+            return;
+        }
+        String cleared = hooks.clearGoal();
+        if (StringUtils.isBlank(cleared)) {
+            return;
+        }
+        GoalStatusAttachment sentinel = GoalStatusAttachment.sentinel(true, cleared);
+        AttachmentMessage sentinelMsg = new AttachmentMessage(UUID.randomUUID().toString(), sentinel);
+        engine.appendTranscriptMessage(sentinelMsg);
+        try {
+            emit(new SDKMessage.Attachment("goal_status",
+                JsonUtils.getMapper().writeValueAsString(sentinel), null));
+        } catch (Exception _) {
+            emit(new SDKMessage.Attachment("goal_status", cleared, null));
+        }
+        String preview = cleared.length() > 80 ? cleared.substring(0, 79) + "…" : cleared;
+        emit(new SDKMessage.System(new SystemMessage(
+            UUID.randomUUID().toString(), "informational", "warning",
+            "Goal cleared after an unrecoverable error (" + reasonLabel + "): \""
+                + preview + "\". Run /goal again to continue.")));
+    }
+
     private LoopAction handleStopHookBlocking(LoopContext ctx,
                                               List<String> stopBlockingErrors,
-                                              boolean hookHadBlockingErrors) {
+                                              boolean enforceStructuredOutput,
+                                              String stopHookAdditionalContext) {
         LoopTraceObserver.EventSnapshot endEvent =
-            new LoopTraceObserver.EventSnapshot.NaturalEndTurn(false, hookHadBlockingErrors);
+            new LoopTraceObserver.EventSnapshot.NaturalEndTurn(false, true);
         int nextLoopTurns = ctx.loopTurns + 1;
         if (isMaxTurnsExceeded(ctx, nextLoopTurns)) {
             recordTraceDone(ctx, endEvent, new Terminal.MaxTurns(nextLoopTurns));
@@ -1418,6 +1490,13 @@ class QueryLoop implements SdkEventSequencedIterator {
                     + "For Stop/SubagentStop hooks, check stop_hook_active in"
                     + " the input and return success while it's true. Set"
                     + " CLAUDE_CODE_STOP_HOOK_BLOCK_CAP to raise this limit.")));
+            HookDispatcher hooks = ctx.engine.getHookDispatcher();
+            if (hooks != null && StringUtils.isBlank(ctx.config.agentId())
+                    && hooks.activeGoal().isPresent()) {
+                emit(new SDKMessage.System(new SystemMessage(
+                    UUID.randomUUID().toString(), "informational", "notice",
+                    "Goal paused · goal checks kept finding it unmet this turn · send a message to continue")));
+            }
             Terminal terminal = new Terminal.Normal();
             recordTraceDone(ctx, endEvent, terminal);
             emitResult(ctx.engine, terminal, ctx.state.turnCount(),
@@ -1425,12 +1504,26 @@ class QueryLoop implements SdkEventSequencedIterator {
             return LoopAction.TERMINATED;
         }
 
+        if (enforceStructuredOutput) {
+            UserMessage enforceMsg = new UserMessage(
+                UUID.randomUUID().toString(),
+                MessageContent.ofText(STRUCTURED_OUTPUT_ENFORCE_SENTINEL
+                    + " You MUST call the StructuredOutput tool to complete this request. Call this tool now."),
+                true, false, null, MessageOrigin.USER, null, Instant.now(), null, null,
+                ctx.engine.getSessionId(), null);
+            ctx.engine.getMutableMessages().add(enforceMsg);
+            QueryHelpers.recordTranscript(ctx.engine, enforceMsg);
+        }
         for (String err : stopBlockingErrors) {
             QueryHelpers.injectStopHookFeedback(ctx.engine, this::emit, "Stop hook feedback:\n" + err);
+        }
+        if (stopHookAdditionalContext != null) {
+            QueryHelpers.injectHookContext(ctx.engine, stopHookAdditionalContext);
         }
         ctx.loopTurns = nextLoopTurns;
         ctx.stopHookBlockingCount = nextBlockingCount;
         ctx.state = ctx.state.withStopHookActive(true)
+            .withMaxOutputTokensRecoveryCount(0)
             .withMaxOutputTokensOverride(null)
             .withTransition(new Continue.StopHookReentry());
         recordTraceNext(ctx, endEvent);
@@ -2698,6 +2791,7 @@ class QueryLoop implements SdkEventSequencedIterator {
             engine.getSessionId(), engine.getConfig().model(), engine.getConfig().agentId(),
             surfaced.getClass().getName(), ErrorUtils.redactedForLogging(surfaced));
         QueryHelpers.dispatchStopFailure(engine, "automatic_compaction_failed");
+        clearGoalOnUnrecoverableError(engine, "context limit reached");
         emitResult(engine, new Terminal.StreamError(
             surfaced.getMessage(), surfaced), surfaced,
             state.turnCount(), lastStopReason, loopStartTime);

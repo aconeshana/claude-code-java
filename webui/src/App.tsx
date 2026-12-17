@@ -42,7 +42,11 @@ import { ContextDashboard } from './views/context/ContextDashboard'
 import { ContextModal } from './views/context/ContextModal'
 import { openShellInRightDock, openSubagentInRightDock } from './store/rightSidebar'
 import { toast } from './store/toast'
-import { parseGoalSlashInput, useGoalPlanDock } from './store/goalPlanDock'
+import {
+  applyGoalSystemNotice,
+  classifyGoalSlashInput,
+  useGoalPlanDock,
+} from './store/goalPlanDock'
 import { GoalDockCard, PlanDockCard } from './views/GoalPlanDock'
 import { RightPanel } from './views/RightPanel'
 import { RightPanelToggle } from './views/RightPanelToggle'
@@ -116,6 +120,13 @@ export function App() {
       }
       const frameSessionId = frame.data.session_id
       if (frameSessionId != null && frameSessionId !== '') {
+        if (
+          frame.event === 'output.text'
+          && frame.data.synthetic === true
+          && typeof frame.data.content === 'string'
+        ) {
+          applyGoalSystemNotice(frameSessionId, frame.data.content)
+        }
         if (frame.event === 'turn.started') {
           useQueuedMessages.getState().clearCancelPause(frameSessionId)
         } else if (frame.event === 'turn.cancelled') {
@@ -222,11 +233,22 @@ export function App() {
       setContextModalOpen(true)
       return true
     }
-    const goalText = parseGoalSlashInput(command)
-    if (goalText !== null && selectedId != null) {
-      useGoalPlanDock.getState().setGoal(selectedId, goalText)
-      if (goalText !== '') toast.success(`已设定目标：${goalText}`)
-      return true
+    const classifiedGoal = classifyGoalSlashInput(command)
+    if (classifiedGoal !== null && selectedId != null) {
+      if (classifiedGoal.kind === 'open') {
+        if (useGoalPlanDock.getState().goals[selectedId] === undefined) {
+          useGoalPlanDock.getState().setGoal(selectedId, '')
+        }
+        return true
+      }
+      if (classifiedGoal.kind === 'clear') {
+        useGoalPlanDock.getState().clearGoal(selectedId)
+        toast.info('已清除当前目标')
+        return false
+      }
+      useGoalPlanDock.getState().setGoal(selectedId, classifiedGoal.condition)
+      toast.success(`已设定目标：${classifiedGoal.condition}`)
+      return false
     }
     if (command.trim() === '/plan' && selectedId != null) {
       void usePermissionMode.getState().select('plan').then(() => {
@@ -531,7 +553,14 @@ export function App() {
                 }}
               />
             )}
-            <GoalDockCard sessionId={selectedId} />
+            <GoalDockCard
+              sessionId={selectedId}
+              onSyncBackendCommand={
+                conversation?.turnRunning === true
+                  ? undefined
+                  : (slashCommand) => { void onSubmit(slashCommand) }
+              }
+            />
             <PlanDockCard
               sessionId={selectedId}
               messages={conversation?.messages ?? []}

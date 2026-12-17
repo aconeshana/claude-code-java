@@ -22,14 +22,13 @@ final class PromptHookExecutor {
 
     private static final Logger LOG = LoggerFactory.getLogger(PromptHookExecutor.class);
 
-    private static final String EVALUATOR_SYSTEM_PROMPT = """
-        You are evaluating a hook in Claude Code.
-
-        Your response must be a JSON object with one of these shapes:
-        - {"ok": true}
-        - {"ok": false, "reason": "Reason for why it is not met"}
-        Return only the JSON object.
-        """;
+    private static final String EVALUATOR_SYSTEM_PROMPT =
+        "You are evaluating a hook in Claude Code. The user's text says what to check. Decide whether the action may go ahead.\n\n"
+            + StopConditionEvaluator.PROMPT_INJECTION_GUARD + "\n\n"
+            + "Your response must be a JSON object with one of these shapes:\n"
+            + "- {\"ok\": true, \"reason\": \"<why the action may go ahead>\"}\n"
+            + "- {\"ok\": false, \"reason\": \"<why the action is blocked>\"}\n\n"
+            + "Always include a \"reason\" field.";
 
     private final HookLlmBindings llm;
     private final HookEffects effects;
@@ -51,8 +50,7 @@ final class PromptHookExecutor {
             : cmd.prompt() + "\n\nARGUMENTS: " + arguments;
 
         if (input.event() == HookEvent.STOP || input.event() == HookEvent.SUBAGENT_STOP) {
-            return stopConditions.evaluate(cmd, resolvedPrompt, input,
-                input.event() == HookEvent.STOP);
+            return stopConditions.evaluate(cmd, resolvedPrompt, input, true);
         }
 
         if (llm.sideQuery() == null) {

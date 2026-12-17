@@ -4,11 +4,15 @@ import com.claudecode.core.engine.HookDispatcher;
 import com.claudecode.core.message.AttachmentMessage;
 import com.claudecode.core.message.GoalStatusAttachment;
 import com.claudecode.core.message.Message;
+import com.claudecode.core.process.SubprocessEnvironment;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
+import org.apache.commons.lang3.StringUtils;
 
 /**
  * The /goal state machine: installs the goal condition as a session-persistent
@@ -18,6 +22,8 @@ import java.util.function.LongSupplier;
  */
 public final class GoalTracker {
 
+    private static final long DEFAULT_GOAL_CHECKIN_MS = 300_000L;
+
     private final HookRegistry registry;
     private final Object lock = new Object();
     private volatile PromptHook goalPromptHook;
@@ -25,6 +31,9 @@ public final class GoalTracker {
     private final AtomicReference<HookDispatcher.GoalTransition> transition = new AtomicReference<>();
     private volatile LongSupplier tokenCountSupplier = () -> 0L;
     private volatile BooleanSupplier backgroundTasksRunningSupplier = () -> false;
+    private volatile Consumer<String> idleCheckinWakeCallback;
+    private volatile long deferredSinceMillis;
+    private final AtomicLong deferralTimerGeneration = new AtomicLong();
 
     GoalTracker(HookRegistry registry) {
         this.registry = registry;
@@ -40,13 +49,18 @@ public final class GoalTracker {
         this.backgroundTasksRunningSupplier = supplier != null ? supplier : () -> false;
     }
 
+    /** Optional wake callback invoked on an idle session when a deferred goal check-in timer fires. */
+    public void setIdleCheckinWakeCallback(Consumer<String> callback) {
+        this.idleCheckinWakeCallback = callback;
+    }
+
     boolean set(String condition, long tokensAtStart) {
         synchronized (lock) {
             removeHookLocked();
+            clearDeferral();
             PromptHook hook = new PromptHook(condition);
             goalPromptHook = hook;
-            registry.replaceSessionHooks(HookEvent.STOP, List.of(
-                new HookMatcher(Optional.of(""), List.of(hook))));
+            registry.addSessionHookCommand(HookEvent.STOP, hook);
             activeGoal = new HookDispatcher.ActiveGoal(
                 condition, 0, System.currentTimeMillis(), tokensAtStart, null);
             transition.set(null);
@@ -59,6 +73,7 @@ public final class GoalTracker {
             String condition = activeGoal != null ? activeGoal.condition()
                 : goalPromptHook != null ? goalPromptHook.prompt() : null;
             removeHookLocked();
+            clearDeferral();
             activeGoal = null;
             transition.set(null);
             return condition;
@@ -80,7 +95,94 @@ public final class GoalTracker {
 
     /** Whether the given goal hook must sit out this Stop because background work is still running. */
     boolean shouldDefer(PromptHook goal) {
-        return goal != null && backgroundTasksRunningSupplier.getAsBoolean();
+        if (goal == null || !backgroundTasksRunningSupplier.getAsBoolean()) {
+            return false;
+        }
+        synchronized (lock) {
+            if (deferredSinceMillis == 0L) {
+                deferredSinceMillis = System.currentTimeMillis();
+                armIdleCheckinTimerLocked(goal);
+            }
+        }
+        return true;
+    }
+
+    /** Clears any active background-work deferral timer once background work has finished or goal clears. */
+    void clearDeferral() {
+        deferredSinceMillis = 0L;
+        deferralTimerGeneration.incrementAndGet();
+    }
+
+    /**
+     * Returns a {@code Goal check-in: «...»} blocking nudge if the active deferral window has
+     * exceeded {@code CLAUDE_CODE_GOAL_CHECKIN_MS} (default 5 min), or {@code null} otherwise.
+     */
+    String pollCheckinNudge(PromptHook goal) {
+        if (goal == null) return null;
+        long since = deferredSinceMillis;
+        if (since <= 0L) return null;
+        long now = System.currentTimeMillis();
+        long interval = resolveCheckinIntervalMillis();
+        if (now - since < interval) {
+            return null;
+        }
+        synchronized (lock) {
+            if (deferredSinceMillis <= 0L || now - deferredSinceMillis < interval) {
+                return null;
+            }
+            deferredSinceMillis = now;
+            armIdleCheckinTimerLocked(goal);
+        }
+        return formatCheckinNudge(goal.prompt());
+    }
+
+    private void armIdleCheckinTimerLocked(PromptHook goal) {
+        Consumer<String> wake = idleCheckinWakeCallback;
+        if (wake == null || goal == null) return;
+        long generation = deferralTimerGeneration.incrementAndGet();
+        long interval = resolveCheckinIntervalMillis();
+        Thread.ofVirtual().name("goal-idle-checkin").start(() -> {
+            try {
+                Thread.sleep(interval);
+            } catch (InterruptedException _) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+            if (deferralTimerGeneration.get() != generation) return;
+            HookDispatcher.ActiveGoal current = activeGoal;
+            if (current == null || !current.condition().equals(goal.prompt())) return;
+            if (!backgroundTasksRunningSupplier.getAsBoolean()) {
+                clearDeferral();
+                return;
+            }
+            synchronized (lock) {
+                if (deferralTimerGeneration.get() != generation) return;
+                deferredSinceMillis = System.currentTimeMillis();
+                armIdleCheckinTimerLocked(goal);
+            }
+            wake.accept(formatCheckinNudge(goal.prompt()));
+        });
+    }
+
+    private static String formatCheckinNudge(String condition) {
+        String preview = condition != null && condition.length() > 160
+            ? condition.substring(0, 159) + "…"
+            : condition;
+        return "Goal check-in: «" + preview + "» is still active while background work is running. "
+            + "Check background task progress and continue toward the goal.";
+    }
+
+    static long resolveCheckinIntervalMillis() {
+        String raw = SubprocessEnvironment.get("CLAUDE_CODE_GOAL_CHECKIN_MS");
+        if (StringUtils.isNotBlank(raw)) {
+            try {
+                long ms = Long.parseLong(raw.trim());
+                if (ms > 0L) return ms;
+            } catch (NumberFormatException _) {
+                // ignore invalid override
+            }
+        }
+        return DEFAULT_GOAL_CHECKIN_MS;
     }
 
     void restoreFromTranscript(List<Message> messages, long tokensAtStart) {
@@ -136,6 +238,7 @@ public final class GoalTracker {
         synchronized (lock) {
             if (activeGoal == null || !activeGoal.condition().equals(current.condition())) return;
             removeHookLocked();
+            clearDeferral();
             activeGoal = null;
         }
         transition.set(new HookDispatcher.GoalTransition(
@@ -143,7 +246,9 @@ public final class GoalTracker {
     }
 
     private void removeHookLocked() {
-        registry.removeSessionHooks(HookEvent.STOP);
-        goalPromptHook = null;
+        if (goalPromptHook != null) {
+            registry.removeSessionHookCommand(HookEvent.STOP, goalPromptHook);
+            goalPromptHook = null;
+        }
     }
 }

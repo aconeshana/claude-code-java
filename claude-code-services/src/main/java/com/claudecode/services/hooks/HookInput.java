@@ -72,6 +72,14 @@ public record HookInput(
     public static HookInput forStop(boolean stopHookActive, String lastAssistantMessage,
                                     String sessionId, String cwd, String permissionMode,
                                     String promptId, String effortLevel) {
+        return forStop(stopHookActive, lastAssistantMessage, sessionId, cwd,
+            permissionMode, promptId, effortLevel, List.of());
+    }
+
+    public static HookInput forStop(boolean stopHookActive, String lastAssistantMessage,
+                                    String sessionId, String cwd, String permissionMode,
+                                    String promptId, String effortLevel,
+                                    List<Map<String, Object>> backgroundTasks) {
         Map<String, Object> extra = baseFields(sessionId, cwd, permissionMode);
         if (StringUtils.isNotBlank(promptId)) {
             extra.put("prompt_id", promptId);
@@ -83,7 +91,7 @@ public record HookInput(
         if (StringUtils.isNotBlank(lastAssistantMessage)) {
             extra.put("last_assistant_message", lastAssistantMessage);
         }
-        extra.put("background_tasks", List.of());
+        extra.put("background_tasks", backgroundTasks != null ? backgroundTasks : List.of());
         extra.put("session_crons", ScheduledTaskHooks.snapshot());
         return new HookInput(HookEvent.STOP, Optional.empty(),
             Optional.empty(), Optional.empty(), Optional.empty(), extra);
@@ -160,6 +168,17 @@ public record HookInput(
             boolean stopHookActive, String lastAssistantMessage,
             String sessionId, String cwd, String permissionMode,
             String promptId, String effortLevel) {
+        return forSubagentStop(agentId, agentTranscriptPath, agentType,
+            stopHookActive, lastAssistantMessage, sessionId, cwd,
+            permissionMode, promptId, effortLevel, List.of());
+    }
+
+    public static HookInput forSubagentStop(
+            String agentId, String agentTranscriptPath, String agentType,
+            boolean stopHookActive, String lastAssistantMessage,
+            String sessionId, String cwd, String permissionMode,
+            String promptId, String effortLevel,
+            List<Map<String, Object>> backgroundTasks) {
         Map<String, Object> extra = baseFields(sessionId, cwd, permissionMode);
         if (StringUtils.isNotBlank(promptId)) {
             extra.put("prompt_id", promptId);
@@ -175,7 +194,7 @@ public record HookInput(
         if (StringUtils.isNotBlank(lastAssistantMessage)) {
             extra.put("last_assistant_message", lastAssistantMessage);
         }
-        extra.put("background_tasks", List.of());
+        extra.put("background_tasks", backgroundTasks != null ? backgroundTasks : List.of());
         extra.put("session_crons", ScheduledTaskHooks.snapshot());
         return new HookInput(HookEvent.SUBAGENT_STOP, Optional.empty(),
             Optional.empty(), Optional.empty(), Optional.empty(), extra);

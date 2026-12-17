@@ -13,6 +13,7 @@ import com.claudecode.core.telemetry.TelemetrySpan;
 import com.claudecode.services.http.ServiceHttpClient;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -357,7 +358,7 @@ public class HookEngine implements HookDispatcher {
 
     private HookOutcome guarded(HookEvent event, String subject, Supplier<HookInput> input) {
         try {
-            return HookOutcomes.aggregate(executeHooks(event, input.get()));
+            return HookOutcomes.aggregate(event, executeHooks(event, input.get()));
         } catch (Throwable failure) {
             warnDispatchFailed(event, subject, failure);
             return HookOutcome.PROCEED;
@@ -575,6 +576,12 @@ public class HookEngine implements HookDispatcher {
 
     @Override
     public HookOutcome dispatchSessionStartWithOutcome(String trigger) {
+        if (context.subAgent() != null) {
+            return HookOutcome.PROCEED;
+        }
+        if (Strings.CS.equals("clear", trigger)) {
+            registry.clearSessionSkillHooks();
+        }
         return guarded(HookEvent.SESSION_START, null, () ->
             HookInput.forSessionStart(trigger, sessionId(), cwd()));
     }
@@ -639,8 +646,16 @@ public class HookEngine implements HookDispatcher {
 
     @Override
     public HookOutcome dispatchSubAgentStartWithOutcome(String agentId, String agentType) {
+        if (isHookAgent(agentId, agentType)) {
+            return HookOutcome.PROCEED;
+        }
         return guarded(HookEvent.SUBAGENT_START, agentType, () ->
             HookInput.forSubagentStart(agentId, agentType, sessionId(), cwd()));
+    }
+
+    private static boolean isHookAgent(String agentId, String agentType) {
+        return Strings.CS.equals("hook-agent", agentType)
+            || Strings.CS.startsWith(agentId, "hook-agent-");
     }
 
     @Override
@@ -665,19 +680,25 @@ public class HookEngine implements HookDispatcher {
     public HookOutcome dispatchStopWithOutcome(String reason, boolean stopHookActive) {
         HookSessionContext.SubAgentScope scope = context.subAgent();
         if (scope != null) {
+            if (isHookAgent(scope.agentId(), scope.agentType())) {
+                return HookOutcome.PROCEED;
+            }
             return guarded(HookEvent.SUBAGENT_STOP, null, () ->
                 HookInput.forSubagentStop(scope.agentId(), scope.agentTranscriptPath(),
                     scope.agentType(), stopHookActive, context.lastAssistantText(),
-                    sessionId(), cwd(), scope.permissionMode(), context.promptId(), scope.effort()));
+                    sessionId(), cwd(), scope.permissionMode(), context.promptId(),
+                    scope.effort(), context.backgroundTasks()));
         }
         try {
             HookInput in = HookInput.forStop(stopHookActive, context.lastAssistantText(),
                 sessionId(), cwd(), permissionMode(), context.promptId(),
-                stopConditions.currentEffort());
+                stopConditions.currentEffort(), context.backgroundTasks());
             PromptHook currentGoal = goals.currentHook();
             boolean deferGoal = goals.shouldDefer(currentGoal);
             if (deferGoal) {
                 LOG.debug("[goal] evaluation deferred — background work still running");
+            } else {
+                goals.clearDeferral();
             }
             LOG.info("[goal-diag] dispatchStopWithOutcome reason={} goalPresent={} deferGoal={} stopHookActive={}",
                 reason, currentGoal != null, deferGoal, stopHookActive);
@@ -687,8 +708,24 @@ public class HookEngine implements HookDispatcher {
                 executions.size(),
                 executions.stream().filter(e -> currentGoal != null && e.command() == currentGoal).count());
             goals.record(currentGoal, executions);
-            HookOutcome outcome =
-                HookOutcomes.aggregate(executions.stream().map(HookExecution::result).toList());
+            HookOutcome outcome = HookOutcomes.aggregate(
+                HookEvent.STOP, executions.stream().map(HookExecution::result).toList());
+            if (deferGoal) {
+                String checkinNudge = goals.pollCheckinNudge(currentGoal);
+                if (StringUtils.isNotBlank(checkinNudge)) {
+                    List<String> mergedBlocking = new ArrayList<>(outcome.blockingErrors());
+                    mergedBlocking.add(checkinNudge);
+                    outcome = new HookOutcome(
+                        false,
+                        outcome.additionalContext(),
+                        List.copyOf(mergedBlocking),
+                        outcome.preventContinuation(),
+                        outcome.stopReason(),
+                        outcome.userDisplayMessage(),
+                        outcome.additionalContexts(),
+                        outcome.specificOutputs());
+                }
+            }
             LOG.info("[goal-diag] STOP outcome blockingErrors={} preventContinuation={}",
                 outcome.blockingErrors().size(), outcome.preventContinuation());
             return outcome;

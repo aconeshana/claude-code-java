@@ -20,7 +20,13 @@ import css from './GoalPlanDock.module.css'
  * Goal Dock Card pinned above the composer when Goal Mode is active for the
  * current session. Supports inline goal editing, completion toggle, and exit.
  */
-export function GoalDockCard({ sessionId }: { readonly sessionId: string | null }): ReactNode {
+export function GoalDockCard({
+  sessionId,
+  onSyncBackendCommand,
+}: {
+  readonly sessionId: string | null
+  readonly onSyncBackendCommand?: ((slashCommand: string) => void) | undefined
+}): ReactNode {
   const goal = useGoalPlanDock((state) => (sessionId != null ? state.goals[sessionId] : undefined))
   const setGoal = useGoalPlanDock((state) => state.setGoal)
   const toggleGoalStatus = useGoalPlanDock((state) => state.toggleGoalStatus)
@@ -34,6 +40,7 @@ export function GoalDockCard({ sessionId }: { readonly sessionId: string | null 
     const trimmed = draft.trim()
     if (trimmed !== '') {
       setGoal(sessionId, trimmed)
+      onSyncBackendCommand?.(`/goal ${trimmed}`)
       toast.success('已更新当前目标')
     }
     setEditing(false)
@@ -130,6 +137,7 @@ export function GoalDockCard({ sessionId }: { readonly sessionId: string | null 
                   data-goal-action="close"
                   onClick={() => {
                     clearGoal(sessionId)
+                    onSyncBackendCommand?.('/goal clear')
                     toast.info('已退出目标模式')
                   }}
                 >

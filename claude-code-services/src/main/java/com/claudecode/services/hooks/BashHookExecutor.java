@@ -13,8 +13,11 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,6 +35,10 @@ final class BashHookExecutor {
 
     /** Default timeout for normal tool hooks. */
     static final int TOOL_HOOK_TIMEOUT_SECONDS = 600;  // 10 minutes
+
+    private static final Pattern MISSING_HOOK_SCRIPT_STDERR = Pattern.compile(
+        "no such file|can't open|cannot open|command not found|not recognized as an internal or external command",
+        Pattern.CASE_INSENSITIVE);
 
     private static final ScopedValue<OutputDrivenAsyncCapture> OUTPUT_DRIVEN_ASYNC_CAPTURE =
         ScopedValue.newInstance();
@@ -192,7 +199,20 @@ final class BashHookExecutor {
 
             // Exit 2 — blocking feedback built from stderr. HookMatcher/BashCommandHook
             // don't model a hook name, so the command string stands in for it.
+            // 2.1.311 e4n: missing script on Stop/SubagentStop/TaskCompleted/TeammateIdle
+            // with empty stdout downgrades from blocking error to non-blocking diagnostic.
             if (exitCode == 2) {
+                if (shouldDowngradeMissingHookScript(input.event(), output, rawErr)) {
+                    effects.nonBlockingError(
+                        HookOutcomes.hookEventName(input),
+                        err.isEmpty() ? "Exit code 2" : err,
+                        output,
+                        input.toolUseId().orElseGet(() -> UUID.randomUUID().toString()),
+                        input.event().displayName(),
+                        cmd.command(),
+                        0L);
+                    return HookResult.skip();
+                }
                 return new HookResult.Block(
                     "[" + cmd.command() + "]: "
                         + (rawErr.isEmpty() ? "No stderr output" : rawErr));
@@ -211,6 +231,18 @@ final class BashHookExecutor {
             LOG.debug("Bash hook execution error: {}", e.getMessage());
             return HookResult.skip();
         }
+    }
+
+    private static boolean shouldDowngradeMissingHookScript(
+            HookEvent event, String stdout, String stderr) {
+        if (!stdout.isEmpty() || StringUtils.isBlank(stderr)) {
+            return false;
+        }
+        boolean eligibleEvent = event == HookEvent.STOP
+            || event == HookEvent.SUBAGENT_STOP
+            || event == HookEvent.TASK_COMPLETED
+            || event == HookEvent.TEAMMATE_IDLE;
+        return eligibleEvent && MISSING_HOOK_SCRIPT_STDERR.matcher(stderr).find();
     }
 
     private static boolean isAsyncHandshake(String firstLineJson) {

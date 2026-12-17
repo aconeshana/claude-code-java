@@ -128,29 +128,7 @@ class HookEngineGoalTest {
         assertEquals("json_schema", request.outputConfig().format().path("type").asText());
         assertEquals("wire-user", request.metadata().path("user_id").asText());
         assertEquals(SystemPromptConstants.AGENT_SDK_SYSPROMPT_PREFIX + "\n\n"
-            + "You are evaluating a stop-condition hook in Claude Code. Read the "
-            + "conversation transcript carefully, then judge whether the user-provided "
-            + "condition is satisfied.\n\n"
-            + "Your response must be a JSON object with one of these shapes:\n"
-            + "- {\"ok\": true, \"reason\": \"<quote evidence from the transcript that "
-            + "satisfies the condition>\"}\n"
-            + "- {\"ok\": false, \"reason\": \"<quote what is missing or what blocks the "
-            + "condition>\"}\n"
-            + "- {\"ok\": false, \"impossible\": true, \"reason\": \"<explain why the "
-            + "condition can never be satisfied>\"}\n\n"
-            + "Always include a \"reason\" field, quoting specific text from the transcript "
-            + "whenever possible. If the transcript does not contain clear evidence that the "
-            + "condition is satisfied, return {\"ok\": false, \"reason\": \"insufficient "
-            + "evidence in transcript\"}.\n\n"
-            + "Only use {\"ok\": false, \"impossible\": true} when the condition is genuinely "
-            + "unachievable in this session — for example: the condition is self-contradictory, "
-            + "it depends on a resource or capability that is unavailable, or the assistant has "
-            + "explicitly tried, exhausted reasonable approaches, and stated it cannot be done. "
-            + "Apply your own judgment when deciding this — the assistant claiming the goal is "
-            + "impossible is evidence, not proof; independently confirm the condition is genuinely "
-            + "unachievable rather than deferring to the assistant's self-assessment. Do not use "
-            + "it just because the goal has not been reached yet or because progress is slow. "
-            + "When in doubt, return {\"ok\": false} without \"impossible\".",
+            + StopConditionEvaluator.SYSTEM_PROMPT,
             request.systemPrompt());
         assertEquals("user", request.messages().getFirst().role());
         assertEquals("assistant", request.messages().get(1).role());
@@ -271,7 +249,7 @@ class HookEngineGoalTest {
     }
 
     @Test
-    void impossibleIsTerminalOnlyForStopNotSubagentStop() {
+    void impossibleIsTerminalForBothStopAndSubagentStop() {
         HookEngine engine = engine(new CapturingClient(
             "{\"ok\":false,\"impossible\":true,\"reason\":\"cannot be done\"}"));
         HookInput input = new HookInput(HookEvent.SUBAGENT_STOP,
@@ -279,7 +257,7 @@ class HookEngineGoalTest {
 
         HookResult result = engine.executePromptHook(new PromptHook("finish plan"), input, 30);
 
-        assertInstanceOf(HookResult.ConditionNotMet.class, result);
+        assertInstanceOf(HookResult.ConditionImpossible.class, result);
     }
 
     @Test
@@ -397,7 +375,7 @@ class HookEngineGoalTest {
     }
 
     @Test
-    void liveModelAndToolsReachGoalEvaluatorRequest() {
+    void liveModelReachesGoalEvaluatorRequestWithoutLeakingSessionTools() {
         CapturingClient client = new CapturingClient("{\"ok\":true,\"reason\":\"done\"}");
         HookEngine engine = engine(client);
         AtomicReference<String> model = new AtomicReference<>("claude-opus-4-8");
@@ -410,9 +388,8 @@ class HookEngineGoalTest {
         engine.dispatchStopWithOutcome("success", false);
 
         assertEquals("claude-opus-4-8", client.request.model());
-        assertEquals(List.of("Read"), client.request.tools().stream()
-            .map(CreateMessageRequest.ToolDefinition::name)
-            .toList());
+        assertTrue(client.request.tools() == null || client.request.tools().isEmpty());
+        assertNull(client.request.temperature());
     }
 
     @Test

@@ -39,6 +39,7 @@ import com.claudecode.core.attachment.TodoReminderAttachmentProvider;
 import com.claudecode.core.attachment.TaskReminderAttachmentProvider;
 import com.claudecode.core.attachment.TokenUsageAttachmentProvider;
 import com.claudecode.core.config.ClaudePaths;
+import com.claudecode.core.message.MessageConstants;
 import com.claudecode.core.message.PlanModeInstructions;
 import com.claudecode.runtime.query.AutoDreamEngine;
 import com.claudecode.runtime.query.BoundedHeadlessTurnProfiler;
@@ -65,6 +66,8 @@ import com.claudecode.core.prompt.SystemPromptConstants;
 import com.claudecode.core.prompt.SystemPromptConfig;
 import com.claudecode.core.prompt.SystemPromptProfileResolver;
 import com.claudecode.core.prompt.SystemPromptRuntime;
+import com.claudecode.core.queue.QueuePriority;
+import com.claudecode.core.queue.QueuedCommand;
 import com.claudecode.permissions.PermissionGate;
 import com.claudecode.services.claudemd.MemoryFileScanner;
 import com.claudecode.services.claudemd.MemoryPromptBuilder;
@@ -744,12 +747,35 @@ final class CliEngineAssembler {
             // Hook engine: implements HookDispatcher — drives lifecycle hooks (SessionStart,
             // UserPromptSubmit, PreToolUse, PostToolUse, Stop).
 
-            hookEngine.effects().setMessageQueue(engine.conversation().getMessageQueue());
+            var sessionQueue = engine.conversation().getMessageQueue();
+            hookEngine.effects().setMessageQueue(sessionQueue);
             hookEngine.context().bindPermissionMode(
                 () -> permissionGate.currentMode().external());
             // Stop and StopFailure hooks read the final assistant text from the
             // live conversation instead of reopening the transcript.
             hookEngine.context().bindMessages(() -> engine.conversation().getMessages());
+            hookEngine.context().bindBackgroundTasks(
+                () -> TaskRegistry.global().snapshotBackgroundTasksForHook(sessionQueue));
+            hookEngine.goals().setTokenCountSupplier(() -> {
+                Usage usage = engine.execution().getTotalUsage();
+                return usage == null ? 0L
+                    : usage.inputTokens() + usage.outputTokens()
+                        + usage.cacheCreationInputTokens() + usage.cacheReadInputTokens();
+            });
+            hookEngine.goals().setBackgroundTasksRunningSupplier(
+                () -> !TaskRegistry.global().listInFlightSessionWork(sessionQueue).isEmpty());
+            hookEngine.goals().setIdleCheckinWakeCallback(nudge -> {
+                if (sessionQueue != null) {
+                    sessionQueue.enqueuePendingNotification(new QueuedCommand(
+                        MessageConstants.wrapInSystemReminder(nudge),
+                        null, "task-notification", QueuePriority.LATER,
+                        false, null, false, false, null, null, null));
+                }
+            });
+            if (toolchain.customModelCatalog() != null) {
+                hookEngine.goalEvaluator().setContextWindowResolver(
+                    toolchain.customModelCatalog()::contextWindow);
+            }
 
             if (sdkCliSession) {
                 TaskRegistry.global().setMessageQueue(engine.conversation().getMessageQueue());

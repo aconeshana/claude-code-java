@@ -59,6 +59,29 @@ export function parseGoalSlashInput(input: string): string | null {
   return null
 }
 
+/** Official 2.1.311 `/goal` clear aliases (`GoalCommand.CLEAR_ALIASES`). */
+const GOAL_CLEAR_ALIASES = new Set(['clear', 'stop', 'off', 'reset', 'none', 'cancel'])
+
+export type ClassifiedGoalSlash =
+  | { readonly kind: 'open' }
+  | { readonly kind: 'clear'; readonly alias: string }
+  | { readonly kind: 'set'; readonly condition: string }
+
+/**
+ * Classifies `/goal` input into UI-open (`/goal`), clear (`/goal clear|stop|off|reset|none|cancel`),
+ * or set (`/goal <condition>`), returning `null` for non-`/goal` inputs.
+ */
+export function classifyGoalSlashInput(input: string): ClassifiedGoalSlash | null {
+  const raw = parseGoalSlashInput(input)
+  if (raw === null) return null
+  if (raw === '') return { kind: 'open' }
+  const lower = raw.toLowerCase()
+  if (GOAL_CLEAR_ALIASES.has(lower)) {
+    return { kind: 'clear', alias: lower }
+  }
+  return { kind: 'set', condition: raw }
+}
+
 function extractSteps(raw: string): string[] {
   const lines = raw.split('\n').map((l) => l.trim()).filter(Boolean)
   const steps: string[] = []
@@ -108,6 +131,7 @@ interface GoalPlanDockState {
   readonly goals: Readonly<Record<string, SessionGoal>>
   readonly dismissedPlans: Readonly<Record<string, string>>
   readonly setGoal: (sessionId: string, text: string) => void
+  readonly completeGoal: (sessionId: string) => void
   readonly toggleGoalStatus: (sessionId: string) => void
   readonly clearGoal: (sessionId: string) => void
   readonly dismissPlan: (sessionId: string, planId: string) => void
@@ -124,6 +148,17 @@ export const useGoalPlanDock = create<GoalPlanDockState>((set, get) => ({
     const nextGoals: Record<string, SessionGoal> = {
       ...get().goals,
       [sessionId]: { text, status: 'active', updatedAt: Date.now() },
+    }
+    savePersisted({ goals: nextGoals, dismissedPlans: { ...get().dismissedPlans } })
+    set({ goals: nextGoals })
+  },
+
+  completeGoal: (sessionId) => {
+    const current = get().goals[sessionId]
+    if (current === undefined || current.status === 'completed') return
+    const nextGoals: Record<string, SessionGoal> = {
+      ...get().goals,
+      [sessionId]: { ...current, status: 'completed', updatedAt: Date.now() },
     }
     savePersisted({ goals: nextGoals, dismissedPlans: { ...get().dismissedPlans } })
     set({ goals: nextGoals })
@@ -162,3 +197,33 @@ export const useGoalPlanDock = create<GoalPlanDockState>((set, get) => ({
     set({ goals: {}, dismissedPlans: {} })
   },
 }))
+
+/**
+ * Reconciles synthetic backend system notices (`Goal set:`, `Goal achieved`, `Goal cleared`,
+ * `Goal ended`) arriving over the mirror stream into `useGoalPlanDock`.
+ */
+export function applyGoalSystemNotice(sessionId: string, content: string): void {
+  const trimmed = content.trim()
+  if (trimmed === '') return
+  if (trimmed.startsWith('Goal set: ')) {
+    const condition = trimmed.slice('Goal set: '.length).trim()
+    if (condition !== '') {
+      const existing = useGoalPlanDock.getState().goals[sessionId]
+      if (existing?.text !== condition || existing.status !== 'active') {
+        useGoalPlanDock.getState().setGoal(sessionId, condition)
+      }
+    }
+    return
+  }
+  if (trimmed.startsWith('Goal achieved')) {
+    useGoalPlanDock.getState().completeGoal(sessionId)
+    return
+  }
+  if (
+    trimmed.startsWith('Goal cleared')
+    || trimmed.startsWith('Goal ended')
+    || trimmed.startsWith('Goal could not be achieved')
+  ) {
+    useGoalPlanDock.getState().clearGoal(sessionId)
+  }
+}

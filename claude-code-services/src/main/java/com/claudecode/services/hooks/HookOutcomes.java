@@ -17,6 +17,11 @@ final class HookOutcomes {
     private HookOutcomes() {}
 
     static HookDispatcher.HookOutcome aggregate(List<HookResult> results) {
+        return aggregate(null, results);
+    }
+
+    static HookDispatcher.HookOutcome aggregate(HookEvent event, List<HookResult> results) {
+        boolean stopFamily = event == HookEvent.STOP || event == HookEvent.SUBAGENT_STOP;
         List<String> blocking = new ArrayList<>();
         List<String> contexts = new ArrayList<>();
         boolean preventContinuation = false;
@@ -28,7 +33,8 @@ final class HookOutcomes {
                 blocking.add(reason);
             } else if (r instanceof HookResult.ConditionNotMet(String condition, String reason)) {
                 blocking.add("[" + condition + "]: " + reason);
-            } else if (r instanceof HookResult.Allow(Optional<String> additionalContext)
+            } else if (!stopFamily
+                && r instanceof HookResult.Allow(Optional<String> additionalContext)
                 && additionalContext.isPresent()) {
                 String c = additionalContext.get();
                 if (!StringUtils.isBlank(c)) {

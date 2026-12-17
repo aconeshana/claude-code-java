@@ -5,6 +5,7 @@ import com.claudecode.core.engine.SubAgentLifecycleListener;
 import com.claudecode.core.message.Message;
 import com.claudecode.core.message.MessageConstants;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,6 +38,7 @@ public final class HookSessionContext {
     private volatile Supplier<String> permissionModeSupplier = () -> permissionMode;
     private volatile Supplier<String> promptIdSupplier = () -> null;
     private volatile Supplier<List<Message>> messagesSupplier;
+    private volatile Supplier<List<Map<String, Object>>> backgroundTasksSupplier = List::of;
 
     HookSessionContext(SessionIdentity sessionIdentity, String fixedWorkingDirectory) {
         this(sessionIdentity, fixedWorkingDirectory, null);
@@ -57,6 +59,7 @@ public final class HookSessionContext {
         child.permissionModeSupplier = context::permissionMode;
         child.messagesSupplier = context.messagesSupplier();
         child.promptIdSupplier = context.promptIdSupplier();
+        child.backgroundTasksSupplier = this.backgroundTasksSupplier;
         return child;
     }
 
@@ -107,6 +110,21 @@ public final class HookSessionContext {
      */
     public void bindMessages(Supplier<List<Message>> supplier) {
         this.messagesSupplier = supplier;
+    }
+
+    /** Wires the live session background-task snapshot supplier for Stop / SubagentStop hook inputs. */
+    public void bindBackgroundTasks(Supplier<List<Map<String, Object>>> supplier) {
+        this.backgroundTasksSupplier = supplier != null ? supplier : List::of;
+    }
+
+    /** Immutable snapshot of in-flight background tasks for Stop / SubagentStop hook inputs. */
+    List<Map<String, Object>> backgroundTasks() {
+        try {
+            List<Map<String, Object>> tasks = backgroundTasksSupplier.get();
+            return tasks == null ? List.of() : List.copyOf(tasks);
+        } catch (Throwable _) {
+            return List.of();
+        }
     }
 
     /** Immutable copy of the live conversation, or empty when unavailable. */

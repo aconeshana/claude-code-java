@@ -565,7 +565,10 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
         // One agentId per sub-agent invocation, shared by the engine config,
         // sidechain transcript, and agent-exit cleanup. Mint it outside the
         // turn body so the lifecycle hook also runs after exceptional exits.
-        String agentId = (request.agentId() != null) ? request.agentId() : AgentId.create();
+        String agentId = (request.agentId() != null) ? request.agentId()
+            : Strings.CS.equals("hook-agent", request.subagentType())
+                ? "hook-agent-" + AgentId.create()
+                : AgentId.create();
         String parentAgentId = request.parentContext() != null ? request.parentContext().agentId() : null;
         String parentSid = request.parentContext() != null
             ? request.parentContext().sessionId()
@@ -721,7 +724,7 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
             }
         }
 
-        if (lifecycleListener != null) {
+        if (lifecycleListener != null && !isHookAgent(effectiveRequest, agentId)) {
             BuiltInAgentDefinitions.AgentDefinition definition =
                 SubAgentPromptAssembler.resolveAgentDefinition(
                     effectiveRequest, resolveWorkingDirectory(effectiveRequest));
@@ -1234,8 +1237,13 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
         return text.toString();
     }
 
+    private static boolean isHookAgent(SubAgentRequest request, String agentId) {
+        return (request != null && Strings.CS.equals("hook-agent", request.subagentType()))
+            || Strings.CS.startsWith(agentId, "hook-agent-");
+    }
+
     private SubAgentRequest withSubAgentStartContext(SubAgentRequest request, String agentId) {
-        if (lifecycleListener == null) {
+        if (lifecycleListener == null || isHookAgent(request, agentId)) {
             return request;
         }
         try {

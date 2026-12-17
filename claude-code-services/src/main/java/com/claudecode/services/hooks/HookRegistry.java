@@ -8,6 +8,7 @@ import java.util.EnumMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
@@ -25,6 +26,7 @@ public final class HookRegistry {
     private volatile Map<HookEvent, List<HookMatcher>> pluginHooks = Map.of();
     private volatile Map<HookEvent, List<HookMatcher>> sdkHooks = Map.of();
     private final ConcurrentHashMap<HookEvent, List<HookMatcher>> extraHooks = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<HookEvent, List<HookMatcher>> sessionSkillHooks = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<HookEvent, List<HookMatcher>> sessionHooks = new ConcurrentHashMap<>();
 
     private final Map<HookCommand, Path> extraHookRoots =
@@ -100,7 +102,9 @@ public final class HookRegistry {
 
     /**
      * Registers skill hooks together with the directory exposed to their subprocesses as
-     * {@code CLAUDE_PLUGIN_ROOT}.
+     * {@code CLAUDE_PLUGIN_ROOT}. Session-lifecycle events ({@code Stop}, {@code SubagentStop},
+     * {@code SessionEnd}, {@code PreCompact}, {@code PostCompact}) persist across turns for the
+     * session until {@code /clear}, while tool/prompt events stay scoped to the active invocation.
      */
     public void addExtraHooks(HooksSettings extra, Path skillRoot) {
         if (extra == null) return;
@@ -112,17 +116,45 @@ public final class HookRegistry {
                     }
                 }
             }
-            extraHooks.merge(entry.getKey(), entry.getValue(), HookRegistry::concat);
+            if (isSessionLifecycleSkillEvent(entry.getKey())) {
+                sessionSkillHooks.merge(entry.getKey(), entry.getValue(), HookRegistry::concat);
+            } else {
+                extraHooks.merge(entry.getKey(), entry.getValue(), HookRegistry::concat);
+            }
         }
     }
 
+    private static boolean isSessionLifecycleSkillEvent(HookEvent event) {
+        return event == HookEvent.STOP
+            || event == HookEvent.SUBAGENT_STOP
+            || event == HookEvent.SESSION_END
+            || event == HookEvent.PRE_COMPACT
+            || event == HookEvent.POST_COMPACT;
+    }
+
     /**
-     * Removes all per-turn extra hooks registered by skills. Called at turn-complete to prevent
-     * cross-turn hook leakage.
+     * Removes per-turn extra hooks registered by skills. Session-scoped skill lifecycle hooks
+     * (and their {@code CLAUDE_PLUGIN_ROOT} roots) survive until {@link #clearSessionSkillHooks()}.
      */
     public void clearExtraHooks() {
         extraHooks.clear();
-        extraHookRoots.clear();
+        Set<HookCommand> retained = Collections.newSetFromMap(new IdentityHashMap<>());
+        sessionSkillHooks.values().forEach(matchers ->
+            matchers.forEach(m -> retained.addAll(m.hooks())));
+        synchronized (extraHookRoots) {
+            extraHookRoots.keySet().retainAll(retained);
+        }
+    }
+
+    /** Clears session-scoped skill lifecycle hooks (called on {@code /clear}). */
+    public void clearSessionSkillHooks() {
+        sessionSkillHooks.clear();
+        Set<HookCommand> retained = Collections.newSetFromMap(new IdentityHashMap<>());
+        extraHooks.values().forEach(matchers ->
+            matchers.forEach(m -> retained.addAll(m.hooks())));
+        synchronized (extraHookRoots) {
+            extraHookRoots.keySet().retainAll(retained);
+        }
     }
 
     /** Skill root registered for a per-invocation hook, or {@code null}. */
@@ -144,6 +176,29 @@ public final class HookRegistry {
         sessionHooks.remove(event);
     }
 
+    /** Appends a single session hook command without disturbing sibling session or skill hooks. */
+    void addSessionHookCommand(HookEvent event, HookCommand command) {
+        if (command == null) return;
+        installSessionHooks(event, List.of(new HookMatcher(Optional.of(""), List.of(command))));
+    }
+
+    /** Surgically removes a single session hook command (2.1.311 dKe parity). */
+    void removeSessionHookCommand(HookEvent event, HookCommand target) {
+        if (target == null) return;
+        sessionHooks.computeIfPresent(event, (_, existing) -> {
+            List<HookMatcher> remaining = new ArrayList<>();
+            for (HookMatcher matcher : existing) {
+                List<HookCommand> filtered = matcher.hooks().stream()
+                    .filter(cmd -> cmd != target)
+                    .toList();
+                if (!filtered.isEmpty()) {
+                    remaining.add(new HookMatcher(matcher.matcher(), filtered));
+                }
+            }
+            return remaining.isEmpty() ? null : List.copyOf(remaining);
+        });
+    }
+
     /**
      * Snapshot of all in-memory session hooks shown by {@code /hooks}: invoked skill/frontmatter
      * hooks plus session-persistent hooks such as /goal.
@@ -151,6 +206,8 @@ public final class HookRegistry {
     public Map<HookEvent, List<HookMatcher>> currentSessionHooks() {
         EnumMap<HookEvent, List<HookMatcher>> snapshot = new EnumMap<>(HookEvent.class);
         extraHooks.forEach((event, matchers) -> snapshot.put(event, List.copyOf(matchers)));
+        sessionSkillHooks.forEach((event, matchers) ->
+            snapshot.merge(event, List.copyOf(matchers), HookRegistry::concat));
         sessionHooks.forEach((event, matchers) ->
             snapshot.merge(event, List.copyOf(matchers), HookRegistry::concat));
         return Collections.unmodifiableMap(snapshot);
@@ -199,6 +256,7 @@ public final class HookRegistry {
             pluginSnapshot.getOrDefault(event, List.of()),
             sdkSnapshot.getOrDefault(event, List.of()),
             extraHooks.getOrDefault(event, List.of()),
+            sessionSkillHooks.getOrDefault(event, List.of()),
             sessionHooks.getOrDefault(event, List.of()));
     }
 

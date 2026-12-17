@@ -33,6 +33,7 @@ import type { UserContentBlock } from '../api/types'
 import { UI_NS, uiDicts } from '../i18n/dictionaries/ui'
 import { useTranslate } from '../i18n/useTranslate'
 import { useAuth } from '../store/auth'
+import { classifyGoalSlashInput, useGoalPlanDock } from '../store/goalPlanDock'
 import { useModels } from '../store/models'
 import { usePlugins } from '../store/plugins'
 import {
@@ -291,6 +292,12 @@ export function HeroHome({ onClientCommand }: HeroHomeProps) {
     setSubmitting(true)
     const run = async () => {
       const opened = await openHeadlessSession(null, effectiveWorkspace)
+      if (typeof content === 'string') {
+        const classifiedGoal = classifyGoalSlashInput(content)
+        if (classifiedGoal?.kind === 'set') {
+          useGoalPlanDock.getState().setGoal(opened.session_id, classifiedGoal.condition)
+        }
+      }
       const sessions = useSessions.getState()
       // Refresh the sidebar catalog in the background so switching out of HeroHome
       // and submitting the first turn never stall behind GET /api/sessions.

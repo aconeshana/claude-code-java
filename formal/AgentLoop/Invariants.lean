@@ -73,7 +73,7 @@ theorem recovery_count_bounded (cfg : LoopConfig) (s s' : LoopState) (ev : StepE
       split at hStep <;> try contradiction
       injection hStep with hState _
       subst hState
-      exact hBound
+      exact Nat.zero_le _
 
 /-- Invariant 4 (Stop-Hook Reentry Flag):
     Whenever `step` continues via `.stopHookReentry`, `stopHookActive` MUST be `true`
@@ -143,7 +143,7 @@ theorem stop_hook_block_cap_enforced (cfg : LoopConfig) (s : LoopState)
   have hCapCheck : (decide (cfg.stopHookBlockCap > 0) &&
       decide (effectiveStopHookBlockingCount s + 1 > cfg.stopHookBlockCap)) = true := by
     simp [hCap, hExceeded]
-  simp only [step, Bool.false_eq_true, ↓reduceIte, Bool.true_or, hNotMax, hCapCheck]
+  simp only [step, Bool.false_eq_true, ↓reduceIte, hNotMax, hCapCheck]
 
 /-- Invariant 6 (Max-Turns Guard on Tool Use):
     When `maxTurns > 0` and the next turn exceeds `maxTurns`, a non-stopped tool-use

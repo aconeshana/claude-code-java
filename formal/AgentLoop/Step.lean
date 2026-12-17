@@ -2,12 +2,12 @@ import AgentLoop.Types
 
 namespace AgentLoop
 
-/-- Normalizes per-iteration counters at the start of `prepareIteration` in `QueryLoop.java`:
-    `stopHookBlockingCount` resets to 0 unless the previous transition was `StopHookReentry`. -/
+/-- In 2.1.311 (`QueryLoop.java`), `stopHookBlockingCount` is reset to `0` ONLY on
+    `handleToolUse` (`Continue.ToolUse`); non-tool continuations (`MaxOutputTokensEscalate`,
+    `MaxOutputTokensRecovery`, `PromptTooLongRecovery`, `ModelFallback`, `RefusalFallback`)
+    preserve `stopHookBlockingCount` and `stopHookActive`. -/
 def effectiveStopHookBlockingCount (s : LoopState) : Nat :=
-  match s.lastContinue with
-  | some .stopHookReentry => s.stopHookBlockingCount
-  | _ => 0
+  s.stopHookBlockingCount
 
 /-- Pure state-transition specification of `QueryLoop.java`.
     Every branch corresponds directly to a control-flow decision in `QueryLoop`:
@@ -69,7 +69,6 @@ def step (cfg : LoopConfig) (s : LoopState) (ev : StepEvent) : StepOutcome :=
         .next { s with
           stopHookBlockingCount := blockingCount
           maxTokensOverrideSet := true
-          stopHookActive := false
           lastContinue := some .maxOutputTokensEscalate
         } .maxOutputTokensEscalate
       else if s.recoveryCount < cfg.maxOutputTokensLimit then
@@ -78,7 +77,6 @@ def step (cfg : LoopConfig) (s : LoopState) (ev : StepEvent) : StepOutcome :=
           stopHookBlockingCount := blockingCount
           recoveryCount := attempt
           maxTokensOverrideSet := false
-          stopHookActive := false
           lastContinue := some (.maxOutputTokensRecovery attempt)
         } (.maxOutputTokensRecovery attempt)
       else
@@ -100,7 +98,7 @@ def step (cfg : LoopConfig) (s : LoopState) (ev : StepEvent) : StepOutcome :=
               loopTurns := nextTurns
               recoveryCount := 0
               maxTokensOverrideSet := false
-              stopHookBlockingCount := blockingCount
+              stopHookBlockingCount := 0
               hasStructuredOutput := hasSO
               structuredOutputCalls := soCallsThisQuery
               lastContinue := some (.toolUse count)
@@ -110,8 +108,7 @@ def step (cfg : LoopConfig) (s : LoopState) (ev : StepEvent) : StepOutcome :=
       if stopHookPrevent then
         .done .stopHookPrevented
       else
-        let needsSO := cfg.requireStructuredOutput && !s.hasStructuredOutput
-        if stopHookBlocking || needsSO then
+        if stopHookBlocking then
           let nextTurns := s.loopTurns + 1
           if cfg.maxTurns > 0 && nextTurns > cfg.maxTurns then
             .done (.maxTurns nextTurns)
@@ -122,6 +119,7 @@ def step (cfg : LoopConfig) (s : LoopState) (ev : StepEvent) : StepOutcome :=
             else
               .next { s with
                 loopTurns := nextTurns
+                recoveryCount := 0
                 maxTokensOverrideSet := false
                 stopHookActive := true
                 stopHookBlockingCount := nextBlock

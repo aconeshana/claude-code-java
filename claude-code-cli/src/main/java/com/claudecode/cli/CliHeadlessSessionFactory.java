@@ -1,5 +1,11 @@
 package com.claudecode.cli;
 
+import com.claudecode.api.ApiMessage;
+import com.claudecode.api.CreateMessageRequest;
+import com.claudecode.api.Delta;
+import com.claudecode.api.LlmClient;
+import com.claudecode.api.MessageDeltaData;
+import com.claudecode.api.StreamEvent;
 import com.claudecode.commands.CommandContext;
 import com.claudecode.commands.CommandOutputChannel;
 import com.claudecode.commands.CommandRegistry;
@@ -29,7 +35,10 @@ import com.claudecode.core.model.CustomModelCatalog;
 import com.claudecode.core.model.CustomModelConfig;
 import com.claudecode.core.model.ModelCatalog;
 import com.claudecode.core.model.ModelNames;
+import com.claudecode.core.prompt.SystemPromptConstants;
 import com.claudecode.core.prompt.SystemPromptRuntime;
+import com.claudecode.core.queue.QueuePriority;
+import com.claudecode.core.queue.QueuedCommand;
 import com.claudecode.core.state.CwdState;
 import com.claudecode.permissions.PermissionGate;
 import com.claudecode.permissions.PermissionMode;
@@ -63,10 +72,14 @@ import com.claudecode.services.claudemd.MemoryPromptBuilder;
 import com.claudecode.services.claudemd.MemoryType;
 import com.claudecode.services.compact.CompactService;
 import com.claudecode.services.compact.LlmCompactSummarizer;
+import com.claudecode.services.config.HookSettings;
 import com.claudecode.services.config.PermissionSettings;
 import com.claudecode.services.config.RuntimeSettings;
 import com.claudecode.services.config.WorkspaceSettings;
 import com.claudecode.services.cost.CostStatePersistence;
+import com.claudecode.services.hooks.HookEngine;
+import com.claudecode.services.hooks.HooksSettings;
+import com.claudecode.services.model.SideQuery;
 import com.claudecode.services.session.SessionFileHistorySink;
 import com.claudecode.services.titles.TerminalSessionTitleGenerator;
 import com.claudecode.session.SessionManager;
@@ -77,6 +90,7 @@ import com.claudecode.tools.ToolRegistry;
 import com.claudecode.tools.skills.InvokedSkillRegistry;
 import com.claudecode.tools.skills.SkillLoader;
 import com.claudecode.tools.tasks.TaskRegistry;
+import com.fasterxml.jackson.databind.JsonNode;
 import java.util.concurrent.CompletableFuture;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
@@ -87,6 +101,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -313,6 +328,11 @@ final class CliHeadlessSessionFactory {
 
         AtomicReference<QuerySession> engineRef = new AtomicReference<>();
         String startModel = resolveResumedModel(priorMessages).orElseGet(defaultModel);
+        String effectiveWorkDir = StringUtils.defaultIfBlank(
+            projectPath, System.getProperty("user.dir", "."));
+        HooksSettings hooksSettings = loadHooksSettingsForProject(effectiveWorkDir);
+        HookEngine hookEngine = new HookEngine(hooksSettings, effectiveWorkDir, identity);
+        hookEngine.http().replacePolicy(HookSettings.loadHttpHookPolicy());
         List<String> initialTools = capabilityService != null
             ? List.copyOf(toolRegistry.getFrozenInitialEagerToolNames(sessionId))
             : toolRegistry.getAll().stream().map(Tool::name).toList();
@@ -445,8 +465,43 @@ final class CliHeadlessSessionFactory {
             });
         }
 
-        String effectiveWorkDir = StringUtils.defaultIfBlank(
-            projectPath, System.getProperty("user.dir", "."));
+        var sessionQueue = engine.conversation().getMessageQueue();
+        LlmClient sideLlmClient = resolveLlmClient(client);
+        SideQuery sideQuery = sideLlmClient != null ? new SideQuery(sideLlmClient) : null;
+        hookEngine.llm().bindSideQuery(sideQuery);
+        hookEngine.llm().bindModelSupplier(() -> engine.configuration().getConfig().model());
+        hookEngine.goalEvaluator().bind(
+            () -> SystemPromptConstants.AGENT_SDK_SYSPROMPT_PREFIX,
+            () -> LlmClientAdapter.requestMetadata(engine.conversation().getSessionId()),
+            () -> engine.configuration().getConfig().effortValue() != null
+                ? engine.configuration().getConfig().effortValue()
+                : RuntimeSettings.loadEffortLevel(),
+            List::of);
+        if (customModels != null) {
+            hookEngine.goalEvaluator().setContextWindowResolver(customModels::contextWindow);
+        }
+        hookEngine.effects().setMessageQueue(sessionQueue);
+        hookEngine.context().bindPermissionMode(() -> gate.currentMode().external());
+        hookEngine.context().bindMessages(() -> engine.conversation().getMessages());
+        hookEngine.context().bindBackgroundTasks(
+            () -> TaskRegistry.global().snapshotBackgroundTasksForHook(sessionQueue));
+        hookEngine.goals().setTokenCountSupplier(() -> totalTokens(engine.execution().getTotalUsage()));
+        hookEngine.goals().setBackgroundTasksRunningSupplier(
+            () -> !TaskRegistry.global().listInFlightSessionWork(sessionQueue).isEmpty());
+        hookEngine.goals().setIdleCheckinWakeCallback(nudge -> {
+            if (sessionQueue != null) {
+                sessionQueue.enqueuePendingNotification(new QueuedCommand(
+                    MessageConstants.wrapInSystemReminder(nudge),
+                    null, "task-notification", QueuePriority.LATER,
+                    false, null, false, false, null, null, null));
+            }
+        });
+        engine.execution().setHookDispatcher(hookEngine);
+        if (priorMessages != null && !priorMessages.isEmpty()) {
+            hookEngine.restoreGoalFromTranscript(
+                priorMessages, totalTokens(engine.execution().getTotalUsage()));
+        }
+
         CliSettingsManagementAdapter settingsManagement = new CliSettingsManagementAdapter();
         var toolingCommands = CliToolingCommandAdapter.create(
             TaskRegistry.global(), sessionInvokedSkills);
@@ -482,6 +537,8 @@ final class CliHeadlessSessionFactory {
                     engine.conversation().loadMessages(List.of());
                     costState.reset();
                     sessionInvokedSkills.clearForNewSession(Set.of());
+                    hookEngine.clearGoal();
+                    hookEngine.registry().clearSessionSkillHooks();
                 },
                 engine.configuration()::setModel,
                 engine.execution()::getTotalUsage,
@@ -493,6 +550,7 @@ final class CliHeadlessSessionFactory {
             .modelAllowed(engine.configuration().getConfig()::isModelAllowed)
             .loadMessages(engine.conversation()::loadMessages)
             .currentSessionId(engine.conversation()::getSessionId)
+            .hookDispatcher(hookEngine)
             .permissionCommands(new CliPermissionCommandAdapter(gate))
             .sessionCommands(new CliSessionCommandAdapter(effectiveWorkDir))
             .toolingCommands(toolingCommands)
@@ -538,7 +596,6 @@ final class CliHeadlessSessionFactory {
             titleCoordinator,
             liveSummary::set,
             gate);
-        var sessionQueue = engine.conversation().getMessageQueue();
         if (sessionQueue != null) driver.bindNotificationWakeup(sessionQueue);
         SessionHostCompactController compactController = instructions ->
             CompletableFuture.supplyAsync(() -> {
@@ -782,6 +839,130 @@ final class CliHeadlessSessionFactory {
             }
         }
         return latest;
+    }
+
+    private static long totalTokens(Usage usage) {
+        if (usage == null) return 0L;
+        return usage.inputTokens() + usage.outputTokens()
+            + usage.cacheCreationInputTokens() + usage.cacheReadInputTokens();
+    }
+
+    private static HooksSettings loadHooksSettingsForProject(String projectDir) {
+        Path previousCwd = CwdState.getOriginalCwd();
+        try {
+            if (StringUtils.isNotBlank(projectDir)) {
+                CwdState.setOriginalCwd(Path.of(projectDir));
+            }
+            return CliWorkspaceBootstrap.loadHooksSettings();
+        } finally {
+            if (previousCwd == null) {
+                CwdState.clearForTesting();
+            } else {
+                CwdState.setOriginalCwd(previousCwd);
+            }
+        }
+    }
+
+    private static LlmClient resolveLlmClient(StreamingClient streamingClient) {
+        if (streamingClient == null) return null;
+        if (streamingClient instanceof LlmClientAdapter adapter) {
+            return adapter.llmClient();
+        }
+        return new StreamingClientSideQueryBridge(streamingClient);
+    }
+
+    /** Bridges a pure {@link StreamingClient} (such as test doubles) into {@link LlmClient} for {@link SideQuery}. */
+    private static final class StreamingClientSideQueryBridge implements LlmClient {
+        private final StreamingClient delegate;
+
+        private StreamingClientSideQueryBridge(StreamingClient delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public Iterator<StreamEvent> createMessageStream(CreateMessageRequest request) {
+            List<StreamingClient.StreamRequest.RequestMessage> msgs = request.messages() == null
+                ? List.of()
+                : request.messages().stream()
+                    .map(m -> new StreamingClient.StreamRequest.RequestMessage(m.role(), m.content()))
+                    .toList();
+            JsonNode schema = request.outputConfig() != null ? request.outputConfig().format() : null;
+            String effort = request.outputConfig() != null ? request.outputConfig().effort() : null;
+            boolean thinking = request.thinking() == null
+                || !Strings.CS.equals("disabled", request.thinking().type());
+            StreamingClient.StreamRequest sr = new StreamingClient.StreamRequest(
+                request.model(),
+                request.maxTokens(),
+                request.systemPrompt(),
+                msgs,
+                true,
+                List.of(),
+                schema,
+                effort,
+                null,
+                null,
+                null,
+                null,
+                null,
+                thinking,
+                null,
+                null,
+                false,
+                request.querySource(),
+                null);
+            Iterator<StreamingClient.StreamingEvent> it = delegate.createStream(sr);
+            List<StreamEvent> converted = new ArrayList<>();
+            while (it.hasNext()) {
+                StreamingClient.StreamingEvent ev = it.next();
+                switch (ev) {
+                    case StreamingClient.StreamingEvent.MessageStartEvent start ->
+                        converted.add(new StreamEvent.MessageStart(ApiMessage.builder()
+                            .id(start.messageId())
+                            .model(start.model())
+                            .usage(start.usage() != null ? start.usage() : Usage.EMPTY)
+                            .build()));
+                    case StreamingClient.StreamingEvent.ContentBlockStartEvent blockStart ->
+                        converted.add(new StreamEvent.ContentBlockStart(
+                            blockStart.index(),
+                            blockStart.block() != null ? blockStart.block() : new TextBlock("")));
+                    case StreamingClient.StreamingEvent.ContentBlockDeltaEvent delta -> {
+                        if (Strings.CS.equals("text_delta", delta.deltaType()) && delta.deltaText() != null) {
+                            converted.add(new StreamEvent.ContentBlockDelta(
+                                delta.index(), new Delta.TextDelta(delta.deltaText())));
+                        }
+                    }
+                    case StreamingClient.StreamingEvent.ContentBlockStopEvent stop ->
+                        converted.add(new StreamEvent.ContentBlockStop(stop.index()));
+                    case StreamingClient.StreamingEvent.MessageDeltaEvent msgDelta ->
+                        converted.add(new StreamEvent.MessageDelta(
+                            new MessageDeltaData(msgDelta.stopReason(), null),
+                            msgDelta.usage() != null ? msgDelta.usage() : Usage.EMPTY));
+                    case StreamingClient.StreamingEvent.MessageStopEvent _ ->
+                        converted.add(new StreamEvent.MessageStop());
+                    default -> {
+                        // Other blocks ignored in one-shot text side query.
+                    }
+                }
+            }
+            return converted.iterator();
+        }
+
+        @Override
+        public ApiMessage createMessage(CreateMessageRequest request) {
+            Iterator<StreamEvent> stream = createMessageStream(request);
+            StringBuilder sb = new StringBuilder();
+            while (stream.hasNext()) {
+                if (stream.next() instanceof StreamEvent.ContentBlockDelta(_, Delta.TextDelta(String t), _)) {
+                    sb.append(t);
+                }
+            }
+            return ApiMessage.stub(request.model(), sb.toString());
+        }
+
+        @Override
+        public String getModel() {
+            return delegate.getModel();
+        }
     }
 
     private record NoopSink() implements SessionSink {

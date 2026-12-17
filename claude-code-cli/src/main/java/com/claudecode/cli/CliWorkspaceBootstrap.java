@@ -360,7 +360,7 @@ final class CliWorkspaceBootstrap {
             hooksSettings, /* fixedWorkingDirectory */ null, sessionIdentity);
         hookEngine.http().replacePolicy(HookSettings.loadHttpHookPolicy());
         hookEngine.goals().setBackgroundTasksRunningSupplier(
-            () -> !TaskRegistry.global().listBackground().isEmpty());
+            () -> !TaskRegistry.global().listInFlightSessionWork(null).isEmpty());
         WorktreeService.setWorktreeHooks(new WorktreeHooks() {
             @Override public boolean hasCreateHook() { return hookEngine.hasWorktreeCreateHook(); }
             @Override public Optional<String> create(String slug) { return hookEngine.dispatchWorktreeCreate(slug); }
@@ -397,7 +397,7 @@ final class CliWorkspaceBootstrap {
         return hookEngine;
     }
 
-    private static HooksSettings loadHooksSettings() {
+    static HooksSettings loadHooksSettings() {
         try {
             return HookSettings.loadHooksSettings();
         } catch (SettingsParseException e) {

@@ -80,6 +80,11 @@ public class LlmClientAdapter implements StreamingClient {
         this.streamConnectTimeout = streamConnectTimeout;
     }
 
+    /** Package-private unwrapped {@link LlmClient} for side-query services in headless sessions. */
+    LlmClient llmClient() {
+        return llmClient;
+    }
+
     static long countTokens(
             LlmClient client,
             String model,
