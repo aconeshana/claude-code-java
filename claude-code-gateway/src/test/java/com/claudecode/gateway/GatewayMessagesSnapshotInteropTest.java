@@ -8,6 +8,7 @@ import com.claudecode.core.message.AssistantMessage;
 import com.claudecode.core.message.CompactMetadata;
 import com.claudecode.core.message.ImageBlock;
 import com.claudecode.core.message.Message;
+import com.claudecode.core.message.MessageConstants;
 import com.claudecode.core.message.MessageContent;
 import com.claudecode.core.message.MessageOrigin;
 import com.claudecode.core.message.SystemMessage;
@@ -456,6 +457,77 @@ class GatewayMessagesSnapshotInteropTest {
                 .doesNotContain("<local-command-stdout>")
                 .contains("Compacted (ctrl+o to see full summary)")
                 .contains("Error during compaction: API Error: upstream timeout");
+        }
+    }
+
+    @Test
+    @Timeout(20)
+    void snapshotProjectsInterruptMarkerAsStoppedAssistantWithoutUserBubbleOrExtraTurn() throws Exception {
+        UserMessage firstPrompt = userText("先提交代码吧");
+        UserMessage interruptBeforeOutput = new UserMessage(
+            UUID.randomUUID().toString(),
+            MessageContent.ofBlocks(List.of(new TextBlock(MessageConstants.INTERRUPT_MESSAGE))),
+            false, false, null, null, null, Instant.parse("2026-07-10T07:20:00Z"),
+            null, null, sessionId, null);
+        UserMessage secondPrompt = userText("先提交代码吧");
+        AssistantMessage secondReply = new AssistantMessage(
+            UUID.randomUUID().toString(),
+            new AssistantContent("msg_2", List.of(new TextBlock("已提交以下两个 commit：")), null));
+
+        startServer(fixedMessages(List.of(
+            firstPrompt,
+            interruptBeforeOutput,
+            secondPrompt,
+            secondReply)));
+
+        try (Response response = client.newCall(new Request.Builder()
+                .url(url("/api/sessions/" + sessionId + "/messages?token=" + TOKEN))
+                .build()).execute()) {
+            assertThat(response.code()).isEqualTo(200);
+            String body = response.body().string();
+            assertThat(body).doesNotContain(MessageConstants.INTERRUPT_MESSAGE);
+            var messages = JsonUtils.getMapper().readTree(body).path("messages");
+            assertThat(messages).hasSize(4);
+            assertThat(messages.get(0).path("role").asText()).isEqualTo("user");
+            assertThat(messages.get(0).path("text").asText()).isEqualTo("先提交代码吧");
+            // Interrupted turn before assistant output projects as a stopped assistant marker, not a user bubble.
+            assertThat(messages.get(1).path("role").asText()).isEqualTo("assistant");
+            assertThat(messages.get(1).path("stopped").asBoolean()).isTrue();
+            assertThat(messages.get(1).path("turn").asLong()).isEqualTo(1L);
+            assertThat(messages.get(1).path("content")).isEmpty();
+            // Second prompt opens turn 2 (the interrupt marker did not consume a turn number).
+            assertThat(messages.get(2).path("role").asText()).isEqualTo("user");
+            assertThat(messages.get(3).path("turn").asLong()).isEqualTo(2L);
+            assertThat(messages.get(3).path("stopped").asBoolean()).isFalse();
+        }
+    }
+
+    @Test
+    @Timeout(20)
+    void snapshotMarksPrecedingAssistantRowStoppedOnToolUseInterruptMarker() throws Exception {
+        UserMessage prompt = userText("run build");
+        AssistantMessage partial = new AssistantMessage(
+            UUID.randomUUID().toString(),
+            new AssistantContent("msg_partial", List.of(new TextBlock("running...")), null));
+        UserMessage interruptTool = new UserMessage(
+            UUID.randomUUID().toString(),
+            MessageContent.ofBlocks(List.of(new TextBlock(MessageConstants.INTERRUPT_MESSAGE_FOR_TOOL_USE))),
+            false, false, null, null, null, Instant.parse("2026-07-10T07:25:00Z"),
+            null, null, sessionId, null);
+
+        startServer(fixedMessages(List.of(prompt, partial, interruptTool)));
+
+        try (Response response = client.newCall(new Request.Builder()
+                .url(url("/api/sessions/" + sessionId + "/messages?token=" + TOKEN))
+                .build()).execute()) {
+            assertThat(response.code()).isEqualTo(200);
+            String body = response.body().string();
+            assertThat(body).doesNotContain(MessageConstants.INTERRUPT_MESSAGE_FOR_TOOL_USE);
+            var messages = JsonUtils.getMapper().readTree(body).path("messages");
+            assertThat(messages).hasSize(2);
+            assertThat(messages.get(0).path("role").asText()).isEqualTo("user");
+            assertThat(messages.get(1).path("stopped").asBoolean()).isTrue();
+            assertThat(messages.get(1).path("content").get(0).path("text").asText()).isEqualTo("running...");
         }
     }
 

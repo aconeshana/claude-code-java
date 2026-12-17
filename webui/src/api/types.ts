@@ -133,6 +133,8 @@ export interface SnapshotAssistantMessage {
   readonly content: readonly SnapshotContent[]
   /** True for system / local-command / compaction notices projected into the timeline. */
   readonly synthetic?: boolean
+  /** True when the user interrupted this turn before completion (upstream `.stopped` marker). */
+  readonly stopped?: boolean
   /** Durable transcript timestamp, epoch ms — the turn-tail clock label. */
   readonly time?: number
   /** 1-based turn number; absent for rows before the first human prompt. */

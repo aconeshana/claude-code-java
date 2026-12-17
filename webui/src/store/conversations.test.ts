@@ -882,3 +882,45 @@ describe('sub-agent progress reduction', () => {
     expect(progressOf()).toEqual([{ kind: 'agent_progress', message: 'starting' }])
   })
 })
+
+describe('interrupted turn stopped marker', () => {
+  beforeEach(() => {
+    useConversations.setState({ conversations: {} })
+  })
+
+  it('marks a trailing open assistant row as stopped when turn.cancelled arrives', () => {
+    store().applyFrame(frame('turn.started', 1, { display_text: '先提交代码吧', permission_mode: 'ask', origin: 'chat', time: 100 }))
+    store().applyFrame(frame('output.text', 2, { content: '部分输出', message_id: 'm1' }))
+    store().applyFrame(frame('turn.cancelled', 3, {}))
+
+    const messages = useConversations.getState().conversations[SESSION].messages
+    expect(messages).toHaveLength(2)
+    expect(messages[1]).toMatchObject({ kind: 'assistant', open: false, stopped: true, textBlocks: ['部分输出'] })
+  })
+
+  it('appends a stopped assistant marker row when turn.cancelled arrives before any assistant output', () => {
+    store().applyFrame(frame('turn.started', 1, { display_text: '先提交代码吧', permission_mode: 'ask', origin: 'chat', time: 100 }))
+    store().applyFrame(frame('turn.cancelled', 2, {}))
+
+    const messages = useConversations.getState().conversations[SESSION].messages
+    expect(messages).toHaveLength(2)
+    expect(messages[0]).toMatchObject({ kind: 'user', text: '先提交代码吧' })
+    expect(messages[1]).toMatchObject({ kind: 'assistant', open: false, stopped: true, textBlocks: [] })
+  })
+
+  it('preserves stopped: true from snapshot assistant rows', async () => {
+    const { fetchSnapshot } = await import('../api/client')
+    vi.mocked(fetchSnapshot).mockResolvedValue({
+      session_id: SESSION,
+      messages: [
+        { id: 'u1', role: 'user', complete: true, text: '先提交代码吧' },
+        { id: 'a1', role: 'assistant', complete: true, stopped: true, content: [] },
+      ],
+    })
+
+    await store().loadSnapshot(SESSION)
+    const messages = useConversations.getState().conversations[SESSION].messages
+    expect(messages).toHaveLength(2)
+    expect(messages[1]).toMatchObject({ kind: 'assistant', open: false, stopped: true })
+  })
+})

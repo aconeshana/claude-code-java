@@ -14,6 +14,7 @@ import { mergeCssModules } from '../styles/mergeCssModules'
 
 const css = mergeCssModules(vendorCss, localCss)
 import actionCss from '@chat-styles/MessageIconActions.module.css'
+import assistantCss from '@chat-styles/AssistantMarkdown.module.css'
 import { executeRewind, fetchSnapshot, forkSession, submitTurn } from '../api/client'
 import { toast } from '../store/toast'
 import { toMessageState, useConversations, type MessageState } from '../store/conversations'
@@ -300,6 +301,11 @@ function AssistantItem({ message, t, hideReasoning, showTail, changesTurn, sessi
           labels={labels}
         />
       ))}
+      {showResponse && message.stopped === true && (
+        <span className={assistantCss.stopped} data-turn-stopped="true">
+          {t('message.stopped')}
+        </span>
+      )}
       {showTools && message.toolCalls.map((call) => (
         !inSubagentTranscript && isSubagentCall(call)
           ? (
@@ -336,8 +342,12 @@ function AssistantItem({ message, t, hideReasoning, showTail, changesTurn, sessi
           gateway stamps the turn facts on every row; a running turn has no
           anchor yet, and an anchor row that carries no facts shows no row
           (upstream facts-absent semantics). */}
-      {showResponse && showTail && !message.open && (
-        (message.turnUsage !== undefined && message.turnUsage.total_tokens > 0)
+      {showResponse && showTail && !message.open
+        && !(message.stopped === true
+          && message.textBlocks.length === 0
+          && message.thinkingBlocks.length === 0
+          && message.toolCalls.length === 0)
+        && ((message.turnUsage !== undefined && message.turnUsage.total_tokens > 0)
         || message.runMs !== undefined || message.time !== undefined) && (
         <MessageIconActions
           text={plainText}

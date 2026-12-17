@@ -10,6 +10,7 @@ import com.claudecode.core.message.CompactMetadata;
 import com.claudecode.core.message.ContentBlock;
 import com.claudecode.core.message.ImageBlock;
 import com.claudecode.core.message.Message;
+import com.claudecode.core.message.MessageConstants;
 import com.claudecode.core.message.MessageContent;
 import com.claudecode.core.message.SummarizeMetadata;
 import com.claudecode.core.message.SystemMessage;
@@ -200,9 +201,13 @@ final class GatewayMessagesSnapshotHandler {
                 messagesNode.add(assistantEntry(assistant, resultsByUseId,
                     numbered ? openTurn : 0, allowPending));
             } else if (row instanceof UserMessage user) {
-                if (numbered && opensTurn(user)) openTurn += 1;
-                ObjectNode entry = userEntry(user);
-                if (entry != null) messagesNode.add(entry);
+                if (isInterruptionMessage(user)) {
+                    applyInterruptionMarker(messagesNode, user, numbered ? openTurn : 0);
+                } else {
+                    if (numbered && opensTurn(user)) openTurn += 1;
+                    ObjectNode entry = userEntry(user);
+                    if (entry != null) messagesNode.add(entry);
+                }
             } else if (row instanceof SystemMessage system) {
                 ObjectNode entry = systemEntry(system);
                 if (entry != null) messagesNode.add(entry);
@@ -229,12 +234,56 @@ final class GatewayMessagesSnapshotHandler {
     }
 
     private static boolean opensTurn(UserMessage user) {
-        if (user.isMeta() || user.isCompactSummary() || user.toolUseResult() != null) {
+        if (user.isMeta() || user.isCompactSummary() || user.toolUseResult() != null
+                || isInterruptionMessage(user)) {
             return false;
         }
         if (user.message() == null || user.message().blocks() == null) return true;
         return user.message().blocks().stream()
             .noneMatch(ToolResultBlock.class::isInstance);
+    }
+
+    private static boolean isInterruptionMessage(UserMessage user) {
+        if (user == null || user.isMeta() || user.isCompactSummary()) return false;
+        MessageContent content = user.message();
+        if (content == null) return false;
+        String text = content.text();
+        if (text == null && content.blocks() != null) {
+            StringBuilder body = new StringBuilder();
+            for (ContentBlock block : content.blocks()) {
+                if (block instanceof ToolResultBlock || block instanceof ImageBlock) {
+                    return false;
+                }
+                if (block instanceof TextBlock(String text1)) {
+                    body.append(text1);
+                }
+            }
+            text = body.toString();
+        }
+        if (text == null) return false;
+        String trimmed = text.trim();
+        return MessageConstants.INTERRUPT_MESSAGE.equals(trimmed)
+            || MessageConstants.INTERRUPT_MESSAGE_FOR_TOOL_USE.equals(trimmed);
+    }
+
+    private static void applyInterruptionMarker(
+            ArrayNode messagesNode, UserMessage interruptUser, long turn) {
+        if (!messagesNode.isEmpty()
+                && messagesNode.get(messagesNode.size() - 1) instanceof ObjectNode last
+                && !Strings.CS.equals("user", last.path("role").asText())) {
+            last.put("stopped", true);
+            return;
+        }
+        ObjectNode entry = JsonUtils.getMapper().createObjectNode();
+        if (interruptUser.uuid() != null) entry.put("id", interruptUser.uuid());
+        entry.put("role", "assistant");
+        entry.put("complete", true);
+        entry.put("stopped", true);
+        interruptUser.timestamp().map(Instant::toEpochMilli)
+            .ifPresent(time -> entry.put("time", time));
+        if (turn > 0) entry.put("turn", turn);
+        entry.putArray("content");
+        messagesNode.add(entry);
     }
 
     private static ObjectNode assistantEntry(
@@ -292,7 +341,8 @@ final class GatewayMessagesSnapshotHandler {
     }
 
     private static ObjectNode userEntry(UserMessage message) {
-        if (message.isMeta() || Boolean.TRUE.equals(message.isVisibleInTranscriptOnly())) {
+        if (message.isMeta() || Boolean.TRUE.equals(message.isVisibleInTranscriptOnly())
+                || isInterruptionMessage(message)) {
             return null;
         }
         if (message.isCompactSummary()) return compactSummaryEntry(message);

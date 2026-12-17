@@ -22,6 +22,8 @@ interface AssistantMessageState {
   readonly messageId?: string
   /** A System-message projection rather than model output (frame path only). */
   readonly synthetic?: boolean
+  /** True when the user interrupted this turn before completion (upstream `.stopped` marker). */
+  readonly stopped?: boolean
   /** 1-based turn number (snapshot path); absent before the first human prompt. */
   readonly turn?: number
   /** This assistant step's provider-reported buckets (snapshot or frame path). */
@@ -229,6 +231,7 @@ export function toMessageState(message: SnapshotMessage): MessageState {
     toolCalls,
     open: false,
     ...(message.synthetic === true ? { synthetic: true } : {}),
+    ...(message.stopped === true ? { stopped: true } : {}),
     ...(message.time !== undefined ? { time: message.time } : {}),
     ...(message.turn !== undefined ? { turn: message.turn } : {}),
     ...(message.turn_usage !== undefined ? { turnUsage: message.turn_usage } : {}),
@@ -413,10 +416,37 @@ function reduceFrame(state: ConversationState, frame: MirrorFrame): Conversation
       return { ...idle(state), messages }
     }
     case 'turn.cancelled': {
-      const messages = settleTurnPendingToolCalls(closeAssistant(
-        state.messages,
-        (row) => (row.time === undefined ? { ...row, time: Date.now() } : row),
-      ))
+      const now = Date.now()
+      const last = state.messages[state.messages.length - 1]
+      let updated: readonly MessageState[]
+      if (last?.kind === 'assistant') {
+        updated = [
+          ...state.messages.slice(0, -1),
+          {
+            ...last,
+            open: false,
+            stopped: true,
+            ...(last.time === undefined ? { time: now } : {}),
+          },
+        ]
+      } else if (last?.kind === 'user') {
+        updated = [
+          ...state.messages,
+          {
+            kind: 'assistant',
+            id: `stopped-${frame.id}`,
+            textBlocks: [],
+            thinkingBlocks: [],
+            toolCalls: [],
+            open: false,
+            stopped: true,
+            time: now,
+          },
+        ]
+      } else {
+        updated = state.messages
+      }
+      const messages = settleTurnPendingToolCalls(updated)
       return { ...idle(state), messages }
     }
     case 'session.idle': {

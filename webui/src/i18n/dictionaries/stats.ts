@@ -56,6 +56,7 @@ export const statsZh = {
   'message.turnProcess.subagents.other': '{count} 个 subagent',
   'message.turnProcess.thoughtForAWhile': '已思考',
   'message.turnProcess.separator': ' · ',
+  'message.stopped': '已停止',
 } as const
 
 export const statsEn: Record<keyof typeof statsZh, string> = {
@@ -108,6 +109,7 @@ export const statsEn: Record<keyof typeof statsZh, string> = {
   'message.turnProcess.subagents.other': '{count} subagents',
   'message.turnProcess.thoughtForAWhile': 'Thought for a while',
   'message.turnProcess.separator': ' · ',
+  'message.stopped': 'Stopped',
 }
 
 export const statsDicts: Readonly<Record<LocaleId, LocaleDict>> = { zh: statsZh, en: statsEn }

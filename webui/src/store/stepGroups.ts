@@ -105,6 +105,10 @@ export function buildChatFlowEntries(
 
     if ((hasThinking || hasTools) && !hasReply) {
       pending.push({ message, part: 'process', index })
+      if (message.stopped === true) {
+        flush(true)
+        entries.push({ kind: 'message', key: `${message.id}:response`, message, part: 'response', index })
+      }
       continue
     }
 
