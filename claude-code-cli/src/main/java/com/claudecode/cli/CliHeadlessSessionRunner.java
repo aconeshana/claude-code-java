@@ -19,6 +19,7 @@ import com.claudecode.commands.impl.integration.ToolsCommand;
 import com.claudecode.commands.workflows.WorkflowCommandSync;
 import com.claudecode.commands.workflows.WorkflowCommandDefinition;
 import com.claudecode.core.engine.CostCalculator;
+import com.claudecode.core.coordinator.CoordinatorMode;
 import com.claudecode.core.engine.CompactProgressEvent;
 import com.claudecode.core.engine.HookDispatcher;
 import com.claudecode.runtime.query.QuerySession;
@@ -43,6 +44,7 @@ import com.claudecode.core.model.ModelNames;
 import com.claudecode.core.queue.QueuedCommand;
 import com.claudecode.permissions.PermissionGate;
 import com.claudecode.permissions.PermissionRule;
+import com.claudecode.tools.agent.AgentDefinitionLoader;
 import com.claudecode.permissions.RuleSource;
 import com.claudecode.services.compact.CompactService;
 import com.claudecode.services.config.RuntimeSettings;
@@ -656,8 +658,24 @@ final class CliHeadlessSessionRunner {
                 request.startupSessionRestored(), coordinatorModeAvailable)) {
             return null;
         }
-        return isEnvTruthy(SubprocessEnvironment.get("CLAUDE_CODE_COORDINATOR_MODE"))
-            ? "coordinator" : "normal";
+        return matchCoordinatorMode(request.engine(), request.diagnosticOutput());
+    }
+
+    /**
+     * Reconciles the persisted session mode with the live coordinator env
+     * (311 {@code matchSessionMode}) and reports the switch on stderr.
+     */
+    static String matchCoordinatorMode(QuerySession engine, CliOutput diagnosticOutput) {
+        String sessionId = engine.conversation().getSessionId();
+        TranscriptSink transcript = engine.execution().getTranscriptSink();
+        String persisted = transcript != null && sessionId != null
+            ? transcript.persistedMode(sessionId) : null;
+        String notice = CoordinatorMode.matchSessionMode(persisted);
+        if (notice != null) {
+            AgentDefinitionLoader.clearCache();
+            if (diagnosticOutput != null) diagnosticOutput.println(notice);
+        }
+        return CoordinatorMode.currentSessionMode();
     }
 
     static boolean shouldRecordRestoredSessionMode(boolean restored,

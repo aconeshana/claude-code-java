@@ -62,6 +62,7 @@ import com.claudecode.tools.tasks.TeamTaskListRegistry;
 import com.claudecode.tools.tasks.TodoStore;
 import com.claudecode.tools.tasks.teammate.AgentTeamsEnabled;
 import com.claudecode.tools.tasks.teammate.TeammateContext;
+import com.claudecode.core.coordinator.CoordinatorMode;
 import com.claudecode.tools.tasks.teammate.TeammateContextHolder;
 import com.claudecode.tools.tasks.teammate.TeammateLeaderCoordinator;
 import com.claudecode.tools.tasks.teammate.TeammatePermissionAskCallback;
@@ -138,7 +139,8 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
     private volatile Supplier<List<String>> modelOptionsSupplier =
         () -> List.of("sonnet", "opus", "haiku", "fable");
     private volatile Supplier<ToolPermissionContext> permissionContextSupplier;
-    private volatile IntSupplier subagentMaxDepthSupplier = () -> 2;
+    private volatile IntSupplier subagentMaxDepthSupplier =
+        CoordinatorMode::defaultSpawnDepth;
     private volatile HookDispatcher teammateHookDispatcher;
 
     public void setTeammateHookDispatcher(HookDispatcher dispatcher) {
@@ -147,7 +149,8 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
 
     /** Installs the live user setting used only when a new ordinary tree starts. */
     public void setSubagentMaxDepthSupplier(IntSupplier supplier) {
-        subagentMaxDepthSupplier = supplier != null ? supplier : () -> 2;
+        subagentMaxDepthSupplier = supplier != null
+            ? supplier : CoordinatorMode::defaultSpawnDepth;
     }
 
     public AgentTool(SubAgentFactory subAgentFactory) {
@@ -588,12 +591,12 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         try {
             return boundedMaxDepth(subagentMaxDepthSupplier.getAsInt());
         } catch (RuntimeException _) {
-            return 2;
+            return CoordinatorMode.defaultSpawnDepth();
         }
     }
 
     private static int boundedMaxDepth(int value) {
-        return value >= 1 && value <= 5 ? value : 2;
+        return value >= 1 && value <= 5 ? value : CoordinatorMode.defaultSpawnDepth();
     }
 
     private String nestingLimitError(ToolExecutionContext context) {
@@ -601,7 +604,9 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         int maxDepth = effectiveMaxDepth(context);
         if (depth < maxDepth) return null;
         return "Subagent nesting limit reached (depth " + depth + " of " + maxDepth
-            + "). Complete this task directly using your tools instead of spawning another agent.";
+            + "). Complete this task directly using your tools instead of spawning another agent."
+            + " If the user explicitly requested deeper nesting, ask them to raise "
+            + CoordinatorMode.MAX_SPAWN_DEPTH_ENV + ".";
     }
 
     private void rejectAtNestingLimit(ToolExecutionContext context) {
@@ -1343,9 +1348,14 @@ public class AgentTool extends AnnotatedTool<JsonNode, ToolResult> {
         boolean fork = extractBool(input, "fork", false);
 
         // Explicit background requests, agent frontmatter, and fork mode force
-        // asynchronous execution unless background tasks are disabled.
+        // asynchronous execution unless background tasks are disabled. Every
+        // coordinator main-thread spawn is forced async (311 `w`), except the
+        // built-in web-fetch agent.
+        boolean coordinatorForcedAsync = CoordinatorMode.isMainThreadCoordinator(context.agentId())
+            && TeammateContextHolder.get() == null;
         boolean async = !backgroundTasksDisabled()
-            && (runInBackground || (resolvedDef != null && resolvedDef.background()) || fork);
+            && (runInBackground || (resolvedDef != null && resolvedDef.background())
+                || fork || coordinatorForcedAsync);
 
         // over the inherited cwd / session worktree.
         String requestCwd = input.has("cwd") && !input.get("cwd").isNull()

@@ -6,6 +6,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import com.claudecode.core.agent.BuiltInAgentDefinitions;
 import com.claudecode.core.agent.AgentSource;
+import com.claudecode.core.coordinator.CoordinatorMode;
 import com.claudecode.core.state.AgentColorStore;
 import com.claudecode.core.agent.BuiltInAgentDefinitions.AgentDefinition;
 import com.claudecode.core.util.FrontmatterParser;
@@ -58,13 +59,17 @@ public final class AgentDefinitionLoader {
 
     /** Returns all agent definitions (built-in + custom) for {@code cwd}. */
     public static List<BuiltInAgentDefinitions.AgentDefinition> getAll(String cwd) {
-        String key = (cwd != null) ? cwd : "";
-        return CACHE.computeIfAbsent(key, AgentDefinitionLoader::buildAll).agents();
+        return CACHE.computeIfAbsent(cacheKey(cwd), AgentDefinitionLoader::buildAll).agents();
     }
 
     public static List<ParseError> getParseErrors(String cwd) {
-        String key = (cwd != null) ? cwd : "";
-        return CACHE.computeIfAbsent(key, AgentDefinitionLoader::buildAll).parseErrors();
+        return CACHE.computeIfAbsent(cacheKey(cwd), AgentDefinitionLoader::buildAll).parseErrors();
+    }
+
+    /** Built-in agent definitions depend on coordinator mode, so the mode is part of the key. */
+    private static String cacheKey(String cwd) {
+        String base = (cwd != null) ? cwd : "";
+        return CoordinatorMode.isCoordinatorMode() ? base + "\u0000coordinator" : base;
     }
 
     /** Clears the per-cwd cache. */

@@ -885,6 +885,11 @@ public class TranscriptRecorder implements TranscriptSink {
     }
 
     @Override
+    public String persistedMode(String sessionId) {
+        return sessionStorage.scanMetadata(sessionFile(sessionId)).mode().orElse(null);
+    }
+
+    @Override
     public boolean hasPersistedPermissionMode(String sessionId) {
         return sessionStorage.hasPersistedPermissionMode(sessionFile(sessionId));
     }

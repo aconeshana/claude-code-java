@@ -13,6 +13,7 @@ import com.claudecode.core.engine.SessionCostState;
 import com.claudecode.core.engine.SubmitOptions;
 import com.claudecode.core.engine.TranscriptSink;
 import com.claudecode.core.message.AssistantMessage;
+import com.claudecode.core.message.AttachmentRenderer;
 import com.claudecode.core.message.Message;
 import com.claudecode.core.message.MessageConstants;
 import com.claudecode.core.message.MessageContent;
@@ -181,7 +182,10 @@ final class HeadlessTurnDriver {
             if (transcriptSink != null && StringUtils.isNotBlank(sessionId)) {
                 transcriptSink.recordPromptStart(sessionId, "sdk");
             }
-            start(new SessionHostSubmission(command.text(), null, null, null), true);
+            start(new SessionHostSubmission(
+                AttachmentRenderer.wrapQueuedCommandText(
+                    command.text(), command.mode(), command.originKind()),
+                null, null, null), true);
         }
     }
 

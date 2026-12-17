@@ -138,6 +138,9 @@ public interface TranscriptSink {
     /** Whether the resumed JSONL already contains a persisted session mode. */
     default boolean hasPersistedMode(String sessionId) { return false; }
 
+    /** Returns the persisted session mode ({@code "coordinator"} / {@code "normal"}), or null. */
+    default String persistedMode(String sessionId) { return null; }
+
     /** Whether the resumed JSONL already contains a persisted permission mode. */
     default boolean hasPersistedPermissionMode(String sessionId) { return false; }
 

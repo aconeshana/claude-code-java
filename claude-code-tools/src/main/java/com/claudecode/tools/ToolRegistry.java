@@ -2,6 +2,7 @@ package com.claudecode.tools;
 
 import com.claudecode.core.config.ClaudePaths;
 import com.claudecode.core.config.EnvUtils;
+import com.claudecode.core.coordinator.CoordinatorMode;
 import com.claudecode.core.engine.PermissionAskCallback;
 import com.claudecode.core.engine.PermissionAskContext;
 import com.claudecode.core.engine.PermissionUpdate;
@@ -109,7 +110,8 @@ public class ToolRegistry implements ToolExecutor {
     private volatile Supplier<List<Message>> messagesSupplier;
     private volatile AutoModeClassifier autoModeClassifier;
     private volatile SessionCapabilityFilter capabilityFilter;
-    private record FrozenToolDefsKey(String sessionId, String model, boolean eagerInputStreaming) {}
+    private record FrozenToolDefsKey(String sessionId, String model, String agentId,
+                                     boolean eagerInputStreaming) {}
     private final Map<FrozenToolDefsKey, List<StreamingClient.StreamRequest.ToolDef>> frozenToolDefsCache =
         new ConcurrentHashMap<>();
 
@@ -537,6 +539,12 @@ public class ToolRegistry implements ToolExecutor {
             return ToolResult.error(
                 "<tool_use_error>Error: Tool '" + tool.name()
                     + "' is currently disabled in this session.</tool_use_error>");
+        }
+        if (!isCoordinatorToolAllowed(tool.name(), context)) {
+            logRegistryEvent("execute.coordinator_refused", tool.name(), "-");
+            return ToolResult.error("<tool_use_error>" + tool.name()
+                + " is not available to you as the coordinator — run it from a worker "
+                + "via the Agent tool instead.</tool_use_error>");
         }
         JsonNode originalInput = input;
         input = ToolInputCoercion.coerce(tool.name(), input);
@@ -983,7 +991,64 @@ public class ToolRegistry implements ToolExecutor {
 
     private static boolean isModelVisible(Tool<?, ?> tool, ToolExecutionContext context) {
         if (!tool.isEnabled()) return false;
+        if (!isCoordinatorToolAllowed(tool.name(), context)) return false;
         return !ToolSearchTool.NAME.equals(tool.name()) || toolSearchEnabled(context);
+    }
+
+    /** 311 coordinator tool allowlist ({@code o7n}); only applied on the coordinator main thread. */
+    private static final Set<String> COORDINATOR_TOOLS = Set.of(
+        "Agent", "TaskStop", "SendMessage", "StructuredOutput", "Skill",
+        "ReadNotifications", "ListAgents", "Workflow");
+    private static final Set<String> COORDINATOR_SIMPLE_TOOLS = Set.of(
+        "Agent", "TaskStop", "SendMessage", "Workflow");
+    private static final Set<String> COORDINATOR_BRIEF_TOOLS = Set.of(
+        "SendUserMessage", "SendUserFile");
+    private static final Set<String> WORKER_CONTEXT_EXCLUDED = Set.of(
+        "SendMessage", "StructuredOutput", "Workflow");
+
+    static boolean isCoordinatorToolAllowed(String name, ToolExecutionContext context) {
+        if (name == null || context == null) return true;
+        if (!CoordinatorMode.isMainThreadCoordinator(context.agentId())) {
+            return true;
+        }
+        return isCoordinatorToolName(name);
+    }
+
+    private static boolean isCoordinatorToolName(String name) {
+        if (CoordinatorMode.isSimpleMode()) return COORDINATOR_SIMPLE_TOOLS.contains(name);
+        if (COORDINATOR_TOOLS.contains(name)) return true;
+        if (Strings.CS.endsWith(name, "subscribe_pr_activity")
+                || Strings.CS.endsWith(name, "unsubscribe_pr_activity")) {
+            return true;
+        }
+        if (EnvUtils.isEnvTruthy(SubprocessEnvironment.get("CLAUDE_CODE_BRIEF"))
+                && COORDINATOR_BRIEF_TOOLS.contains(name)) {
+            return true;
+        }
+        String extra = SubprocessEnvironment.get("CLAUDE_CODE_COORDINATOR_EXTRA_TOOLS");
+        if (StringUtils.isNotBlank(extra)) {
+            for (String candidate : extra.split(",")) {
+                if (Strings.CS.equals(candidate.trim(), name)) return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public List<String> workerToolContextLines(boolean includeAgent) {
+        return tools.values().stream()
+            .filter(Tool::isEnabled)
+            .filter(t -> !t.isMcp())
+            .map(Tool::name)
+            .filter(name -> !WORKER_CONTEXT_EXCLUDED.contains(name))
+            .filter(name -> includeAgent || !Strings.CS.equals("Agent", name))
+            .sorted()
+            .map(name -> {
+                Tool<?, ?> tool = tools.get(name);
+                String hint = tool != null ? tool.searchHint() : "";
+                return StringUtils.isBlank(hint) ? name : name + ": " + hint;
+            })
+            .toList();
     }
 
     private static ToolResult toSuccessResult(Object execResult, Tool<?, ?> tool,
@@ -1182,8 +1247,10 @@ public class ToolRegistry implements ToolExecutor {
             ToolExecutionContext context) {
         String sessionId = context != null && context.sessionId() != null ? context.sessionId() : "";
         String modelKey = context != null && context.currentModel() != null ? context.currentModel() : "";
+        String agentKey = context != null && context.agentId() != null ? context.agentId() : "";
         if (!sessionId.isEmpty()) {
-            FrozenToolDefsKey cacheKey = new FrozenToolDefsKey(sessionId, modelKey, eagerInputStreaming);
+            FrozenToolDefsKey cacheKey = new FrozenToolDefsKey(
+                sessionId, modelKey, agentKey, eagerInputStreaming);
             return frozenToolDefsCache.computeIfAbsent(
                 cacheKey, _ -> buildProgressiveFrozenToolDefinitions(sessionId, context));
         }
@@ -1193,9 +1260,16 @@ public class ToolRegistry implements ToolExecutor {
     private List<StreamingClient.StreamRequest.ToolDef> buildProgressiveFrozenToolDefinitions(
             String sessionId, ToolExecutionContext context) {
         Set<String> frozenNames = getFrozenInitialEagerToolNames(sessionId);
+        // 311 coordinator main thread advertises its allowlist eagerly: SendMessage/TaskStop
+        // are deferred for ordinary sessions but never deferred in the coordinator pool.
+        boolean coordinatorMain = context != null
+            && CoordinatorMode.isMainThreadCoordinator(context.agentId());
         Map<String, Integer> order = modelVisibleOrderIndex();
         return tools.values().stream()
-            .filter(t -> frozenNames.contains(t.name()))
+            .filter(t -> coordinatorMain
+                ? isCoordinatorToolAllowed(t.name(), context)
+                : frozenNames.contains(t.name()))
+            .filter(t -> isCoordinatorToolAllowed(t.name(), context))
             .sorted(Comparator.comparingInt((Tool<?, ?> tool) ->
                     order.getOrDefault(tool.name(), Integer.MAX_VALUE))
                 .thenComparing(Tool::name))

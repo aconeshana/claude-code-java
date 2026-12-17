@@ -28,7 +28,8 @@ class TaskNotificationBuilderTest {
         assertTrue(Strings.CS.startsWith(xml, "<task-notification>\n"), xml);
         assertTrue(Strings.CS.contains(xml, "<task-id>t-LOCAL_AGENT</task-id>"), xml);
         assertTrue(Strings.CS.contains(xml, "<tool-use-id>toolu_agent</tool-use-id>"), xml);
-        assertTrue(Strings.CS.contains(xml, "<output-file>"), xml);
+        assertFalse(Strings.CS.contains(xml, "<output-file>"),
+            "311 agent notifications omit output-file");
         assertTrue(Strings.CS.contains(xml, "<status>completed</status>"), xml);
         assertTrue(Strings.CS.contains(xml, "<summary>Agent \"my agent\" finished</summary>"), xml);
         assertTrue(Strings.CS.contains(xml, "<note>A task-notification fires each time this agent stops with no live "
@@ -39,15 +40,14 @@ class TaskNotificationBuilderTest {
             + "<tool_uses>7</tool_uses><duration_ms>5000</duration_ms></usage>"), xml);
         assertTrue(Strings.CS.contains(xml, "<worktree><worktreePath>/repo/.claude/worktrees/wt"
             + "</worktreePath></worktree>"), xml);
-        // element order: output-file → status → summary → note → result → usage → worktree
-        int out = xml.indexOf("<output-file>");
+        // element order: status → summary → note → result → usage → worktree
         int st = xml.indexOf("<status>");
         int sum = xml.indexOf("<summary>");
         int note = xml.indexOf("<note>");
         int res = xml.indexOf("<result>");
         int use = xml.indexOf("<usage>");
         int wt = xml.indexOf("<worktree>");
-        assertTrue(out < st && st < sum && sum < note && note < res && res < use && use < wt, xml);
+        assertTrue(st < sum && sum < note && note < res && res < use && use < wt, xml);
     }
 
     @Test

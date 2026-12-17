@@ -56,6 +56,16 @@ public final class SubprocessEnvironment {
         if (variables != null) runtimeOverrides.putAll(variables);
     }
 
+    /**
+     * Sets or clears (with {@code null}) one SDK runtime override. Used when a resumed
+     * session's persisted mode has to flip the live coordinator flag.
+     */
+    public static void overrideRuntime(String name, String value) {
+        if (name == null) return;
+        if (value == null) runtimeOverrides.remove(name);
+        else runtimeOverrides.put(name, value);
+    }
+
     /** Environment lookup that observes SDK runtime updates before the OS snapshot. */
     public static String get(String name) {
         String override = runtimeOverrides.get(name);

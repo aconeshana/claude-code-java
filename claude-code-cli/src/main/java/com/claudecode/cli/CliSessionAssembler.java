@@ -309,8 +309,7 @@ final class CliSessionAssembler {
         boolean coordinatorFeatureEnabled = FeatureGate.isEnabled(Flag.COORDINATOR_MODE);
         String restoredSessionMode = CliHeadlessSessionRunner.shouldRecordRestoredSessionMode(
                 runtime.restoration().restored(), coordinatorFeatureEnabled)
-            ? (isEnvTruthy(SubprocessEnvironment.get(
-                "CLAUDE_CODE_COORDINATOR_MODE")) ? "coordinator" : "normal")
+            ? CliHeadlessSessionRunner.matchCoordinatorMode(engine, runtime.errorOutput())
             : null;
         LlmClient llmClient = runtime.toolchain().llmClient();
         TerminalSessionTitleGenerator sdkTitleGenerator = llmClient != null

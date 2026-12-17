@@ -3,6 +3,7 @@ package com.claudecode.runtime.query;
 import com.claudecode.core.attachment.FeatureFlag;
 import com.claudecode.core.config.ClaudePaths;
 import com.claudecode.core.config.EnvUtils;
+import com.claudecode.core.coordinator.CoordinatorMode;
 import com.claudecode.core.engine.ApiMessageFormatter;
 import com.claudecode.core.engine.FallbackTriggeredError;
 import com.claudecode.core.engine.HookDispatcher;
@@ -435,6 +436,7 @@ final class QueryHelpers {
             .currentModel(currentModel)
             .enabledTools(config.tools())
             .agentDepth(config.agentDepth())
+            .agentId(config.agentId())
             .subagentMaxDepthSnapshot(config.subagentMaxDepthSnapshot())
             .build();
     }
@@ -700,6 +702,9 @@ final class QueryHelpers {
      * message prepended to every API call.
      */
     public static String buildClaudeMdUserContext(DefaultQuerySession engine) {
+        if (CoordinatorMode.isSimpleMode()) {
+            return null;
+        }
         if (Strings.CS.equals("1", SubprocessEnvironment.get(
                 "CLAUDE_CODE_DISABLE_CLAUDE_MDS"))) {
             return null;
@@ -770,10 +775,34 @@ final class QueryHelpers {
         }
         ctx.append("# currentDate\n").append(currentDate);
 
-        return "<system-reminder>\nAs you answer the user's questions, you can use the following context:\n"
+        String base = "<system-reminder>\nAs you answer the user's questions, you can use the following context:\n"
             + ctx
             + "\n\n      IMPORTANT: this context may or may not be relevant to your tasks. "
             + "You should not respond to this context unless it is highly relevant to your task.\n</system-reminder>\n";
+        String workerToolsContext = buildWorkerToolsContext(engine);
+        return workerToolsContext != null ? workerToolsContext + "\n" + base : base;
+    }
+
+    /**
+     * Coordinator-mode user-context section listing the tools workers inherit
+     * (311 {@code workerToolsContext} / {@code ALi}).
+     */
+    private static String buildWorkerToolsContext(DefaultQuerySession engine) {
+        if (!CoordinatorMode.isCoordinatorMode()) return null;
+        QuerySessionSpec config = engine.getConfig();
+        if (config.agentId() != null) return null;
+        List<String> lines = config.toolExecutor()
+            .workerToolContextLines(CoordinatorMode.defaultSpawnDepth() > 1);
+        if (lines.isEmpty()) return null;
+        StringBuilder sb = new StringBuilder();
+        sb.append("<system-reminder>\n# workerToolsContext\n");
+        sb.append("Workers spawned via the Agent tool have access to these tools:\n");
+        for (String line : lines) {
+            sb.append("- ").append(line).append('\n');
+        }
+        sb.append("\nThis is ambient context — do not narrate it to the user unless they ask "
+            + "or it is directly relevant to their request.\n</system-reminder>");
+        return sb.toString();
     }
 
     private static String readClaudeMdFile(Path path) {

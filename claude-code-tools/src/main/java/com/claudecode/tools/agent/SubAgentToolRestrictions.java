@@ -1,5 +1,6 @@
 package com.claudecode.tools.agent;
 
+import com.claudecode.core.coordinator.CoordinatorMode;
 import com.claudecode.core.engine.PostToolUseOutputResult;
 import com.claudecode.core.engine.StreamingClient;
 import com.claudecode.core.engine.StructuredToolOutput;
@@ -103,7 +104,7 @@ final class SubAgentToolRestrictions {
 
     static int normalizedMaxDepth(Integer configured) {
         return configured != null && configured >= 1 && configured <= 5
-            ? configured : 2;
+            ? configured : CoordinatorMode.defaultSpawnDepth();
     }
 
     private record RestrictedToolExecutor(ToolExecutor delegate,

@@ -131,6 +131,7 @@ public final class AgentContinuationService {
                 persistedMetadata == null ? null : persistedMetadata.spawnDepth(),
                 persistedMetadata == null ? null : persistedMetadata.subagentMaxDepth())));
         registry.registerAgent(handle);
+        registry.routeNotification(agentId, context.messageQueueManager());
 
         DepthSnapshot depthSnapshot = resumeDepthSnapshot(metadata);
         SubAgentRequest request = buildRequest(

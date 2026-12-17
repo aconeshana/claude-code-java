@@ -11,6 +11,7 @@ import com.claudecode.runtime.query.QuerySession;
 import com.claudecode.core.engine.SandboxConfig;
 import com.claudecode.core.engine.SubmitOptions;
 import com.claudecode.core.engine.TranscriptSink;
+import com.claudecode.core.message.AttachmentRenderer;
 import com.claudecode.core.message.ContentBlock;
 import com.claudecode.core.message.MessageContent;
 import com.claudecode.core.message.SDKMessage;
@@ -917,7 +918,12 @@ final class CliHeadlessOutput {
                     ? baseOptions.withQuerySource("task-notification")
                         .withPromptIdentity(UUID.randomUUID().toString(), Instant.now())
                     : command.isMeta() ? baseOptions.asSlashCommand() : baseOptions;
-                return new HeadlessQueuedPrompt(command.text(), options, command);
+                return new HeadlessQueuedPrompt(
+                    Strings.CS.equals("task-notification", command.mode())
+                        ? AttachmentRenderer.wrapQueuedCommandText(
+                            command.text(), command.mode(), command.originKind())
+                        : command.text(),
+                    options, command);
             }
             boolean running = hasFiniteBackgroundTasks();
             if (!running) return null;

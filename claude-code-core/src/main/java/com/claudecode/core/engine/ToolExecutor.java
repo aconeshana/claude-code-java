@@ -99,6 +99,15 @@ public interface ToolExecutor {
     }
 
     /**
+     * Lists the tools a coordinator's workers inherit, one {@code "Name"} or
+     * {@code "Name: searchHint"} line per tool, sorted. Used to build the
+     * {@code # workerToolsContext} user-context section in coordinator mode.
+     */
+    default List<String> workerToolContextLines(boolean includeAgent) {
+        return List.of();
+    }
+
+    /**
      * Whether the named tool is safe for concurrent execution with other tools given this specific
      * input.
      */

@@ -111,10 +111,7 @@ public final class TaskNotificationBuilder {
         task.toolUseId().ifPresent(id -> sb.append('\n')
           .append('<').append(TOOL_USE_ID_TAG).append('>')
           .append(escape(id)).append("</").append(TOOL_USE_ID_TAG).append('>'));
-        sb.append('\n').append('<').append(OUTPUT_FILE_TAG).append('>')
-          .append(escape(TaskOutputPaths.outputPath(task.id()).toString()))
-          .append("</").append(OUTPUT_FILE_TAG).append('>')
-          .append('\n').append('<').append(STATUS_TAG).append('>')
+        sb.append('\n').append('<').append(STATUS_TAG).append('>')
           .append(task.status().name().toLowerCase(Locale.ROOT))
           .append("</").append(STATUS_TAG).append('>')
           .append('\n').append('<').append(SUMMARY_TAG).append('>')

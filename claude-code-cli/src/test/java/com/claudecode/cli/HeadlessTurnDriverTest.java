@@ -267,7 +267,10 @@ class HeadlessTurnDriverTest {
 
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (prompts.isEmpty() && System.nanoTime() < deadline) Thread.sleep(10);
-        assertThat(prompts).containsExactly(NOTIFICATION);
+        assertThat(prompts).hasSize(1);
+        assertThat((String) prompts.get(0))
+            .startsWith("[SYSTEM NOTIFICATION - NOT USER INPUT]\n")
+            .endsWith(NOTIFICATION);
         assertThat(sources).containsExactly("task-notification");
         assertThat(queue.hasCommands()).isFalse();
     }
@@ -295,7 +298,11 @@ class HeadlessTurnDriverTest {
         gate.complete(null);
         deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (prompts.size() < 2 && System.nanoTime() < deadline) Thread.sleep(10);
-        assertThat(prompts).containsExactly("research it", NOTIFICATION);
+        assertThat(prompts).hasSize(2);
+        assertThat(prompts.get(0)).isEqualTo("research it");
+        assertThat((String) prompts.get(1))
+            .startsWith("[SYSTEM NOTIFICATION - NOT USER INPUT]\n")
+            .endsWith(NOTIFICATION);
         assertThat(sources).containsExactly("user", "task-notification");
     }
 
