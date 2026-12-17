@@ -982,6 +982,10 @@ export function InputBar({
           </div>
         </LexicalComposer>
         <div className={css.row}>
+          {/* Upstream (skeleton/InputBar.tsx): the mode chips are a child of
+              .tools, not a sibling of it. The vendored .row is a wrapping
+              space-between flex, so a sibling .modes loses its left anchor and
+              drifts to the right edge as soon as .trailing wraps. */}
           <div className={css.tools}>
             <button
               type="button"
@@ -997,22 +1001,24 @@ export function InputBar({
             >
               <IconPlusOutline16 />
             </button>
-          </div>
-          <div className={css.modes}>
-            {interactive && (
-              <PermissionModeSelect
-                state={permissionMode ?? draftPermissionState ?? null}
-                busy={disabled}
-                select={permissionMode != null ? selectPermissionMode : (onDraftSelectPermissionMode ?? selectPermissionMode)}
-              />
-            )}
-            <span style={{ fontSize: 12, color: 'var(--dsw-alias-label-tertiary)' }}>
-              {!interactive
-                ? uiT('composer.attaching')
-                : queuedItems.length > 0
-                  ? uiT('composer.queued')
-                  : uiT('composer.hint')}
-            </span>
+            <div className={css.modes}>
+              {interactive && (
+                <PermissionModeSelect
+                  state={permissionMode ?? draftPermissionState ?? null}
+                  busy={disabled}
+                  select={permissionMode != null ? selectPermissionMode : (onDraftSelectPermissionMode ?? selectPermissionMode)}
+                />
+              )}
+              {/* Upstream carries no inline shortcut legend (Enter behaviour is
+                  described in Settings; the running hint rides the
+                  placeholder). Only the no-host state, which has no other
+                  surface, keeps a line here. */}
+              {!interactive && (
+                <span style={{ fontSize: 12, color: 'var(--dsw-alias-label-tertiary)' }}>
+                  {uiT('composer.attaching')}
+                </span>
+              )}
+            </div>
           </div>
           <div className={css.trailing}>
             {interactive && (() => {
