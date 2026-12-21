@@ -419,9 +419,12 @@ subprojects {
         include("**/*Test.class", "**/*Tests.class", "**/*Properties.class")
         isolatedGroups.flatMap { it.classNames }
             .forEach { exclude("${it.replace('.', '/')}.class") }
-        // Spread large modules (e.g. claude-code-tools, claude-code-ui, claude-code-services)
-        // across up to 2 worker JVMs; stateful tests remain single-JVM in isolatedGroups.
-        maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 2)
+        // Only fork claude-code-tools (the single ~70s tail-pole test module) across 2 JVMs;
+        // enabling maxParallelForks=2 across all 16 modules oversubscribes 4-vCPU CI runners
+        // when Gradle already runs 4 module test tasks concurrently.
+        if (project.name == "claude-code-tools") {
+            maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 2)
+        }
     }
     if (isolatedGroups.isNotEmpty()) {
         val sourceSets = extensions.getByType<SourceSetContainer>()
