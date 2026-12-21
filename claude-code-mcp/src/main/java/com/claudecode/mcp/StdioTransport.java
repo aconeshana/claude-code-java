@@ -43,6 +43,7 @@ public class StdioTransport implements McpTransport {
     private Process process;
     private BufferedWriter writer;
     private BufferedReader reader;
+    private volatile Thread readThread;
     private volatile Thread stderrThread;
     private final AtomicInteger requestId = new AtomicInteger(0);
 
@@ -54,6 +55,8 @@ public class StdioTransport implements McpTransport {
 
     private static final int MAX_STDERR_LINES = 20;
     private static final int MAX_STDERR_CHARS = 2048;
+    private static final long CLOSE_PROCESS_WAIT_MS = 500L;
+    private static final long CLOSE_READER_JOIN_MS = 100L;
     private final Deque<String> recentStderr = new ArrayDeque<>();
 
     /** Test hook: overrides both request timeouts when > 0. */
@@ -87,7 +90,7 @@ public class StdioTransport implements McpTransport {
             reader = new BufferedReader(
                 new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8));
 
-            Thread.ofVirtual().name("mcp-stdio-read-" + config.name()).start(this::readLoop);
+            readThread = Thread.ofVirtual().name("mcp-stdio-read-" + config.name()).start(this::readLoop);
             stderrThread = Thread.ofVirtual().name("mcp-stdio-err-" + config.name()).start(this::drainStderr);
 
             LOG.debug("Started MCP server '{}': {} {}", config.name(), config.command(), config.args());
@@ -136,7 +139,7 @@ public class StdioTransport implements McpTransport {
     private void readLoop() {
         try {
             String line;
-            while ((line = reader.readLine()) != null) {
+            while (!closed && (line = reader.readLine()) != null) {
                 if (StringUtils.isBlank(line)) continue;
                 JsonNode msg;
                 try {
@@ -157,6 +160,14 @@ public class StdioTransport implements McpTransport {
                 LOG.debug("MCP stdout read loop for '{}' ended: {}", config.name(), e.getMessage());
             }
         } finally {
+            BufferedReader r = reader;
+            if (r != null) {
+                try {
+                    r.close();
+                } catch (IOException _) {
+                    // Best-effort pipe cleanup on exit.
+                }
+            }
             failAllPending(closed
                 ? "MCP server '" + config.name() + "' connection closed"
                 : buildExitReason());
@@ -392,17 +403,55 @@ public class StdioTransport implements McpTransport {
     public void close() throws Exception {
         closed = true;
         failAllPending("MCP server '" + config.name() + "' connection closed");
-        if (writer != null) {
-            try { writer.close(); } catch (IOException _) {}
+        // Kill the subprocess tree BEFORE closing streams: calling reader.close()
+        // while readLoop() is blocked inside readLine() contends on BufferedReader's
+        // internal monitor and stalls exit until the child shuts down on its own.
+        Process proc = process;
+        if (proc != null) {
+            terminateProcessTree(proc);
         }
-        if (reader != null) {
-            // Unblocks the reader thread's readLine.
-            try { reader.close(); } catch (IOException _) {}
+        BufferedWriter out = writer;
+        if (out != null) {
+            try {
+                out.close();
+            } catch (IOException _) {
+                // Best-effort stdin cleanup after process termination.
+            }
         }
-        if (process != null) {
-            process.destroyForcibly();
-            process.waitFor(2, TimeUnit.SECONDS);
+        if (proc != null) {
+            try {
+                proc.waitFor(CLOSE_PROCESS_WAIT_MS, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException _) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        Thread readerWorker = readThread;
+        if (readerWorker != null && readerWorker != Thread.currentThread()) {
+            try {
+                readerWorker.join(CLOSE_READER_JOIN_MS);
+            } catch (InterruptedException _) {
+                Thread.currentThread().interrupt();
+            }
         }
         LOG.debug("Closed MCP server '{}'", config.name());
+    }
+
+    private static void terminateProcessTree(Process proc) {
+        // Snapshot descendants before terminating the direct child so Unix
+        // reparenting to PID 1 does not hide grandchildren that inherited stdio pipes.
+        List<ProcessHandle> descendants = List.of();
+        try {
+            descendants = proc.descendants().toList();
+        } catch (RuntimeException _) {
+            // Fall through to terminating the direct child.
+        }
+        for (ProcessHandle descendant : descendants) {
+            try {
+                descendant.destroyForcibly();
+            } catch (RuntimeException _) {
+                // Process may have already exited.
+            }
+        }
+        proc.destroyForcibly();
     }
 }

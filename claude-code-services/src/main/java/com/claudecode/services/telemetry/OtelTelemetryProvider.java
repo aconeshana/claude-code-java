@@ -57,8 +57,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
@@ -632,19 +635,18 @@ final class OtelTelemetryProvider implements TelemetryProvider, TelemetrySink {
 
     @Override
     public void flush() {
-        List<CompletableResultCode> results = new ArrayList<>();
+        long timeoutMs = config.flushTimeoutMs();
+        List<CompletableFuture<Boolean>> tasks = new ArrayList<>(3);
         if (meterProvider != null) {
-            results.add(meterProvider.forceFlush());
+            tasks.add(runBoundedSignalOp("metrics-flush", meterProvider::forceFlush, timeoutMs));
         }
         if (loggerProvider != null) {
-            results.add(loggerProvider.forceFlush());
+            tasks.add(runBoundedSignalOp("logs-flush", loggerProvider::forceFlush, timeoutMs));
         }
         if (tracerProvider != null) {
-            results.add(tracerProvider.forceFlush());
+            tasks.add(runBoundedSignalOp("traces-flush", tracerProvider::forceFlush, timeoutMs));
         }
-        if (!results.isEmpty()) {
-            CompletableResultCode.ofAll(results).join(config.flushTimeoutMs(), TimeUnit.MILLISECONDS);
-        }
+        awaitBoundedSignalOps(tasks, timeoutMs);
     }
 
     @Override
@@ -652,24 +654,67 @@ final class OtelTelemetryProvider implements TelemetryProvider, TelemetrySink {
         if (!shutdownDone.compareAndSet(false, true)) {
             return;
         }
-        List<CompletableResultCode> results = new ArrayList<>();
+        long timeoutMs = config.shutdownTimeoutMs();
+        List<CompletableFuture<Boolean>> tasks = new ArrayList<>(3);
         if (meterProvider != null) {
-            results.add(meterProvider.shutdown());
+            tasks.add(runBoundedSignalOp("metrics-shutdown", meterProvider::shutdown, timeoutMs));
         }
         if (loggerProvider != null) {
-            results.add(loggerProvider.shutdown());
+            tasks.add(runBoundedSignalOp("logs-shutdown", loggerProvider::shutdown, timeoutMs));
         }
         if (tracerProvider != null) {
-            results.add(tracerProvider.shutdown());
+            tasks.add(runBoundedSignalOp("traces-shutdown", tracerProvider::shutdown, timeoutMs));
         }
-        if (!results.isEmpty()) {
-            CompletableResultCode combined = CompletableResultCode.ofAll(results)
-                .join(config.shutdownTimeoutMs(), TimeUnit.MILLISECONDS);
-            if (!combined.isDone()) {
-                log.warn("[3P telemetry] OpenTelemetry shutdown timed out after {}ms "
-                    + "(override with CLAUDE_CODE_OTEL_SHUTDOWN_TIMEOUT_MS)", config.shutdownTimeoutMs());
+        if (tasks.isEmpty()) {
+            return;
+        }
+        if (!awaitBoundedSignalOps(tasks, timeoutMs)) {
+            log.warn("[3P telemetry] OpenTelemetry shutdown timed out after {}ms "
+                + "(override with CLAUDE_CODE_OTEL_SHUTDOWN_TIMEOUT_MS)", timeoutMs);
+        }
+    }
+
+    /**
+     * Runs an OpenTelemetry provider flush/shutdown off the calling thread because
+     * {@code PeriodicMetricReader.shutdown()} synchronously blocks up to 15s on internal
+     * flush/worker joins before returning a {@link CompletableResultCode}, bypassing the
+     * configured timeout if called inline.
+     */
+    private static CompletableFuture<Boolean> runBoundedSignalOp(
+            String name, Supplier<CompletableResultCode> op, long timeoutMs) {
+        CompletableFuture<Boolean> result = new CompletableFuture<>();
+        Thread.ofVirtual().name("otel-" + name).start(() -> {
+            try {
+                CompletableResultCode code = op.get();
+                if (code == null) {
+                    result.complete(true);
+                    return;
+                }
+                result.complete(code.join(timeoutMs, TimeUnit.MILLISECONDS).isDone());
+            } catch (Throwable t) {
+                log.debug("[3P telemetry] OpenTelemetry {} failed: {}", name, t.getMessage());
+                result.complete(true);
             }
+        });
+        return result;
+    }
+
+    private static boolean awaitBoundedSignalOps(List<CompletableFuture<Boolean>> tasks, long timeoutMs) {
+        if (tasks.isEmpty()) {
+            return true;
         }
+        CompletableFuture<Void> all = CompletableFuture.allOf(tasks.toArray(CompletableFuture[]::new));
+        try {
+            all.get(timeoutMs, TimeUnit.MILLISECONDS);
+        } catch (TimeoutException _) {
+            return false;
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (ExecutionException e) {
+            log.debug("[3P telemetry] OpenTelemetry lifecycle op failed: {}", e.getMessage());
+        }
+        return tasks.stream().allMatch(f -> f.getNow(false));
     }
 
     // ── Exporter factories ───────────────────────────────────────────────────

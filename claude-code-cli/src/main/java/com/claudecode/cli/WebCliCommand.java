@@ -143,10 +143,7 @@ public class WebCliCommand implements Callable<Integer> {
                 "web-gateway");
             ManagedEnvironmentApplier.emitManagedSettingsTelemetry(cwd);
             TelemetryBridge.recordSessionStart("web");
-            resources.own(() -> {
-                Telemetry.flush();
-                Telemetry.shutdown();
-            });
+            resources.own(Telemetry::shutdown);
             InteractionCoordinator interactions =
                 new InteractionCoordinator(CliHeadlessSessionFactory::currentSessionIdOrEmpty);
             CliHeadlessGatewaySessions headless =

@@ -20,8 +20,10 @@ import com.sun.net.httpserver.HttpsParameters;
 import com.sun.net.httpserver.HttpsServer;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
+import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -913,6 +915,51 @@ class OtelTelemetryFrameworkTest {
         assertTrue(tracesOnly.logExporters().isEmpty());
         assertEquals(List.of(OtelTelemetryConfig.ExporterSpec.of(OtelTelemetryConfig.ExporterKind.OTLP)),
             tracesOnly.traceExporters());
+    }
+
+    @Test
+    void shutdownRespectsConfiguredTimeoutAgainstHangingOtlpEndpoint(@TempDir Path tempDir) throws Exception {
+        // Accept TCP connections and deliberately never write an HTTP response so OTLP export hangs.
+        List<Socket> accepted = new CopyOnWriteArrayList<>();
+        try (ServerSocket blackhole = new ServerSocket(0, 16, InetAddress.getLoopbackAddress())) {
+            Thread acceptor = Thread.ofVirtual().name("otel-blackhole-acceptor").start(() -> {
+                while (!blackhole.isClosed()) {
+                    try {
+                        accepted.add(blackhole.accept());
+                    } catch (Exception _) {
+                        break;
+                    }
+                }
+            });
+            try {
+                Map<String, String> env = new LinkedHashMap<>();
+                env.put("CLAUDE_CODE_ENABLE_TELEMETRY", "1");
+                env.put("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf");
+                env.put("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:" + blackhole.getLocalPort());
+                env.put("OTEL_EXPORTER_OTLP_TIMEOUT", "10000");
+                env.put("CLAUDE_CODE_OTEL_SHUTDOWN_TIMEOUT_MS", "400");
+
+                Telemetry.initialize(env, false, null, "sess-hanging-otlp", tempDir, "cli");
+                TelemetryBridge.recordSessionStart("startup");
+                TelemetryBridge.emitEvent(OtelNames.EVENT_USER_PROMPT, Map.of("prompt_length", 5));
+                TelemetrySpan span = TelemetryBridge.startInteractionSpan("hello", TelemetryAgentContext.MAIN);
+                span.end();
+
+                long startNanos = System.nanoTime();
+                Telemetry.shutdown();
+                long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
+
+                assertTrue(elapsedMs < 1_500L,
+                    "Telemetry.shutdown() must honor CLAUDE_CODE_OTEL_SHUTDOWN_TIMEOUT_MS (400ms) "
+                        + "instead of blocking inside PeriodicMetricReader.shutdown(); took " + elapsedMs + "ms");
+            } finally {
+                blackhole.close();
+                for (Socket socket : accepted) {
+                    try { socket.close(); } catch (Exception _) {}
+                }
+                acceptor.interrupt();
+            }
+        }
     }
 
     private static void runKeytool(String... cmd) throws Exception {

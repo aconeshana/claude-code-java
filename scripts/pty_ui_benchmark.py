@@ -246,6 +246,35 @@ class PtySession:
                 screen[-1200:],
             )
 
+    def measure_ctrl_c_exit(self, run: int, case: str, timeout: float = 5.0) -> Measurement:
+        """Measure graceful process exit latency from the committing second Ctrl+C."""
+        before_bytes = self.capture.total_bytes
+        self.child.sendcontrol("c")
+        time.sleep(0.15)
+        before = time.monotonic()
+        self.child.sendcontrol("c")
+        deadline = before + timeout
+        while time.monotonic() < deadline:
+            self.pump(0.005)
+            if not self.child.isalive():
+                return Measurement(
+                    self.target,
+                    run,
+                    case,
+                    (time.monotonic() - before) * 1000.0,
+                    self.capture.total_bytes - before_bytes,
+                    True,
+                )
+        return Measurement(
+            self.target,
+            run,
+            case,
+            timeout * 1000.0,
+            self.capture.total_bytes - before_bytes,
+            False,
+            "process did not exit after double Ctrl+C",
+        )
+
     def rss_megabytes(self) -> float:
         try:
             process = psutil.Process(self.child.pid)
@@ -647,6 +676,7 @@ def run_resume_session(
                     session.capture.total_bytes - startup_before_bytes, True,
                     f"rss_mb={session.rss_megabytes():.1f}"))
                 session.settle_output()
+                results.append(session.measure_ctrl_c_exit(run, "resume_ctrl_c_exit"))
             except TimeoutError:
                 screen = " | ".join(line for line in session.capture.lines() if line)
                 results.append(Measurement(

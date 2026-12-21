@@ -6,14 +6,18 @@ import org.apache.commons.lang3.Strings;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -386,6 +390,76 @@ class StdioTransportTest {
                 () -> transport.sendRequest("never/answered", null));
             assertTrue(Strings.CS.contains(ex.getMessage(), "timed out"), ex.getMessage());
         } finally {
+            transport.close();
+        }
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void closeTerminatesSlowEofServerAndDescendantsWithoutBlockingOnReaderLock(@TempDir Path tempDir)
+            throws Exception {
+        Path childPidFile = tempDir.resolve("grandchild.pid");
+        String script = """
+            import json, os, subprocess, sys, time
+            pid_file = sys.argv[1]
+            child = subprocess.Popen(
+                [sys.executable, "-c", "import time; time.sleep(30)"],
+                stdin=subprocess.DEVNULL,
+                stdout=None,
+                stderr=subprocess.DEVNULL,
+            )
+            with open(pid_file, "w") as fh:
+                fh.write(str(child.pid))
+            for line in sys.stdin:
+                req = json.loads(line)
+                print(json.dumps({"jsonrpc": "2.0", "id": req["id"], "result": {"ok": True}}), flush=True)
+            # Simulate a server (e.g. chrome-devtools-mcp) that takes seconds to clean up on stdin EOF
+            time.sleep(8.0)
+            """;
+        McpServerConfig config = new McpServerConfig(
+            "slow-eof-server",
+            "python3",
+            List.of("-u", "-c", script, childPidFile.toString()),
+            Map.of(),
+            false,
+            "stdio"
+        );
+
+        StdioTransport transport = new StdioTransport(config);
+        long grandchildPid = -1L;
+        try {
+            transport.start();
+            JsonNode response = transport.sendRequest("ping", null);
+            assertTrue(response.get("ok").asBoolean());
+            grandchildPid = Long.parseLong(Files.readString(childPidFile).trim());
+            assertTrue(ProcessHandle.of(grandchildPid).map(ProcessHandle::isAlive).orElse(false),
+                "grandchild process must be alive before close");
+
+            long startNanos = System.nanoTime();
+            transport.close();
+            long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
+
+            assertFalse(transport.isConnected());
+            assertTrue(elapsedMs < 1_000L,
+                "close() must kill process before reader teardown instead of blocking on BufferedReader lock, took "
+                    + elapsedMs + "ms");
+            Optional<ProcessHandle> grandchild = ProcessHandle.of(grandchildPid);
+            if (grandchild.isPresent()) {
+                try {
+                    grandchild.get().onExit().get(1, TimeUnit.SECONDS);
+                } catch (Exception _) {
+                    // Checked via isAlive() below.
+                }
+            }
+            boolean grandchildAlive = ProcessHandle.of(grandchildPid)
+                .map(ProcessHandle::isAlive)
+                .orElse(false);
+            assertFalse(grandchildAlive,
+                "close() must terminate descendant processes (pid=" + grandchildPid + ") to avoid orphaned servers");
+        } finally {
+            if (grandchildPid > 0) {
+                ProcessHandle.of(grandchildPid).ifPresent(ProcessHandle::destroyForcibly);
+            }
             transport.close();
         }
     }

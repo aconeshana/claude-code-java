@@ -12,6 +12,8 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
@@ -72,6 +74,61 @@ class McpClientManagerTest {
 
         testManager.disconnect("srv1");
         assertFalse(testManager.getConnection("srv1").isPresent());
+    }
+
+    @Test
+    void closeDisconnectsMultipleSlowServersInParallel() {
+        AtomicInteger closedCount = new AtomicInteger();
+        var slowManager = new McpClientManager() {
+            @Override
+            McpTransport createTransport(McpServerConfig config) {
+                return new FakeTransport() {
+                    @Override
+                    public JsonNode sendRequest(String method, JsonNode params) {
+                        if (Strings.CS.equals("initialize", method)) {
+                            ObjectNode result = MAPPER.createObjectNode();
+                            result.put("protocolVersion", "2025-11-25");
+                            result.putObject("capabilities").putObject("tools");
+                            result.putObject("serverInfo").put("name", config.name()).put("version", "1");
+                            return result;
+                        }
+                        return super.sendRequest(method, params);
+                    }
+
+                    @Override
+                    public void sendNotification(String method, JsonNode params) {
+                    }
+
+                    @Override
+                    public void onServerRequest(String method, ServerRequestHandler handler) {
+                    }
+
+                    @Override
+                    public void close() {
+                        try {
+                            Thread.sleep(350);
+                        } catch (InterruptedException _) {
+                            Thread.currentThread().interrupt();
+                        }
+                        closedCount.incrementAndGet();
+                        super.close();
+                    }
+                };
+            }
+        };
+        for (int i = 0; i < 3; i++) {
+            slowManager.connect(new McpServerConfig("slow-" + i, "cmd", List.of(), null, false, "stdio"));
+        }
+
+        long startNanos = System.nanoTime();
+        slowManager.close();
+        long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
+
+        assertEquals(3, closedCount.get());
+        assertTrue(slowManager.getConnectedServerIds().isEmpty());
+        assertTrue(elapsedMs < 750L,
+            "McpClientManager.close() should disconnect servers concurrently (3 x 350ms took "
+                + elapsedMs + "ms)");
     }
 
     @Test

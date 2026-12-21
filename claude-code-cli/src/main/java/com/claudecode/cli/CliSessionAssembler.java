@@ -75,10 +75,7 @@ final class CliSessionAssembler {
                 workspace.sessionIdentity().get(), workspace.cwd(), entrypoint,
                 workspace.launch().model());
             ManagedEnvironmentApplier.emitManagedSettingsTelemetry(workspace.cwd());
-            sessionResources.own(() -> {
-                Telemetry.flush();
-                Telemetry.shutdown();
-            });
+            sessionResources.own(Telemetry::shutdown);
             CliToolchainAssembler.Toolchain toolchain = CliToolchainAssembler.assemble(
                 workspace, mcpRuntime, sdkBrokerRef, pluginRuntimeRef, querySessionFactory,
                 sessionResources, errorOutput);

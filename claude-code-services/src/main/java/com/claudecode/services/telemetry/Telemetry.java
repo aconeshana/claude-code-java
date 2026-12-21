@@ -123,7 +123,6 @@ public final class Telemetry {
                     .name("otel-telemetry-shutdown")
                     .unstarted(() -> {
                         try {
-                            flush();
                             shutdown();
                         } catch (Throwable _) {
                             // Never fail JVM exit due to telemetry teardown.

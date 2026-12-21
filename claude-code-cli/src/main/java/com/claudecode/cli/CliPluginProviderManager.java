@@ -30,6 +30,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Deque;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -66,6 +67,8 @@ final class CliPluginProviderManager implements CliPluginProviderView, AutoClose
     private static final long HEALTH_POLL_MS = 150L;
     private static final Duration HTTP_TIMEOUT = Duration.ofSeconds(5);
     private static final long MODELS_CACHE_TTL_MS = 3_000L;
+    private static final long STOP_GRACE_MS = 400L;
+    private static final long STOP_FORCE_WAIT_MS = 200L;
     private static final int MAX_STDERR_LINES = 12;
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final HexFormat HEX = HexFormat.of();
@@ -153,12 +156,14 @@ final class CliPluginProviderManager implements CliPluginProviderView, AutoClose
                 toRemove.add(entry.getKey());
             }
         }
+        List<ManagedProvider> removed = new ArrayList<>();
         for (String key : toRemove) {
-            ManagedProvider removed = providers.remove(key);
-            if (removed != null) {
-                stopProvider(removed);
+            ManagedProvider mp = providers.remove(key);
+            if (mp != null) {
+                removed.add(mp);
             }
         }
+        stopProvidersInParallel(removed);
     }
 
     private void startMissingProviders(List<PluginModelProviderSpec> next) {
@@ -470,20 +475,62 @@ final class CliPluginProviderManager implements CliPluginProviderView, AutoClose
         return mp.process != null && mp.process.isAlive();
     }
 
+    private static void stopProvidersInParallel(Collection<ManagedProvider> targets) {
+        List<ManagedProvider> owned = new ArrayList<>();
+        for (ManagedProvider mp : targets) {
+            if (mp != null && !mp.external && mp.process != null) {
+                owned.add(mp);
+            }
+        }
+        if (owned.size() <= 1) {
+            for (ManagedProvider mp : owned) {
+                stopProvider(mp);
+            }
+            return;
+        }
+        List<Thread> workers = new ArrayList<>(owned.size());
+        for (ManagedProvider mp : owned) {
+            workers.add(Thread.ofVirtual()
+                .name("provider-stop-" + mp.spec.providerId())
+                .start(() -> stopProvider(mp)));
+        }
+        boolean interrupted = false;
+        for (Thread worker : workers) {
+            try {
+                worker.join();
+            } catch (InterruptedException _) {
+                interrupted = true;
+            }
+        }
+        if (interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     private static void stopProvider(ManagedProvider mp) {
         if (mp.external || mp.process == null) return;
+        Process proc = mp.process;
+        List<ProcessHandle> descendants = List.of();
         try {
-            mp.process.descendants().forEach(ProcessHandle::destroy);
-            mp.process.destroy();
-            if (!mp.process.waitFor(2, TimeUnit.SECONDS)) {
-                mp.process.descendants().forEach(ProcessHandle::destroyForcibly);
-                mp.process.destroyForcibly();
+            descendants = proc.descendants().toList();
+        } catch (RuntimeException _) {
+            // Fall through to terminating the direct child.
+        }
+        try {
+            descendants.forEach(ProcessHandle::destroy);
+            proc.destroy();
+            if (!proc.waitFor(STOP_GRACE_MS, TimeUnit.MILLISECONDS)) {
+                descendants.forEach(ProcessHandle::destroyForcibly);
+                proc.destroyForcibly();
+                proc.waitFor(STOP_FORCE_WAIT_MS, TimeUnit.MILLISECONDS);
             }
         } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
-            mp.process.destroyForcibly();
+            descendants.forEach(ProcessHandle::destroyForcibly);
+            proc.destroyForcibly();
         } catch (RuntimeException _) {
-            mp.process.destroyForcibly();
+            descendants.forEach(ProcessHandle::destroyForcibly);
+            proc.destroyForcibly();
         }
     }
 
@@ -598,9 +645,7 @@ final class CliPluginProviderManager implements CliPluginProviderView, AutoClose
         if (!closed.compareAndSet(false, true)) {
             return;
         }
-        for (ManagedProvider mp : providers.values()) {
-            stopProvider(mp);
-        }
+        stopProvidersInParallel(providers.values());
         providers.clear();
         if (publishRegistry) {
             try {

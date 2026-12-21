@@ -14,7 +14,9 @@ import com.claudecode.core.text.XmlTagUtils;
 import com.claudecode.core.util.UuidUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -472,6 +474,66 @@ public class SessionManager {
         new SessionStorage().appendCustomEntry(file, parentSessionEntry(parentSessionId, relation, sessionId));
     }
 
+    private static final int METADATA_SCAN_BUFFER_BYTES = 256 * 1024;
+    private static final byte[] TYPE_KEY_BYTES = "\"type\"".getBytes(UTF_8);
+    private static final byte[][] KNOWN_NON_METADATA_TYPES = {
+        "user".getBytes(UTF_8),
+        "assistant".getBytes(UTF_8),
+        "progress".getBytes(UTF_8),
+        "system".getBytes(UTF_8),
+        "file-history-snapshot".getBytes(UTF_8),
+    };
+    private static final byte[][] SESSION_METADATA_TYPES = {
+        "last-prompt".getBytes(UTF_8),
+        "custom-title".getBytes(UTF_8),
+        "tag".getBytes(UTF_8),
+        "agent-name".getBytes(UTF_8),
+        "agent-color".getBytes(UTF_8),
+        "agent-setting".getBytes(UTF_8),
+        "mode".getBytes(UTF_8),
+        "worktree-state".getBytes(UTF_8),
+        "parent-session".getBytes(UTF_8),
+    };
+
+    private static final class ReAppendMetadataAccumulator {
+        ObjectNode lastPrompt;
+        ObjectNode title;
+        ObjectNode tag;
+        ObjectNode agentName;
+        ObjectNode agentColor;
+        ObjectNode agentSetting;
+        ObjectNode mode;
+        ObjectNode worktree;
+        ObjectNode parentSession;
+
+        void acceptLine(byte[] buf, int start, int end) {
+            if (start >= end || isKnownNonMetadataPrefix(buf, start, end)
+                    || !mightBeSessionMetadataBytes(buf, start, end)) {
+                return;
+            }
+            String line = new String(buf, start, end - start, UTF_8);
+            try {
+                JsonNode parsed = JsonUtils.getMapper().readTree(line);
+                if (!(parsed instanceof ObjectNode node)) return;
+                switch (node.path("type").asText()) {
+                    case "last-prompt" -> lastPrompt = node.deepCopy();
+                    case "custom-title" -> title = node.deepCopy();
+                    case "tag" -> tag = node.deepCopy();
+                    case "agent-name" -> agentName = node.deepCopy();
+                    case "agent-color" -> agentColor = node.deepCopy();
+                    case "agent-setting" -> agentSetting = node.deepCopy();
+                    case "mode" -> mode = node.deepCopy();
+                    case "worktree-state" -> worktree = node.deepCopy();
+                    case "parent-session" -> parentSession = node.deepCopy();
+                    default -> { }
+                }
+            } catch (IOException | RuntimeException _) {
+                // Transcript readers tolerate damaged JSONL rows; metadata
+                // refresh must not make graceful shutdown less resilient.
+            }
+        }
+    }
+
     /**
      * Re-appends session-scoped metadata entries to the JSONL EOF so the 64KB tail window used by
      * {@code readLiteMetadata} still sees them after long conversations push the original entries out
@@ -481,52 +543,194 @@ public class SessionManager {
         if (StringUtils.isBlank(sessionId)) return;
         Path file = getSessionFile(sessionId);
         if (!Files.isReadable(file)) return;
-        ObjectNode lastPrompt = null;
-        ObjectNode title = null;
-        ObjectNode tag = null;
-        ObjectNode agentName = null;
-        ObjectNode agentColor = null;
-        ObjectNode agentSetting = null;
-        ObjectNode mode = null;
-        ObjectNode worktree = null;
-        ObjectNode parentSession = null;
-        try (var reader = Files.newBufferedReader(file, UTF_8)) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                try {
-                    JsonNode parsed = JsonUtils.getMapper().readTree(line);
-                    if (!(parsed instanceof ObjectNode node)) continue;
-                    switch (node.path("type").asText()) {
-                        case "last-prompt" -> lastPrompt = node.deepCopy();
-                        case "custom-title" -> title = node.deepCopy();
-                        case "tag" -> tag = node.deepCopy();
-                        case "agent-name" -> agentName = node.deepCopy();
-                        case "agent-color" -> agentColor = node.deepCopy();
-                        case "agent-setting" -> agentSetting = node.deepCopy();
-                        case "mode" -> mode = node.deepCopy();
-                        case "worktree-state" -> worktree = node.deepCopy();
-                        case "parent-session" -> parentSession = node.deepCopy();
-                        default -> { }
+        ReAppendMetadataAccumulator acc = new ReAppendMetadataAccumulator();
+        // Stream raw UTF-8 bytes so multi-megabyte conversation lines whose root
+        // "type" is user/assistant/progress/system/file-history-snapshot are skipped
+        // in place without UTF-8 String decoding or Jackson DOM allocation.
+        try (InputStream in = Files.newInputStream(file)) {
+            byte[] buf = new byte[METADATA_SCAN_BUFFER_BYTES];
+            ByteArrayOutputStream pending = new ByteArrayOutputStream(1024);
+            boolean skippingLine = false;
+            boolean atFileStart = true;
+            int read;
+            while ((read = in.read(buf)) != -1) {
+                int pos = 0;
+                if (atFileStart) {
+                    if (read >= 3
+                            && (buf[0] & 0xFF) == 0xEF
+                            && (buf[1] & 0xFF) == 0xBB
+                            && (buf[2] & 0xFF) == 0xBF) {
+                        pos = 3;
                     }
-                } catch (IOException | RuntimeException _) {
-                    // Transcript readers tolerate damaged JSONL rows; metadata
-                    // refresh must not make graceful shutdown less resilient.
+                    atFileStart = false;
                 }
+                while (pos < read) {
+                    int nl = indexOfNewline(buf, pos, read);
+                    if (skippingLine) {
+                        if (nl < 0) {
+                            pos = read;
+                            break;
+                        }
+                        skippingLine = false;
+                        pos = nl + 1;
+                        continue;
+                    }
+                    if (pending.size() == 0) {
+                        if (nl >= 0) {
+                            int lineEnd = (nl > pos && buf[nl - 1] == '\r') ? nl - 1 : nl;
+                            acc.acceptLine(buf, pos, lineEnd);
+                            pos = nl + 1;
+                            continue;
+                        }
+                        if (isKnownNonMetadataPrefix(buf, pos, read)) {
+                            skippingLine = true;
+                            pos = read;
+                            break;
+                        }
+                        pending.write(buf, pos, read - pos);
+                        pos = read;
+                        break;
+                    }
+                    if (nl < 0) {
+                        pending.write(buf, pos, read - pos);
+                        pos = read;
+                        break;
+                    }
+                    pending.write(buf, pos, nl - pos);
+                    byte[] rawLine = pending.toByteArray();
+                    int lineEnd = rawLine.length;
+                    if (lineEnd > 0 && rawLine[lineEnd - 1] == '\r') {
+                        lineEnd--;
+                    }
+                    acc.acceptLine(rawLine, 0, lineEnd);
+                    pending.reset();
+                    pos = nl + 1;
+                }
+            }
+            if (!skippingLine && pending.size() > 0) {
+                byte[] rawLine = pending.toByteArray();
+                int lineEnd = rawLine.length;
+                if (lineEnd > 0 && rawLine[lineEnd - 1] == '\r') {
+                    lineEnd--;
+                }
+                acc.acceptLine(rawLine, 0, lineEnd);
             }
         } catch (IOException _) {
             return;
         }
 
         SessionStorage ss = new SessionStorage();
-        appendMetadataCopy(ss, file, lastPrompt, sessionId, null);
-        appendMetadataCopy(ss, file, title, sessionId, "customTitle");
-        appendMetadataCopy(ss, file, tag, sessionId, "tag");
-        appendMetadataCopy(ss, file, agentName, sessionId, "agentName");
-        appendMetadataCopy(ss, file, agentColor, sessionId, "agentColor");
-        appendMetadataCopy(ss, file, agentSetting, sessionId, "agentSetting");
-        appendMetadataCopy(ss, file, mode, sessionId, "mode");
-        appendMetadataCopy(ss, file, worktree, sessionId, null);
-        appendMetadataCopy(ss, file, parentSession, sessionId, "parentSessionId");
+        appendMetadataCopy(ss, file, acc.lastPrompt, sessionId, null);
+        appendMetadataCopy(ss, file, acc.title, sessionId, "customTitle");
+        appendMetadataCopy(ss, file, acc.tag, sessionId, "tag");
+        appendMetadataCopy(ss, file, acc.agentName, sessionId, "agentName");
+        appendMetadataCopy(ss, file, acc.agentColor, sessionId, "agentColor");
+        appendMetadataCopy(ss, file, acc.agentSetting, sessionId, "agentSetting");
+        appendMetadataCopy(ss, file, acc.mode, sessionId, "mode");
+        appendMetadataCopy(ss, file, acc.worktree, sessionId, null);
+        appendMetadataCopy(ss, file, acc.parentSession, sessionId, "parentSessionId");
+    }
+
+    private static int indexOfNewline(byte[] buf, int from, int end) {
+        for (int i = from; i < end; i++) {
+            if (buf[i] == '\n') {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static boolean isKnownNonMetadataPrefix(byte[] buf, int start, int end) {
+        int i = skipJsonWhitespace(buf, start, end);
+        if (i >= end || buf[i] != '{') {
+            return false;
+        }
+        i = skipJsonWhitespace(buf, i + 1, end);
+        if (!matchesBytes(buf, i, end, TYPE_KEY_BYTES)) {
+            return false;
+        }
+        i = skipJsonWhitespace(buf, i + TYPE_KEY_BYTES.length, end);
+        if (i >= end || buf[i] != ':') {
+            return false;
+        }
+        i = skipJsonWhitespace(buf, i + 1, end);
+        if (i >= end || buf[i] != '"') {
+            return false;
+        }
+        int valStart = i + 1;
+        for (byte[] knownType : KNOWN_NON_METADATA_TYPES) {
+            if (matchesQuotedBytes(buf, valStart, end, knownType)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static boolean mightBeSessionMetadataBytes(byte[] buf, int start, int end) {
+        int pos = start;
+        int limit = end - TYPE_KEY_BYTES.length;
+        while (pos <= limit) {
+            int keyIdx = indexOfBytes(buf, pos, end, TYPE_KEY_BYTES);
+            if (keyIdx < 0) {
+                return false;
+            }
+            int i = skipJsonWhitespace(buf, keyIdx + TYPE_KEY_BYTES.length, end);
+            if (i < end && buf[i] == ':') {
+                i = skipJsonWhitespace(buf, i + 1, end);
+                if (i < end && buf[i] == '"') {
+                    int valStart = i + 1;
+                    for (byte[] metaType : SESSION_METADATA_TYPES) {
+                        if (matchesQuotedBytes(buf, valStart, end, metaType)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            pos = keyIdx + TYPE_KEY_BYTES.length;
+        }
+        return false;
+    }
+
+    private static int skipJsonWhitespace(byte[] buf, int i, int end) {
+        int pos = i;
+        while (pos < end) {
+            byte b = buf[pos];
+            if (b != ' ' && b != '\t' && b != '\r' && b != '\n') {
+                break;
+            }
+            pos++;
+        }
+        return pos;
+    }
+
+    private static int indexOfBytes(byte[] haystack, int from, int end, byte[] needle) {
+        int limit = end - needle.length;
+        byte first = needle[0];
+        for (int i = from; i <= limit; i++) {
+            if (haystack[i] == first && matchesBytes(haystack, i, end, needle)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static boolean matchesBytes(byte[] buf, int start, int end, byte[] expected) {
+        if (start + expected.length > end) {
+            return false;
+        }
+        for (int i = 0; i < expected.length; i++) {
+            if (buf[start + i] != expected[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean matchesQuotedBytes(byte[] buf, int start, int end, byte[] expected) {
+        int closeQuote = start + expected.length;
+        return closeQuote < end
+            && buf[closeQuote] == '"'
+            && matchesBytes(buf, start, end, expected);
     }
 
     private static void appendMetadataCopy(SessionStorage storage, Path file,

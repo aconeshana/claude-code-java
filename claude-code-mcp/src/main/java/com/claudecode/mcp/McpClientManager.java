@@ -850,8 +850,29 @@ public class McpClientManager implements McpClientRuntime, AutoCloseable {
 
     @Override
     public void close() {
-        for (String serverId : new ArrayList<>(connections.keySet())) {
-            disconnect(serverId);
+        List<String> serverIds = new ArrayList<>(connections.keySet());
+        if (serverIds.size() <= 1) {
+            for (String serverId : serverIds) {
+                disconnect(serverId);
+            }
+            return;
+        }
+        List<Thread> workers = new ArrayList<>(serverIds.size());
+        for (String serverId : serverIds) {
+            workers.add(Thread.ofVirtual()
+                .name("mcp-disconnect-" + serverId)
+                .start(() -> disconnect(serverId)));
+        }
+        boolean interrupted = false;
+        for (Thread worker : workers) {
+            try {
+                worker.join();
+            } catch (InterruptedException _) {
+                interrupted = true;
+            }
+        }
+        if (interrupted) {
+            Thread.currentThread().interrupt();
         }
     }
 

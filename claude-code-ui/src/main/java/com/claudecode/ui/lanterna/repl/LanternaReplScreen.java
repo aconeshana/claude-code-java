@@ -95,6 +95,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
@@ -465,6 +466,8 @@ public class LanternaReplScreen implements SlashHost {
         String startupSessionId = queryEngine.conversation().getSessionId();
         CompletableFuture<ReplStartupPreparation.Prepared> preparedStartup =
             ReplStartupPreparation.start(startupSessionId, interactiveSessions);
+        AtomicBoolean metadataReAppended = new AtomicBoolean(false);
+        Thread tuiShutdownHook = null;
         try (TuiOutputGuard _ = initTerminal()) {
         log.info("[LANTERNA] initTerminal() OK, terminal class={}", terminal.getClass().getName());
 
@@ -521,21 +524,15 @@ public class LanternaReplScreen implements SlashHost {
         // JVM shutdown hook — last-line cleanup. Covers crashes / Cmd+Q paths
         // where the normal finally block does not finish. Reuses the idempotent
         // terminal handoff so alternate screen and input modes unwind once.
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+        tuiShutdownHook = new Thread(() -> {
             if (statusLineController != null) statusLineController.close();
             if (taskBoardFeature != null) taskBoardFeature.close();
             try {
                 releaseTerminalForExit();
             } catch (Exception _) { /* best-effort */ }
-
-            try {
-                String sid = queryEngine.conversation().getSessionId();
-                if (StringUtils.isNotBlank(sid)) {
-                    interactiveSessions.reAppendSessionMetadata(
-                        System.getProperty("user.dir"), sid);
-                }
-            } catch (Exception _) { /* best-effort */ }
-        }, "claude-tui-shutdown"));
+            reAppendSessionMetadataOnce(metadataReAppended);
+        }, "claude-tui-shutdown");
+        Runtime.getRuntime().addShutdownHook(tuiShutdownHook);
 
         // Show welcome BEFORE the GUI loop's first layout pass, so
         // messagePanel.calculatePreferredSize() returns the right height
@@ -619,6 +616,29 @@ public class LanternaReplScreen implements SlashHost {
             if (awaySummaryTrigger != null) awaySummaryTrigger.close();
             if (taskBoardFeature != null) taskBoardFeature.close();
             releaseTerminalForExit();
+            reAppendSessionMetadataOnce(metadataReAppended);
+            if (tuiShutdownHook != null) {
+                try {
+                    Runtime.getRuntime().removeShutdownHook(tuiShutdownHook);
+                } catch (IllegalStateException _) {
+                    // JVM is already shutting down; hook may already be running.
+                }
+            }
+        }
+    }
+
+    private void reAppendSessionMetadataOnce(AtomicBoolean done) {
+        if (!done.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            String sid = queryEngine.conversation().getSessionId();
+            if (StringUtils.isNotBlank(sid)) {
+                interactiveSessions.reAppendSessionMetadata(
+                    System.getProperty("user.dir"), sid);
+            }
+        } catch (Exception _) {
+            // Best-effort metadata preservation on exit.
         }
     }
 
