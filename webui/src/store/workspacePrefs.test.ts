@@ -9,6 +9,7 @@ import {
 
 function makeSession(overrides: Partial<CatalogSession> & { id: string }): CatalogSession {
   return {
+    ...overrides,
     id: overrides.id,
     summary: overrides.summary ?? null,
     custom_title: overrides.custom_title ?? null,
@@ -173,5 +174,123 @@ describe('workspacePrefs store & filterSidebarProjects', () => {
     useWorkspacePrefs.getState().addWorkspace('/work/beta-webui')
     expect(useWorkspacePrefs.getState().hiddenProjectPaths).toEqual([])
     expect(useWorkspacePrefs.getState().addedWorkspaces).toContain('/work/beta-webui')
+  })
+
+  it('floats projects with running sessions or running subagents above selected and alphabetically earlier workspaces', () => {
+    const deepgate: CatalogProject = {
+      project_path: '/work/deepgate',
+      project_name: 'deepgate',
+      session_count: 1,
+      sessions: [
+        makeSession({
+          id: 'sess-dg-1',
+          summary: 'Skill 激活埋点方案调研',
+          cwd: '/work/deepgate',
+          modified_at: '2026-10-20T00:00:00Z',
+        }),
+      ],
+    }
+    const downloads: CatalogProject = {
+      project_path: '/work/Downloads',
+      project_name: 'Downloads',
+      session_count: 2,
+      sessions: [
+        makeSession({
+          id: 'sess-dl-1',
+          summary: '分析腾讯AI OPS与安全案例',
+          cwd: '/work/Downloads',
+          modified_at: '2026-12-09T00:00:00Z',
+        }),
+        makeSession({
+          id: 'sess-dl-2',
+          summary: '安装 JetBrains Thinkrail',
+          cwd: '/work/Downloads',
+          modified_at: '2026-12-01T00:00:00Z',
+        }),
+      ],
+    }
+    const draft: CatalogProject = {
+      project_path: '/work/draft',
+      project_name: 'draft',
+      session_count: 2,
+      sessions: [
+        makeSession({
+          id: 'sess-dr-old',
+          summary: '同步内容安全进度到OKR',
+          cwd: '/work/draft',
+          modified_at: '2026-12-17T00:00:00Z',
+        }),
+        makeSession({
+          id: 'sess-dr-run',
+          summary: '磁盘空间快满了，排查一下',
+          cwd: '/work/draft',
+          modified_at: '2026-12-20T22:55:00Z',
+          running: true,
+        }),
+      ],
+    }
+
+    // Even when Downloads is selected and deepgate sorts alphabetically before draft,
+    // draft's running session must float draft and its running row to the top.
+    const sorted = sortSidebarProjects([deepgate, downloads, draft], '/work/Downloads')
+    expect(sorted.map((p) => p.project_name)).toEqual(['draft', 'Downloads', 'deepgate'])
+    expect(sorted[0].sessions.map((s) => s.id)).toEqual(['sess-dr-run', 'sess-dr-old'])
+
+    // Flat view also floats running sessions ahead of newer or idle TUI sessions.
+    const flat = sortFlatSidebarEntries([
+      { session: makeSession({ id: 'tui-idle', modified_at: '2026-12-20T22:59:00Z', tui_attached: true }) },
+      { session: makeSession({ id: 'web-running', modified_at: '2026-12-20T22:50:00Z', running: true }) },
+      { session: makeSession({ id: 'subagent-running', modified_at: '2026-12-20T22:40:00Z', running_subagent_count: 1 }) },
+    ])
+    expect(flat.map((entry) => entry.session.id)).toEqual(['web-running', 'subagent-running', 'tui-idle'])
+  })
+
+  it('orders idle workspaces by most recent session activity descending instead of alphabetically', () => {
+    const deepgate: CatalogProject = {
+      project_path: '/work/deepgate',
+      project_name: 'deepgate',
+      session_count: 1,
+      sessions: [
+        makeSession({ id: 'dg-1', cwd: '/work/deepgate', modified_at: '2026-10-20T00:00:00Z' }),
+      ],
+    }
+    const downloads: CatalogProject = {
+      project_path: '/work/Downloads',
+      project_name: 'Downloads',
+      session_count: 1,
+      sessions: [
+        makeSession({ id: 'dl-1', cwd: '/work/Downloads', modified_at: '2026-12-09T00:00:00Z' }),
+      ],
+    }
+    const draft: CatalogProject = {
+      project_path: '/work/draft',
+      project_name: 'draft',
+      session_count: 1,
+      sessions: [
+        makeSession({ id: 'dr-1', cwd: '/work/draft', modified_at: '2026-12-20T22:55:00Z' }),
+      ],
+    }
+
+    const sorted = sortSidebarProjects([deepgate, downloads, draft], null)
+    expect(sorted.map((p) => p.project_name)).toEqual(['draft', 'Downloads', 'deepgate'])
+
+    // Live SSE completion overrides a stale catalog running=true flag immediately.
+    const staleRunningOld: CatalogProject = {
+      project_path: '/work/stale',
+      project_name: 'stale',
+      session_count: 1,
+      sessions: [
+        makeSession({
+          id: 'stale-1',
+          cwd: '/work/stale',
+          modified_at: '2026-10-01T00:00:00Z',
+          running: true,
+        }),
+      ],
+    }
+    const reconciled = sortSidebarProjects([staleRunningOld, draft], null, {
+      activity: { 'stale-1': { running: false } },
+    })
+    expect(reconciled.map((p) => p.project_name)).toEqual(['draft', 'stale'])
   })
 })

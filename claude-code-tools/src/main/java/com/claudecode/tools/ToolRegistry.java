@@ -19,6 +19,7 @@ import com.claudecode.core.engine.ToolResultBudget;
 import com.claudecode.core.engine.ToolResultContentForm;
 import com.claudecode.core.engine.ToolSchemaGate;
 import com.claudecode.core.engine.ToolSearchGate;
+import com.claudecode.core.error.ErrorUtils;
 import com.claudecode.core.message.AssistantMessage;
 import com.claudecode.core.message.AttachmentMessage;
 import com.claudecode.core.message.ContentBlock;
@@ -870,7 +871,7 @@ public class ToolRegistry implements ToolExecutor {
         long startNanos = timing != null ? timing.startNanos() : System.nanoTime();
         TelemetrySpan execSpan = startToolExecutionSpan(context);
         ToolResult finalResult = null;
-        Exception caughtException = null;
+        Throwable caughtFailure = null;
         try (TelemetrySpan.Scope _ = execSpan.makeCurrent()) {
             logRegistryEvent("execute.invoke", toolName, "-");
             ToolCallResult<?> invocation = executeRaw(tool, input, context);
@@ -882,10 +883,13 @@ public class ToolRegistry implements ToolExecutor {
             success = ToolResultStorage.process(success, tool, context);
             finalResult = acceptFeedback != null ? success.withAcceptFeedback(acceptFeedback) : success;
             return finalResult;
-        } catch (Exception e) {
-            caughtException = e;
-            logRegistryEvent("execute.failure", toolName, e.toString());
-            finalResult = ToolResult.error(ToolErrors.formatError(e));
+        } catch (Throwable failure) {
+            caughtFailure = failure;
+            logRegistryEvent("execute.failure", toolName, failure.toString());
+            if (ErrorUtils.isFatalJvmError(failure)) {
+                throw (Error) failure;
+            }
+            finalResult = ToolResult.error(ToolErrors.formatError(failure));
             return finalResult;
         } finally {
             long execElapsedMs;
@@ -895,7 +899,7 @@ public class ToolRegistry implements ToolExecutor {
             } else {
                 execElapsedMs = Math.max(0L, (System.nanoTime() - startNanos) / 1_000_000L);
             }
-            finishToolExecutionSpan(execSpan, execElapsedMs, finalResult, caughtException);
+            finishToolExecutionSpan(execSpan, execElapsedMs, finalResult, caughtFailure);
         }
     }
 
@@ -917,7 +921,7 @@ public class ToolRegistry implements ToolExecutor {
     }
 
     private static void finishToolExecutionSpan(
-            TelemetrySpan execSpan, long durationMs, ToolResult result, Exception caught) {
+            TelemetrySpan execSpan, long durationMs, ToolResult result, Throwable caught) {
         if (execSpan == null) {
             return;
         }
@@ -929,7 +933,7 @@ public class ToolRegistry implements ToolExecutor {
                 if (!success) {
                     execSpan.setAttribute("error.type", "tool_error");
                     String errText = caught != null
-                        ? caught.getMessage()
+                        ? ErrorUtils.message(caught)
                         : (result != null
                             ? MessageConstants.extractTextContent(result.content(), "\n").trim()
                             : null);

@@ -135,6 +135,18 @@ public final class BashPermissions {
         Map.entry("md5sum", "read")
     );
 
+    /**
+     * Read commands that inspect text file contents and whose regular-file operands are
+     * candidates for best-effort {@code FileStateCache} enrichment. Excludes metadata,
+     * hashing, directory-traversal, and binary-inspection commands ({@code stat},
+     * {@code ls}, {@code find}, {@code cd}, {@code file}, {@code wc}, {@code sha*sum},
+     * {@code md5sum}, {@code hexdump}, {@code od}, {@code base64}, {@code strings}).
+     */
+    private static final Set<String> CONTENT_READ_COMMANDS = Set.of(
+        "cat", "head", "tail", "sort", "uniq", "cut", "paste", "column",
+        "diff", "awk", "nl", "grep", "rg", "jq", "git"
+    );
+
     private static final Set<String> ACCEPT_EDITS_ALLOWED_COMMANDS = Set.of(
         "mkdir", "touch", "rm", "rmdir", "mv", "cp", "sed"
     );
@@ -469,7 +481,7 @@ public final class BashPermissions {
             List<String> argv = stripWrappersFromArgv(argvFromTokens(segment));
             if (argv.isEmpty()) continue;
             String baseCommand = argv.getFirst();
-            if (!Strings.CS.equals("read", COMMAND_OPERATION_TYPE.get(baseCommand))) continue;
+            if (!CONTENT_READ_COMMANDS.contains(baseCommand)) continue;
             Function<List<String>, List<String>> extractor = PATH_EXTRACTORS.get(baseCommand);
             if (extractor == null) continue;
             for (String operand : extractor.apply(argv.subList(1, argv.size()))) {

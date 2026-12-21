@@ -20,10 +20,12 @@ import type { PendingInteraction } from '../store/approvals'
 import { useSidebarCollapse } from '../store/sidebarCollapse'
 import {
   filterSidebarProjects,
+  isSessionActiveForSort,
   sortFlatSidebarEntries,
   sortSidebarProjects,
   useWorkspacePrefs,
 } from '../store/workspacePrefs'
+import type { SidebarSortContext } from '../store/workspacePrefs'
 import { toast } from '../store/toast'
 import { useTranslate } from '../i18n/useTranslate'
 import { WORKSPACE_NS, workspaceDicts } from '../i18n/dictionaries/workspace'
@@ -215,6 +217,17 @@ export function Sidebar() {
     return () => { window.clearInterval(timer) }
   }, [])
 
+  // The rows' pending-interaction dots and live turn state. Declared before
+  // project sorting so running / approval-waiting sessions float to the top
+  // immediately on SSE updates without waiting for the next catalog poll.
+  const asks = useApprovals((state) => state.asks)
+  const pending = useMemo(() => pendingInteractions(asks), [asks])
+  const activity = useSessions((state) => state.activity)
+  const sortContext = useMemo<SidebarSortContext>(
+    () => ({ activity, pending }),
+    [activity, pending],
+  )
+
   const closeScheduleView = useScheduleView((state) => state.closeView)
   const { regularProjects } = useMemo(
     () => stripScheduledSessions(projects),
@@ -225,7 +238,9 @@ export function Sidebar() {
     const byPath = new Map<string, CatalogProject>()
     for (const project of regularProjects) {
       if (hiddenSet.has(project.project_path)
-        && !project.sessions.some((session) => session.tui_attached === true)) {
+        && !project.sessions.some((session) => (
+          session.tui_attached === true || isSessionActiveForSort(session, sortContext)
+        ))) {
         continue
       }
       byPath.set(project.project_path, {
@@ -243,15 +258,15 @@ export function Sidebar() {
       })
     }
     return [...byPath.values()]
-  }, [regularProjects, hiddenProjectPaths, webProjects])
+  }, [regularProjects, hiddenProjectPaths, webProjects, sortContext])
 
   const selectedProject = useMemo(
     () => visibleProjects.find((project) => project.sessions.some((session) => session.id === selectedId)),
     [visibleProjects, selectedId],
   )
   const sorted = useMemo(
-    () => sortSidebarProjects(visibleProjects, selectedProject?.project_path ?? null),
-    [visibleProjects, selectedProject],
+    () => sortSidebarProjects(visibleProjects, selectedProject?.project_path ?? null, sortContext),
+    [visibleProjects, selectedProject, sortContext],
   )
 
   const pinnedIdSet = useMemo(() => new Set(pinnedSessionIds), [pinnedSessionIds])
@@ -286,8 +301,8 @@ export function Sidebar() {
         entries.push({ session, projectPath: project.project_path, projectName: project.project_name })
       }
     }
-    return sortFlatSidebarEntries(entries)
-  }, [filtered.projects])
+    return sortFlatSidebarEntries(entries, sortContext)
+  }, [filtered.projects, sortContext])
 
   const viewMenuItems = useMemo<readonly MenuEntry[]>(() => [
     { type: 'label', id: 'lbl-view', text: '视图方式' },
@@ -305,45 +320,34 @@ export function Sidebar() {
     setSearchOpen(false)
   }
 
-  // The rows' pending-interaction dots. The mirror stream carries every
-  // session's asks, so a session waiting on the user stays visible here even
-  // though its card only renders under its own composer — that split is the
-  // point: nothing is hidden, and nothing hijacks the session you are in.
-  const asks = useApprovals((state) => state.asks)
-  const pending = useMemo(() => pendingInteractions(asks), [asks])
-
-  // Live per-session turn state for the rows' status dots. Unlike `pending`,
-  // this arrives already keyed by session id — the store folds the mirror
-  // frames itself (see `applyTurnActivity`), so there is nothing to derive
-  // here beyond reading it out of the store.
-  const activity = useSessions((state) => state.activity)
-
   // Groups auto-expand to reveal the selected session, and also expand once
-  // when a live TUI session is newly discovered under a collapsed project.
+  // when a live TUI or running/pending session is newly discovered under a collapsed project.
   const [collapsedGroups, setCollapsedGroups] = useState<string[]>([])
-  const seenTuiProjectsRef = useRef<Set<string>>(new Set())
+  const seenActiveProjectsRef = useRef<Set<string>>(new Set())
   useEffect(() => {
     if (selectedProject == null) return
     setCollapsedGroups((keys) => keys.filter((key) => key !== selectedProject.project_path))
   }, [selectedProject])
   useEffect(() => {
-    const activeTuiPaths = new Set<string>()
+    const activeProjectPaths = new Set<string>()
     for (const project of regularProjects) {
-      if (project.sessions.some((session) => session.tui_attached === true)) {
-        activeTuiPaths.add(project.project_path)
+      if (project.sessions.some((session) => (
+        session.tui_attached === true || isSessionActiveForSort(session, sortContext)
+      ))) {
+        activeProjectPaths.add(project.project_path)
       }
     }
     const newlyDiscovered: string[] = []
-    for (const path of activeTuiPaths) {
-      if (!seenTuiProjectsRef.current.has(path)) {
+    for (const path of activeProjectPaths) {
+      if (!seenActiveProjectsRef.current.has(path)) {
         newlyDiscovered.push(path)
       }
     }
-    seenTuiProjectsRef.current = activeTuiPaths
+    seenActiveProjectsRef.current = activeProjectPaths
     if (newlyDiscovered.length > 0) {
       setCollapsedGroups((keys) => keys.filter((key) => !newlyDiscovered.includes(key)))
     }
-  }, [regularProjects])
+  }, [regularProjects, sortContext])
   // Per-project visible row limit (defaults to COLLAPSED_SESSION_LIMIT = 5).
   // Expanding one project grows only that project's limit; collapsing resets
   // only that project without issuing any backend request.
@@ -908,21 +912,32 @@ function GroupSection({ project, expanded, visibleLimit, selectedId, pinnedIds, 
   onShowLess: () => void
   t: ReturnType<typeof useTranslate>
 }) {
-  // The selected session lifts to the head of its group before the fold is
-  // taken, so it is never hidden behind the 5-row limit or the paged
-  // remainder (upstream's activity promotion hoists the current session in
-  // compareSessionRecency; the rest keeps the listing's order).
+  // Keep active/running sessions ahead of ordinary rows, while lifting the
+  // selected session ahead of other idle rows so neither active work nor the
+  // current session is hidden behind the 5-row fold.
+  const sortContext = useMemo<SidebarSortContext>(
+    () => ({ activity, pending }),
+    [activity, pending],
+  )
   const ordered = useMemo(
     () => containsCurrent
       ? [...project.sessions].sort((a, b) => {
           if (a.id === b.id) return 0
+          const aActive = isSessionActiveForSort(a, sortContext)
+          const bActive = isSessionActiveForSort(b, sortContext)
+          if (aActive !== bActive) return aActive ? -1 : 1
           return a.id === selectedId ? -1 : b.id === selectedId ? 1 : 0
         })
       : project.sessions,
-    [project.sessions, containsCurrent, selectedId],
+    [project.sessions, containsCurrent, selectedId, sortContext],
+  )
+  const activeCount = useMemo(
+    () => ordered.reduce((count, session) => count + (isSessionActiveForSort(session, sortContext) ? 1 : 0), 0),
+    [ordered, sortContext],
   )
   const totalCount = Math.max(project.session_count, ordered.length)
-  const effectiveLimit = expanded ? visibleLimit : COLLAPSED_SESSION_LIMIT
+  const baseLimit = expanded ? visibleLimit : COLLAPSED_SESSION_LIMIT
+  const effectiveLimit = Math.max(baseLimit, activeCount)
   const rows = ordered.slice(0, effectiveLimit)
   const remainingCount = Math.max(0, totalCount - rows.length)
   const canCollapse = expanded && visibleLimit > COLLAPSED_SESSION_LIMIT && rows.length > COLLAPSED_SESSION_LIMIT

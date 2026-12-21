@@ -332,21 +332,26 @@ final class ToolExecution {
                     engine, effectiveToolName, tub.id(), effectiveInput, mcpAttribution,
                     !result.isError(), execElapsedMs,
                     result.isError() ? "tool_error" : null, errText, resultText);
-            } catch (Exception e) {
+            } catch (Throwable failure) {
                 long execElapsedMs = resolveExecutionDurationMs(toolDurationTiming, callStartNanos);
                 QueryOtelInstrumentation.emitToolResult(
                     engine, effectiveToolName, tub.id(), effectiveInput, mcpAttribution,
-                    false, execElapsedMs, e.getClass().getSimpleName(), e.getMessage(), null);
-                throw e;
+                    false, execElapsedMs, failure.getClass().getSimpleName(),
+                    ErrorUtils.message(failure), null);
+                throw failure;
             }
-        } catch (Exception e) {
+        } catch (Throwable failure) {
+            if (ErrorUtils.isFatalJvmError(failure)) {
+                throw (Error) failure;
+            }
+            Exception recordedFailure = ErrorUtils.asException(failure);
             log.warn("[TOOL] Tool execution failed [sessionId={}, tool={}, toolUseId={}, "
                     + "agentId={}, aborted={}, failureType={}]",
                 engine.getSessionId(), effectiveToolName, tub.id(), engine.getConfig().agentId(),
-                engine.getAbortController().isAborted(), e.getClass().getName(),
-                ErrorUtils.redactedForLogging(e));
+                engine.getAbortController().isAborted(), failure.getClass().getName(),
+                ErrorUtils.redactedForLogging(failure));
             // Tool errors never terminate the query.
-            String errorText = "Tool execution failed: " + e.getMessage();
+            String errorText = "Tool execution failed: " + ErrorUtils.message(failure);
             HookDispatcher.HookOutcome failureOutcome = dispatchPostToolUseFailure(
                 hooks, effectiveToolName, tub.id(), effectiveInput, errorText,
                 engine.getAbortController().isAborted());
@@ -361,8 +366,8 @@ final class ToolExecution {
                     List.of(new TextBlock(errorText)), true),
                 false, false, null, MessageOrigin.USER, null, Instant.now(), null, null, null,
                 sourceAssistantUuid);
-            return new ToolStep(tub, errMsg, null, true, e, preventContinuation, stopReason,
-                List.copyOf(hookContextMessages), null);
+            return new ToolStep(tub, errMsg, null, true, recordedFailure, preventContinuation,
+                stopReason, List.copyOf(hookContextMessages), null);
         } finally {
             QueryOtelInstrumentation.finishToolSpan(
                 toolSpan, Math.max(0L, (System.nanoTime() - toolSpanStartNanos) / 1_000_000L),

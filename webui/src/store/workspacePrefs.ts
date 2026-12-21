@@ -311,54 +311,113 @@ export function filterSidebarProjects(
   }
 }
 
+export interface SidebarSortContext {
+  readonly activity?: Readonly<Record<string, { readonly running: boolean }>>
+  readonly pending?: ReadonlyMap<string, unknown> | ReadonlySet<string>
+}
+
 function sessionModifiedEpoch(session: CatalogSession): number {
   return Date.parse(session.modified_at || '') || 0
 }
 
 /**
+ * Whether a session is actively running (live SSE turn, catalog running flag
+ * before SSE overrides it, running background subagents) or awaiting user
+ * interaction (approval / AskUserQuestion).
+ */
+export function isSessionActiveForSort(
+  session: CatalogSession,
+  context?: SidebarSortContext,
+): boolean {
+  const live = context?.activity?.[session.id]
+  const turnRunning = live !== undefined ? live.running : session.running === true
+  if (turnRunning) return true
+  if ((session.running_subagent_count ?? 0) > 0) return true
+  return context?.pending?.has(session.id) === true
+}
+
+/**
  * Sorts sidebar projects and their sessions for display:
- * - Any project currently hosting a discovered live TUI (`session.tui_attached`)
- *   is temporarily floated to the top of the sidebar (no localStorage mutation,
- *   so it returns to its normal position as soon as the TUI exits).
- * - Within each project, live `tui_attached` sessions float to the top of the
- *   group so they are never hidden behind the per-project 5-row fold.
+ * 1. Projects with an actively running turn, running subagents, or pending
+ *    user approval/question temporarily float to the very top (newest active
+ *    session first), so in-flight work is never buried below idle workspaces.
+ * 2. Projects hosting a discovered idle live TUI (`session.tui_attached`) float
+ *    next (newest TUI session first) and return to normal order when the TUI exits.
+ * 3. Among idle projects, the currently selected project leads, followed by
+ *    remaining projects ordered by their most recently modified session descending
+ *    (matching backend `ProjectCatalog` recency), with alphabetical `project_name`
+ *    only as a deterministic tie-breaker.
+ * 4. Within each project, active/running sessions float ahead of idle TUI
+ *    sessions and ordinary sessions so they are never hidden behind the 5-row fold.
  */
 export function sortSidebarProjects(
   projects: readonly CatalogProject[],
   selectedProjectPath?: string | null,
+  context?: SidebarSortContext,
 ): CatalogProject[] {
   const normalized = projects.map((project) => {
-    const hasTui = project.sessions.some((session) => session.tui_attached === true)
-    if (!hasTui) {
-      return { project, hasTui: false, latestTuiEpoch: 0 }
-    }
+    const activeSessions: CatalogSession[] = []
     const tuiSessions: CatalogSession[] = []
     const otherSessions: CatalogSession[] = []
+    let latestActiveEpoch = 0
     let latestTuiEpoch = 0
+    let latestEpoch = 0
+    let hasTui = false
+
     for (const session of project.sessions) {
-      if (session.tui_attached === true) {
-        tuiSessions.push(session)
-        const epoch = sessionModifiedEpoch(session)
+      const epoch = sessionModifiedEpoch(session)
+      if (epoch > latestEpoch) latestEpoch = epoch
+      const isActive = isSessionActiveForSort(session, context)
+      const isTui = session.tui_attached === true
+      if (isTui) {
+        hasTui = true
         if (epoch > latestTuiEpoch) latestTuiEpoch = epoch
+      }
+      if (isActive) {
+        activeSessions.push(session)
+        if (epoch > latestActiveEpoch) latestActiveEpoch = epoch
+      } else if (isTui) {
+        tuiSessions.push(session)
       } else {
         otherSessions.push(session)
       }
     }
-    const sessions = [...tuiSessions, ...otherSessions]
+
+    const byRecencyDesc = (a: CatalogSession, b: CatalogSession): number =>
+      sessionModifiedEpoch(b) - sessionModifiedEpoch(a)
+
+    if (activeSessions.length > 1) activeSessions.sort(byRecencyDesc)
+    if (tuiSessions.length > 1) tuiSessions.sort(byRecencyDesc)
+
+    const hasActive = activeSessions.length > 0
+    const sessions = hasActive || tuiSessions.length > 0
+      ? [...activeSessions, ...tuiSessions, ...otherSessions]
+      : project.sessions
+
     return {
-      project: { ...project, sessions },
-      hasTui: true,
+      project: sessions === project.sessions ? project : { ...project, sessions },
+      hasActive,
+      latestActiveEpoch,
+      hasTui,
       latestTuiEpoch,
+      latestEpoch,
     }
   })
 
   normalized.sort((a, b) => {
+    if (a.hasActive !== b.hasActive) return a.hasActive ? -1 : 1
+    if (a.hasActive && b.hasActive && a.latestActiveEpoch !== b.latestActiveEpoch) {
+      return b.latestActiveEpoch - a.latestActiveEpoch
+    }
     if (a.hasTui !== b.hasTui) return a.hasTui ? -1 : 1
+    if (a.hasTui && b.hasTui && a.latestTuiEpoch !== b.latestTuiEpoch) {
+      return b.latestTuiEpoch - a.latestTuiEpoch
+    }
     const aCurrent = selectedProjectPath != null && a.project.project_path === selectedProjectPath
     const bCurrent = selectedProjectPath != null && b.project.project_path === selectedProjectPath
     if (aCurrent !== bCurrent) return aCurrent ? -1 : 1
-    if (a.hasTui && b.hasTui && a.latestTuiEpoch !== b.latestTuiEpoch) {
-      return b.latestTuiEpoch - a.latestTuiEpoch
+    if (a.latestEpoch !== b.latestEpoch) {
+      return b.latestEpoch - a.latestEpoch
     }
     return a.project.project_name.localeCompare(b.project.project_name)
   })
@@ -367,13 +426,18 @@ export function sortSidebarProjects(
 }
 
 /**
- * Sorts flat-view sidebar entries with live `tui_attached` sessions temporarily
- * floated to the top, then by most recently modified descending.
+ * Sorts flat-view sidebar entries with actively running / pending-approval
+ * sessions first, then idle live `tui_attached` sessions, then by most recently
+ * modified descending.
  */
 export function sortFlatSidebarEntries<T extends { readonly session: CatalogSession }>(
   entries: readonly T[],
+  context?: SidebarSortContext,
 ): T[] {
   return [...entries].sort((a, b) => {
+    const aActive = isSessionActiveForSort(a.session, context)
+    const bActive = isSessionActiveForSort(b.session, context)
+    if (aActive !== bActive) return aActive ? -1 : 1
     const aTui = a.session.tui_attached === true
     const bTui = b.session.tui_attached === true
     if (aTui !== bTui) return aTui ? -1 : 1

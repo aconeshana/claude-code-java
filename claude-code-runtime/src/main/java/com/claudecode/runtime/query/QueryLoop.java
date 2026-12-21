@@ -161,17 +161,83 @@ class QueryLoop implements SdkEventSequencedIterator {
                     TelemetryBridge.runWithSpan(parentSpan, () -> {
                         try {
                             runLoop(engine, params);
-                        } catch (Exception e) {
+                        } catch (Throwable failure) {
+                            Exception reported = ErrorUtils.asException(failure);
                             log.error("[QUERY] Query loop failed unexpectedly [sessionId={}, model={}, "
                                     + "querySource={}, agentId={}, failureType={}]",
                                 engine.getSessionId(), params.model(), params.querySource(),
-                                engine.getConfig().agentId(), e.getClass().getName(),
-                                ErrorUtils.redactedForLogging(e));
-                            emit(SDKMessage.error(e));
+                                engine.getConfig().agentId(), failure.getClass().getName(),
+                                ErrorUtils.redactedForLogging(failure));
+                            repairOrphanedToolUsesOnCrash(engine, reported);
+                            emit(SDKMessage.error(reported));
+                            if (ErrorUtils.isFatalJvmError(failure)) {
+                                throw (Error) failure;
+                            }
                         } finally {
                             emit(SDKMessage.SENTINEL);
                         }
                     }))));
+    }
+
+    /**
+     * Synthesizes, emits, and persists {@code is_error} {@code tool_result} messages for any
+     * trailing unanswered {@code tool_use} blocks left behind when {@link #runLoop} aborts with
+     * an unexpected {@link Throwable}, preventing silent orphaned tool rows and broken next-turn
+     * transcripts.
+     */
+    private void repairOrphanedToolUsesOnCrash(DefaultQuerySession engine, Exception failure) {
+        try {
+            List<Message> snapshot = List.copyOf(engine.getMutableMessages());
+            List<AssistantMessage> trailingAssistants = new ArrayList<>();
+            for (int i = snapshot.size() - 1; i >= 0; i--) {
+                Message msg = snapshot.get(i);
+                if (msg instanceof AssistantMessage am) {
+                    trailingAssistants.add(am);
+                } else if (msg instanceof UserMessage um && !isToolResultOnlyUserMessage(um)) {
+                    break;
+                }
+            }
+            if (trailingAssistants.isEmpty()) {
+                return;
+            }
+            String errorText = "Tool execution failed: " + ErrorUtils.message(failure);
+            for (AssistantMessage assistantMsg : trailingAssistants.reversed()) {
+                if (assistantMsg.message() == null || assistantMsg.message().content() == null) {
+                    continue;
+                }
+                for (ContentBlock block : assistantMsg.message().content()) {
+                    if (block instanceof ToolUseBlock tub && !QueryHelpers.hasToolResultFor(engine, tub.id())) {
+                        UserMessage errMsg = new UserMessage(
+                            UUID.randomUUID().toString(),
+                            MessageContent.ofToolResult(tub.id(),
+                                List.of(new TextBlock(errorText)), true),
+                            false, false, null, MessageOrigin.USER, null, Instant.now(),
+                            null, null, null, assistantMsg.uuid());
+                        engine.getMutableMessages().add(errMsg);
+                        emit(new SDKMessage.User(errMsg));
+                        QueryHelpers.recordTranscript(engine, errMsg);
+                    }
+                }
+            }
+        } catch (Throwable repairFailure) {
+            log.warn("[QUERY] Failed to repair orphaned tool_use blocks after query crash "
+                    + "[sessionId={}, failureType={}]",
+                engine.getSessionId(), repairFailure.getClass().getName(),
+                ErrorUtils.redactedForLogging(repairFailure));
+        }
+    }
+
+    private static boolean isToolResultOnlyUserMessage(UserMessage userMessage) {
+        if (userMessage.message() == null || userMessage.message().blocks() == null
+                || userMessage.message().blocks().isEmpty()) {
+            return false;
+        }
+        for (ContentBlock block : userMessage.message().blocks()) {
+            if (!(block instanceof ToolResultBlock)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Override

@@ -1711,4 +1711,34 @@ class ToolRegistryTest {
         ToolResult afterClear = registry.execute("Write", outsideInput, bypassCtx);
         assertTrue(afterClear.isError(), "cleared session must fall back to shared DEFAULT gate");
     }
+
+    @Test
+    void executeConvertsRecoverableToolErrorToErrorResultInsteadOfPropagating() {
+        registry.register(new ToolBuilder<JsonNode, String>()
+            .name("OomTool")
+            .description("throws OOM")
+            .call((_, _) -> {
+                throw new OutOfMemoryError("Required array size too large");
+            })
+            .build());
+        registry.register(new ToolBuilder<JsonNode, String>()
+            .name("AssertTool")
+            .description("throws AssertionError")
+            .call((_, _) -> {
+                throw new AssertionError("unexpected invariant");
+            })
+            .build());
+
+        ToolExecutionContext ctx = ToolExecutionContext.of(new AbortController(), "error-session");
+
+        ToolResult oomResult = registry.execute("OomTool", mapper.createObjectNode(), ctx);
+        assertTrue(oomResult.isError(), "OutOfMemoryError from tool must yield an error ToolResult");
+        assertTrue(Strings.CS.contains(firstText(oomResult), "Required array size too large"),
+            () -> "expected OOM detail in tool result, got: " + firstText(oomResult));
+
+        ToolResult assertResult = registry.execute("AssertTool", mapper.createObjectNode(), ctx);
+        assertTrue(assertResult.isError(), "AssertionError from tool must yield an error ToolResult");
+        assertTrue(Strings.CS.contains(firstText(assertResult), "unexpected invariant"),
+            () -> "expected AssertionError detail in tool result, got: " + firstText(assertResult));
+    }
 }

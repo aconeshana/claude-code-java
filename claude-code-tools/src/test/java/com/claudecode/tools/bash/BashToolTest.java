@@ -810,6 +810,45 @@ class BashToolTest {
             "media_type should be an image MIME type");
     }
 
+    @Test
+    void cacheShellReadFilesSkipsMetadataCommandsOversizedFilesAndBinaryFiles(@TempDir Path project)
+            throws Exception {
+        Path smallText = Files.writeString(project.resolve("small.txt"), "hello world\n");
+        Path oversizedText = Files.writeString(
+            project.resolve("oversized.txt"), "a".repeat(300 * 1024));
+        Path binaryFile = Files.write(
+            project.resolve("archive.tar.gz.part"),
+            new byte[] { 0x1f, (byte) 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x41, 0x42 });
+
+        FileStateCache cache = new FileStateCache();
+        ToolExecutionContext context = ToolExecutionContext
+            .builder(new AbortController(), "test-session")
+            .workingDirectory(project.toString())
+            .fileStateCache(cache)
+            .build();
+
+        // Metadata commands (stat / ls) must never read file contents into FileStateCache.
+        tool.call(mapper.createObjectNode().put("command", "stat '" + smallText + "'"), context);
+        assertNull(cache.get(smallText.toString()),
+            "stat must not populate FileStateCache");
+
+        // Content-reading commands on oversized files must not load the file into heap/cache.
+        tool.call(mapper.createObjectNode().put("command", "head -c 16 '" + oversizedText + "'"), context);
+        assertNull(cache.get(oversizedText.toString()),
+            "oversized file must not be read into FileStateCache");
+
+        // Content-reading commands on binary files (NUL bytes / invalid UTF-8) must be skipped.
+        tool.call(mapper.createObjectNode().put("command", "head -c 4 '" + binaryFile + "'"), context);
+        assertNull(cache.get(binaryFile.toString()),
+            "binary file must not be read into FileStateCache");
+
+        // Small valid UTF-8 text files read by content commands still populate FileStateCache.
+        tool.call(mapper.createObjectNode().put("command", "cat '" + smallText + "'"), context);
+        FileStateCache.FileState cached = cache.get(smallText.toString());
+        assertNotNull(cached, "small UTF-8 file read via cat should still be cached");
+        assertEquals("hello world\n", cached.content());
+    }
+
     private static final class RecordingCwdController implements WorkingDirectoryController {
         private final Path original;
         private final List<Path> allowed;

@@ -1,5 +1,6 @@
 package com.claudecode.core.error;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
 import com.claudecode.core.engine.AbortException;
@@ -35,6 +36,45 @@ public final class ErrorUtils {
     public static String message(Throwable error) {
         if (error == null) return "null";
         return error.getMessage() != null ? error.getMessage() : error.toString();
+    }
+
+    /**
+     * Returns {@code true} only for JVM-teardown errors that must not be swallowed
+     * (non-recoverable {@link VirtualMachineError}s such as {@link InternalError} or
+     * {@link UnknownError}). Isolated {@link OutOfMemoryError} and
+     * {@link StackOverflowError} failures inside a single tool call are treated as
+     * recoverable so the call can unwind and report an explicit error rather than
+     * silently terminating the query loop.
+     */
+    public static boolean isFatalJvmError(Throwable error) {
+        if (error == null) {
+            return false;
+        }
+        if (Strings.CS.equals("java.lang.ThreadDeath", error.getClass().getName())) {
+            return true;
+        }
+        return error instanceof VirtualMachineError
+            && !(error instanceof OutOfMemoryError)
+            && !(error instanceof StackOverflowError);
+    }
+
+    /**
+     * Converts any {@link Throwable} into an {@link Exception} for APIs typed on
+     * {@code Exception} (such as {@code SDKMessage.Error}), preserving the original
+     * error as the cause and keeping its class name and message visible.
+     */
+    public static Exception asException(Throwable error) {
+        if (error instanceof Exception exception) {
+            return exception;
+        }
+        if (error == null) {
+            return new RuntimeException("Unknown failure");
+        }
+        String detail = error.getMessage();
+        String wrappedMessage = StringUtils.isNotBlank(detail)
+            ? error.getClass().getSimpleName() + ": " + detail
+            : error.getClass().getSimpleName();
+        return new RuntimeException(wrappedMessage, error);
     }
 
     public static String shortStack(Throwable error, int maxFrames) {

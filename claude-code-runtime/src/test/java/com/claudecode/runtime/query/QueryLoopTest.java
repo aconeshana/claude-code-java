@@ -3536,4 +3536,208 @@ class QueryLoopTest {
         }
         return -1;
     }
+
+    @Test
+    void toolExecutorThrowingErrorProducesErrorToolResultAndContinuesTurn() {
+        List<Message> recorded = new ArrayList<>();
+        TranscriptSink sink = new TranscriptSink() {
+            @Override
+            public void record(String sessionId, Message message) {
+                recorded.add(message);
+            }
+        };
+        ToolExecutor throwingExecutor = new ToolExecutor() {
+            @Override
+            public ToolResult execute(String toolName, JsonNode input, ToolExecutionContext context) {
+                throw new OutOfMemoryError("heap exhausted during bash cache");
+            }
+        };
+        var engine = new DefaultQuerySession(QuerySessionSpec.builder()
+            .llmClient(new StreamingClient() {
+                @Override
+                public Iterator<StreamingClient.StreamingEvent> createStream(StreamingClient.StreamRequest request) {
+                    return Collections.emptyIterator();
+                }
+
+                @Override
+                public String getModel() {
+                    return "test-model";
+                }
+            })
+            .toolExecutor(throwingExecutor)
+            .build());
+        engine.setTranscriptSink(sink);
+
+        AtomicInteger calls = new AtomicInteger();
+        QueryDeps deps = new QueryDeps() {
+            @Override
+            public Iterator<StreamingClient.StreamingEvent> callModel(StreamingClient.StreamRequest request) {
+                return calls.getAndIncrement() == 0
+                    ? toolUseEvents("toolu_oom_1").iterator()
+                    : endTurnEvents("Recovered after tool error").iterator();
+            }
+
+            @Override
+            public MessageCompactor.MicrocompactResult microcompact(List<Message> messages) {
+                return new MessageCompactor.MicrocompactResult(messages);
+            }
+
+            @Override
+            public boolean shouldAutoCompact(List<Message> messages, String model, String querySource) {
+                return false;
+            }
+
+            @Override
+            public AutoCompactResult autocompact(List<Message> messages, String model, String querySource,
+                                                 AutoCompactTrackingState tracking, String customInstructions,
+                                                 long snipTokensFreed) {
+                return new AutoCompactResult(null, null);
+            }
+
+            @Override
+            public String uuid() {
+                return UUID.randomUUID().toString();
+            }
+        };
+
+        QueryParams params = QueryParams.builder()
+            .messages(List.of())
+            .model("test-model")
+            .querySource("user")
+            .deps(deps)
+            .build();
+        List<SDKMessage> output = drain(new QueryLoop(engine, params, "run check", SubmitOptions.DEFAULT));
+
+        assertEquals(2, calls.get(), "turn must continue to model step 2 after tool Error");
+        boolean hasToolResultInHistory = engine.getMessages().stream()
+            .filter(UserMessage.class::isInstance)
+            .map(UserMessage.class::cast)
+            .filter(u -> u.message() != null && u.message().blocks() != null)
+            .flatMap(u -> u.message().blocks().stream())
+            .filter(ToolResultBlock.class::isInstance)
+            .map(ToolResultBlock.class::cast)
+            .anyMatch(tr -> Strings.CS.equals("toolu_oom_1", tr.toolUseId()) && tr.isError());
+        assertTrue(hasToolResultInHistory,
+            "tool Error must record an is_error tool_result instead of leaving tool_use orphaned");
+
+        boolean hasToolResultInTranscript = recorded.stream()
+            .filter(UserMessage.class::isInstance)
+            .map(UserMessage.class::cast)
+            .filter(u -> u.message() != null && u.message().blocks() != null)
+            .flatMap(u -> u.message().blocks().stream())
+            .filter(ToolResultBlock.class::isInstance)
+            .map(ToolResultBlock.class::cast)
+            .anyMatch(tr -> Strings.CS.equals("toolu_oom_1", tr.toolUseId()) && tr.isError());
+        assertTrue(hasToolResultInTranscript,
+            "tool Error must persist an is_error tool_result to TranscriptSink");
+
+        SDKMessage.Result result = output.stream()
+            .filter(SDKMessage.Result.class::isInstance)
+            .map(SDKMessage.Result.class::cast)
+            .findFirst()
+            .orElse(null);
+        assertNotNull(result, "turn must emit a terminal SDKMessage.Result");
+        assertFalse(result.isError());
+    }
+
+    @Test
+    void unexpectedErrorEscapingQueryLoopEmitsErrorAndRepairsOrphanedToolUse() {
+        List<Message> recorded = new ArrayList<>();
+        TranscriptSink sink = new TranscriptSink() {
+            @Override
+            public void record(String sessionId, Message message) {
+                recorded.add(message);
+            }
+        };
+        var engine = new DefaultQuerySession(QuerySessionSpec.builder()
+            .llmClient(new StreamingClient() {
+                @Override
+                public Iterator<StreamingClient.StreamingEvent> createStream(StreamingClient.StreamRequest request) {
+                    return Collections.emptyIterator();
+                }
+
+                @Override
+                public String getModel() {
+                    return "test-model";
+                }
+            })
+            .build());
+        engine.setTranscriptSink(sink);
+
+        ToolRunner crashingRunner = (_, _, _, _, _, _) -> {
+            throw new OutOfMemoryError("uncaught OOM inside tool runner");
+        };
+        QueryDeps deps = new QueryDeps() {
+            @Override
+            public Iterator<StreamingClient.StreamingEvent> callModel(StreamingClient.StreamRequest request) {
+                return toolUseEvents("toolu_orphan_1").iterator();
+            }
+
+            @Override
+            public ToolRunner toolRunner() {
+                return crashingRunner;
+            }
+
+            @Override
+            public MessageCompactor.MicrocompactResult microcompact(List<Message> messages) {
+                return new MessageCompactor.MicrocompactResult(messages);
+            }
+
+            @Override
+            public boolean shouldAutoCompact(List<Message> messages, String model, String querySource) {
+                return false;
+            }
+
+            @Override
+            public AutoCompactResult autocompact(List<Message> messages, String model, String querySource,
+                                                 AutoCompactTrackingState tracking, String customInstructions,
+                                                 long snipTokensFreed) {
+                return new AutoCompactResult(null, null);
+            }
+
+            @Override
+            public String uuid() {
+                return UUID.randomUUID().toString();
+            }
+        };
+
+        QueryParams params = QueryParams.builder()
+            .messages(List.of())
+            .model("test-model")
+            .querySource("user")
+            .deps(deps)
+            .build();
+        List<SDKMessage> output = drain(new QueryLoop(engine, params, "run check", SubmitOptions.DEFAULT));
+
+        SDKMessage.Error errorMsg = output.stream()
+            .filter(SDKMessage.Error.class::isInstance)
+            .map(SDKMessage.Error.class::cast)
+            .findFirst()
+            .orElse(null);
+        assertNotNull(errorMsg, "QueryLoop must emit SDKMessage.Error when an Error escapes runLoop");
+        assertTrue(Strings.CS.contains(errorMsg.exception().getMessage(), "uncaught OOM inside tool runner"),
+            () -> "expected error message to carry OOM detail, got: " + errorMsg.exception().getMessage());
+
+        boolean hasToolResultInHistory = engine.getMessages().stream()
+            .filter(UserMessage.class::isInstance)
+            .map(UserMessage.class::cast)
+            .filter(u -> u.message() != null && u.message().blocks() != null)
+            .flatMap(u -> u.message().blocks().stream())
+            .filter(ToolResultBlock.class::isInstance)
+            .map(ToolResultBlock.class::cast)
+            .anyMatch(tr -> Strings.CS.equals("toolu_orphan_1", tr.toolUseId()) && tr.isError());
+        assertTrue(hasToolResultInHistory,
+            "QueryLoop must synthesize an is_error tool_result for any orphaned tool_use in history");
+
+        boolean hasToolResultInTranscript = recorded.stream()
+            .filter(UserMessage.class::isInstance)
+            .map(UserMessage.class::cast)
+            .filter(u -> u.message() != null && u.message().blocks() != null)
+            .flatMap(u -> u.message().blocks().stream())
+            .filter(ToolResultBlock.class::isInstance)
+            .map(ToolResultBlock.class::cast)
+            .anyMatch(tr -> Strings.CS.equals("toolu_orphan_1", tr.toolUseId()) && tr.isError());
+        assertTrue(hasToolResultInTranscript,
+            "QueryLoop must persist synthesized tool_result to TranscriptSink");
+    }
 }

@@ -302,6 +302,35 @@ class BashPermissionsTest {
     }
 
     @Test
+    void readableFileExtractionSkipsMetadataAndBinaryCommands(@TempDir Path project)
+            throws Exception {
+        Path archive = Files.writeString(project.resolve("s-level-code.tar.gz.part"), "placeholder");
+
+        assertEquals(List.of(), BashPermissions.extractReadableFilePaths(
+            "stat -f %z '" + archive + "'", project));
+        assertEquals(List.of(), BashPermissions.extractReadableFilePaths(
+            "for i in 1; do s=$(stat -f %z '" + archive + "' 2>/dev/null || echo done); done", project));
+        assertEquals(List.of(), BashPermissions.extractReadableFilePaths(
+            "ls -la '" + archive + "'", project));
+        assertEquals(List.of(), BashPermissions.extractReadableFilePaths(
+            "file '" + archive + "'", project));
+        assertEquals(List.of(), BashPermissions.extractReadableFilePaths(
+            "wc -c '" + archive + "'", project));
+        assertEquals(List.of(), BashPermissions.extractReadableFilePaths(
+            "sha256sum '" + archive + "'", project));
+        assertEquals(List.of(), BashPermissions.extractReadableFilePaths(
+            "hexdump -C '" + archive + "'", project));
+        assertEquals(List.of(), BashPermissions.extractReadableFilePaths(
+            "base64 '" + archive + "'", project));
+        assertEquals(List.of(), BashPermissions.extractReadableFilePaths(
+            "strings '" + archive + "'", project));
+        assertEquals(List.of(archive), BashPermissions.extractReadableFilePaths(
+            "cat '" + archive + "'", project));
+        assertEquals(List.of(archive), BashPermissions.extractReadableFilePaths(
+            "head -n 5 '" + archive + "'", project));
+    }
+
+    @Test
     void doubleDashExtractorCapturesRealTarget() {
         // POSIX -- end-of-options must not be dropped; the real target is extracted
         // and the dangerous-removal guard still fires on "/".

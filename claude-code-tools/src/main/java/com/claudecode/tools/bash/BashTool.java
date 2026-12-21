@@ -29,6 +29,7 @@ import com.claudecode.session.SessionManager;
 import com.claudecode.tools.AnnotatedTool;
 import com.claudecode.tools.BuiltInTool;
 import com.claudecode.tools.ToolTexts;
+import com.claudecode.tools.files.FileReadTool;
 import com.claudecode.tools.files.RipGrepUtil;
 import com.claudecode.tools.hints.ClaudeCodeHint;
 import com.claudecode.tools.hints.ClaudeCodeHintStore;
@@ -44,8 +45,13 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -98,6 +104,9 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
     private static final int MAX_OUTPUT_SIZE = StringUtils.MAX_STRING_LENGTH;
 
     private static final int MAX_INLINE_LINES = 10000;
+
+    /** Maximum file size (bytes) read during best-effort shell read caching. */
+    static final long MAX_SHELL_READ_CACHE_BYTES = FileReadTool.MAX_FILE_SIZE;
 
     // Read-only / search commands that don't modify the filesystem
     private static final Set<String> SEARCH_READ_COMMANDS = Set.of(
@@ -489,7 +498,7 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         TelemetrySpan bashSpan = startBashSubprocessSpan(command, timeoutMs, decision, context);
         try (TelemetrySpan.Scope _ = bashSpan.makeCurrent()) {
             return executeCommandTraced(command, effectiveCwd, timeoutMs, context, decision, backgroundHint, bashSpan);
-        } catch (IOException | InterruptedException | RuntimeException e) {
+        } catch (IOException | InterruptedException | RuntimeException | Error e) {
             bashSpan.setStatusError(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
             throw e;
         } finally {
@@ -931,17 +940,57 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
     }
 
     private static void cacheShellReadFiles(String command, ToolExecutionContext context) {
+        FileStateCache cache = context.fileStateCache();
+        if (cache == null) {
+            return;
+        }
         Path cwd = Path.of(context.workingDirectory());
         for (Path path : BashPermissions.extractReadableFilePaths(command, cwd)) {
             try {
-                String content = Files.readString(path, StandardCharsets.UTF_8);
+                String content = readSmallUtf8TextFile(path, MAX_SHELL_READ_CACHE_BYTES);
+                if (content == null) {
+                    continue;
+                }
                 long timestamp = FileUtils.modificationTimeMillis(path);
-                context.fileStateCache().set(path.toString(),
+                cache.set(path.toString(),
                     new FileStateCache.FileState(
                         content, timestamp, null, null, false));
-            } catch (IOException | RuntimeException _) {
+            } catch (IOException | RuntimeException | OutOfMemoryError _) {
                 // The command already completed successfully; cache enrichment is best-effort.
             }
+        }
+    }
+
+    /**
+     * Reads a small, non-binary UTF-8 text file with a strict byte cap that stays
+     * bounded even if the file grows concurrently (TOCTOU). Returns {@code null} when
+     * the file exceeds {@code maxBytes}, contains NUL bytes, or is not valid UTF-8.
+     */
+    private static String readSmallUtf8TextFile(Path path, long maxBytes) throws IOException {
+        long size = Files.size(path);
+        if (size < 0 || size > maxBytes) {
+            return null;
+        }
+        int readCap = (int) Math.min(maxBytes, Integer.MAX_VALUE - 1) + 1;
+        byte[] bytes;
+        try (InputStream in = Files.newInputStream(path)) {
+            bytes = in.readNBytes(readCap);
+        }
+        if (bytes.length > maxBytes) {
+            return null;
+        }
+        for (byte b : bytes) {
+            if (b == 0) {
+                return null;
+            }
+        }
+        CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT);
+        try {
+            return decoder.decode(ByteBuffer.wrap(bytes)).toString();
+        } catch (CharacterCodingException _) {
+            return null;
         }
     }
 
