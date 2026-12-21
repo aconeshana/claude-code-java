@@ -26,7 +26,6 @@ import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -228,8 +227,8 @@ class GatewayPermissionsInteropTest {
     @Timeout(20)
     void imAndGatewayRemotePresentersCoexistOnTheBroadcastList() throws Exception {
 
-        List<String> imAsked = new CopyOnWriteArrayList<>();
-        List<String> imResolved = new CopyOnWriteArrayList<>();
+        LinkedBlockingQueue<String> imAsked = new LinkedBlockingQueue<>();
+        LinkedBlockingQueue<String> imResolved = new LinkedBlockingQueue<>();
         InteractionPresenter<PermissionAskContext, PermissionAskCallback.Result> imPresenter =
             new InteractionPresenter<>() {
                 @Override public InteractionEndpoint endpoint() {
@@ -259,11 +258,12 @@ class GatewayPermissionsInteropTest {
             Thread.ofVirtual().start(() -> ask.complete(interactions.ask(
                 PermissionAskContext.simple("Bash", null, "toolu_broadcast"))));
 
-            // The ask reaches BOTH remote observers.
+            // The ask reaches BOTH remote observers (presenters run concurrently on virtual threads).
             String askedFrame = pollUntil(events,
                 f -> Strings.CS.contains(f, "permission.asked"));
             assertThat(askedFrame).contains("\"tool\":\"Bash\"");
-            assertThat(imAsked).containsExactly("Bash");
+            assertThat(imAsked.poll(5, TimeUnit.SECONDS)).isEqualTo("Bash");
+            assertThat(imAsked).isEmpty();
 
             // The web client answers; both observers see the resolution.
             String requestId = requestIdOf(askedFrame);
@@ -277,7 +277,8 @@ class GatewayPermissionsInteropTest {
                 assertThat(response.code()).isEqualTo(200);
             }
             assertThat(ask.get(5, TimeUnit.SECONDS).allowed()).isTrue();
-            assertThat(imResolved).containsExactly("allow");
+            assertThat(imResolved.poll(5, TimeUnit.SECONDS)).isEqualTo("allow");
+            assertThat(imResolved).isEmpty();
             String resolvedFrame = pollUntil(events,
                 f -> Strings.CS.contains(f, "permission.resolved"));
             assertThat(resolvedFrame).contains("\"origin\":\"web\"");
