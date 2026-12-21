@@ -144,6 +144,7 @@ subprojects {
         ruleSetConfig = resources.text.fromFile(rootProject.file("config/pmd/ruleset.xml"))
         isConsoleOutput = true
         isIgnoreFailures = true
+        incrementalAnalysis.set(true)
         threads = 1
     }
     extensions.configure<RewriteExtension> {
@@ -261,7 +262,30 @@ subprojects {
         failOnInvalidActiveRecipes = true
         isEnableExperimentalGradleBuildScriptParsing = false
         throwOnParseFailures = true
-        exclusion("**/coverage.yml", "**/build/**", "**/target/**")
+        // All active OpenRewrite recipes above are pure Java AST recipes; skip large
+        // non-Java resources (e.g. TextMate *.tmLanguage.json grammars), docs, webui,
+        // and IDE output directories so OpenRewrite only parses Java sources.
+        exclusion(
+            "**/coverage.yml",
+            "**/build/**",
+            "**/bin/**",
+            "**/target/**",
+            "**/src/main/resources/**",
+            "**/src/test/resources/**",
+            "**/webui/**",
+            "**/docs/**",
+            "**/scripts/**",
+            "**/formal/**",
+            "**/*.json",
+            "**/*.md",
+            "**/*.yml",
+            "**/*.yaml",
+            "**/*.xml",
+            "**/*.properties",
+            "**/*.txt",
+            "**/*.gradle",
+            "**/*.gradle.kts",
+        )
     }
     tasks.named("rewriteDryRun") {
         notCompatibleWithConfigurationCache("OpenRewrite 7.39 uses the Project model at execution time")
@@ -272,7 +296,9 @@ subprojects {
         group = "verification"
         description = "Runs the blocking PMD gate over production sources."
         setSource(qualitySourceSets.named("main").get().allJava)
-        classpath = qualitySourceSets.named("main").get().output +
+        // Use classesDirs rather than output so PMD does not pull processResources
+        // (e.g. :claude-code-app:buildWebui, vendorRipgrep, vendorCcConnect).
+        classpath = qualitySourceSets.named("main").get().output.classesDirs +
             qualitySourceSets.named("main").get().compileClasspath
         ignoreFailures = false
     }
@@ -280,7 +306,7 @@ subprojects {
         group = "verification"
         description = "Runs the blocking PMD gate over test sources."
         setSource(qualitySourceSets.named("test").get().allJava)
-        classpath = qualitySourceSets.named("test").get().output +
+        classpath = qualitySourceSets.named("test").get().output.classesDirs +
             qualitySourceSets.named("test").get().compileClasspath
         // The production ruleset applies to test sources too. A test that genuinely must touch
         // the process streams declares `@SuppressWarnings("PMD.NoDirectProcessStreamAccess")`
@@ -393,6 +419,9 @@ subprojects {
         include("**/*Test.class", "**/*Tests.class", "**/*Properties.class")
         isolatedGroups.flatMap { it.classNames }
             .forEach { exclude("${it.replace('.', '/')}.class") }
+        // Spread large modules (e.g. claude-code-tools, claude-code-ui, claude-code-services)
+        // across up to 2 worker JVMs; stateful tests remain single-JVM in isolatedGroups.
+        maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 2)
     }
     if (isolatedGroups.isNotEmpty()) {
         val sourceSets = extensions.getByType<SourceSetContainer>()
@@ -447,6 +476,51 @@ val verifyDependencyConvergence = tasks.register("verifyDependencyConvergence") 
     dependsOn(qualitySubprojects.map { "${it.path}:verifyDependencyConvergence" })
 }
 
+val fastQualityGate = tasks.register("fastQualityGate") {
+    group = "verification"
+    description = "Runs the parallelizable, cache-friendly commit gates (dependency convergence, PMD, Javadoc)."
+    dependsOn(verifyDependencyConvergence)
+    dependsOn(qualitySubprojects.flatMap { module ->
+        listOf("${module.path}:pmdStrictMain", "${module.path}:pmdStrictTest", "${module.path}:javadoc")
+    })
+}
+
+// Optional `-PrewriteShard=<1-based-index>/<total>` partitions qualitySubprojects cleanly across
+// parallel CI jobs so every module (including future ones) is guaranteed to run in exactly one shard.
+val rewriteShardModules: List<Project> = run {
+    val shardSpec = providers.gradleProperty("rewriteShard").orNull?.trim().orEmpty()
+    if (shardSpec.isEmpty()) {
+        qualitySubprojects
+    } else {
+        val parts = shardSpec.split("/")
+        require(parts.size == 2) { "Invalid -PrewriteShard='$shardSpec'; expected '<index>/<total>' (e.g. 1/2)" }
+        val shardIndex = parts[0].toIntOrNull()
+        val shardTotal = parts[1].toIntOrNull()
+        require(shardIndex != null && shardTotal != null && shardTotal >= 1 && shardIndex in 1..shardTotal) {
+            "Invalid -PrewriteShard='$shardSpec'; expected 1 <= index <= total"
+        }
+        // Order heaviest rewriteDryRun modules first so round-robin assignment balances wall time.
+        val heavyOrder = listOf(
+            "claude-code-tools",
+            "claude-code-cli",
+            "claude-code-api",
+            "claude-code-ui",
+            "claude-code-mcp",
+            "claude-code-permissions",
+            "claude-code-app",
+            "claude-code-core",
+            "claude-code-services",
+        )
+        val ordered = qualitySubprojects.sortedWith(
+            compareBy<Project> {
+                val idx = heavyOrder.indexOf(it.name)
+                if (idx >= 0) idx else heavyOrder.size
+            }.thenBy { it.name }
+        )
+        ordered.filterIndexed { idx, _ -> idx % shardTotal == shardIndex - 1 }
+    }
+}
+
 val rewriteDryRun = tasks.register("rewriteDryRun") {
     group = "verification"
     description = "Runs OpenRewrite assertion recipes across all modules without modifying sources."
@@ -454,11 +528,17 @@ val rewriteDryRun = tasks.register("rewriteDryRun") {
     notCompatibleWithConfigurationCache("OpenRewrite 7.39 uses the Project model at execution time")
 }
 
+// Distinct root-only task name so invoking `rewriteDryRunShard` without a leading colon can never
+// accidentally match every subproject's `:mod:rewriteDryRun` task.
+tasks.register("rewriteDryRunShard") {
+    group = "verification"
+    description = "Runs OpenRewrite assertion recipes for the selected -PrewriteShard=<index>/<total>."
+    dependsOn(rewriteShardModules.map { "${it.path}:rewriteDryRun" })
+    notCompatibleWithConfigurationCache("OpenRewrite 7.39 uses the Project model at execution time")
+}
+
 tasks.register("preCommitQuality") {
     group = "verification"
     description = "Runs the repository PMD, Javadoc reference, dependency, and OpenRewrite commit gates."
-    dependsOn(verifyDependencyConvergence, rewriteDryRun)
-    dependsOn(qualitySubprojects.flatMap { module ->
-        listOf("${module.path}:pmdStrictMain", "${module.path}:pmdStrictTest", "${module.path}:javadoc")
-    })
+    dependsOn(fastQualityGate, rewriteDryRun)
 }

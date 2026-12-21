@@ -47,9 +47,11 @@ public final class ReplaceLambdaWithMethodReferenceSafely extends Recipe {
         return new TreeVisitor<>() {
             @Override
             public Tree visit(Tree tree, ExecutionContext ctx, Cursor parent) {
-                if (tree instanceof J.CompilationUnit compilationUnit
-                    && containsArrayAccessReceiver(compilationUnit, ctx)) {
-                    return compilationUnit;
+                if (tree instanceof J.CompilationUnit compilationUnit) {
+                    LambdaScan scan = scanLambdas(compilationUnit);
+                    if (!scan.hasLambda() || scan.hasArrayAccessReceiver()) {
+                        return compilationUnit;
+                    }
                 }
                 Tree delegated = delegate.visit(tree, ctx, parent);
                 if (delegated instanceof J.CompilationUnit compilationUnit) {
@@ -201,12 +203,22 @@ public final class ReplaceLambdaWithMethodReferenceSafely extends Recipe {
         return ambiguous;
     }
 
-    private boolean containsArrayAccessReceiver(J.CompilationUnit compilationUnit, ExecutionContext ctx) {
-        AtomicBoolean found = new AtomicBoolean();
+    private record LambdaScan(boolean hasLambda, boolean hasArrayAccessReceiver) {}
+
+    private static LambdaScan scanLambdas(J.CompilationUnit compilationUnit) {
+        AtomicBoolean hasLambda = new AtomicBoolean();
+        AtomicBoolean unsafeArrayReceiver = new AtomicBoolean();
         new JavaIsoVisitor<AtomicBoolean>() {
             @Override
             public J.Lambda visitLambda(J.Lambda lambda, AtomicBoolean unsafe) {
+                if (unsafe.get()) {
+                    return lambda;
+                }
+                hasLambda.set(true);
                 J.Lambda visited = super.visitLambda(lambda, unsafe);
+                if (unsafe.get()) {
+                    return visited;
+                }
                 J body = visited.getBody();
                 if (body instanceof J.Block block && block.getStatements().size() == 1) {
                     Statement statement = block.getStatements().getFirst();
@@ -220,7 +232,7 @@ public final class ReplaceLambdaWithMethodReferenceSafely extends Recipe {
                 }
                 return visited;
             }
-        }.visit(compilationUnit, found, new Cursor(null, compilationUnit));
-        return found.get();
+        }.visit(compilationUnit, unsafeArrayReceiver, new Cursor(null, compilationUnit));
+        return new LambdaScan(hasLambda.get(), unsafeArrayReceiver.get());
     }
 }

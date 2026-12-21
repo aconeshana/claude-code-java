@@ -45,6 +45,16 @@ public final class ReplaceWhileWithDoWhileSafely extends Recipe {
                 if (statements.size() < 2) {
                     return visited;
                 }
+                boolean hasWhile = false;
+                for (Statement statement : statements) {
+                    if (statement instanceof J.WhileLoop) {
+                        hasWhile = true;
+                        break;
+                    }
+                }
+                if (!hasWhile) {
+                    return visited;
+                }
 
                 List<Statement> rewritten = new ArrayList<>(statements.size());
                 boolean changed = false;

@@ -4,10 +4,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import org.openrewrite.ExecutionContext;
+import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.MethodMatcher;
+import org.openrewrite.java.search.UsesMethod;
+import org.openrewrite.java.search.UsesType;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
@@ -44,7 +47,11 @@ public final class UnnecessaryStringValueOfInLogging extends Recipe {
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
-        return new JavaIsoVisitor<>() {
+        return Preconditions.check(
+            Preconditions.and(
+                new UsesType<>("org.slf4j.Logger", true),
+                new UsesMethod<>(STRING_VALUE_OF)),
+            new JavaIsoVisitor<>() {
             @Override
             public J.MethodInvocation visitMethodInvocation(
                     J.MethodInvocation method, ExecutionContext ctx) {
@@ -70,7 +77,7 @@ public final class UnnecessaryStringValueOfInLogging extends Recipe {
                 }
                 return updated == null ? mi : mi.withArguments(updated);
             }
-        };
+        });
     }
 
     private static boolean isSlf4jLogCall(J.MethodInvocation mi) {

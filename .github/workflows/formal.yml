@@ -35,9 +35,22 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Cache elan and Lake build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.elan
+            formal/.lake
+          key: lean4-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.lean', 'formal/lakefile.toml', 'formal/lake-manifest.json') }}-${{ hashFiles('formal/**/*.lean') }}
+          restore-keys: |
+            lean4-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.lean', 'formal/lakefile.toml', 'formal/lake-manifest.json') }}-
+            lean4-${{ runner.os }}-
+
       - name: Install elan / Lean 4
         run: |
-          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          if [ ! -x "$HOME/.elan/bin/lake" ]; then
+            curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          fi
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
       - name: Verify Lean 4 proofs & build verifiers
@@ -54,11 +67,13 @@ jobs:
         with:
           java-version: "25"
           distribution: "temurin"
-          cache: "gradle"
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Run QueryLoop & 4-Protocol Lean Conformance Tests
         env:
           FORMAL_REQUIRE_VERIFIER: "true"
         run: |
-          ./gradlew :claude-code-runtime:test --tests "com.claudecode.runtime.query.QueryLoopConformanceTest" \
+          ./gradlew -Pversion=0.0.0-ci :claude-code-runtime:test --tests "com.claudecode.runtime.query.QueryLoopConformanceTest" \
             :claude-code-api:test --tests "com.claudecode.api.ProtocolMatrixAndGrammarConformanceTest"

@@ -6,10 +6,12 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.openrewrite.ExecutionContext;
+import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.MethodMatcher;
+import org.openrewrite.java.search.UsesMethod;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.Space;
@@ -52,7 +54,11 @@ public final class UseCollectionCopyConstructorsSafely extends Recipe {
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
-        return new JavaIsoVisitor<>() {
+        return Preconditions.check(
+            Preconditions.or(
+                new UsesMethod<>(COLLECTION_ADD_ALL),
+                new UsesMethod<>(MAP_PUT_ALL)),
+            new JavaIsoVisitor<>() {
           @Override
           public J.Block visitBlock(J.Block block, ExecutionContext ctx) {
             J.Block visited = super.visitBlock(block, ctx);
@@ -143,6 +149,6 @@ public final class UseCollectionCopyConstructorsSafely extends Recipe {
             }.visit(expression, found);
             return found.get();
           }
-        };
+        });
     }
 }

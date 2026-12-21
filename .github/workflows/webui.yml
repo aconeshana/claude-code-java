@@ -35,10 +35,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # pnpm 9.12.1 is what package.json's packageManager field pins; corepack
-      # reads it so CI and a developer's machine resolve the same tree.
-      - name: Enable corepack
-        run: corepack enable
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: webui/package.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+          cache-dependency-path: webui/pnpm-lock.yaml
 
       - name: Install
         run: pnpm install --frozen-lockfile

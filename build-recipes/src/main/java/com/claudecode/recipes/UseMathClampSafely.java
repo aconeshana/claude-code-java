@@ -2,10 +2,12 @@ package com.claudecode.recipes;
 
 import java.util.List;
 import org.openrewrite.ExecutionContext;
+import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.JavaTemplate;
+import org.openrewrite.java.search.UsesMethod;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
@@ -40,7 +42,11 @@ public final class UseMathClampSafely extends Recipe {
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
-        return new JavaIsoVisitor<>() {
+        return Preconditions.check(
+            Preconditions.and(
+                new UsesMethod<>("java.lang.Math max(..)"),
+                new UsesMethod<>("java.lang.Math min(..)")),
+            new JavaIsoVisitor<>() {
             @Override
             public J.MethodInvocation visitMethodInvocation(
                     J.MethodInvocation method, ExecutionContext ctx) {
@@ -56,7 +62,7 @@ public final class UseMathClampSafely extends Recipe {
                     .apply(updateCursor(visited), visited.getCoordinates().replace(),
                         match.value(), match.minExpr(), match.maxExpr());
             }
-        };
+        });
     }
 
     private static ClampMatch matchLiteralClamp(J.MethodInvocation outer) {

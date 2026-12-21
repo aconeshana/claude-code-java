@@ -42,9 +42,11 @@ public final class RemoveRedundantTypeCastSafely extends Recipe {
         return new TreeVisitor<>() {
             @Override
             public Tree visit(Tree tree, ExecutionContext ctx, Cursor parent) {
-                if (tree instanceof J.CompilationUnit compilationUnit
-                        && containsPolymorphicSignatureCast(compilationUnit)) {
-                    return compilationUnit;
+                if (tree instanceof J.CompilationUnit compilationUnit) {
+                    CastScan scan = scanCasts(compilationUnit);
+                    if (!scan.hasTypeCast() || scan.hasPolymorphicCast()) {
+                        return compilationUnit;
+                    }
                 }
                 Tree afterDelegate = delegate.visit(tree, ctx, parent);
                 return genericTargetCastCleaner.visit(afterDelegate, ctx, parent);
@@ -268,19 +270,26 @@ public final class RemoveRedundantTypeCastSafely extends Recipe {
         return true;
     }
 
-    private static boolean containsPolymorphicSignatureCast(J.CompilationUnit cu) {
-        AtomicBoolean found = new AtomicBoolean(false);
+    private record CastScan(boolean hasTypeCast, boolean hasPolymorphicCast) {}
+
+    private static CastScan scanCasts(J.CompilationUnit cu) {
+        AtomicBoolean hasCast = new AtomicBoolean(false);
+        AtomicBoolean polymorphic = new AtomicBoolean(false);
         new JavaIsoVisitor<AtomicBoolean>() {
             @Override
             public J.TypeCast visitTypeCast(J.TypeCast typeCast, AtomicBoolean flag) {
+                if (flag.get()) {
+                    return typeCast;
+                }
+                hasCast.set(true);
                 if (isPolymorphicInvocation(typeCast.getExpression())) {
                     flag.set(true);
                     return typeCast;
                 }
                 return super.visitTypeCast(typeCast, flag);
             }
-        }.visit(cu, found);
-        return found.get();
+        }.visit(cu, polymorphic);
+        return new CastScan(hasCast.get(), polymorphic.get());
     }
 
     private static boolean isPolymorphicInvocation(Expression expr) {

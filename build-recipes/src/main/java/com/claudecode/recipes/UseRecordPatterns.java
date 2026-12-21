@@ -54,6 +54,22 @@ public final class UseRecordPatterns extends Recipe {
     public TreeVisitor<?, ExecutionContext> getVisitor() {
         return new JavaVisitor<ExecutionContext>() {
             @Override
+            public J visitCompilationUnit(J.CompilationUnit cu, ExecutionContext ctx) {
+                boolean usesRecord = false;
+                for (JavaType type : cu.getTypesInUse().getTypesInUse()) {
+                    if (TypeUtils.asFullyQualified(type) instanceof JavaType.Class cls
+                            && cls.getKind() == JavaType.FullyQualified.Kind.Record) {
+                        usesRecord = true;
+                        break;
+                    }
+                }
+                if (!usesRecord) {
+                    return cu;
+                }
+                return super.visitCompilationUnit(cu, ctx);
+            }
+
+            @Override
             public J visitIf(J.If iff, ExecutionContext ctx) {
                 J.If visited = (J.If) super.visitIf(iff, ctx);
                 List<Expression> conjuncts = flattenAndChain(visited.getIfCondition().getTree());

@@ -1,9 +1,8 @@
 package com.claudecode.recipes;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.openrewrite.Cursor;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.Recipe;
@@ -53,30 +52,34 @@ public final class ShortenFullyQualifiedTypeReferencesSafely extends Recipe {
     }
 
     private boolean containsAmbiguousTypeName(J.CompilationUnit compilationUnit) {
-        Map<String, Set<String>> typesBySimpleName = new HashMap<>();
-        new JavaIsoVisitor<Map<String, Set<String>>>() {
+        Map<String, String> firstFqnBySimpleName = new HashMap<>();
+        AtomicBoolean ambiguous = new AtomicBoolean();
+        new JavaIsoVisitor<AtomicBoolean>() {
             @Override
-            public J.Identifier visitIdentifier(J.Identifier identifier,
-                                                Map<String, Set<String>> types) {
-                collect(identifier.getType(), types);
-                return super.visitIdentifier(identifier, types);
+            public J.Identifier visitIdentifier(J.Identifier identifier, AtomicBoolean found) {
+                if (found.get()) return identifier;
+                collect(identifier.getType(), found);
+                return found.get() ? identifier : super.visitIdentifier(identifier, found);
             }
 
             @Override
-            public J.FieldAccess visitFieldAccess(J.FieldAccess fieldAccess,
-                                                  Map<String, Set<String>> types) {
-                collect(fieldAccess.getType(), types);
-                return super.visitFieldAccess(fieldAccess, types);
+            public J.FieldAccess visitFieldAccess(J.FieldAccess fieldAccess, AtomicBoolean found) {
+                if (found.get()) return fieldAccess;
+                collect(fieldAccess.getType(), found);
+                return found.get() ? fieldAccess : super.visitFieldAccess(fieldAccess, found);
             }
 
-            private void collect(JavaType type, Map<String, Set<String>> types) {
+            private void collect(JavaType type, AtomicBoolean found) {
                 JavaType.FullyQualified fullyQualified = TypeUtils.asFullyQualified(type);
                 if (fullyQualified != null) {
-                    types.computeIfAbsent(fullyQualified.getClassName(), _ -> new HashSet<>())
-                        .add(fullyQualified.getFullyQualifiedName());
+                    String fqn = fullyQualified.getFullyQualifiedName();
+                    String prev = firstFqnBySimpleName.putIfAbsent(fullyQualified.getClassName(), fqn);
+                    if (prev != null && !prev.equals(fqn)) {
+                        found.set(true);
+                    }
                 }
             }
-        }.visit(compilationUnit, typesBySimpleName, new Cursor(null, compilationUnit));
-        return typesBySimpleName.values().stream().anyMatch(types -> types.size() > 1);
+        }.visit(compilationUnit, ambiguous, new Cursor(null, compilationUnit));
+        return ambiguous.get();
     }
 }

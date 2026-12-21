@@ -78,24 +78,27 @@ for f in "${changed_files[@]}"; do
 done
 
 if [[ "$full_gate" -eq 1 ]]; then
-  echo "quality-gate: root build/PMD/recipe config changed -> running full preCommitQuality"
-  exec ./gradlew --no-configuration-cache --no-parallel preCommitQuality
+  echo "quality-gate: root build/PMD/recipe config changed -> running fastQualityGate (parallel) + :rewriteDryRun"
+  ./gradlew fastQualityGate
+  exec ./gradlew --no-configuration-cache --no-parallel :rewriteDryRun
 fi
 
 if [[ ${#modules[@]} -eq 0 ]]; then
   exit 0
 fi
 
-tasks=()
+fast_tasks=()
+rewrite_tasks=()
 for mod in "${modules[@]}"; do
-  tasks+=(
+  fast_tasks+=(
     ":${mod}:verifyDependencyConvergence"
-    ":${mod}:rewriteDryRun"
     ":${mod}:pmdStrictMain"
     ":${mod}:pmdStrictTest"
     ":${mod}:javadoc"
   )
+  rewrite_tasks+=(":${mod}:rewriteDryRun")
 done
 
 echo "quality-gate: checking touched module(s): ${modules[*]}"
-exec ./gradlew --no-configuration-cache --no-parallel "${tasks[@]}"
+./gradlew "${fast_tasks[@]}"
+exec ./gradlew --no-configuration-cache --no-parallel "${rewrite_tasks[@]}"

@@ -1,11 +1,13 @@
 package com.claudecode.recipes;
 
 import org.openrewrite.ExecutionContext;
+import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.JavaTemplate;
 import org.openrewrite.java.JavaVisitor;
 import org.openrewrite.java.MethodMatcher;
+import org.openrewrite.java.search.UsesMethod;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
@@ -36,7 +38,11 @@ public final class UseBulkCollectionOperations extends Recipe {
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
-        return new JavaVisitor<>() {
+        return Preconditions.check(
+            Preconditions.or(
+                new UsesMethod<>(COLLECTION_ADD),
+                new UsesMethod<>(MAP_FOR_EACH)),
+            new JavaVisitor<>() {
           @Override
           public J visitForEachLoop(J.ForEachLoop forEachLoop, ExecutionContext ctx) {
             J.ForEachLoop visited = (J.ForEachLoop) super.visitForEachLoop(forEachLoop, ctx);
@@ -133,6 +139,6 @@ public final class UseBulkCollectionOperations extends Recipe {
             return right instanceof J.Identifier identifier
                 && left.getSimpleName().equals(identifier.getSimpleName());
           }
-        };
+        });
     }
 }

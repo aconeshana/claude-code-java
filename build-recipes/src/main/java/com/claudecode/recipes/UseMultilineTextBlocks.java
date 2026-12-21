@@ -7,8 +7,10 @@ import org.openrewrite.Recipe;
 import org.openrewrite.Tree;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.JavaIsoVisitor;
+import org.openrewrite.java.MethodMatcher;
 import org.openrewrite.java.migrate.lang.UseTextBlocks;
 import org.openrewrite.java.tree.J;
+import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.java.tree.TypeUtils;
 
 /**
@@ -43,12 +45,28 @@ public final class UseMultilineTextBlocks extends Recipe {
         };
     }
 
+    private static final MethodMatcher STRING_REPLACE =
+        new MethodMatcher("java.lang.String replace(..)");
+
     private boolean containsWhitespaceSensitiveReplaceKey(J.CompilationUnit compilationUnit) {
+        boolean callsStringReplace = false;
+        for (JavaType.Method used : compilationUnit.getTypesInUse().getUsedMethods()) {
+            if (STRING_REPLACE.matches(used)) {
+                callsStringReplace = true;
+                break;
+            }
+        }
+        if (!callsStringReplace) {
+            return false;
+        }
         AtomicBoolean found = new AtomicBoolean();
         new JavaIsoVisitor<AtomicBoolean>() {
             @Override
             public J.MethodInvocation visitMethodInvocation(
                     J.MethodInvocation invocation, AtomicBoolean sensitive) {
+                if (sensitive.get()) {
+                    return invocation;
+                }
                 if ("replace".equals(invocation.getSimpleName())
                         && invocation.getMethodType() != null
                         && TypeUtils.isOfClassType(

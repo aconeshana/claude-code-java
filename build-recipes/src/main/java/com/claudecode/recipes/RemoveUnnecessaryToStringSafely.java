@@ -4,9 +4,11 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.openrewrite.Cursor;
 import org.openrewrite.ExecutionContext;
+import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.JavaIsoVisitor;
+import org.openrewrite.java.search.UsesMethod;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
@@ -32,7 +34,9 @@ public final class RemoveUnnecessaryToStringSafely extends Recipe {
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
-        return new JavaIsoVisitor<>() {
+        return Preconditions.check(
+            new UsesMethod<>("java.lang.Object toString()", true),
+            new JavaIsoVisitor<>() {
             @Override
             public J.Binary visitBinary(J.Binary binary, ExecutionContext ctx) {
                 J.Binary visited = super.visitBinary(binary, ctx);
@@ -61,7 +65,7 @@ public final class RemoveUnnecessaryToStringSafely extends Recipe {
 
                 return visited;
             }
-        };
+        });
     }
 
     private static Expression unwrapSafeToString(Expression expr, Cursor cursor) {

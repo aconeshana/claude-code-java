@@ -4,6 +4,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.openrewrite.ExecutionContext;
+import org.openrewrite.Preconditions;
 import org.openrewrite.PrintOutputCapture;
 import org.openrewrite.Recipe;
 import org.openrewrite.TreeVisitor;
@@ -12,6 +13,7 @@ import org.openrewrite.java.JavaPrinter;
 import org.openrewrite.java.JavaTemplate;
 import org.openrewrite.java.JavaVisitor;
 import org.openrewrite.java.MethodMatcher;
+import org.openrewrite.java.search.UsesMethod;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
@@ -47,7 +49,12 @@ public final class UseComparatorComparingSafely extends Recipe {
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
-        return new JavaVisitor<ExecutionContext>() {
+        return Preconditions.check(
+            Preconditions.or(
+                new UsesMethod<>(LONG_COMPARE),
+                new UsesMethod<>(INTEGER_COMPARE),
+                new UsesMethod<>(DOUBLE_COMPARE)),
+            new JavaVisitor<ExecutionContext>() {
             @Override
             public J visitLambda(J.Lambda lambda, ExecutionContext ctx) {
                 J.Lambda visited = (J.Lambda) super.visitLambda(lambda, ctx);
@@ -190,6 +197,6 @@ public final class UseComparatorComparingSafely extends Recipe {
                 }.visit(expression, output);
                 return output.getOut().trim();
             }
-        };
+        });
     }
 }
