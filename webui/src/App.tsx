@@ -555,11 +555,12 @@ export function App() {
             )}
             <GoalDockCard
               sessionId={selectedId}
-              onSyncBackendCommand={
-                conversation?.turnRunning === true
-                  ? undefined
-                  : (slashCommand) => { void onSubmit(slashCommand) }
-              }
+              onSyncBackendCommand={(slashCommand) => {
+                void onSubmit(
+                  slashCommand,
+                  conversation?.turnRunning === true ? { steer: true } : undefined,
+                )
+              }}
             />
             <PlanDockCard
               sessionId={selectedId}

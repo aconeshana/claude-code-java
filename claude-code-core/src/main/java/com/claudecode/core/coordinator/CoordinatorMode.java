@@ -4,6 +4,7 @@ import com.claudecode.core.config.EnvUtils;
 import com.claudecode.core.feature.FeatureGate;
 import com.claudecode.core.process.SubprocessEnvironment;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 
 /**
  * Shared coordinator-mode ("orchestrator") state, mirroring Claude Code 2.1.311's
@@ -82,7 +83,7 @@ public final class CoordinatorMode {
      */
     public static String matchSessionMode(String persistedMode) {
         if (StringUtils.isBlank(persistedMode)) return null;
-        boolean wantCoordinator = "coordinator".equals(persistedMode);
+        boolean wantCoordinator = Strings.CS.equals("coordinator", persistedMode);
         boolean active = isCoordinatorMode();
         if (wantCoordinator == active) return null;
 
@@ -101,7 +102,7 @@ public final class CoordinatorMode {
         if (StringUtils.isBlank(entrypoint)) {
             entrypoint = SubprocessEnvironment.get("CLAUDE_CODE_ENTRYPOINT");
         }
-        return !(StringUtils.equalsAny(entrypoint, "sdk-cli", "sdk-ts", "sdk-py"));
+        return !Strings.CS.equalsAny(entrypoint, "sdk-cli", "sdk-ts", "sdk-py");
     }
 
     private static boolean isRemote() {
@@ -109,6 +110,6 @@ public final class CoordinatorMode {
     }
 
     private static boolean isTruthyProperty(String value) {
-        return "true".equals(value) || "1".equals(value);
+        return Strings.CS.equals("true", value) || Strings.CS.equals("1", value);
     }
 }

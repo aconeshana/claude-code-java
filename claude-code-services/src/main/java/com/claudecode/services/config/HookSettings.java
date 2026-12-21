@@ -22,6 +22,14 @@ public final class HookSettings {
         return areGoalHooksRestricted(effectiveSettings(SettingsPaths.currentSessionProjectRoot()));
     }
 
+    /**
+     * Returns whether {@code /goal} hooks are restricted for an explicitly named {@code projectRoot},
+     * anchored at that workspace rather than the process-wide session root.
+     */
+    public static boolean areGoalHooksRestrictedForProject(Path projectRoot) {
+        return areGoalHooksRestricted(SettingsSnapshots.effectiveForProject(projectRoot));
+    }
+
     /** Package-private pure effective-settings core for settings-source tests. */
     static boolean areGoalHooksRestricted(ObjectNode effective) {
         return Boolean.TRUE.equals(SettingsTreeReader.booleanValue(effective, "disableAllHooks"))
@@ -40,9 +48,29 @@ public final class HookSettings {
         return loadHooksSettings(effective, policy);
     }
 
+    /**
+     * Loads the merged hook configuration anchored at an explicit {@code projectRoot} without
+     * mutating process-wide {@code CwdState} (used by multi-workspace headless/web daemons).
+     */
+    public static HooksSettings loadHooksSettingsForProject(Path projectRoot) {
+        Path normalized = projectRoot.toAbsolutePath().normalize();
+        ObjectNode effective = SettingsSnapshots.effectiveForProject(normalized);
+        ObjectNode policy = SettingsSources.settingsForSource(
+            RuleSource.POLICY_SETTINGS, normalized.toString());
+        return loadHooksSettings(effective, policy);
+    }
+
     /** Loads the effective HTTP-hook policy from the same settings snapshot as hooks. */
     public static HttpHookPolicy loadHttpHookPolicy() {
         return loadHttpHookPolicy(effectiveSettings(SettingsPaths.currentSessionProjectRoot()));
+    }
+
+    /**
+     * Loads the effective HTTP-hook policy anchored at an explicit {@code projectRoot} without
+     * mutating process-wide {@code CwdState}.
+     */
+    public static HttpHookPolicy loadHttpHookPolicyForProject(Path projectRoot) {
+        return loadHttpHookPolicy(SettingsSnapshots.effectiveForProject(projectRoot));
     }
 
     /** Package-private pure seam for policy precedence/absence tests. */

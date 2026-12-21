@@ -315,7 +315,8 @@ export function InputBar({
 
   const addFiles = (files: readonly File[]): void => {
     if (files.length === 0) return
-    const totalBytes = attachments.reduce((sum, a) => sum + a.bytes, 0)
+    const targetSessionId = activeSessionRef.current
+    const totalBytes = attachmentsRef.current.reduce((sum, a) => sum + a.bytes, 0)
     void (async () => {
       const added: DraftAttachment[] = []
       let runningBytes = totalBytes
@@ -325,19 +326,30 @@ export function InputBar({
           added.push(draft)
           runningBytes += draft.bytes
         }
+        if (activeSessionRef.current !== targetSessionId) {
+          const saved = useComposerDrafts.getState().getDraft(targetSessionId)
+          useComposerDrafts.getState().setDraft(
+            targetSessionId,
+            saved.text,
+            [...saved.attachments, ...added],
+          )
+          return
+        }
         setAttachments((current) => {
           const next = [...current, ...added]
           attachmentsRef.current = next
-          useComposerDrafts.getState().setDraft(activeSessionRef.current, draftTextRef.current, next)
+          useComposerDrafts.getState().setDraft(targetSessionId, draftTextRef.current, next)
           return next
         })
         setAttachmentError(null)
       } catch (failure) {
         // Validation failures surface as a notice; earlier files stay added.
         releasePreviews(added)
-        setAttachmentError(failure instanceof AttachmentError
-          ? failure.message
-          : '附件读取失败')
+        if (activeSessionRef.current === targetSessionId) {
+          setAttachmentError(failure instanceof AttachmentError
+            ? failure.message
+            : '附件读取失败')
+        }
       }
     })()
   }

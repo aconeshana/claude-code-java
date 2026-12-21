@@ -412,7 +412,10 @@ final class CliRuntimeAdapters {
 
     static Supplier<String> newGoalGate(String cwd, boolean nonInteractive) {
         return () -> {
-            if (HookSettings.areGoalHooksRestricted()) {
+            boolean restricted = nonInteractive && StringUtils.isNotBlank(cwd)
+                ? HookSettings.areGoalHooksRestrictedForProject(Path.of(cwd))
+                : HookSettings.areGoalHooksRestricted();
+            if (restricted) {
                 return GoalCommand.HOOKS_ERROR;
             }
             if (nonInteractive) return null;

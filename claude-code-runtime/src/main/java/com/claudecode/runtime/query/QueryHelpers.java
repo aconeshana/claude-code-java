@@ -800,8 +800,11 @@ final class QueryHelpers {
         for (String line : lines) {
             sb.append("- ").append(line).append('\n');
         }
-        sb.append("\nThis is ambient context — do not narrate it to the user unless they ask "
-            + "or it is directly relevant to their request.\n</system-reminder>");
+        sb.append("""
+
+            This is ambient context — do not narrate it to the user unless they ask \
+            or it is directly relevant to their request.
+            </system-reminder>""");
         return sb.toString();
     }
 

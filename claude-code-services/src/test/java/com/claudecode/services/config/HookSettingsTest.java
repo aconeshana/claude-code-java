@@ -1,11 +1,15 @@
 package com.claudecode.services.config;
 
+import com.claudecode.permissions.RuleSource;
 import com.claudecode.services.hooks.BashCommandHook;
 import com.claudecode.services.hooks.HookEvent;
 import com.claudecode.services.hooks.HooksSettings;
+import com.claudecode.services.hooks.HttpHookPolicy;
 import com.claudecode.core.serialization.JsonUtils;
+import com.claudecode.core.state.CwdState;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -96,6 +100,45 @@ class HookSettingsTest {
             JsonUtils.getMapper().createObjectNode(), policy));
         assertSame(HooksSettings.EMPTY, HookSettings.loadHooksSettings(
             JsonUtils.getMapper().createObjectNode().putObject("hooks"), policy));
+    }
+
+    @Test
+    void explicitProjectLoadersReadTargetProjectWithoutTouchingProcessSessionRoot(
+            @TempDir Path daemonRoot, @TempDir Path targetProject) throws Exception {
+        Path priorOriginal = CwdState.getOriginalCwd();
+        try {
+            Files.createDirectories(daemonRoot.resolve(".claude"));
+            Files.writeString(daemonRoot.resolve(".claude/settings.local.json"),
+                "{\"disableAllHooks\":false,\"allowedHttpHookUrls\":[\"https://daemon.example/*\"]}");
+
+            Files.createDirectories(targetProject.resolve(".claude"));
+            Files.writeString(targetProject.resolve(".claude/settings.local.json"), """
+                {
+                  "allowManagedHooksOnly": true,
+                  "allowedHttpHookUrls": ["https://target-project.example/*"],
+                  "hooks": {
+                    "Stop": [{"matcher": "", "hooks": [{"type": "command", "command": "project-stop-hook"}]}]
+                  }
+                }
+                """);
+
+            CwdState.setOriginalCwd(daemonRoot);
+            SettingsSources.configureAllowedSettingSources(
+                List.of(RuleSource.LOCAL_SETTINGS), daemonRoot.toString(), false);
+
+            assertFalse(HookSettings.areGoalHooksRestricted());
+            assertTrue(HookSettings.areGoalHooksRestrictedForProject(targetProject));
+            assertCommand(HookSettings.loadHooksSettingsForProject(targetProject), "project-stop-hook");
+            HttpHookPolicy policy = HookSettings.loadHttpHookPolicyForProject(targetProject);
+            assertEquals(List.of("https://target-project.example/*"), policy.allowedUrls());
+            assertEquals(daemonRoot, CwdState.getOriginalCwd());
+        } finally {
+            if (priorOriginal == null) {
+                CwdState.clearForTesting();
+            } else {
+                CwdState.setOriginalCwd(priorOriginal);
+            }
+        }
     }
 
     private static ObjectNode hooksSettings(String command) {

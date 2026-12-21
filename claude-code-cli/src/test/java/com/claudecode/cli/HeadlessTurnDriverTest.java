@@ -6,6 +6,7 @@ import com.claudecode.commands.CommandContext;
 import com.claudecode.commands.CommandRegistry;
 import com.claudecode.core.engine.AbortController;
 import com.claudecode.core.engine.HookDispatcher;
+import com.claudecode.core.engine.SubmitOptions;
 import com.claudecode.core.engine.TranscriptSink;
 import com.claudecode.core.message.AssistantMessage;
 import com.claudecode.core.message.Message;
@@ -14,6 +15,8 @@ import com.claudecode.core.message.MessageFactory;
 import com.claudecode.core.message.SDKMessage;
 import com.claudecode.core.message.SystemMessage;
 import com.claudecode.core.message.TextBlock;
+import com.claudecode.core.queue.MessageQueueManager;
+import com.claudecode.core.queue.QueuedCommand;
 import com.claudecode.permissions.PermissionGate;
 import com.claudecode.permissions.RuleSource;
 import com.claudecode.permissions.ToolPermissionContext;
@@ -231,7 +234,7 @@ class HeadlessTurnDriverTest {
                     throw new UnsupportedOperationException(called.getName());
                 }
                 prompts.add(args[0]);
-                querySources.add(((com.claudecode.core.engine.SubmitOptions) args[1]).querySource());
+                querySources.add(((SubmitOptions) args[1]).querySource());
                 if (prompts.size() == 1 && firstTurnGate != null) firstTurnGate.get(5, TimeUnit.SECONDS);
                 return List.<SDKMessage>of().iterator();
             });
@@ -258,12 +261,10 @@ class HeadlessTurnDriverTest {
         List<String> sources = new CopyOnWriteArrayList<>();
         HeadlessTurnDriver driver = new HeadlessTurnDriver(
             engineRecordingPrompts(prompts, sources, null), quietEvents(), null);
-        com.claudecode.core.queue.MessageQueueManager queue =
-            new com.claudecode.core.queue.MessageQueueManager();
+        MessageQueueManager queue = new MessageQueueManager();
         driver.bindNotificationWakeup(queue);
 
-        queue.enqueuePendingNotification(
-            com.claudecode.core.queue.QueuedCommand.notification(NOTIFICATION));
+        queue.enqueuePendingNotification(QueuedCommand.notification(NOTIFICATION));
 
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (prompts.isEmpty() && System.nanoTime() < deadline) Thread.sleep(10);
@@ -283,15 +284,13 @@ class HeadlessTurnDriverTest {
         CompletableFuture<Void> gate = new CompletableFuture<>();
         HeadlessTurnDriver driver = new HeadlessTurnDriver(
             engineRecordingPrompts(prompts, sources, gate), quietEvents(), null);
-        com.claudecode.core.queue.MessageQueueManager queue =
-            new com.claudecode.core.queue.MessageQueueManager();
+        MessageQueueManager queue = new MessageQueueManager();
         driver.bindNotificationWakeup(queue);
 
         driver.submit(new SessionHostSubmission("research it", null, null, null));
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (prompts.isEmpty() && System.nanoTime() < deadline) Thread.sleep(10);
-        queue.enqueuePendingNotification(
-            com.claudecode.core.queue.QueuedCommand.notification(NOTIFICATION));
+        queue.enqueuePendingNotification(QueuedCommand.notification(NOTIFICATION));
         Thread.sleep(100);
         assertThat(prompts).hasSize(1);
 

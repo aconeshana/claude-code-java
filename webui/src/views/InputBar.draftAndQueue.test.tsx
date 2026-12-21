@@ -259,4 +259,66 @@ describe('InputBar per-session draft isolation and queued auto-flush', () => {
     })
     expect(onSubmit).toHaveBeenCalledWith('/goal clear')
   })
+
+  it('binds async-read attachments to the originating session when switching sessions mid-read', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    const originalCreateObjectURL = URL.createObjectURL
+    const originalRevokeObjectURL = URL.revokeObjectURL
+    URL.createObjectURL = vi.fn(() => 'blob:async-sess-a-img')
+    URL.revokeObjectURL = vi.fn()
+
+    try {
+      await act(async () => {
+        root.render(<InputBar disabled={false} placeholder="Type…" onSubmit={onSubmit} sessionId="sess-a" busy={false} />)
+        await Promise.resolve()
+      })
+
+      let resolveBuffer!: (buf: ArrayBuffer) => void
+      const pendingBuffer = new Promise<ArrayBuffer>((resolve) => {
+        resolveBuffer = resolve
+      })
+      const slowFile = new File([new Uint8Array([137, 80, 78, 71])], 'slow.png', { type: 'image/png' })
+      Object.defineProperty(slowFile, 'arrayBuffer', {
+        value: () => pendingBuffer,
+      })
+
+      const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]')
+      expect(fileInput).not.toBeNull()
+      Object.defineProperty(fileInput!, 'files', {
+        configurable: true,
+        value: [slowFile],
+      })
+
+      await act(async () => {
+        fileInput!.dispatchEvent(new Event('change', { bubbles: true }))
+        await Promise.resolve()
+      })
+
+      // Switch to sess-b BEFORE slowFile.arrayBuffer() resolves
+      useComposerDrafts.getState().setDraft('sess-b', 'existing B text', [])
+      await act(async () => {
+        root.render(<InputBar disabled={false} placeholder="Type…" onSubmit={onSubmit} sessionId="sess-b" busy={false} />)
+        await Promise.resolve()
+      })
+      expect(editorContent()).toBe('existing B text')
+
+      // Now finish reading slowFile from sess-a
+      await act(async () => {
+        resolveBuffer(new Uint8Array([137, 80, 78, 71]).buffer)
+        await pendingBuffer
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+
+      // sess-b must remain untouched (no leaked img chip or overwritten draft), while sess-a receives its image!
+      expect(container.querySelectorAll('img').length).toBe(0)
+      expect(useComposerDrafts.getState().getDraft('sess-b').text).toBe('existing B text')
+      expect(useComposerDrafts.getState().getDraft('sess-b').attachments).toHaveLength(0)
+      expect(useComposerDrafts.getState().getDraft('sess-a').attachments).toHaveLength(1)
+      expect(useComposerDrafts.getState().getDraft('sess-a').attachments[0]?.previewUrl).toBe('blob:async-sess-a-img')
+    } finally {
+      URL.createObjectURL = originalCreateObjectURL
+      URL.revokeObjectURL = originalRevokeObjectURL
+    }
+  })
 })

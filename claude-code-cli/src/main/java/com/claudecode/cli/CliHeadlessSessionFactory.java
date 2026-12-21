@@ -75,10 +75,12 @@ import com.claudecode.services.compact.LlmCompactSummarizer;
 import com.claudecode.services.config.HookSettings;
 import com.claudecode.services.config.PermissionSettings;
 import com.claudecode.services.config.RuntimeSettings;
+import com.claudecode.services.config.SettingsParseException;
 import com.claudecode.services.config.WorkspaceSettings;
 import com.claudecode.services.cost.CostStatePersistence;
 import com.claudecode.services.hooks.HookEngine;
 import com.claudecode.services.hooks.HooksSettings;
+import com.claudecode.services.hooks.HttpHookPolicy;
 import com.claudecode.services.model.SideQuery;
 import com.claudecode.services.session.SessionFileHistorySink;
 import com.claudecode.services.titles.TerminalSessionTitleGenerator;
@@ -330,9 +332,10 @@ final class CliHeadlessSessionFactory {
         String startModel = resolveResumedModel(priorMessages).orElseGet(defaultModel);
         String effectiveWorkDir = StringUtils.defaultIfBlank(
             projectPath, System.getProperty("user.dir", "."));
-        HooksSettings hooksSettings = loadHooksSettingsForProject(effectiveWorkDir);
+        Path effectiveWorkDirPath = Path.of(effectiveWorkDir);
+        HooksSettings hooksSettings = loadHooksSettingsForProject(effectiveWorkDirPath);
         HookEngine hookEngine = new HookEngine(hooksSettings, effectiveWorkDir, identity);
-        hookEngine.http().replacePolicy(HookSettings.loadHttpHookPolicy());
+        hookEngine.http().replacePolicy(loadHttpHookPolicyForProject(effectiveWorkDirPath));
         List<String> initialTools = capabilityService != null
             ? List.copyOf(toolRegistry.getFrozenInitialEagerToolNames(sessionId))
             : toolRegistry.getAll().stream().map(Tool::name).toList();
@@ -497,7 +500,8 @@ final class CliHeadlessSessionFactory {
             }
         });
         engine.execution().setHookDispatcher(hookEngine);
-        if (priorMessages != null && !priorMessages.isEmpty()) {
+        if (priorMessages != null && !priorMessages.isEmpty()
+                && !areGoalHooksRestrictedForProject(effectiveWorkDirPath)) {
             hookEngine.restoreGoalFromTranscript(
                 priorMessages, totalTokens(engine.execution().getTotalUsage()));
         }
@@ -551,6 +555,7 @@ final class CliHeadlessSessionFactory {
             .loadMessages(engine.conversation()::loadMessages)
             .currentSessionId(engine.conversation()::getSessionId)
             .hookDispatcher(hookEngine)
+            .goalGate(CliRuntimeAdapters.newGoalGate(effectiveWorkDir, true))
             .permissionCommands(new CliPermissionCommandAdapter(gate))
             .sessionCommands(new CliSessionCommandAdapter(effectiveWorkDir))
             .toolingCommands(toolingCommands)
@@ -847,19 +852,29 @@ final class CliHeadlessSessionFactory {
             + usage.cacheCreationInputTokens() + usage.cacheReadInputTokens();
     }
 
-    private static HooksSettings loadHooksSettingsForProject(String projectDir) {
-        Path previousCwd = CwdState.getOriginalCwd();
+    private static HooksSettings loadHooksSettingsForProject(Path projectRoot) {
         try {
-            if (StringUtils.isNotBlank(projectDir)) {
-                CwdState.setOriginalCwd(Path.of(projectDir));
-            }
-            return CliWorkspaceBootstrap.loadHooksSettings();
-        } finally {
-            if (previousCwd == null) {
-                CwdState.clearForTesting();
-            } else {
-                CwdState.setOriginalCwd(previousCwd);
-            }
+            return HookSettings.loadHooksSettingsForProject(projectRoot);
+        } catch (SettingsParseException failure) {
+            log.log(Level.WARNING, "headless hooks settings load failed: {0}",
+                failure.getMessage());
+            return HooksSettings.EMPTY;
+        }
+    }
+
+    private static HttpHookPolicy loadHttpHookPolicyForProject(Path projectRoot) {
+        try {
+            return HookSettings.loadHttpHookPolicyForProject(projectRoot);
+        } catch (SettingsParseException _) {
+            return new HttpHookPolicy(null, null);
+        }
+    }
+
+    private static boolean areGoalHooksRestrictedForProject(Path projectRoot) {
+        try {
+            return HookSettings.areGoalHooksRestrictedForProject(projectRoot);
+        } catch (SettingsParseException _) {
+            return false;
         }
     }
 

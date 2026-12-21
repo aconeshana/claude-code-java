@@ -349,8 +349,8 @@ class GatewayServerInteropTest {
                 false, false,
                 Map.of("isAsync", true, "status", "async_launched", "agentId", "agent-1"),
                 MessageOrigin.TOOL_RESULT, null, Instant.now(), null, null));
-        java.util.concurrent.atomic.AtomicReference<GatewayBackgroundTasksPort.AgentState> state =
-            new java.util.concurrent.atomic.AtomicReference<>(
+        AtomicReference<GatewayBackgroundTasksPort.AgentState> state =
+            new AtomicReference<>(
                 GatewayBackgroundTasksPort.AgentState.RUNNING);
         server = GatewayServer.builder(new GatewayServer.Config("127.0.0.1", 0), TOKEN, registry)
             .sessionContext(context)

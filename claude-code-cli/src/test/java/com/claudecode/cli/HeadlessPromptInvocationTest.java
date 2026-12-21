@@ -11,6 +11,7 @@ import com.claudecode.core.message.ImageBlock;
 import com.claudecode.core.message.Message;
 import com.claudecode.core.message.AssistantContent;
 import com.claudecode.core.message.AssistantMessage;
+import com.claudecode.core.message.AttachmentRenderer;
 import com.claudecode.core.message.MessageContent;
 import com.claudecode.core.message.SDKMessage;
 import com.claudecode.core.message.TextBlock;
@@ -176,7 +177,10 @@ class HeadlessPromptInvocationTest {
         CliHeadlessOutput.processPrompt(engine, "probe", SubmitOptions.DEFAULT,
             new PrintWriter(buffer), false);
 
-        assertEquals(List.of("probe", "<task-notification>event</task-notification>"),
+        assertEquals(List.of(
+                "probe",
+                AttachmentRenderer.wrapQueuedCommandText(
+                    "<task-notification>event</task-notification>", "task-notification", null)),
             engine.prompts);
         assertEquals("FIRST" + System.lineSeparator() + "SECOND" + System.lineSeparator(),
             buffer.toString());

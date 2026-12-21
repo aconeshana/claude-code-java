@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.claudecode.commands.impl.context.GoalCommand;
 import com.claudecode.core.engine.SessionCostState;
 import com.claudecode.core.engine.StreamingClient;
+import com.claudecode.core.message.AttachmentMessage;
+import com.claudecode.core.message.GoalStatusAttachment;
+import com.claudecode.core.message.Message;
 import com.claudecode.core.message.SDKMessage;
 import com.claudecode.core.message.Usage;
 import com.claudecode.core.serialization.JsonUtils;
@@ -271,5 +274,58 @@ class CliHeadlessSessionGoalAndHookWiringTest {
         assertThat(stdinJson.path("background_tasks")).hasSize(1);
         assertThat(stdinJson.path("background_tasks").get(0).path("id").asText()).isEqualTo(shellTask.id());
         assertThat(stdinJson.path("background_tasks").get(0).path("type").asText()).isEqualTo("shell");
+    }
+
+    /** Multi-workspace daemon parity: explicit project settings enforce /goal restrictions and HTTP hook policy without mutating global CwdState. */
+    @Test
+    void headlessSessionAnchorsGoalRestrictionAndHttpPolicyAtProjectWithoutMutatingGlobalCwd(
+            @TempDir Path daemonLaunchDir) throws Exception {
+        // Daemon launched in daemonLaunchDir (no hook restrictions), while projectDir disables hooks.
+        Files.createDirectories(daemonLaunchDir.resolve(".claude"));
+        Files.writeString(daemonLaunchDir.resolve(".claude/settings.local.json"), "{}");
+
+        Files.createDirectories(projectDir.resolve(".claude"));
+        Files.writeString(projectDir.resolve(".claude/settings.local.json"),
+            "{\"disableAllHooks\":true}");
+
+        CwdState.setOriginalCwd(daemonLaunchDir);
+        SettingsSources.configureAllowedSettingSources(
+            List.of(RuleSource.LOCAL_SETTINGS), daemonLaunchDir.toString(), false);
+
+        GoalScriptedStreamingClient client = new GoalScriptedStreamingClient();
+        CliHeadlessSessionFactory factory = new CliHeadlessSessionFactory(
+            client, new ToolRegistry(), new DefaultQuerySessionFactory(),
+            new PermissionGate(ToolPermissionContext.of(projectDir)),
+            "claude-sonnet-4-6", null, true);
+
+        List<Message> priorTranscript = List.of(
+            new AttachmentMessage("att-prior-goal",
+                GoalStatusAttachment.sentinel(false, "Prior goal that must not restore when disabled")));
+        CliHeadlessSessionFactory.Assembled assembled =
+            factory.assemble("ws-restricted-project", projectDir.toString(), priorTranscript);
+
+        assertThat(CwdState.getOriginalCwd())
+            .as("Global CwdState must stay anchored at daemonLaunchDir")
+            .isEqualTo(daemonLaunchDir);
+        assertThat(assembled.engine().execution().getHookDispatcher().activeGoal())
+            .as("Resumed transcript goal must not restore when target project sets disableAllHooks=true")
+            .isEmpty();
+
+        List<SDKMessage> observed = collectMessages(assembled.host());
+        assembled.host().submit(new SessionHostSubmission(
+                "/goal Should be blocked by project disableAllHooks", "m-r1", List.of(), List.of()))
+            .toCompletableFuture().get(10, TimeUnit.SECONDS);
+
+        List<String> systemNotices = observed.stream()
+            .filter(SDKMessage.System.class::isInstance)
+            .map(SDKMessage.System.class::cast)
+            .map(s -> s.message().content())
+            .toList();
+        assertThat(systemNotices)
+            .as("/goal must be rejected with HOOKS_ERROR when target project sets disableAllHooks=true")
+            .anyMatch(s -> Strings.CS.contains(s, GoalCommand.HOOKS_ERROR));
+        assertThat(client.mainTurns.get())
+            .as("Rejected /goal must not invoke the model")
+            .isZero();
     }
 }

@@ -108,8 +108,10 @@ export function GoalDockCard({
                   aria-label={goal.status === 'completed' ? '重新激活目标' : '标记目标完成'}
                   data-goal-action="toggle-complete"
                   onClick={() => {
+                    const wasCompleted = goal.status === 'completed'
                     toggleGoalStatus(sessionId)
-                    toast.success(goal.status === 'completed' ? '已重新激活目标' : '已标记目标完成')
+                    onSyncBackendCommand?.(wasCompleted ? `/goal ${goal.text}` : '/goal clear')
+                    toast.success(wasCompleted ? '已重新激活目标' : '已标记目标完成')
                   }}
                 >
                   <IconCheckOutline14 size={14} />
@@ -136,8 +138,11 @@ export function GoalDockCard({
                   aria-label="退出目标模式"
                   data-goal-action="close"
                   onClick={() => {
+                    const wasActive = goal.status === 'active'
                     clearGoal(sessionId)
-                    onSyncBackendCommand?.('/goal clear')
+                    if (wasActive) {
+                      onSyncBackendCommand?.('/goal clear')
+                    }
                     toast.info('已退出目标模式')
                   }}
                 >
