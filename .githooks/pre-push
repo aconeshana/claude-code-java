@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Versioned local pre-push gate:
+# 1. Blocks pushes when untracked Java source/test files exist under project modules
+#    (the #1 cause of remote "cannot find symbol" CI failures).
+# 2. Runs the incremental quality gate across modules modified in commits being pushed.
+set -euo pipefail
+
+repo_root="$(git rev-parse --show-toplevel)"
+cd "$repo_root"
+
+if [[ "${SKIP_UNTRACKED_JAVA_CHECK:-0}" != "1" ]]; then
+  untracked_java="$(
+    git ls-files --others --exclude-standard \
+      | grep -E '^(claude-code-[^/]+|build-recipes)/src/.*\.java$' || true
+  )"
+  if [[ -n "$untracked_java" ]]; then
+    echo "❌ pre-push: untracked Java source/test files detected (did you forget 'git add'?):" >&2
+    echo "$untracked_java" | sed 's/^/    /' >&2
+    echo "Stage them, remove them, or override with SKIP_UNTRACKED_JAVA_CHECK=1." >&2
+    exit 1
+  fi
+fi
+
+exec "$repo_root/scripts/quality-gate-changed.sh" --push

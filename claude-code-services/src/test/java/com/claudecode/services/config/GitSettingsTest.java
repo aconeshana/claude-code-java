@@ -1,9 +1,8 @@
 package com.claudecode.services.config;
 
 import com.claudecode.permissions.RuleSource;
+import com.claudecode.services.git.GitignoreHelper;
 import org.apache.commons.lang3.Strings;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -14,25 +13,11 @@ import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GitSettingsTest {
 
     @TempDir Path tempDir;
-
-    private String originalHome;
-
-    @BeforeEach
-    void redirectHome() {
-        originalHome = System.getProperty("user.home");
-        System.setProperty("user.home", tempDir.toAbsolutePath().toString());
-    }
-
-    @AfterEach
-    void restoreHome() {
-        System.setProperty("user.home", originalHome);
-    }
 
     @Test
     void truthyDisableEnvironmentWinsOverSettings() {
@@ -57,20 +42,34 @@ class GitSettingsTest {
     @Test
     void onlyLocalSettingsWritesScheduleTheGitignoreSafetyRule() throws Exception {
         Path repository = initGitRepository();
-        Path globalGitignore = tempDir.resolve(".config/git/ignore");
+        Path home = tempDir.resolve("home");
+        Files.createDirectories(home);
+        Path globalGitignore = home.resolve(".config/git/ignore");
 
-        GitSettings.ensureLocalSettingsIgnored(repository.toString(), RuleSource.PROJECT_SETTINGS);
+        GitSettings.ensureLocalSettingsIgnored(repository.toString(), RuleSource.PROJECT_SETTINGS, home);
+        assertTrue(GitSettings.awaitPendingGitignoreUpdates(Duration.ofSeconds(5)));
 
         assertFalse(Files.exists(globalGitignore));
 
-        GitSettings.ensureLocalSettingsIgnored(repository.toString(), RuleSource.LOCAL_SETTINGS);
+        GitSettings.ensureLocalSettingsIgnored(repository.toString(), RuleSource.LOCAL_SETTINGS, home);
+        assertTrue(GitSettings.awaitPendingGitignoreUpdates(Duration.ofSeconds(5)));
 
-        assertTimeoutPreemptively(Duration.ofSeconds(3), () -> {
-            while (!Files.isReadable(globalGitignore)
-                || !Strings.CS.contains(Files.readString(globalGitignore), "**/.claude/settings.local.json")) {
-                Thread.sleep(10);
-            }
-        });
+        assertTrue(Files.isReadable(globalGitignore));
+        assertTrue(Strings.CS.contains(
+            Files.readString(globalGitignore), "**/.claude/settings.local.json"));
+    }
+
+    @Test
+    void gitignoreHelperDoesNotWriteWhenProjectDirectoryWasRemoved() {
+        Path removedRepo = tempDir.resolve("removed-repo");
+        Path home = tempDir.resolve("ephemeral-home");
+        assertFalse(Files.exists(removedRepo));
+
+        GitignoreHelper.addFileGlobRuleToGitignore(
+            ".claude/settings.local.json", removedRepo.toString(), home);
+
+        assertFalse(Files.exists(home),
+            "background gitignore helper must not write when project directory no longer exists");
     }
 
     private Path initGitRepository() throws IOException, InterruptedException {

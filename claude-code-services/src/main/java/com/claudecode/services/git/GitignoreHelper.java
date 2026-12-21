@@ -36,9 +36,14 @@ public final class GitignoreHelper {
      */
     public static void addFileGlobRuleToGitignore(String relativePath, String cwd, Path home) {
         try {
-            if (home == null) return;
+            if (home == null || cwd == null) return;
+            Path workingDir = Path.of(cwd);
+            if (!Files.isDirectory(workingDir)) return;
             if (!isInsideGitRepo(cwd, home)) return;
             if (isPathGitignored(relativePath, cwd, home)) return;
+            // Re-check after git subprocesses return so an async helper cannot
+            // recreate files inside a temporary workspace that was already torn down.
+            if (!Files.isDirectory(workingDir)) return;
 
             String entry = "**/" + relativePath;
             Path globalGitignore = home.resolve(".config").resolve("git").resolve("ignore");

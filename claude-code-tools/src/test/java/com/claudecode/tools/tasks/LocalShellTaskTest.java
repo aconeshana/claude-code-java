@@ -21,7 +21,9 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
@@ -83,7 +85,7 @@ class LocalShellTaskTest {
     }
 
     @Test
-    void kill_runningTask_transitionsToKilledAndStopsProcess(@TempDir Path tmp) throws IOException {
+    void kill_runningTask_transitionsToKilledAndStopsProcess(@TempDir Path tmp) throws Exception {
         TaskStore store = TaskStore.inMemory();
         TaskState task = store.create(TaskType.LOCAL_BASH, "sleep 60");
         Path output = tmp.resolve(task.id() + ".output");
@@ -99,6 +101,7 @@ class LocalShellTaskTest {
         assertTrue(store.get(task.id()).get().notified());
         assertTrue(store.get(task.id()).get().endTime().isPresent());
         awaitTrue(() -> !handle.isAlive());
+        assertTrue(handle.awaitTerminated(Duration.ofSeconds(5)));
     }
 
     @Test
@@ -119,7 +122,7 @@ class LocalShellTaskTest {
         awaitTrue(() -> Files.exists(started));
 
         assertTrue(handle.kill());
-        awaitTrue(() -> !handle.isAlive());
+        assertTrue(handle.awaitTerminated(Duration.ofSeconds(5)));
         Thread.sleep(4_500);
 
         assertFalse(Files.exists(late),
@@ -157,7 +160,7 @@ class LocalShellTaskTest {
     }
 
     @Test
-    void kill_isIdempotent_secondCallReturnsFalse(@TempDir Path tmp) throws IOException {
+    void kill_isIdempotent_secondCallReturnsFalse(@TempDir Path tmp) throws Exception {
         TaskStore store = TaskStore.inMemory();
         TaskState task = store.create(TaskType.LOCAL_BASH, "sleep 60");
         Path output = tmp.resolve(task.id() + ".output");
@@ -168,7 +171,8 @@ class LocalShellTaskTest {
 
         assertTrue(handle.kill());
         assertFalse(handle.kill(), "second kill() call should be a no-op");
-        awaitTrue(() -> !handle.isAlive());
+        assertTrue(handle.awaitTerminated(Duration.ofSeconds(5)));
+        assertFalse(handle.isAlive());
     }
 
     private static String shellQuote(String value) {
@@ -330,6 +334,32 @@ class LocalShellTaskTest {
         } finally {
             store.releaseBackgroundReads();
             handle.kill();
+            assertTrue(handle.awaitTerminated(Duration.ofSeconds(5)),
+                "background runner and process kill must settle before @TempDir cleanup");
+        }
+    }
+
+    @Test
+    void kill_immediatelyAfterStart_allowsCleanWorkDirRemovalWithoutLateOutputCreation(@TempDir Path tmp)
+            throws Exception {
+        for (int i = 0; i < 15; i++) {
+            Path work = tmp.resolve("run-" + i);
+            Files.createDirectories(work);
+            TaskStore store = TaskStore.inMemory();
+            TaskState task = store.create(TaskType.LOCAL_BASH, "sleep 5");
+            Path output = work.resolve(task.id() + ".output");
+            LocalShellTask handle = new LocalShellTask(task, "sleep 5", store, output);
+            handle.start(work.toString());
+            handle.kill();
+            assertTrue(handle.awaitTerminated(Duration.ofSeconds(5)),
+                "task must terminate cleanly on iteration " + i);
+            try (var walk = Files.walk(work)) {
+                for (Path p : walk.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.deleteIfExists(p);
+                }
+            }
+            assertFalse(Files.exists(work),
+                "background runner must not recreate output inside deleted workdir (iteration " + i + ")");
         }
     }
 

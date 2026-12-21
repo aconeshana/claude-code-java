@@ -234,6 +234,11 @@ public final class PermissionSettings {
         SettingsEditor.addAdditionalDirectoryToLocalSettings(cwd, absolutePath);
     }
 
+    public static void saveAdditionalDirectoryToLocalSettings(
+            String cwd, String absolutePath, Path userHome) {
+        SettingsEditor.addAdditionalDirectoryToLocalSettings(cwd, absolutePath, userHome);
+    }
+
     /** Adds a normalized permission rule to an editable settings destination. */
     public static void addPermissionRule(String cwd, PermissionBehavior behavior, String rule,
                                          RuleSource tier) {

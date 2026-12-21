@@ -314,6 +314,11 @@ public final class SettingsEditor {
      * flow, preserving unrelated settings and avoiding duplicate entries.
      */
     public static void addAdditionalDirectoryToLocalSettings(String cwd, String absolutePath) {
+        addAdditionalDirectoryToLocalSettings(cwd, absolutePath, null);
+    }
+
+    public static void addAdditionalDirectoryToLocalSettings(
+            String cwd, String absolutePath, Path userHome) {
         if (StringUtils.isBlank(absolutePath)) return;
         Path settingsPath = SettingsPaths.sessionLocalSettingsPath(cwd);
         try {
@@ -331,7 +336,7 @@ public final class SettingsEditor {
             LOG.warn("Failed to persist an additional directory to local settings");
             throw new RuntimeException("Failed to save to local settings", e);
         }
-        scheduleLocalSettingsGitignore(cwd, RuleSource.LOCAL_SETTINGS);
+        GitSettings.ensureLocalSettingsIgnored(cwd, RuleSource.LOCAL_SETTINGS, userHome);
     }
 
     private static boolean writeBoolean(Path settingsPath, String key, boolean value) {

@@ -37,17 +37,23 @@ final class CliSettingsManagementAdapter implements SettingsManagementPort {
 
     private final Path globalConfigPath;
     private final Path userSettingsPath;
+    private final Path userHomeOverride;
     private final Configuration configuration = new ConfigurationAdapter();
     private final Preferences preferences = new PreferencesAdapter();
     private final Sandbox sandbox = new SandboxAdapter();
 
     CliSettingsManagementAdapter() {
-        this(ClaudePaths.GLOBAL_JSON, SettingsPaths.userSettingsPath());
+        this(ClaudePaths.GLOBAL_JSON, SettingsPaths.userSettingsPath(), null);
     }
 
     CliSettingsManagementAdapter(Path globalConfigPath, Path userSettingsPath) {
+        this(globalConfigPath, userSettingsPath, null);
+    }
+
+    CliSettingsManagementAdapter(Path globalConfigPath, Path userSettingsPath, Path userHomeOverride) {
         this.globalConfigPath = globalConfigPath;
         this.userSettingsPath = userSettingsPath;
+        this.userHomeOverride = userHomeOverride;
     }
 
     @Override public Configuration configuration() { return configuration; }
@@ -244,8 +250,12 @@ final class CliSettingsManagementAdapter implements SettingsManagementPort {
         @Override public void saveAdditionalDirectory(
                 String workingDirectory, String absolutePath) {
             PermissionSettings.saveAdditionalDirectoryToLocalSettings(
-                workingDirectory, absolutePath);
+                workingDirectory, absolutePath, effectiveUserHome());
         }
+    }
+
+    private Path effectiveUserHome() {
+        return userHomeOverride != null ? userHomeOverride : ClaudePaths.currentUserHome();
     }
 
     private void mutateLocal(String workingDirectory,
@@ -256,7 +266,7 @@ final class CliSettingsManagementAdapter implements SettingsManagementPort {
         GitignoreHelper.addFileGlobRuleToGitignore(
             ".claude/settings.local.json",
             SettingsPaths.sessionProjectRoot(cwd).toString(),
-            ClaudePaths.currentUserHome());
+            effectiveUserHome());
     }
 
     private static void mutate(Path path, Consumer<ObjectNode> edit) {

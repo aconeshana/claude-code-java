@@ -27,9 +27,12 @@ import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
@@ -52,6 +55,8 @@ public class LocalShellTask {
     private final Path outputPath;
     private final AtomicBoolean killed = new AtomicBoolean(false);
     private volatile Process process;
+    private volatile CompletableFuture<Void> runFuture;
+    private volatile CompletableFuture<Void> killFuture;
 
     private final SandboxManager sandboxManager;
 
@@ -240,7 +245,15 @@ public class LocalShellTask {
         log.info("Started background shell task {} with command: {}", getTaskId(), command);
 
         startProgressTicker();
-        Thread.ofVirtual().name("bg-shell-" + getTaskId()).start(() -> runAndAwait(outputPath));
+        CompletableFuture<Void> completion = new CompletableFuture<>();
+        runFuture = completion;
+        Thread.ofVirtual().name("bg-shell-" + getTaskId()).start(() -> {
+            try {
+                runAndAwait(outputPath);
+            } finally {
+                completion.complete(null);
+            }
+        });
         startStallWatchdog();
     }
 
@@ -415,6 +428,10 @@ public class LocalShellTask {
     }
 
     private void runAndAwait(Path output) {
+        if (killed.get()) {
+            stopScheduledTasks();
+            return;
+        }
         try (var out = Files.newOutputStream(output,
                 StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
              BufferedReader reader = new BufferedReader(
@@ -425,7 +442,9 @@ public class LocalShellTask {
                 out.write('\n');
             }
         } catch (IOException e) {
-            log.warn("Failed streaming output for background task {}: {}", getTaskId(), e.getMessage());
+            if (!killed.get()) {
+                log.warn("Failed streaming output for background task {}: {}", getTaskId(), e.getMessage());
+            }
         }
 
         int exitCode;
@@ -481,11 +500,44 @@ public class LocalShellTask {
         stopScheduledTasks();
         Process p = process;
         if (p != null && p.isAlive()) {
-            Thread.ofVirtual().name("bg-shell-kill-" + getTaskId())
-                .start(() -> destroyProcess(p));
+            CompletableFuture<Void> termination = new CompletableFuture<>();
+            killFuture = termination;
+            Thread.ofVirtual().name("bg-shell-kill-" + getTaskId()).start(() -> {
+                try {
+                    destroyProcess(p);
+                } finally {
+                    termination.complete(null);
+                }
+            });
         }
         log.info("Killed background shell task {}", getTaskId());
         return true;
+    }
+
+    /**
+     * Waits until the background runner thread (output stream writer + exit
+     * watcher) and any in-flight {@link #kill()} process-tree termination have
+     * finished. Safe to call on tasks that were never started.
+     */
+    public boolean awaitTerminated(Duration timeout) throws InterruptedException {
+        long deadlineNanos = System.nanoTime() + Math.max(0L, timeout.toNanos());
+        if (!awaitFuture(killFuture, deadlineNanos)) return false;
+        return awaitFuture(runFuture, deadlineNanos);
+    }
+
+    private static boolean awaitFuture(CompletableFuture<Void> future, long deadlineNanos)
+            throws InterruptedException {
+        if (future == null || future.isDone()) return true;
+        long remaining = deadlineNanos - System.nanoTime();
+        if (remaining <= 0L) return future.isDone();
+        try {
+            future.get(remaining, TimeUnit.NANOSECONDS);
+            return true;
+        } catch (TimeoutException _) {
+            return false;
+        } catch (ExecutionException _) {
+            return true;
+        }
     }
 
     private static void destroyProcess(Process p) {

@@ -6,12 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.apache.commons.lang3.Strings;
 import com.claudecode.core.state.CwdState;
+import com.claudecode.services.config.GitSettings;
 import com.claudecode.services.config.GlobalConfigStore;
 import com.claudecode.services.config.InternalWrites;
 import com.claudecode.services.config.SettingsPaths;
 import com.claudecode.core.serialization.JsonUtils;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,22 +58,22 @@ class CliSettingsManagementAdapterTest {
 
     @Test void sandboxMutationsStayLocalDeduplicateAndGitignore(@TempDir Path dir)
             throws Exception {
-        String originalHome = System.getProperty("user.home");
         Path home = dir.resolve("home");
         Files.createDirectories(home);
-        System.setProperty("user.home", home.toString());
-        try {
         Path global = dir.resolve("claude.json");
         Path settings = dir.resolve("settings.json");
         assertEquals(0, new ProcessBuilder("git", "init", "--quiet")
             .directory(dir.toFile()).start().waitFor());
         CliSettingsManagementAdapter adapter =
-            new CliSettingsManagementAdapter(global, settings);
+            new CliSettingsManagementAdapter(global, settings, home);
 
         adapter.sandbox().saveSettings(dir.toString(), true, true, false);
         adapter.sandbox().addExcludedCommand(dir.toString(), "npm test");
         adapter.sandbox().addExcludedCommand(dir.toString(), "npm test");
         adapter.sandbox().saveAdditionalDirectory(dir.toString(), dir.resolve("extra").toString());
+
+        assertTrue(GitSettings.awaitPendingGitignoreUpdates(Duration.ofSeconds(5)),
+            "async gitignore update must settle before @TempDir cleanup");
 
         Path local = SettingsPaths.sessionLocalSettingsPath(dir.toString());
         String json = Files.readString(local);
@@ -81,9 +83,6 @@ class CliSettingsManagementAdapterTest {
         assertTrue(Strings.CS.contains(Files.readString(home.resolve(".config/git/ignore")),
             "**/.claude/settings.local.json"));
         assertFalse(Files.exists(settings));
-        } finally {
-            System.setProperty("user.home", originalHome);
-        }
     }
 
     @Test void switchModelsOnFlagLandsInConfiguredUserSettingsNotGlobalConfig(
