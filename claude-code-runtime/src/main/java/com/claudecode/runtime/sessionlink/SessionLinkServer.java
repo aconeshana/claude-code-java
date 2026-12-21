@@ -45,10 +45,13 @@ import java.time.format.DateTimeFormatter;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.SequencedSet;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -56,6 +59,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
@@ -148,19 +152,28 @@ public final class SessionLinkServer implements AutoCloseable {
 
         @Override public void present(InteractionRequest<PermissionAskContext,
                 PermissionAskCallback.Result> request) {
+            String sessionId = request.descriptor().sessionId();
+            String requestId = request.descriptor().id();
+            SessionLinkFrame frame = null;
             for (Connection connection : connections) {
-                if (connection.attachedSessions.containsKey(request.descriptor().sessionId())) {
-                    connection.sendEvent(interactionRequested(request));
+                Connection.AttachedSession attached = connection.attachedSessions.get(sessionId);
+                if (attached != null) {
+                    if (frame == null) frame = interactionRequested(request);
+                    attached.sendInteractionRequested(requestId, frame);
                 }
             }
         }
 
         @Override public void resolved(
                 InteractionResolution<PermissionAskCallback.Result> resolution) {
+            String sessionId = resolution.descriptor().sessionId();
+            String requestId = resolution.descriptor().id();
+            SessionLinkFrame frame = null;
             for (Connection connection : connections) {
-                if (connection.attachedSessions.containsKey(
-                        resolution.descriptor().sessionId())) {
-                    connection.sendEvent(interactionResolved(resolution));
+                Connection.AttachedSession attached = connection.attachedSessions.get(sessionId);
+                if (attached != null) {
+                    if (frame == null) frame = interactionResolved(resolution);
+                    attached.sendInteractionResolved(requestId, frame);
                 }
             }
         }
@@ -182,19 +195,28 @@ public final class SessionLinkServer implements AutoCloseable {
 
         @Override public void present(InteractionRequest<SudoPasswordInteraction.Request,
                 SudoPasswordInteraction.Result> request) {
+            String sessionId = request.descriptor().sessionId();
+            String requestId = request.descriptor().id();
+            SessionLinkFrame frame = null;
             for (Connection connection : connections) {
-                if (connection.attachedSessions.containsKey(request.descriptor().sessionId())) {
-                    connection.sendEvent(sudoRequested(request));
+                Connection.AttachedSession attached = connection.attachedSessions.get(sessionId);
+                if (attached != null) {
+                    if (frame == null) frame = sudoRequested(request);
+                    attached.sendInteractionRequested(requestId, frame);
                 }
             }
         }
 
         @Override public void resolved(InteractionResolution<SudoPasswordInteraction.Result>
                 resolution) {
+            String sessionId = resolution.descriptor().sessionId();
+            String requestId = resolution.descriptor().id();
+            SessionLinkFrame frame = null;
             for (Connection connection : connections) {
-                if (connection.attachedSessions.containsKey(
-                        resolution.descriptor().sessionId())) {
-                    connection.sendEvent(interactionResolvedSudo(resolution));
+                Connection.AttachedSession attached = connection.attachedSessions.get(sessionId);
+                if (attached != null) {
+                    if (frame == null) frame = interactionResolvedSudo(resolution);
+                    attached.sendInteractionResolved(requestId, frame);
                 }
             }
         }
@@ -643,24 +665,31 @@ public final class SessionLinkServer implements AutoCloseable {
         }
 
         private void announcePending(String sessionId) {
+            AttachedSession attached = attachedSessions.get(sessionId);
+            if (attached == null) return;
             for (InteractionRequest<?, ?> pending : interactions.pendingRequests(sessionId)) {
+                SessionLinkFrame frame;
                 if (pending.descriptor().kind() == InteractionKind.SUDO_PASSWORD) {
                     @SuppressWarnings("unchecked")
                     InteractionRequest<SudoPasswordInteraction.Request,
                         SudoPasswordInteraction.Result> sudo =
                             (InteractionRequest<SudoPasswordInteraction.Request,
                                 SudoPasswordInteraction.Result>) pending;
-                    sendEvent(sudoRequested(sudo));
+                    frame = sudoRequested(sudo);
                 } else {
-                    sendEvent(interactionRequested(permissionRequest(pending)));
+                    frame = interactionRequested(permissionRequest(pending));
                 }
+                attached.sendInteractionRequested(pending.descriptor().id(), frame);
             }
         }
 
         private void detachSession(SessionLinkFrame request) throws IOException {
             payload(request, Set.of());
             AttachedSessionView attachment = requireAttachment(request);
-            IoUtils.closeQuietly(attachedSessions.remove(attachment.sessionId()));
+            AttachedSession removed = attachedSessions.remove(attachment.sessionId());
+            if (removed != null) {
+                removed.detach();
+            }
             sendResponse(request, object());
         }
 
@@ -921,8 +950,12 @@ public final class SessionLinkServer implements AutoCloseable {
             String sessionId = session.info().id();
             AttachedSession existing = attachedSessions.get(sessionId);
             if (existing != null && existing.observes(session)) return;
-            AttachedSession candidate = new AttachedSession(session);
+            InteractionDeliveryState delivery = existing != null
+                ? existing.interactionDelivery
+                : new InteractionDeliveryState();
+            AttachedSession candidate = new AttachedSession(session, delivery);
             AttachedSession retained = attachedSessions.compute(sessionId, (_, current) -> {
+                if (connectionClosed.get()) return null;
                 if (current != null && current.observes(session)) return current;
                 IoUtils.closeQuietly(current);
                 return candidate;
@@ -948,11 +981,14 @@ public final class SessionLinkServer implements AutoCloseable {
             private final String sessionId;
             private final SessionEventHub eventSource;
             private final AutoCloseable eventSubscription;
+            private final InteractionDeliveryState interactionDelivery;
             private final AtomicBoolean attachmentClosed = new AtomicBoolean();
 
-            private AttachedSession(SessionHostSession session) {
+            private AttachedSession(
+                    SessionHostSession session, InteractionDeliveryState interactionDelivery) {
                 sessionId = session.info().id();
                 eventSource = session.events();
+                this.interactionDelivery = interactionDelivery;
                 SessionSink delegate = new SessionLinkEventSink(sessionId, Connection.this::sendEvent);
                 eventSubscription = eventSource.subscribe(activeOnly(delegate));
             }
@@ -962,6 +998,23 @@ public final class SessionLinkServer implements AutoCloseable {
 
             private boolean observes(SessionHostSession session) {
                 return eventSource == session.events();
+            }
+
+            private void sendInteractionRequested(String requestId, SessionLinkFrame frame) {
+                if (!interactionDelivery.emitRequested(requestId, () -> outbound.offer(frame))) {
+                    Connection.this.close();
+                }
+            }
+
+            private void sendInteractionResolved(String requestId, SessionLinkFrame frame) {
+                if (!interactionDelivery.emitResolved(requestId, () -> outbound.offer(frame))) {
+                    Connection.this.close();
+                }
+            }
+
+            private void detach() {
+                interactionDelivery.close();
+                close();
             }
 
             @Override
@@ -1043,7 +1096,7 @@ public final class SessionLinkServer implements AutoCloseable {
             IoUtils.closeQuietly(lifecycleSubscription);
             IoUtils.closeQuietly(collaborationSubscription);
             for (AttachedSession attachment : attachedSessions.values()) {
-                IoUtils.closeQuietly(attachment);
+                attachment.detach();
             }
             attachedSessions.clear();
             outbound.close();
@@ -1051,6 +1104,44 @@ public final class SessionLinkServer implements AutoCloseable {
             this.advertisedChannels = List.of();
             connections.remove(this);
             recomputeAvailableChannels();
+        }
+    }
+
+    private static final class InteractionDeliveryState {
+        private static final int MAX_RESOLVED_HISTORY = 4_096;
+
+        private final Set<String> announced = new HashSet<>();
+        private final SequencedSet<String> resolved = new LinkedHashSet<>();
+        private boolean closed;
+
+        synchronized boolean emitRequested(String requestId, BooleanSupplier enqueue) {
+            if (closed || resolved.contains(requestId) || !announced.add(requestId)) {
+                return true;
+            }
+            return enqueue.getAsBoolean();
+        }
+
+        synchronized boolean emitResolved(String requestId, BooleanSupplier enqueue) {
+            if (closed) {
+                return true;
+            }
+            boolean wasAnnounced = announced.remove(requestId);
+            if (!resolved.add(requestId)) {
+                return true;
+            }
+            while (resolved.size() > MAX_RESOLVED_HISTORY) {
+                resolved.removeFirst();
+            }
+            if (!wasAnnounced) {
+                return true;
+            }
+            return enqueue.getAsBoolean();
+        }
+
+        synchronized void close() {
+            closed = true;
+            announced.clear();
+            resolved.clear();
         }
     }
 

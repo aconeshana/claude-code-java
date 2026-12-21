@@ -145,6 +145,237 @@ class SessionLinkServerTest {
     }
 
     @Test
+    void openSessionDoesNotDuplicateInteractionPresentedBetweenAttachAndAnnouncePending()
+            throws Exception {
+        SessionHostSession session = session("session-sudo-race", new ArrayList<>());
+        SessionHostRegistry registry = registry(session);
+        registry.activateLocal(session);
+        SessionCollaborationController collaboration =
+            new SessionCollaborationController(registry);
+        InteractionCoordinator interactions =
+            new InteractionCoordinator(() -> "session-sudo-race");
+        CountDownLatch localPrompted = new CountDownLatch(1);
+        interactions.register(InteractionFeatures.SUDO_PASSWORD,
+            localSudoPresenter(localPrompted));
+
+        CountDownLatch allowOpenToFinish = new CountDownLatch(1);
+        AtomicReference<CompletableFuture<SudoPasswordInteraction.Result>> askRef =
+            new AtomicReference<>();
+        // selectRemote runs inside openSession strictly after attach() and before
+        // announcePending(), deterministically exposing the live-present vs.
+        // announcePending race window.
+        collaboration.subscribe(change -> {
+            if (change.origin() == SessionCollaborationController.Origin.REMOTE) {
+                askRef.set(CompletableFuture.supplyAsync(() -> interactions.request(
+                    new SudoPasswordInteraction.Request("/usr/bin/sudo", "sudo -v"))));
+                try {
+                    allowOpenToFinish.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException _) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        });
+
+        Path socket = tempDir.resolve("sudo-race.sock");
+        try (SessionLinkServer server = new SessionLinkServer(
+                new SessionLinkServer.Config(socket,
+                    "0123456789abcdef0123456789abcdef"), registry, interactions, collaboration)) {
+            server.start();
+            try (TestClient client = TestClient.connect(socket)) {
+                ObjectNode hello = object().put("client", "cc-connect")
+                    .put("auth_token", "0123456789abcdef0123456789abcdef");
+                hello.putArray("collaboration_channels").add("feishu");
+                client.send(request("hello-race", "link.hello", null, hello));
+                assertEquals("link.hello", client.read().name());
+                assertEquals("session.activated", client.read().name());
+
+                client.send(request("open-race", "session.open", null,
+                    object().put("requested_session_id", "session-sudo-race")
+                        .put("work_dir", "/project")
+                        .put("collaboration_channel", "feishu")));
+
+                SessionLinkFrame requestedSudo;
+                try {
+                    requestedSudo = client.read();
+                    assertEquals("interaction.requested", requestedSudo.name());
+                    assertTrue(localPrompted.await(2, TimeUnit.SECONDS));
+                } finally {
+                    allowOpenToFinish.countDown();
+                }
+
+                assertEquals("collaboration.changed", client.read().name());
+                assertEquals("session.open", client.read().name());
+
+                String sudoRequestId = requestedSudo.payload().path("request_id").asText();
+                client.send(request("respond-race", "interaction.respond", "session-sudo-race",
+                    object().put("request_id", sudoRequestId)
+                        .put("interaction_kind", "sudo_password")
+                        .put("behavior", "cancel")));
+
+                SessionLinkFrame next = client.read();
+                assertEquals("interaction.resolved", next.name(),
+                    "announcePending must not emit a duplicate interaction.requested");
+                assertEquals("interaction.respond", client.read().name());
+                assertInstanceOf(SudoPasswordInteraction.Result.Cancelled.class,
+                    askRef.get().get(2, TimeUnit.SECONDS));
+            }
+        }
+    }
+
+    @Test
+    void resolvedInteractionBeforeAnnouncePendingEmitsNeitherStaleRequestNorOrphanResolve()
+            throws Exception {
+        SessionHostSession session = session("session-pre-resolved", new ArrayList<>());
+        SessionHostRegistry registry = registry(session);
+        registry.activateLocal(session);
+        SessionCollaborationController collaboration =
+            new SessionCollaborationController(registry);
+        InteractionCoordinator interactions =
+            new InteractionCoordinator(() -> "session-pre-resolved");
+        CountDownLatch localPrompted = new CountDownLatch(1);
+        AtomicReference<String> pendingRequestId = new AtomicReference<>();
+        interactions.register(InteractionFeatures.SUDO_PASSWORD,
+            new InteractionPresenter<>() {
+                @Override public InteractionEndpoint endpoint() {
+                    return InteractionEndpoint.LOCAL;
+                }
+                @Override public InteractionSupport support() {
+                    return InteractionSupport.SUPPORTED;
+                }
+                @Override public boolean available(String sessionId) { return true; }
+                @Override public void present(
+                        InteractionRequest<SudoPasswordInteraction.Request,
+                            SudoPasswordInteraction.Result> request) {
+                    pendingRequestId.set(request.descriptor().id());
+                    localPrompted.countDown();
+                }
+            });
+
+        CompletableFuture<SudoPasswordInteraction.Result> preExisting =
+            CompletableFuture.supplyAsync(() -> interactions.request(
+                new SudoPasswordInteraction.Request("/usr/bin/sudo", "sudo -v")));
+        assertTrue(localPrompted.await(2, TimeUnit.SECONDS));
+
+        // Resolve the pre-existing ask right after attach() and before announcePending().
+        collaboration.subscribe(change -> {
+            if (change.origin() == SessionCollaborationController.Origin.REMOTE) {
+                interactions.respond(InteractionFeatures.SUDO_PASSWORD,
+                    pendingRequestId.get(), "session-pre-resolved",
+                    SudoPasswordInteraction.Result.cancelled(), InteractionEndpoint.LOCAL);
+            }
+        });
+
+        Path socket = tempDir.resolve("sudo-preresolved.sock");
+        try (SessionLinkServer server = new SessionLinkServer(
+                new SessionLinkServer.Config(socket,
+                    "0123456789abcdef0123456789abcdef"), registry, interactions, collaboration)) {
+            server.start();
+            try (TestClient client = TestClient.connect(socket)) {
+                ObjectNode hello = object().put("client", "cc-connect")
+                    .put("auth_token", "0123456789abcdef0123456789abcdef");
+                hello.putArray("collaboration_channels").add("feishu");
+                client.send(request("hello-pre", "link.hello", null, hello));
+                assertEquals("link.hello", client.read().name());
+                assertEquals("session.activated", client.read().name());
+
+                client.send(request("open-pre", "session.open", null,
+                    object().put("requested_session_id", "session-pre-resolved")
+                        .put("work_dir", "/project")
+                        .put("collaboration_channel", "feishu")));
+                assertEquals("collaboration.changed", client.read().name());
+                assertEquals("session.open", client.read().name());
+
+                // A follow-up RPC must come back immediately with no stray interaction frames ahead.
+                client.send(request("list-pre", "session.list", null, object()));
+                assertEquals("session.list", client.read().name());
+                assertInstanceOf(SudoPasswordInteraction.Result.Cancelled.class,
+                    preExisting.get(2, TimeUnit.SECONDS));
+            }
+        }
+    }
+
+    @Test
+    void resubscribeDeduplicatesPendingInteractionUntilExplicitDetach() throws Exception {
+        SessionHostSession session = session("session-resub", new ArrayList<>());
+        SessionHostRegistry registry = registry(session);
+        registry.activateLocal(session);
+        InteractionCoordinator interactions =
+            new InteractionCoordinator(() -> "session-resub");
+        CountDownLatch localPrompted = new CountDownLatch(1);
+        interactions.register(InteractionFeatures.SUDO_PASSWORD,
+            localSudoPresenter(localPrompted));
+
+        // Start the ask BEFORE any client attaches so late-join announcePending delivers it.
+        CompletableFuture<SudoPasswordInteraction.Result> ask =
+            CompletableFuture.supplyAsync(() -> interactions.request(
+                new SudoPasswordInteraction.Request("/usr/bin/sudo", "sudo -v")));
+        assertTrue(localPrompted.await(2, TimeUnit.SECONDS));
+
+        Path socket = tempDir.resolve("sudo-resub.sock");
+        try (SessionLinkServer server = new SessionLinkServer(
+                new SessionLinkServer.Config(socket,
+                    "0123456789abcdef0123456789abcdef"), registry, interactions)) {
+            server.start();
+            try (TestClient client = TestClient.connect(socket)) {
+                client.send(request("hello-resub", "link.hello", null,
+                    object().put("client", "cc-connect")
+                        .put("auth_token", "0123456789abcdef0123456789abcdef")));
+                assertEquals("link.hello", client.read().name());
+                assertEquals("session.activated", client.read().name());
+
+                // First subscribe receives the pre-existing pending ask once after the response.
+                client.send(request("sub-1", "session.subscribe", "session-resub", object()));
+                assertEquals("session.subscribe", client.read().name());
+                SessionLinkFrame firstAsk = client.read();
+                assertEquals("interaction.requested", firstAsk.name());
+                String requestId = firstAsk.payload().path("request_id").asText();
+
+                // Re-subscribing while still attached must NOT emit a duplicate request.
+                client.send(request("sub-2", "session.subscribe", "session-resub", object()));
+                assertEquals("session.subscribe", client.read().name());
+                client.send(request("list-mid", "session.list", null, object()));
+                assertEquals("session.list", client.read().name());
+
+                // Explicit detach clears delivery tracking, so re-subscribing re-announces it.
+                client.send(request("detach-1", "session.detach", "session-resub", object()));
+                assertEquals("session.detach", client.read().name());
+                client.send(request("sub-3", "session.subscribe", "session-resub", object()));
+                assertEquals("session.subscribe", client.read().name());
+                SessionLinkFrame reannounced = client.read();
+                assertEquals("interaction.requested", reannounced.name());
+                assertEquals(requestId, reannounced.payload().path("request_id").asText());
+
+                client.send(request("respond-resub", "interaction.respond", "session-resub",
+                    object().put("request_id", requestId)
+                        .put("interaction_kind", "sudo_password")
+                        .put("behavior", "cancel")));
+                assertEquals("interaction.resolved", client.read().name());
+                assertEquals("interaction.respond", client.read().name());
+                assertInstanceOf(SudoPasswordInteraction.Result.Cancelled.class,
+                    ask.get(2, TimeUnit.SECONDS));
+            }
+        }
+    }
+
+    private static InteractionPresenter<SudoPasswordInteraction.Request,
+            SudoPasswordInteraction.Result> localSudoPresenter(CountDownLatch prompted) {
+        return new InteractionPresenter<>() {
+            @Override public InteractionEndpoint endpoint() {
+                return InteractionEndpoint.LOCAL;
+            }
+            @Override public InteractionSupport support() {
+                return InteractionSupport.SUPPORTED;
+            }
+            @Override public boolean available(String sessionId) { return true; }
+            @Override public void present(
+                    InteractionRequest<SudoPasswordInteraction.Request,
+                        SudoPasswordInteraction.Result> request) {
+                prompted.countDown();
+            }
+        };
+    }
+
+    @Test
     void attachedSessionReceivesMetadataUpdateWithoutReactivation() throws Exception {
         SessionHostSession session = session("session-title", new ArrayList<>());
         SessionHostRegistry registry = registry(session);

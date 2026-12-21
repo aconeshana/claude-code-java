@@ -105,6 +105,71 @@ class SseConnectionTest {
             .as("a finished lane accepts nothing further").isFalse();
     }
 
+    @Test
+    @Timeout(10)
+    void producerOfferNeverLosesWakeupBetweenPollAndWait() throws Exception {
+        // Reproduces the lost-wakeup race in awaitFrame(): the writer finishes a
+        // frame, calls queue.poll() (empty), and is preempted before lock.lock()
+        // while a producer thread calls offer() + signalAll(). Without re-polling
+        // inside lock, the writer sleeps for the entire 30s keepAlive interval.
+        byte[] ping = SseFrameWriter.event("ping", null, "1");
+        int rounds = 500;
+        AtomicBoolean flushed = new AtomicBoolean();
+        OutputStream output = new OutputStream() {
+            @Override public void write(int b) {}
+            @Override public void write(byte[] b, int off, int len) {}
+            @Override public void flush() {
+                flushed.set(true);
+            }
+        };
+        SseConnection connection = SseConnection.start(
+            output, 16, Duration.ofSeconds(30), () -> {});
+        try {
+            for (int i = 0; i < rounds; i++) {
+                flushed.set(false);
+                assertThat(connection.offer(ping)).isTrue();
+                long deadline = System.nanoTime() + Duration.ofSeconds(2).toNanos();
+                while (!flushed.get()) {
+                    if (System.nanoTime() > deadline) {
+                        throw new AssertionError(
+                            "SSE writer lost wakeup and stalled on keepAlive at round " + i);
+                    }
+                    Thread.onSpinWait();
+                }
+            }
+        } finally {
+            connection.close();
+        }
+    }
+
+    @Test
+    @Timeout(10)
+    void offerDoesNotBlockWhileHeartbeatWriteIsStuck() throws Exception {
+        OutputStream slowOutput = new OutputStream() {
+            @Override public void write(int b) throws IOException {
+                try {
+                    Thread.sleep(3_000);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException("interrupted", e);
+                }
+            }
+        };
+        SseConnection connection = SseConnection.start(
+            slowOutput, 2, Duration.ofMillis(20), () -> {});
+        try {
+            // Let the writer enter the heartbeat write against the slow stream.
+            Thread.sleep(80);
+            long startNanos = System.nanoTime();
+            connection.offer(SseFrameWriter.event("e", null, "x"));
+            assertThat(System.nanoTime() - startNanos)
+                .as("offer must not block on a slow heartbeat write")
+                .isLessThan(Duration.ofSeconds(1).toNanos());
+        } finally {
+            connection.close();
+        }
+    }
+
     private static void awaitCondition(BooleanSupplier condition)
             throws InterruptedException {
         long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();

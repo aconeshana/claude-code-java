@@ -96,7 +96,7 @@ jobs:
             # Surface the full assertion messages: the CI log truncates them,
             # and a bare "AssertionFailedError at Foo.java:112" says nothing.
             for f in $(find . -path '*/build/test-results/test/*.xml' -newermt '-30 minutes'); do
-              grep -q 'failure' "$f" && { echo "=== $f ==="; cat "$f"; }
+              grep -qE '<(failure|error)[ >]' "$f" && { echo "=== $f ==="; cat "$f"; }
             done
             exit $status
           }

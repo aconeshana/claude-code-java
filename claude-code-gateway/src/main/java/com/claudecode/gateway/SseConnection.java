@@ -99,9 +99,7 @@ public final class SseConnection implements AutoCloseable {
             while (!closed.get()) {
                 byte[] frame = awaitFrame();
                 if (frame == CLOSE) break;
-                if (frame != null) {
-                    output.write(frame);
-                }
+                output.write(frame);
                 output.flush();
             }
         } catch (IOException _) {
@@ -111,29 +109,27 @@ public final class SseConnection implements AutoCloseable {
         }
     }
 
-    private byte[] awaitFrame() throws IOException {
+    private byte[] awaitFrame() {
         byte[] frame = queue.poll();
         if (frame != null) return frame;
         long deadlineNanos = System.nanoTime() + keepAlive.toNanos();
         lock.lock();
         try {
-            while (frame == null && !closed.get()) {
+            while (!closed.get()) {
+                frame = queue.poll();
+                if (frame != null) return frame;
                 long remaining = deadlineNanos - System.nanoTime();
                 if (remaining <= 0) {
-                    output.write(SseFrameWriter.heartbeat(null));
-                    output.flush();
-                    deadlineNanos = System.nanoTime() + keepAlive.toNanos();
-                    continue;
+                    return SseFrameWriter.heartbeat(null);
                 }
                 try {
-                    frameAvailable.await(remaining, TimeUnit.NANOSECONDS) ;
+                    frameAvailable.await(remaining, TimeUnit.NANOSECONDS);
                 } catch (InterruptedException _) {
                     Thread.currentThread().interrupt();
                     return CLOSE;
                 }
-                frame = queue.poll();
             }
-            return frame;
+            return CLOSE;
         } finally {
             lock.unlock();
         }
