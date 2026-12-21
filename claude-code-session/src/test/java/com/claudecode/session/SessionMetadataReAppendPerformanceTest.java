@@ -40,8 +40,15 @@ class SessionMetadataReAppendPerformanceTest {
         manager.reAppendSessionMetadata(warmupId);
 
         long startNanos = System.nanoTime();
-        manager.reAppendSessionMetadata(sessionId);
+        SessionManager.MetadataScanStats stats = manager.reAppendSessionMetadataWithStats(sessionId);
         long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
+
+        // Deterministically verify that all 9,001 conversation rows were skipped at the raw UTF-8
+        // byte level and only the 9 real metadata entries underwent JSON DOM parsing.
+        assertEquals(9, stats.parsedLines(),
+            "only the 9 real metadata entries may undergo JSON DOM parsing");
+        assertEquals(9_001, stats.skippedLines(),
+            "all conversation rows must be skipped without UTF-8 decoding or DOM parsing");
 
         // Verify metadata correctness: real head metadata must be re-appended at EOF, and
         // misleading JSON fragments inside assistant message text must NOT override real entries.
@@ -66,9 +73,11 @@ class SessionMetadataReAppendPerformanceTest {
         assertTrue(Strings.CS.contains(tail, "\"type\":\"worktree-state\""), "worktree-state at tail");
         assertTrue(Strings.CS.contains(tail, "\"type\":\"parent-session\""), "parent-session at tail");
 
-        assertTrue(elapsedMs < 150L,
+        // Keep a generous wall-clock guardrail tolerant of parallel CI runner contention;
+        // the deterministic zero-DOM-parse invariant is locked above by MetadataScanStats.
+        assertTrue(elapsedMs < 1_000L,
             "reAppendSessionMetadata on a " + (sizeBytes / (1024 * 1024))
-                + " MB transcript must skip non-metadata rows without full DOM parsing (budget < 150ms, took "
+                + " MB transcript must stay well under full-DOM-parse latency (budget < 1000ms, took "
                 + elapsedMs + "ms)");
     }
 

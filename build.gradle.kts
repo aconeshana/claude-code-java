@@ -382,6 +382,11 @@ subprojects {
                 "Tests that own process-wide mutable state.",
                 listOf("com.claudecode.tools.tasks.teammate.TeammateLeaderCoordinatorTest")),
         )
+        "claude-code-ui" -> listOf(
+            IsolatedGroup("isolatedStatefulTest",
+                "Tests that redirect JVM-global System.out/System.err.",
+                listOf("com.claudecode.ui.lanterna.repl.TuiOutputGuardTest")),
+        )
         else -> emptyList()
     }
     val mainTest = tasks.named<Test>("test") {

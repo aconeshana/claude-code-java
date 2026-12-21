@@ -52,7 +52,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import picocli.CommandLine;
 
-/** End-to-end smoke tests for the CLI entry point. */
+/** End-to-end smoke tests for the CLI entry point (isolated in {@code isolatedUserConfigTest}). */
+@SuppressWarnings("PMD.NoUnisolatedProcessStreamMutation")
 class ClaudeCodeCliTest {
 
     @Test

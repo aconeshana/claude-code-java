@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
  * The rule is about shipping code pinning behaviour to the real terminal; a test that manipulates
  * that terminal on purpose is its evidence, not a violation.
  */
-@SuppressWarnings("PMD.NoDirectProcessStreamAccess")
+@SuppressWarnings({"PMD.NoDirectProcessStreamAccess", "PMD.NoUnisolatedProcessStreamMutation"})
 class TuiOutputGuardTest {
 
     @Test

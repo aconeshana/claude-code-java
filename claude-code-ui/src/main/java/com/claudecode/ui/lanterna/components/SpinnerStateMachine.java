@@ -1,6 +1,7 @@
 package com.claudecode.ui.lanterna.components;
 
 import com.claudecode.core.io.IoUtils;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -10,6 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 import org.apache.commons.lang3.Strings;
 
 /**
@@ -50,18 +52,31 @@ public final class SpinnerStateMachine {
     private volatile boolean stallSpinnerShown;
     private final long textStallMs;
     private final long textStallPollMs;
+    private final LongSupplier clockMillis;
+    private final ScheduledExecutorService stallScheduler;
 
     public SpinnerStateMachine(Consumer<Runnable> uiInvoker, SpinnerComponent spinner) {
-        this(uiInvoker, spinner, TEXT_STALL_MS, TEXT_STALL_POLL_MS);
+        this(uiInvoker, spinner, TEXT_STALL_MS, TEXT_STALL_POLL_MS,
+            System::currentTimeMillis, STALL_PROBE);
     }
 
     /** Test seam: shortens the stall window so a test need not sleep two seconds. */
     SpinnerStateMachine(Consumer<Runnable> uiInvoker, SpinnerComponent spinner,
                         long textStallMs, long textStallPollMs) {
+        this(uiInvoker, spinner, textStallMs, textStallPollMs,
+            System::currentTimeMillis, STALL_PROBE);
+    }
+
+    /** Test seam: injects a deterministic clock and stall scheduler. */
+    SpinnerStateMachine(Consumer<Runnable> uiInvoker, SpinnerComponent spinner,
+                        long textStallMs, long textStallPollMs,
+                        LongSupplier clockMillis, ScheduledExecutorService stallScheduler) {
         this.uiInvoker = uiInvoker;
         this.spinner = spinner;
         this.textStallMs = textStallMs;
         this.textStallPollMs = textStallPollMs;
+        this.clockMillis = Objects.requireNonNull(clockMillis, "clockMillis");
+        this.stallScheduler = Objects.requireNonNull(stallScheduler, "stallScheduler");
     }
 
     /** Start the spinner for a new turn: set the tip + effort suffix, then start. */
@@ -125,7 +140,7 @@ public final class SpinnerStateMachine {
             case "thinking_delta" -> {
 
                 if (thinkingStartMs == 0) {
-                    thinkingStartMs = System.currentTimeMillis();
+                    thinkingStartMs = clockMillis.getAsLong();
                     uiInvoker.accept(() -> {
                         // Re-show spinner if a previous content_block_delta stopped
                         // it. Subsequent rounds (multi-step tool use) need the spinner
@@ -206,7 +221,7 @@ public final class SpinnerStateMachine {
     }
 
     private void noteTextAdvanced() {
-        lastTextDeltaMs.set(System.currentTimeMillis());
+        lastTextDeltaMs.set(clockMillis.getAsLong());
         if (stallSpinnerShown) {
             stallSpinnerShown = false;
             uiInvoker.accept(spinner::stop);
@@ -214,9 +229,9 @@ public final class SpinnerStateMachine {
     }
 
     private void armTextStallProbe() {
-        lastTextDeltaMs.set(System.currentTimeMillis());
+        lastTextDeltaMs.set(clockMillis.getAsLong());
         stallSpinnerShown = false;
-        ScheduledFuture<?> probe = STALL_PROBE.scheduleWithFixedDelay(this::checkTextStall,
+        ScheduledFuture<?> probe = stallScheduler.scheduleWithFixedDelay(this::checkTextStall,
             textStallPollMs, textStallPollMs, TimeUnit.MILLISECONDS);
         IoUtils.cancelQuietly(stallProbe.getAndSet(probe));
     }
@@ -232,7 +247,7 @@ public final class SpinnerStateMachine {
             return;
         }
         if (stallSpinnerShown) return;
-        if (System.currentTimeMillis() - lastTextDeltaMs.get() < textStallMs) return;
+        if (clockMillis.getAsLong() - lastTextDeltaMs.get() < textStallMs) return;
         stallSpinnerShown = true;
         uiInvoker.accept(() -> {
             // Re-check on the UI thread: a delta may have landed while this task
@@ -246,7 +261,7 @@ public final class SpinnerStateMachine {
     private long takeThinkingDuration() {
         long thinkMs = thinkingStartMs;
         thinkingStartMs = 0;
-        return thinkMs > 0 ? System.currentTimeMillis() - thinkMs : 0;
+        return thinkMs > 0 ? clockMillis.getAsLong() - thinkMs : 0;
     }
 
     private void scheduleThinkingClear() {

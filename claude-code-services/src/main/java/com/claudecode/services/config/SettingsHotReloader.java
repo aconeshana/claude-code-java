@@ -57,6 +57,7 @@ public final class SettingsHotReloader implements AutoCloseable {
     private final long internalWriteWindowMs;
 
     private final ScheduledExecutorService scheduler;
+    private final boolean ownsScheduler;
     private ScheduledFuture<?> mdmRefresh;
     private volatile String lastMdmSnapshot;
     private final Map<Path, ScheduledFuture<?>> pendingDebounce = new ConcurrentHashMap<>();
@@ -99,6 +100,15 @@ public final class SettingsHotReloader implements AutoCloseable {
     SettingsHotReloader(Path userPath, Path projectPath, Path localPath,
                         Path policyPath, SettingsChangeListener listener,
                         long debounceMs, long deleteGraceMs, long internalWriteWindowMs) {
+        this(userPath, projectPath, localPath, policyPath, listener,
+            debounceMs, deleteGraceMs, internalWriteWindowMs, null);
+    }
+
+    /** Package-private constructor allowing tests to inject a deterministic scheduler. */
+    SettingsHotReloader(Path userPath, Path projectPath, Path localPath,
+                        Path policyPath, SettingsChangeListener listener,
+                        long debounceMs, long deleteGraceMs, long internalWriteWindowMs,
+                        ScheduledExecutorService scheduler) {
         this.listener = listener;
         this.debounceMs = debounceMs;
         this.deleteGraceMs = deleteGraceMs;
@@ -143,11 +153,17 @@ public final class SettingsHotReloader implements AutoCloseable {
             watchedDirs.add(policyDropInDir);
         }
 
-        this.scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "settings-hot-reload-scheduler");
-            t.setDaemon(true);
-            return t;
-        });
+        if (scheduler != null) {
+            this.scheduler = scheduler;
+            this.ownsScheduler = false;
+        } else {
+            this.scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "settings-hot-reload-scheduler");
+                t.setDaemon(true);
+                return t;
+            });
+            this.ownsScheduler = true;
+        }
     }
 
     /**
@@ -259,7 +275,9 @@ public final class SettingsHotReloader implements AutoCloseable {
         // otherwise a later in-process watcher could consume a stale marker
         // from a previous session and suppress a real external edit.
         InternalWrites.clearInternalWrites();
-        scheduler.shutdownNow();
+        if (ownsScheduler) {
+            scheduler.shutdownNow();
+        }
     }
 
     /**

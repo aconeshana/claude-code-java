@@ -26,6 +26,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import java.util.function.IntFunction;
+import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
 import java.util.function.BooleanSupplier;
 import com.claudecode.ui.lanterna.theme.LanternaTheme;
@@ -159,8 +160,19 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
 
     // ──────────────────────────────────────────────────────────────────────
 
+    private final LongSupplier clockMillis;
+
     public SpinnerComponent() {
+        this(System::currentTimeMillis);
+    }
+
+    SpinnerComponent(LongSupplier clockMillis) {
+        this.clockMillis = Objects.requireNonNull(clockMillis, "clockMillis");
         setVisible(false);
+    }
+
+    private long nowMillis() {
+        return clockMillis.getAsLong();
     }
 
     /** Show spinner with a randomly-chosen verb. */
@@ -186,7 +198,7 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
     synchronized void beginTurnClock() {
         this.leaderIdle = false;
         this.turnClockActive = true;
-        this.turnStartMs = System.currentTimeMillis();
+        this.turnStartMs = nowMillis();
         this.pauseStartMs = -1;
         this.totalPausedMs.set(0L);
     }
@@ -200,7 +212,7 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
     /** Show spinner and start animation loop. */
     public synchronized void start(String verb) {
         this.verb.set(verb);
-        this.startMs = System.currentTimeMillis();
+        this.startMs = nowMillis();
         this.lastActivityMs = startMs;
         this.stalled.set(false);
         this.frame.set(0);
@@ -256,7 +268,7 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
         }
     }
 
-    public void setVerb(String v)   { verb.set(v); lastActivityMs = System.currentTimeMillis(); }
+    public void setVerb(String v)   { verb.set(v); lastActivityMs = nowMillis(); }
     public String getCurrentVerb()  { return verb.get(); }
     /** Update the lifecycle suffix and repaint even when the animation is paused. */
     public void setSuffix(String s) { suffix.set(s != null ? s : ""); invalidate(); }
@@ -265,7 +277,7 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
     /** Switch between normal mode and tool-use mode. */
     public void setToolUseMode(boolean active) {
         this.toolUseMode = active;
-        lastActivityMs = System.currentTimeMillis();
+        lastActivityMs = nowMillis();
     }
 
     boolean isToolUseMode() {
@@ -276,7 +288,7 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
     public void setRequestingMode(boolean requesting) {
         this.requestingMode = requesting;
         this.toolUseMode = false;
-        lastActivityMs = System.currentTimeMillis();
+        lastActivityMs = nowMillis();
     }
 
     boolean isRequestingMode() {
@@ -287,7 +299,7 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
     public void setCompacting(boolean active) {
         if (active) {
             if (compactingStartMs < 0) {
-                compactingStartMs = System.currentTimeMillis();
+                compactingStartMs = nowMillis();
                 compactPercentFloor = 0;
             }
         } else {
@@ -340,7 +352,7 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
             if (completedWhileLeaderIdle) return;
         }
         frame.incrementAndGet();
-        long now = System.currentTimeMillis();
+        long now = nowMillis();
 
         if (toolUseMode) lastActivityMs = now;
         stalled.set(now - lastActivityMs > SpinnerFrames.SHIMMER_STALL_MS);
@@ -417,7 +429,7 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
             viewed = null;
         }
         boolean allIdle = teammates.stream().allMatch(TeammateMetric::idle);
-        long now = System.currentTimeMillis();
+        long now = nowMillis();
         synchronized (teammateIdleSeenAt) {
             for (TeammateMetric teammate : teammates) {
                 if (teammate.idle()) teammateIdleSeenAt.putIfAbsent(teammate.taskId(), now);
@@ -577,7 +589,7 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
             renderedVerb = "";
             return allIdle
                 ? "✻ Worked for " + FormatUtils.formatDuration(
-                    Math.max(0L, System.currentTimeMillis() - foregrounded.startMs()))
+                    Math.max(0L, nowMillis() - foregrounded.startMs()))
                 : "✻ Idle";
         }
         staticIdleDisplay = false;
@@ -585,7 +597,7 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
         String verbStr = foregrounded != null && StringUtils.isNotBlank(foregrounded.verb())
             ? foregrounded.verb() : resolveVerb();
         renderedVerb = verbStr;
-        long nowMs = System.currentTimeMillis();
+        long nowMs = nowMillis();
         long leaderElapsedMs = adjustedElapsedMs();
         long derivedStartMs = nowMs - leaderElapsedMs;
         teammateTurnStartMs = nextTeammateTurnStartMs(
@@ -763,7 +775,7 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
 
     public void setThinking(boolean thinking) {
         if (thinking && thinkingStartMs < 0) {
-            thinkingStartMs = System.currentTimeMillis();
+            thinkingStartMs = nowMillis();
         } else if (!thinking) {
             thinkingStartMs = -1;
         }
@@ -815,7 +827,7 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
     }
 
     private long adjustedElapsedMs() {
-        long now = System.currentTimeMillis();
+        long now = nowMillis();
         long paused = totalPausedMs.get();
         long ps = pauseStartMs;
         if (ps >= 0) paused += now - ps;
@@ -851,7 +863,7 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
     /** Freeze the elapsed timer while a permission dialog is open. */
     public void pauseTimer() {
         if (pauseStartMs < 0) {
-            pauseStartMs = System.currentTimeMillis();
+            pauseStartMs = nowMillis();
         }
     }
 
@@ -862,7 +874,7 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
     public void resumeTimer() {
         long ps = pauseStartMs;
         if (ps >= 0) {
-            totalPausedMs.addAndGet(System.currentTimeMillis() - ps);
+            totalPausedMs.addAndGet(nowMillis() - ps);
             pauseStartMs = -1;
         }
     }
@@ -894,7 +906,7 @@ public class SpinnerComponent extends AbstractInteractableComponent<SpinnerCompo
             //   tool-use mode → sinusoidal between claude() and dim (2s period)
             //   normal → claude() brand orange
             TextColor color;
-            long now = System.currentTimeMillis();
+            long now = nowMillis();
             TextColor oc = overrideColor;
             if (staticIdleDisplay) {
                 color = LanternaTheme.welcomeDim();

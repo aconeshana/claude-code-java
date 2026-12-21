@@ -741,4 +741,57 @@
       </property>
     </properties>
   </rule>
+  <rule name="AwaitOrWaitMustBeInWhileLoop"
+        language="java"
+        class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="Invoke Condition.await* / Object.wait* inside a while/do loop that re-checks the wake condition under the lock to prevent lost and spurious wakeups">
+    <priority>2</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+          //MethodCall[
+            (
+              (@MethodName = ('await', 'awaitNanos', 'awaitUntil', 'awaitUninterruptibly')
+               and *[1][pmd-java:typeIs('java.util.concurrent.locks.Condition')])
+              or (@MethodName = 'wait'
+                  and (pmd-java:matchesSig('java.lang.Object#wait()')
+                       or pmd-java:matchesSig('java.lang.Object#wait(long)')
+                       or pmd-java:matchesSig('java.lang.Object#wait(long,int)')))
+            )
+            and (
+              let $owner := ancestor::*[
+                self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression
+              ][1]
+              return not(
+                ancestor::*[self::WhileStatement or self::DoStatement][
+                  ancestor::*[
+                    self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression
+                  ][1] is $owner
+                ]
+              )
+            )
+          ]
+        ]]></value>
+      </property>
+    </properties>
+  </rule>
+  <rule name="NoUnisolatedProcessStreamMutation"
+        language="java"
+        class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="Do not mutate JVM-global System.in/out/err directly: inject streams or isolate the test in build.gradle.kts isolatedGroups and justify with @SuppressWarnings(&quot;PMD.NoUnisolatedProcessStreamMutation&quot;)">
+    <priority>2</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+          //MethodCall[
+            (pmd-java:matchesSig('java.lang.System#setIn(java.io.InputStream)')
+             or pmd-java:matchesSig('java.lang.System#setOut(java.io.PrintStream)')
+             or pmd-java:matchesSig('java.lang.System#setErr(java.io.PrintStream)'))
+            and not(ancestor::*[(self::ClassDeclaration or self::RecordDeclaration or self::EnumDeclaration)
+              and @SimpleName = 'TuiOutputGuard'])
+          ]
+        ]]></value>
+      </property>
+    </properties>
+  </rule>
 </ruleset>

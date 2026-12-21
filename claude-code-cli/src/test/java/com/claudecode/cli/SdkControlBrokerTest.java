@@ -37,12 +37,17 @@ import java.nio.file.Path;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.io.Writer;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.LockSupport;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -63,8 +68,8 @@ class SdkControlBrokerTest {
 
     @Test
     void refusalDialogUsesDeclaredSdkCapabilityAndMapsTheChoice() throws Exception {
-        StringWriter buffer = new StringWriter();
-        SdkControlBroker broker = new SdkControlBroker(new PrintWriter(buffer, true),
+        LineCaptureWriter buffer = new LineCaptureWriter();
+        SdkControlBroker broker = new SdkControlBroker(buffer.printWriter(),
             newEngine(), new PermissionGate(), System.getProperty("user.dir"));
         broker.configureSupportedDialogKinds(MAPPER.createArrayNode()
             .add(RefusalFallbackPrompt.DIALOG_KIND));
@@ -75,7 +80,7 @@ class SdkControlBrokerTest {
             new RefusalFallbackPrompt.Request("claude-fable-5", "claude-opus-4-8",
                 "cyber", "Configure provider fallback", List.of("wire-1")))));
 
-        JsonNode envelope = waitForFirstLine(buffer);
+        JsonNode envelope = buffer.awaitFirstJson();
         JsonNode request = envelope.path("request");
         assertEquals("request_user_dialog", request.path("subtype").asText());
         assertEquals("refusal_fallback_prompt", request.path("dialog_kind").asText());
@@ -102,8 +107,8 @@ class SdkControlBrokerTest {
 
     @Test
     void refusalDialogWaitsUntilEveryRetractedRowWasWritten() throws Exception {
-        StringWriter buffer = new StringWriter();
-        SdkControlBroker broker = new SdkControlBroker(new PrintWriter(buffer, true),
+        LineCaptureWriter buffer = new LineCaptureWriter();
+        SdkControlBroker broker = new SdkControlBroker(buffer.printWriter(),
             newEngine(), new PermissionGate(), System.getProperty("user.dir"), true);
         broker.configureSupportedDialogKinds(MAPPER.createArrayNode()
             .add(RefusalFallbackPrompt.DIALOG_KIND));
@@ -112,9 +117,7 @@ class SdkControlBrokerTest {
         Thread thread = Thread.startVirtualThread(() -> answer.set(broker.ask(
             new RefusalFallbackPrompt.Request("from", "to", null, null,
                 List.of("assistant-refused", "tool-result-user")))));
-        for (int i = 0; i < 100 && thread.getState() != Thread.State.WAITING; i++) {
-            Thread.sleep(5);
-        }
+        awaitParked(thread);
         assertTrue(StringUtils.isBlank(buffer.toString()),
             "request_user_dialog must not overtake rows it will retract");
 
@@ -125,7 +128,7 @@ class SdkControlBrokerTest {
 
         broker.onUserMessageWritten(new UserMessage(
             "tool-result-user", MessageContent.ofText("tool result")));
-        JsonNode request = waitForFirstLine(buffer);
+        JsonNode request = buffer.awaitFirstJson();
         ObjectNode response = MAPPER.createObjectNode().put("type", "control_response");
         ObjectNode responseEnvelope = response.putObject("response");
         responseEnvelope.put("subtype", "success");
@@ -139,8 +142,8 @@ class SdkControlBrokerTest {
 
     @Test
     void refusalDialogHandlesOutputAcknowledgedBeforeWaiterRegistration() throws Exception {
-        StringWriter buffer = new StringWriter();
-        SdkControlBroker broker = new SdkControlBroker(new PrintWriter(buffer, true),
+        LineCaptureWriter buffer = new LineCaptureWriter();
+        SdkControlBroker broker = new SdkControlBroker(buffer.printWriter(),
             newEngine(), new PermissionGate(), System.getProperty("user.dir"), true);
         broker.configureSupportedDialogKinds(MAPPER.createArrayNode()
             .add(RefusalFallbackPrompt.DIALOG_KIND));
@@ -151,7 +154,7 @@ class SdkControlBrokerTest {
         Thread thread = Thread.startVirtualThread(() -> answer.set(broker.ask(
             new RefusalFallbackPrompt.Request("from", "to", null, null,
                 List.of("assistant-refused")))));
-        JsonNode request = waitForFirstLine(buffer);
+        JsonNode request = buffer.awaitFirstJson();
         ObjectNode response = MAPPER.createObjectNode().put("type", "control_response");
         ObjectNode responseEnvelope = response.putObject("response");
         responseEnvelope.put("subtype", "success");
@@ -165,9 +168,9 @@ class SdkControlBrokerTest {
 
     @Test
     void abortingBeforeRetractedRowsFlushCancelsWithoutPublishingADialog() throws Exception {
-        StringWriter buffer = new StringWriter();
+        LineCaptureWriter buffer = new LineCaptureWriter();
         DefaultQuerySession engine = newEngine();
-        SdkControlBroker broker = new SdkControlBroker(new PrintWriter(buffer, true),
+        SdkControlBroker broker = new SdkControlBroker(buffer.printWriter(),
             engine, new PermissionGate(), System.getProperty("user.dir"), true);
         broker.configureSupportedDialogKinds(MAPPER.createArrayNode()
             .add(RefusalFallbackPrompt.DIALOG_KIND));
@@ -176,9 +179,7 @@ class SdkControlBrokerTest {
         Thread thread = Thread.startVirtualThread(() -> answer.set(broker.ask(
             new RefusalFallbackPrompt.Request("from", "to", null, null,
                 List.of("assistant-refused")))));
-        for (int i = 0; i < 100 && thread.getState() != Thread.State.WAITING; i++) {
-            Thread.sleep(5);
-        }
+        awaitParked(thread);
 
         engine.getAbortController().abort("user-cancel");
         thread.join();
@@ -190,8 +191,8 @@ class SdkControlBrokerTest {
 
     @Test
     void closingBeforeRetractedRowsFlushReleasesTheDialogWaiter() throws Exception {
-        StringWriter buffer = new StringWriter();
-        SdkControlBroker broker = new SdkControlBroker(new PrintWriter(buffer, true),
+        LineCaptureWriter buffer = new LineCaptureWriter();
+        SdkControlBroker broker = new SdkControlBroker(buffer.printWriter(),
             newEngine(), new PermissionGate(), System.getProperty("user.dir"), true);
         broker.configureSupportedDialogKinds(MAPPER.createArrayNode()
             .add(RefusalFallbackPrompt.DIALOG_KIND));
@@ -200,9 +201,7 @@ class SdkControlBrokerTest {
         Thread thread = Thread.startVirtualThread(() -> answer.set(broker.ask(
             new RefusalFallbackPrompt.Request("from", "to", null, null,
                 List.of("assistant-refused")))));
-        for (int i = 0; i < 100 && thread.getState() != Thread.State.WAITING; i++) {
-            Thread.sleep(5);
-        }
+        awaitParked(thread);
 
         broker.close();
         thread.join();
@@ -213,9 +212,9 @@ class SdkControlBrokerTest {
 
     @Test
     void abortingARefusalDialogCancelsTheControlRequestAndReturnsCancelled() throws Exception {
-        StringWriter buffer = new StringWriter();
+        LineCaptureWriter buffer = new LineCaptureWriter();
         DefaultQuerySession engine = newEngine();
-        SdkControlBroker broker = new SdkControlBroker(new PrintWriter(buffer, true),
+        SdkControlBroker broker = new SdkControlBroker(buffer.printWriter(),
             engine, new PermissionGate(), System.getProperty("user.dir"));
         broker.configureSupportedDialogKinds(MAPPER.createArrayNode()
             .add(RefusalFallbackPrompt.DIALOG_KIND));
@@ -223,7 +222,7 @@ class SdkControlBrokerTest {
         AtomicReference<RefusalFallbackDecision.Choice> answer = new AtomicReference<>();
         Thread thread = Thread.startVirtualThread(() -> answer.set(broker.ask(
             new RefusalFallbackPrompt.Request("from", "to", null, null, List.of()))));
-        JsonNode request = waitForFirstLine(buffer);
+        JsonNode request = buffer.awaitFirstJson();
 
         engine.getAbortController().abort("user-cancel");
         thread.join();
@@ -257,8 +256,8 @@ class SdkControlBrokerTest {
         SubprocessEnvironment.updateRuntime(
             Map.of("CLAUDE_CODE_USER_DIALOG_TIMEOUT_MS", "5"));
         try {
-            StringWriter buffer = new StringWriter();
-            SdkControlBroker broker = new SdkControlBroker(new PrintWriter(buffer, true),
+            LineCaptureWriter buffer = new LineCaptureWriter();
+            SdkControlBroker broker = new SdkControlBroker(buffer.printWriter(),
                 newEngine(), new PermissionGate(), System.getProperty("user.dir"));
             broker.configureSupportedDialogKinds(MAPPER.createArrayNode()
                 .add(RefusalFallbackPrompt.DIALOG_KIND));
@@ -266,7 +265,7 @@ class SdkControlBrokerTest {
 
             Thread thread = Thread.startVirtualThread(() -> answer.set(broker.ask(
                 new RefusalFallbackPrompt.Request("from", "to", null, null, List.of()))));
-            waitForFirstLine(buffer);
+            buffer.awaitFirstJson();
             thread.join();
 
             assertEquals(RefusalFallbackDecision.Choice.CANCELLED, answer.get());
@@ -277,13 +276,62 @@ class SdkControlBrokerTest {
         }
     }
 
-    private static JsonNode waitForFirstLine(StringWriter buffer) throws Exception {
-        for (int i = 0; i < 200; i++) {
-            String output = buffer.toString().trim();
-            if (!output.isEmpty()) return MAPPER.readTree(output.split("\\R")[0]);
-            Thread.sleep(5);
+    private static void awaitParked(Thread thread) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (thread.getState() != Thread.State.WAITING && System.nanoTime() < deadline) {
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(1));
         }
-        throw new AssertionError("control_request should have been written");
+        assertEquals(Thread.State.WAITING, thread.getState(),
+            "worker thread should be parked waiting on the ordering barrier");
+    }
+
+    private static final class LineCaptureWriter extends Writer {
+        private final StringBuilder all = new StringBuilder();
+        private final StringBuilder currentLine = new StringBuilder();
+        private final BlockingQueue<String> lines = new LinkedBlockingQueue<>();
+
+        PrintWriter printWriter() {
+            return new PrintWriter(this, true);
+        }
+
+        JsonNode awaitFirstJson() throws Exception {
+            String line = lines.poll(5, TimeUnit.SECONDS);
+            assertNotNull(line, "control_request should have been written");
+            return MAPPER.readTree(line);
+        }
+
+        String awaitFirstRequestId() throws Exception {
+            String requestId = awaitFirstJson().path("request_id").asText(null);
+            assertNotNull(requestId, "control_request should carry a request_id");
+            return requestId;
+        }
+
+        @Override
+        public void write(char[] cbuf, int off, int len) {
+            synchronized (all) {
+                all.append(cbuf, off, len);
+                for (int i = off; i < off + len; i++) {
+                    char c = cbuf[i];
+                    if (c == '\n') {
+                        String completed = currentLine.toString().trim();
+                        currentLine.setLength(0);
+                        if (!completed.isEmpty()) lines.offer(completed);
+                    } else if (c != '\r') {
+                        currentLine.append(c);
+                    }
+                }
+            }
+        }
+
+        @Override public void flush() {}
+        @Override public void close() {}
+
+        @Override
+        public String toString() {
+            synchronized (all) {
+                return all.toString();
+            }
+        }
     }
 
     private static ObjectNode controlResponse(String subtype, String requestId, String toolUseId, String behavior) {
@@ -300,27 +348,15 @@ class SdkControlBrokerTest {
 
     @Test
     void matchingSuccessResponseCompletesPendingAskAsAllow() throws Exception {
-        StringWriter sw = new StringWriter();
-        PrintWriter out = new PrintWriter(sw);
+        LineCaptureWriter sw = new LineCaptureWriter();
         DefaultQuerySession engine = newEngine();
-        SdkControlBroker broker = new SdkControlBroker(out, engine, new PermissionGate(), System.getProperty("user.dir"));
+        SdkControlBroker broker = new SdkControlBroker(sw.printWriter(), engine, new PermissionGate(), System.getProperty("user.dir"));
 
         AtomicReference<PermissionAskCallback.Result> result = new AtomicReference<>();
         Thread t = Thread.startVirtualThread(() ->
             result.set(broker.askPermission(PermissionAskContext.simple("Bash", MAPPER.createObjectNode(), "tuA"))));
 
-        // Wait for the control_request to be written, then extract its request_id.
-        String requestId = null;
-        for (int i = 0; i < 200 && requestId == null; i++) {
-            String s = sw.toString().trim();
-            if (!s.isEmpty()) {
-                JsonNode req = MAPPER.readTree(s.split("\n")[0]);
-                requestId = req.path("request_id").asText(null);
-            } else {
-                Thread.sleep(5);
-            }
-        }
-        assertNotNull(requestId, "control_request should have been written");
+        String requestId = sw.awaitFirstRequestId();
 
         ObjectNode response = controlResponse("success", requestId, "tuA", "allow");
         ((ObjectNode) response.path("response").path("response")).putObject("updatedInput");
@@ -335,8 +371,8 @@ class SdkControlBrokerTest {
 
     @Test
     void elicitationUsesGenericControlRequestAndReturnsControllerPayload() throws Exception {
-        StringWriter sw = new StringWriter();
-        SdkControlBroker broker = new SdkControlBroker(new PrintWriter(sw, true),
+        LineCaptureWriter sw = new LineCaptureWriter();
+        SdkControlBroker broker = new SdkControlBroker(sw.printWriter(),
             newEngine(), new PermissionGate(), System.getProperty("user.dir"));
         ObjectNode params = MAPPER.createObjectNode();
         params.put("message", "Choose a value");
@@ -346,13 +382,7 @@ class SdkControlBrokerTest {
         Thread thread = Thread.startVirtualThread(() ->
             result.set(broker.askElicitation("sdk-server", params)));
 
-        JsonNode request = null;
-        for (int i = 0; i < 200 && request == null; i++) {
-            String value = sw.toString().trim();
-            if (!value.isEmpty()) request = MAPPER.readTree(value.split("\\R")[0]);
-            else Thread.sleep(5);
-        }
-        assertNotNull(request);
+        JsonNode request = sw.awaitFirstJson();
         assertEquals("elicitation", request.path("request").path("subtype").asText());
         assertEquals("sdk-server", request.path("request").path("mcp_server_name").asText());
         assertTrue(request.path("request").path("requested_schema").isObject());
@@ -372,10 +402,9 @@ class SdkControlBrokerTest {
 
     @Test
     void elicitationWaitsUntilItsMcpAssistantToolUseWasWritten() throws Exception {
-        StringWriter sw = new StringWriter();
-        PrintWriter out = new PrintWriter(sw, true);
+        LineCaptureWriter sw = new LineCaptureWriter();
         SdkControlBroker broker = new SdkControlBroker(
-            out, newEngine(), new PermissionGate(), System.getProperty("user.dir"), true);
+            sw.printWriter(), newEngine(), new PermissionGate(), System.getProperty("user.dir"), true);
         String toolUseId = "toolu_mcp_elicitation_order";
         ObjectNode params = MAPPER.createObjectNode();
         params.put("message", "Choose a value");
@@ -386,11 +415,7 @@ class SdkControlBrokerTest {
         Thread requestThread = Thread.startVirtualThread(() -> result.set(
             broker.askElicitation("wire-elicit", params, Set.of(toolUseId))));
 
-        for (int i = 0; i < 200
-                && StringUtils.isBlank(sw.toString())
-                && requestThread.getState() != Thread.State.WAITING; i++) {
-            Thread.sleep(5);
-        }
+        awaitParked(requestThread);
         assertTrue(StringUtils.isBlank(sw.toString()),
             "elicitation must not overtake the assistant MCP tool_use output");
 
@@ -399,13 +424,7 @@ class SdkControlBrokerTest {
             AssistantContent.of(List.of(new ToolUseBlock(
                 toolUseId, "mcp__wire-elicit__echo", MAPPER.createObjectNode())))));
 
-        JsonNode request = null;
-        for (int i = 0; i < 200 && request == null; i++) {
-            String value = sw.toString().trim();
-            if (!value.isEmpty()) request = MAPPER.readTree(value.split("\\R")[0]);
-            else Thread.sleep(5);
-        }
-        assertNotNull(request, "elicitation should publish after the assistant row");
+        JsonNode request = sw.awaitFirstJson();
         assertTrue(request.path("request").path("tool_use_id").isMissingNode(),
             "ordering metadata is internal and must not alter the 2.1.197 wire request");
 
@@ -422,25 +441,15 @@ class SdkControlBrokerTest {
 
     @Test
     void matchingErrorResponseCompletesPendingAskAsDeny() throws Exception {
-        StringWriter sw = new StringWriter();
-        PrintWriter out = new PrintWriter(sw);
+        LineCaptureWriter sw = new LineCaptureWriter();
         DefaultQuerySession engine = newEngine();
-        SdkControlBroker broker = new SdkControlBroker(out, engine, new PermissionGate(), System.getProperty("user.dir"));
+        SdkControlBroker broker = new SdkControlBroker(sw.printWriter(), engine, new PermissionGate(), System.getProperty("user.dir"));
 
         AtomicReference<PermissionAskCallback.Result> result = new AtomicReference<>();
         Thread t = Thread.startVirtualThread(() ->
             result.set(broker.askPermission(PermissionAskContext.simple("Bash", MAPPER.createObjectNode(), "tuB"))));
 
-        String requestId = null;
-        for (int i = 0; i < 200 && requestId == null; i++) {
-            String s = sw.toString().trim();
-            if (!s.isEmpty()) {
-                requestId = MAPPER.readTree(s.split("\n")[0]).path("request_id").asText(null);
-            } else {
-                Thread.sleep(5);
-            }
-        }
-        assertNotNull(requestId);
+        String requestId = sw.awaitFirstRequestId();
 
         broker.onControlResponse(controlResponse("error", requestId, null, null));
         t.join();
@@ -489,11 +498,10 @@ class SdkControlBrokerTest {
 
     @Test
     void bashControlRequestMatchesReleased197Shape() throws Exception {
-        StringWriter sw = new StringWriter();
-        PrintWriter out = new PrintWriter(sw);
+        LineCaptureWriter sw = new LineCaptureWriter();
         DefaultQuerySession engine = new DefaultQuerySession(
             QuerySessionSpec.builder().llmClient(NOOP_CLIENT).agentId("agent-7").build());
-        SdkControlBroker broker = new SdkControlBroker(out, engine, new PermissionGate(), System.getProperty("user.dir"));
+        SdkControlBroker broker = new SdkControlBroker(sw.printWriter(), engine, new PermissionGate(), System.getProperty("user.dir"));
 
         ObjectNode input = MAPPER.createObjectNode();
         input.put("command", "rm -f /private/tmp/cc197-can-use-tool-nonexistent");
@@ -509,15 +517,7 @@ class SdkControlBrokerTest {
             .build();
         Thread t = Thread.startVirtualThread(() -> broker.askPermission(ctx));
 
-        String reqJson = null;
-        for (int i = 0; i < 200 && reqJson == null; i++) {
-            String s = sw.toString().trim();
-            if (!s.isEmpty()) reqJson = s.split("\n")[0];
-            else Thread.sleep(5);
-        }
-        assertNotNull(reqJson, "control_request should have been written");
-
-        JsonNode request = MAPPER.readTree(reqJson).path("request");
+        JsonNode request = sw.awaitFirstJson().path("request");
         assertEquals("can_use_tool", request.path("subtype").asText());
         assertEquals("Bash", request.path("tool_name").asText());
         assertEquals("Bash", request.path("display_name").asText());
@@ -556,11 +556,10 @@ class SdkControlBrokerTest {
 
     @Test
     void longBashDescriptionUsesReleased197FiftyCharacterPreview() throws Exception {
-        StringWriter sw = new StringWriter();
-        PrintWriter out = new PrintWriter(sw);
+        LineCaptureWriter sw = new LineCaptureWriter();
         DefaultQuerySession engine = newEngine();
         SdkControlBroker broker = new SdkControlBroker(
-            out, engine, new PermissionGate(), System.getProperty("user.dir"));
+            sw.printWriter(), engine, new PermissionGate(), System.getProperty("user.dir"));
 
         String command = "touch /private/tmp/cc-resume-perm-deny-int-marker-v1";
         assertEquals(52, command.length(), "fixture must cross the released preview limit");
@@ -568,15 +567,7 @@ class SdkControlBrokerTest {
         Thread t = Thread.startVirtualThread(() -> broker.askPermission(
             PermissionAskContext.simple("Bash", input, "tuLongDescription")));
 
-        String reqJson = null;
-        for (int i = 0; i < 200 && reqJson == null; i++) {
-            String value = sw.toString().trim();
-            if (!value.isEmpty()) reqJson = value.split("\n")[0];
-            else Thread.sleep(5);
-        }
-        assertNotNull(reqJson, "control_request should have been written");
-
-        JsonNode request = MAPPER.readTree(reqJson).path("request");
+        JsonNode request = sw.awaitFirstJson().path("request");
         assertEquals("touch /private/tmp/cc-resume-perm-deny-int-marker…",
             request.path("description").asText());
         assertEquals(command, request.path("input").path("command").asText(),
@@ -588,8 +579,8 @@ class SdkControlBrokerTest {
 
     @Test
     void matchedControlResponseIsEchoedBeforePermissionAskContinues() throws Exception {
-        StringWriter sw = new StringWriter();
-        PrintWriter out = new PrintWriter(sw, true);
+        LineCaptureWriter sw = new LineCaptureWriter();
+        PrintWriter out = sw.printWriter();
         DefaultQuerySession engine = newEngine();
         SdkControlBroker broker = new SdkControlBroker(
             out, engine, new PermissionGate(), System.getProperty("user.dir"));
@@ -599,16 +590,7 @@ class SdkControlBrokerTest {
             broker.askPermission(PermissionAskContext.simple(
                 "Bash", MAPPER.createObjectNode().put("command", "rm -f /tmp/x"), "tuEcho"))));
 
-        String requestId = null;
-        for (int i = 0; i < 200 && requestId == null; i++) {
-            String s = sw.toString().trim();
-            if (!s.isEmpty()) {
-                requestId = MAPPER.readTree(s.split("\n")[0]).path("request_id").asText(null);
-            } else {
-                Thread.sleep(5);
-            }
-        }
-        assertNotNull(requestId);
+        String requestId = sw.awaitFirstRequestId();
         ObjectNode response = controlResponse("success", requestId, "tuEcho", "allow");
 
         CliHeadlessOutput.handleSdkControlResponse(response, broker, out);
@@ -622,8 +604,8 @@ class SdkControlBrokerTest {
 
     @Test
     void matchedGenericControlResponseIsNotEchoedWhenReplayIsDisabled() throws Exception {
-        StringWriter sw = new StringWriter();
-        PrintWriter out = new PrintWriter(sw, true);
+        LineCaptureWriter sw = new LineCaptureWriter();
+        PrintWriter out = sw.printWriter();
         DefaultQuerySession engine = newEngine();
         SdkControlBroker broker = new SdkControlBroker(
             out, engine, new PermissionGate(), System.getProperty("user.dir"));
@@ -633,16 +615,7 @@ class SdkControlBrokerTest {
             broker.askMcpMessage("sdk-wire", MAPPER.createObjectNode()
                 .put("jsonrpc", "2.0").put("id", 7).put("method", "tools/list"))));
 
-        String requestId = null;
-        for (int i = 0; i < 200 && requestId == null; i++) {
-            String s = sw.toString().trim();
-            if (!s.isEmpty()) {
-                requestId = MAPPER.readTree(s.split("\n")[0]).path("request_id").asText(null);
-            } else {
-                Thread.sleep(5);
-            }
-        }
-        assertNotNull(requestId);
+        String requestId = sw.awaitFirstRequestId();
         ObjectNode root = MAPPER.createObjectNode().put("type", "control_response");
         ObjectNode response = root.putObject("response");
         response.put("subtype", "success");
@@ -659,11 +632,10 @@ class SdkControlBrokerTest {
 
     @Test
     void sdkMcpToolCallWaitsUntilItsAssistantToolUseWasWritten() throws Exception {
-        StringWriter sw = new StringWriter();
-        PrintWriter out = new PrintWriter(sw, true);
+        LineCaptureWriter sw = new LineCaptureWriter();
         DefaultQuerySession engine = newEngine();
         SdkControlBroker broker = new SdkControlBroker(
-            out, engine, new PermissionGate(), System.getProperty("user.dir"), true);
+            sw.printWriter(), engine, new PermissionGate(), System.getProperty("user.dir"), true);
 
         String toolUseId = "toolu_sdk_order";
         ObjectNode mcpMessage = MAPPER.createObjectNode();
@@ -679,11 +651,7 @@ class SdkControlBrokerTest {
         Thread requestThread = Thread.startVirtualThread(() ->
             result.set(broker.askMcpMessage("sdk-wire", mcpMessage)));
 
-        for (int i = 0; i < 200
-                && StringUtils.isBlank(sw.toString())
-                && requestThread.getState() != Thread.State.WAITING; i++) {
-            Thread.sleep(5);
-        }
+        awaitParked(requestThread);
         assertTrue(StringUtils.isBlank(sw.toString()),
             "tools/call must not overtake the assistant tool_use output");
 
@@ -692,17 +660,7 @@ class SdkControlBrokerTest {
             AssistantContent.of(List.of(new ToolUseBlock(
                 toolUseId, "mcp__sdk-wire__sdk_echo", MAPPER.createObjectNode())))));
 
-        String requestId = null;
-        for (int i = 0; i < 200 && requestId == null; i++) {
-            String value = sw.toString().trim();
-            if (!value.isEmpty()) {
-                requestId = MAPPER.readTree(value.split("\\R")[0])
-                    .path("request_id").asText(null);
-            } else {
-                Thread.sleep(5);
-            }
-        }
-        assertNotNull(requestId, "tools/call should be published after assistant output");
+        String requestId = sw.awaitFirstRequestId();
 
         ObjectNode response = MAPPER.createObjectNode().put("type", "control_response");
         ObjectNode envelope = response.putObject("response");
@@ -718,10 +676,9 @@ class SdkControlBrokerTest {
 
     @Test
     void lifecycleHookCallbackDoesNotWaitForItsSyntheticToolUseId() throws Exception {
-        StringWriter sw = new StringWriter();
-        PrintWriter out = new PrintWriter(sw, true);
+        LineCaptureWriter sw = new LineCaptureWriter();
         SdkControlBroker broker = new SdkControlBroker(
-            out, newEngine(), new PermissionGate(), System.getProperty("user.dir"), true);
+            sw.printWriter(), newEngine(), new PermissionGate(), System.getProperty("user.dir"), true);
 
         ObjectNode input = MAPPER.createObjectNode();
         input.put("hook_event_name", "UserPromptSubmit");
@@ -730,14 +687,7 @@ class SdkControlBrokerTest {
         Thread requestThread = Thread.startVirtualThread(() -> result.set(
             broker.askHookCallback("wire-hook", input, "lifecycle-hook-id")));
 
-        JsonNode request = null;
-        for (int i = 0; i < 200 && request == null; i++) {
-            String value = sw.toString().trim();
-            if (!value.isEmpty()) request = MAPPER.readTree(value.split("\\R")[0]);
-            else Thread.sleep(5);
-        }
-        assertNotNull(request,
-            "a lifecycle hook id is correlation metadata, not an assistant tool_use barrier");
+        JsonNode request = sw.awaitFirstJson();
         assertEquals("hook_callback", request.path("request").path("subtype").asText());
         assertEquals("lifecycle-hook-id",
             request.path("request").path("tool_use_id").asText());
@@ -756,10 +706,9 @@ class SdkControlBrokerTest {
 
     @Test
     void toolHookCallbackWaitsUntilItsAssistantToolUseWasWritten() throws Exception {
-        StringWriter sw = new StringWriter();
-        PrintWriter out = new PrintWriter(sw, true);
+        LineCaptureWriter sw = new LineCaptureWriter();
         SdkControlBroker broker = new SdkControlBroker(
-            out, newEngine(), new PermissionGate(), System.getProperty("user.dir"), true);
+            sw.printWriter(), newEngine(), new PermissionGate(), System.getProperty("user.dir"), true);
 
         String toolUseId = "toolu_hook_order";
         ObjectNode input = MAPPER.createObjectNode();
@@ -769,11 +718,7 @@ class SdkControlBrokerTest {
         Thread requestThread = Thread.startVirtualThread(() -> result.set(
             broker.askHookCallback("wire-tool-hook", input, toolUseId)));
 
-        for (int i = 0; i < 200
-                && StringUtils.isBlank(sw.toString())
-                && requestThread.getState() != Thread.State.WAITING; i++) {
-            Thread.sleep(5);
-        }
+        awaitParked(requestThread);
         assertTrue(StringUtils.isBlank(sw.toString()),
             "a tool hook callback must not overtake its assistant tool_use output");
 
@@ -782,13 +727,7 @@ class SdkControlBrokerTest {
             AssistantContent.of(List.of(new ToolUseBlock(
                 toolUseId, "Bash", MAPPER.createObjectNode())))));
 
-        JsonNode request = null;
-        for (int i = 0; i < 200 && request == null; i++) {
-            String value = sw.toString().trim();
-            if (!value.isEmpty()) request = MAPPER.readTree(value.split("\\R")[0]);
-            else Thread.sleep(5);
-        }
-        assertNotNull(request, "tool hook should publish after the assistant row");
+        JsonNode request = sw.awaitFirstJson();
 
         ObjectNode response = MAPPER.createObjectNode().put("type", "control_response");
         ObjectNode envelope = response.putObject("response");
@@ -824,22 +763,15 @@ class SdkControlBrokerTest {
 
     @Test
     void closeEmitsControlCancelRequest() throws Exception {
-        StringWriter sw = new StringWriter();
-        PrintWriter out = new PrintWriter(sw);
+        LineCaptureWriter sw = new LineCaptureWriter();
         DefaultQuerySession engine = newEngine();
-        SdkControlBroker broker = new SdkControlBroker(out, engine, new PermissionGate(), System.getProperty("user.dir"));
+        SdkControlBroker broker = new SdkControlBroker(sw.printWriter(), engine, new PermissionGate(), System.getProperty("user.dir"));
 
         AtomicReference<PermissionAskCallback.Result> result = new AtomicReference<>();
         Thread t = Thread.startVirtualThread(() ->
             result.set(broker.askPermission(PermissionAskContext.simple("Bash", MAPPER.createObjectNode(), "tuD"))));
 
-        String requestId = null;
-        for (int i = 0; i < 200 && requestId == null; i++) {
-            String s = sw.toString().trim();
-            if (!s.isEmpty()) requestId = MAPPER.readTree(s.split("\n")[0]).path("request_id").asText(null);
-            else Thread.sleep(5);
-        }
-        assertNotNull(requestId);
+        String requestId = sw.awaitFirstRequestId();
 
         broker.close();
         t.join();
@@ -855,22 +787,15 @@ class SdkControlBrokerTest {
 
     @Test
     void invalidBehaviorTreatedAsDeny() throws Exception {
-        StringWriter sw = new StringWriter();
-        PrintWriter out = new PrintWriter(sw);
+        LineCaptureWriter sw = new LineCaptureWriter();
         DefaultQuerySession engine = newEngine();
-        SdkControlBroker broker = new SdkControlBroker(out, engine, new PermissionGate(), System.getProperty("user.dir"));
+        SdkControlBroker broker = new SdkControlBroker(sw.printWriter(), engine, new PermissionGate(), System.getProperty("user.dir"));
 
         AtomicReference<PermissionAskCallback.Result> result = new AtomicReference<>();
         Thread t = Thread.startVirtualThread(() ->
             result.set(broker.askPermission(PermissionAskContext.simple("Bash", MAPPER.createObjectNode(), "tuE"))));
 
-        String requestId = null;
-        for (int i = 0; i < 200 && requestId == null; i++) {
-            String s = sw.toString().trim();
-            if (!s.isEmpty()) requestId = MAPPER.readTree(s.split("\n")[0]).path("request_id").asText(null);
-            else Thread.sleep(5);
-        }
-        assertNotNull(requestId);
+        String requestId = sw.awaitFirstRequestId();
 
         broker.onControlResponse(controlResponse("success", requestId, "tuE", "weird"));
         t.join();
@@ -882,10 +807,9 @@ class SdkControlBrokerTest {
 
     @Test
     void blockedPathIsNotInferredFromOrdinaryToolInput() throws Exception {
-        StringWriter sw = new StringWriter();
-        PrintWriter out = new PrintWriter(sw);
+        LineCaptureWriter sw = new LineCaptureWriter();
         DefaultQuerySession engine = newEngine();
-        SdkControlBroker broker = new SdkControlBroker(out, engine, new PermissionGate(), System.getProperty("user.dir"));
+        SdkControlBroker broker = new SdkControlBroker(sw.printWriter(), engine, new PermissionGate(), System.getProperty("user.dir"));
 
         ObjectNode input = MAPPER.createObjectNode();
         input.put("file_path", "/tmp/foo.txt");
@@ -894,15 +818,7 @@ class SdkControlBrokerTest {
                 .toolUseId("tuBP")
                 .build()));
 
-        String reqJson = null;
-        for (int i = 0; i < 200 && reqJson == null; i++) {
-            String s = sw.toString().trim();
-            if (!s.isEmpty()) reqJson = s.split("\n")[0];
-            else Thread.sleep(5);
-        }
-        assertNotNull(reqJson, "control_request should have been written");
-
-        JsonNode request = MAPPER.readTree(reqJson).path("request");
+        JsonNode request = sw.awaitFirstJson().path("request");
         assertTrue(request.path("blocked_path").isMissingNode());
 
         broker.close();
@@ -913,10 +829,9 @@ class SdkControlBrokerTest {
     void blockedPathPrefersSafetyCheckPathOverInput() throws Exception {
         // When a path-safety check produced a resolved blocked_path, it must take
         // priority over the best-effort file_path extraction from the tool input.
-        StringWriter sw = new StringWriter();
-        PrintWriter out = new PrintWriter(sw);
+        LineCaptureWriter sw = new LineCaptureWriter();
         DefaultQuerySession engine = newEngine();
-        SdkControlBroker broker = new SdkControlBroker(out, engine, new PermissionGate(), System.getProperty("user.dir"));
+        SdkControlBroker broker = new SdkControlBroker(sw.printWriter(), engine, new PermissionGate(), System.getProperty("user.dir"));
 
         ObjectNode input = MAPPER.createObjectNode();
         input.put("file_path", "/tmp/from-input.txt");
@@ -926,15 +841,7 @@ class SdkControlBrokerTest {
                 .blockedPath("/resolved/blocked.txt")
                 .build()));
 
-        String reqJson = null;
-        for (int i = 0; i < 200 && reqJson == null; i++) {
-            String s = sw.toString().trim();
-            if (!s.isEmpty()) reqJson = s.split("\n")[0];
-            else Thread.sleep(5);
-        }
-        assertNotNull(reqJson, "control_request should have been written");
-
-        JsonNode request = MAPPER.readTree(reqJson).path("request");
+        JsonNode request = sw.awaitFirstJson().path("request");
         assertEquals("/resolved/blocked.txt", request.path("blocked_path").asText(null));
 
         broker.close();
@@ -943,23 +850,16 @@ class SdkControlBrokerTest {
 
     @Test
     void allowWithUpdatedPermissionsAppliesAddRules() throws Exception {
-        StringWriter sw = new StringWriter();
-        PrintWriter out = new PrintWriter(sw);
+        LineCaptureWriter sw = new LineCaptureWriter();
         DefaultQuerySession engine = newEngine();
         PermissionGate gate = new PermissionGate();
-        SdkControlBroker broker = new SdkControlBroker(out, engine, gate, System.getProperty("user.dir"));
+        SdkControlBroker broker = new SdkControlBroker(sw.printWriter(), engine, gate, System.getProperty("user.dir"));
 
         AtomicReference<PermissionAskCallback.Result> result = new AtomicReference<>();
         Thread t = Thread.startVirtualThread(() ->
             result.set(broker.askPermission(PermissionAskContext.simple("Bash", MAPPER.createObjectNode(), "tuUP"))));
 
-        String requestId = null;
-        for (int i = 0; i < 200 && requestId == null; i++) {
-            String s = sw.toString().trim();
-            if (!s.isEmpty()) requestId = MAPPER.readTree(s.split("\n")[0]).path("request_id").asText(null);
-            else Thread.sleep(5);
-        }
-        assertNotNull(requestId);
+        String requestId = sw.awaitFirstRequestId();
 
         // success + allow + updatedPermissions: addRules Bash(git:*)
         ObjectNode resp = MAPPER.createObjectNode();
@@ -997,23 +897,16 @@ class SdkControlBrokerTest {
     void allowWithUpdatedPermissionsPersistsToProjectSettings() throws Exception {
         Path tempDir = Files.createTempDirectory("sdk-perm-test");
         String cwd = tempDir.toString();
-        StringWriter sw = new StringWriter();
-        PrintWriter out = new PrintWriter(sw);
+        LineCaptureWriter sw = new LineCaptureWriter();
         DefaultQuerySession engine = newEngine();
         PermissionGate gate = new PermissionGate();
-        SdkControlBroker broker = new SdkControlBroker(out, engine, gate, cwd);
+        SdkControlBroker broker = new SdkControlBroker(sw.printWriter(), engine, gate, cwd);
 
         AtomicReference<PermissionAskCallback.Result> result = new AtomicReference<>();
         Thread t = Thread.startVirtualThread(() ->
             result.set(broker.askPermission(PermissionAskContext.simple("Bash", MAPPER.createObjectNode(), "tuPERS"))));
 
-        String requestId = null;
-        for (int i = 0; i < 200 && requestId == null; i++) {
-            String s = sw.toString().trim();
-            if (!s.isEmpty()) requestId = MAPPER.readTree(s.split("\n")[0]).path("request_id").asText(null);
-            else Thread.sleep(5);
-        }
-        assertNotNull(requestId);
+        String requestId = sw.awaitFirstRequestId();
 
         // success + allow + updatedPermissions(addRules, destination projectSettings)
         ObjectNode resp = MAPPER.createObjectNode();
@@ -1053,22 +946,15 @@ class SdkControlBrokerTest {
 
     @Test
     void denyWithInterruptAbortsEngine() throws Exception {
-        StringWriter sw = new StringWriter();
-        PrintWriter out = new PrintWriter(sw);
+        LineCaptureWriter sw = new LineCaptureWriter();
         DefaultQuerySession engine = newEngine();
-        SdkControlBroker broker = new SdkControlBroker(out, engine, new PermissionGate(), System.getProperty("user.dir"));
+        SdkControlBroker broker = new SdkControlBroker(sw.printWriter(), engine, new PermissionGate(), System.getProperty("user.dir"));
 
         AtomicReference<PermissionAskCallback.Result> result = new AtomicReference<>();
         Thread t = Thread.startVirtualThread(() ->
             result.set(broker.askPermission(PermissionAskContext.simple("Bash", MAPPER.createObjectNode(), "tuINT"))));
 
-        String requestId = null;
-        for (int i = 0; i < 200 && requestId == null; i++) {
-            String s = sw.toString().trim();
-            if (!s.isEmpty()) requestId = MAPPER.readTree(s.split("\n")[0]).path("request_id").asText(null);
-            else Thread.sleep(5);
-        }
-        assertNotNull(requestId);
+        String requestId = sw.awaitFirstRequestId();
 
         ObjectNode resp = MAPPER.createObjectNode();
         resp.put("type", "control_response");
@@ -1119,23 +1005,16 @@ class SdkControlBrokerTest {
 
     @Test
     void allowWithUpdatedPermissionsAppliesAddDirectories() throws Exception {
-        StringWriter sw = new StringWriter();
-        PrintWriter out = new PrintWriter(sw);
+        LineCaptureWriter sw = new LineCaptureWriter();
         DefaultQuerySession engine = newEngine();
         PermissionGate gate = new PermissionGate();
-        SdkControlBroker broker = new SdkControlBroker(out, engine, gate, System.getProperty("user.dir"));
+        SdkControlBroker broker = new SdkControlBroker(sw.printWriter(), engine, gate, System.getProperty("user.dir"));
 
         AtomicReference<PermissionAskCallback.Result> result = new AtomicReference<>();
         Thread t = Thread.startVirtualThread(() ->
             result.set(broker.askPermission(PermissionAskContext.simple("Bash", MAPPER.createObjectNode(), "tuDIR"))));
 
-        String requestId = null;
-        for (int i = 0; i < 200 && requestId == null; i++) {
-            String s = sw.toString().trim();
-            if (!s.isEmpty()) requestId = MAPPER.readTree(s.split("\n")[0]).path("request_id").asText(null);
-            else Thread.sleep(5);
-        }
-        assertNotNull(requestId);
+        String requestId = sw.awaitFirstRequestId();
 
         ObjectNode resp = MAPPER.createObjectNode();
         resp.put("type", "control_response");
@@ -1167,23 +1046,16 @@ class SdkControlBrokerTest {
 
     @Test
     void allowWithSessionDestinationAppliesInSessionSource() throws Exception {
-        StringWriter sw = new StringWriter();
-        PrintWriter out = new PrintWriter(sw);
+        LineCaptureWriter sw = new LineCaptureWriter();
         DefaultQuerySession engine = newEngine();
         PermissionGate gate = new PermissionGate();
-        SdkControlBroker broker = new SdkControlBroker(out, engine, gate, System.getProperty("user.dir"));
+        SdkControlBroker broker = new SdkControlBroker(sw.printWriter(), engine, gate, System.getProperty("user.dir"));
 
         AtomicReference<PermissionAskCallback.Result> result = new AtomicReference<>();
         Thread t = Thread.startVirtualThread(() ->
             result.set(broker.askPermission(PermissionAskContext.simple("Bash", MAPPER.createObjectNode(), "tuSES"))));
 
-        String requestId = null;
-        for (int i = 0; i < 200 && requestId == null; i++) {
-            String s = sw.toString().trim();
-            if (!s.isEmpty()) requestId = MAPPER.readTree(s.split("\n")[0]).path("request_id").asText(null);
-            else Thread.sleep(5);
-        }
-        assertNotNull(requestId);
+        String requestId = sw.awaitFirstRequestId();
 
         ObjectNode resp = MAPPER.createObjectNode();
         resp.put("type", "control_response");
@@ -1219,8 +1091,7 @@ class SdkControlBrokerTest {
 
     @Test
     void allowWithUpdatedPermissionsReplacesAndRemovesOnlyMatchingRuleBucket() throws Exception {
-        StringWriter sw = new StringWriter();
-        PrintWriter out = new PrintWriter(sw);
+        LineCaptureWriter sw = new LineCaptureWriter();
         DefaultQuerySession engine = newEngine();
         PermissionGate gate = new PermissionGate();
         gate.addRules(List.of(
@@ -1230,20 +1101,14 @@ class SdkControlBrokerTest {
                 RuleSource.SESSION, "session:*"),
             PermissionRule.withPattern("Bash", PermissionBehavior.DENY,
                 RuleSource.PROJECT_SETTINGS, "blocked:*")));
-        SdkControlBroker broker = new SdkControlBroker(out, engine, gate, System.getProperty("user.dir"));
+        SdkControlBroker broker = new SdkControlBroker(sw.printWriter(), engine, gate, System.getProperty("user.dir"));
 
         AtomicReference<PermissionAskCallback.Result> result = new AtomicReference<>();
         Thread t = Thread.startVirtualThread(() ->
             result.set(broker.askPermission(PermissionAskContext.simple(
                 "Bash", MAPPER.createObjectNode(), "tuREPLACE"))));
 
-        String requestId = null;
-        for (int i = 0; i < 200 && requestId == null; i++) {
-            String s = sw.toString().trim();
-            if (!s.isEmpty()) requestId = MAPPER.readTree(s.split("\\R")[0]).path("request_id").asText(null);
-            else Thread.sleep(5);
-        }
-        assertNotNull(requestId);
+        String requestId = sw.awaitFirstRequestId();
 
         ObjectNode resp = controlResponse("success", requestId, "tuREPLACE", "allow");
         ObjectNode inner = resp.path("response").with("response");
@@ -1288,23 +1153,17 @@ class SdkControlBrokerTest {
 
     @Test
     void malformedUpdatedPermissionsAreIgnoredAsOneInvalidField() throws Exception {
-        StringWriter sw = new StringWriter();
+        LineCaptureWriter sw = new LineCaptureWriter();
         DefaultQuerySession engine = newEngine();
         PermissionGate gate = new PermissionGate();
-        SdkControlBroker broker = new SdkControlBroker(new PrintWriter(sw), engine, gate,
+        SdkControlBroker broker = new SdkControlBroker(sw.printWriter(), engine, gate,
             System.getProperty("user.dir"));
         AtomicReference<PermissionAskCallback.Result> result = new AtomicReference<>();
         Thread t = Thread.startVirtualThread(() -> result.set(
             broker.askPermission(PermissionAskContext.simple(
                 "Bash", MAPPER.createObjectNode(), "tuBADUP"))));
 
-        String requestId = null;
-        for (int i = 0; i < 200 && requestId == null; i++) {
-            String s = sw.toString().trim();
-            if (!s.isEmpty()) requestId = MAPPER.readTree(s.split("\\R")[0]).path("request_id").asText(null);
-            else Thread.sleep(5);
-        }
-        assertNotNull(requestId);
+        String requestId = sw.awaitFirstRequestId();
 
         ObjectNode response = controlResponse("success", requestId, "tuBADUP", "allow");
         ObjectNode inner = (ObjectNode) response.path("response").path("response");

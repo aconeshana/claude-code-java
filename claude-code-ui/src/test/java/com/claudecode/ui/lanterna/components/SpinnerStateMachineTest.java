@@ -6,29 +6,40 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.AbstractExecutorService;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Delayed;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
  * Unit tests for {@link SpinnerStateMachine} — drives it with a synchronous
- * {@code uiInvoker} (so {@link SpinnerComponent} mutations happen inline) and
- * asserts the observable contract: "meaningful content" tracking (what the
- * executor's auto-restore depends on), verb switching, and spinner start/stop.
+ * {@code uiInvoker}, virtual clock, and manual stall scheduler (so {@link SpinnerComponent}
+ * mutations happen deterministically with zero {@code Thread.sleep} flakiness).
  */
 class SpinnerStateMachineTest {
 
     private static final Consumer<Runnable> SYNC = Runnable::run;
 
-    private final SpinnerComponent spinner = new SpinnerComponent();
+    private final AtomicLong clockMs = new AtomicLong(10_000L);
+    private final ManualStallScheduler stallScheduler = new ManualStallScheduler(clockMs);
+    private final SpinnerComponent spinner = new SpinnerComponent(clockMs::get);
 
     private SpinnerStateMachine newMachine() {
-        return new SpinnerStateMachine(SYNC, spinner);
+        return new SpinnerStateMachine(SYNC, spinner, STALL_MS, POLL_MS,
+            clockMs::get, stallScheduler);
     }
 
     @AfterEach
     void stopSpinner() {
         spinner.stop(); // cancel any animation scheduled by start
+        stallScheduler.shutdownNow();
     }
 
     @Test
@@ -176,14 +187,14 @@ class SpinnerStateMachineTest {
     }
 
     @Test
-    void reshowingSpinnerDoesNotRestartTheTurnClock() throws Exception {
+    void reshowingSpinnerDoesNotRestartTheTurnClock() {
         SpinnerStateMachine m = newMachine();
         m.startTurn("tip", "");
         long turnStart = spinner.turnStartMillis();
 
         m.onStreamTextVisibility(true); // text window open
         assertFalse(spinner.isSpinning());
-        Thread.sleep(25);
+        clockMs.addAndGet(25);
 
         m.onStreamEvent("stream_request_start", "");
 
@@ -196,12 +207,13 @@ class SpinnerStateMachineTest {
     @Test
     void turnClockStartsSynchronouslyBeforeQueuedPresentationRuns() {
         List<Runnable> queuedUi = new ArrayList<>();
-        SpinnerStateMachine machine = new SpinnerStateMachine(queuedUi::add, spinner);
-        long beforeSubmit = System.currentTimeMillis();
+        SpinnerStateMachine machine = new SpinnerStateMachine(
+            queuedUi::add, spinner, STALL_MS, POLL_MS, clockMs::get, stallScheduler);
+        long beforeSubmit = clockMs.get();
 
         machine.startTurn("tip", "");
 
-        assertTrue(spinner.turnStartMillis() >= beforeSubmit,
+        assertEquals(beforeSubmit, spinner.turnStartMillis(),
             "the authoritative turn clock must be anchored at submission, not when the GUI "
                 + "event queue later paints the spinner");
         assertFalse(spinner.isVisible(),
@@ -210,24 +222,22 @@ class SpinnerStateMachineTest {
     }
 
     @Test
-    void permissionPauseAccountingSurvivesSpinnerHideAndReshow() throws Exception {
+    void permissionPauseAccountingSurvivesSpinnerHideAndReshow() {
         SpinnerStateMachine m = newMachine();
         m.startTurn("tip", "");
-        Thread.sleep(100);
+        clockMs.addAndGet(100);
 
         spinner.pauseTimer();
-        Thread.sleep(150);
+        clockMs.addAndGet(150);
         m.onStreamTextVisibility(true); // text window open hides the spinner
         m.onStreamEvent("stream_request_start", "");
-        Thread.sleep(40);
+        clockMs.addAndGet(40);
         spinner.resumeTimer();
-        Thread.sleep(20);
+        clockMs.addAndGet(20);
 
         long activeElapsed = spinner.adjustedElapsedMsForTranscript();
-        assertTrue(activeElapsed >= 90,
-            "active time before the spinner was hidden must not be discarded: " + activeElapsed);
-        assertTrue(activeElapsed < 260,
-            "time spent in the permission dialog must remain excluded: " + activeElapsed);
+        assertEquals(120L, activeElapsed,
+            "active time before/after pause must be preserved while pause time is excluded");
     }
 
     @Test
@@ -303,21 +313,8 @@ class SpinnerStateMachineTest {
     private static final long POLL_MS = 20L;
 
     private SpinnerStateMachine newStallMachine() {
-        return new SpinnerStateMachine(SYNC, spinner, STALL_MS, POLL_MS);
-    }
-
-    private void awaitSpinning(boolean expected, String message) {
-        long deadline = System.currentTimeMillis() + 2_000L;
-        while (System.currentTimeMillis() < deadline) {
-            if (spinner.isSpinning() == expected) return;
-            try {
-                Thread.sleep(10L);
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                throw new AssertionError("interrupted while awaiting spinner state", interrupted);
-            }
-        }
-        assertEquals(expected, spinner.isSpinning(), message);
+        return new SpinnerStateMachine(SYNC, spinner, STALL_MS, POLL_MS,
+            clockMs::get, stallScheduler);
     }
 
     @Test
@@ -328,7 +325,10 @@ class SpinnerStateMachineTest {
         m.onStreamTextVisibility(true);
         assertFalse(spinner.isSpinning(), "text initially yields the spinner");
 
-        awaitSpinning(true, "text that stops advancing must re-show the spinner");
+        stallScheduler.advanceBy(STALL_MS - POLL_MS);
+        assertFalse(spinner.isSpinning(), "spinner stays hidden before stall threshold");
+        stallScheduler.advanceBy(POLL_MS);
+        assertTrue(spinner.isSpinning(), "text that stops advancing must re-show the spinner");
     }
 
     @Test
@@ -336,7 +336,8 @@ class SpinnerStateMachineTest {
         SpinnerStateMachine m = newStallMachine();
         m.startTurn("tip", "");
         m.onStreamTextVisibility(true);
-        awaitSpinning(true, "stall re-shows the spinner");
+        stallScheduler.advanceBy(STALL_MS);
+        assertTrue(spinner.isSpinning(), "stall re-shows the spinner");
 
         m.onStreamEvent("content_block_delta", "more text");
         assertFalse(spinner.isSpinning(),
@@ -352,16 +353,10 @@ class SpinnerStateMachineTest {
         spinner.finishTurnClock();
         spinner.stop();
 
-        long deadline = System.currentTimeMillis() + STALL_MS * 6;
-        while (System.currentTimeMillis() < deadline) {
+        for (int i = 0; i < 10; i++) {
+            stallScheduler.advanceBy(STALL_MS);
             assertFalse(spinner.isSpinning(),
                 "a completed turn must not have its spinner revived by the stall probe");
-            try {
-                Thread.sleep(10L);
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                throw new AssertionError("interrupted", interrupted);
-            }
         }
     }
 
@@ -373,16 +368,123 @@ class SpinnerStateMachineTest {
         m.onStreamTextVisibility(false); // pure-text tail: no tool in flight
         spinner.stop();
 
-        long deadline = System.currentTimeMillis() + STALL_MS * 6;
-        while (System.currentTimeMillis() < deadline) {
+        for (int i = 0; i < 10; i++) {
+            stallScheduler.advanceBy(STALL_MS);
             assertFalse(spinner.isSpinning(),
                 "a closed text window must leave no probe able to re-show the spinner");
-            try {
-                Thread.sleep(10L);
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                throw new AssertionError("interrupted", interrupted);
+        }
+    }
+
+    private static final class ManualStallScheduler extends AbstractExecutorService
+            implements ScheduledExecutorService {
+
+        private final AtomicLong clockMs;
+        private final List<ProbeTask> tasks = new ArrayList<>();
+        private final AtomicBoolean shutdown = new AtomicBoolean();
+
+        ManualStallScheduler(AtomicLong clockMs) {
+            this.clockMs = clockMs;
+        }
+
+        void advanceBy(long deltaMs) {
+            long target = clockMs.get() + deltaMs;
+            while (true) {
+                ProbeTask earliest = null;
+                for (ProbeTask task : List.copyOf(tasks)) {
+                    if (task.isCancelled()) {
+                        tasks.remove(task);
+                        continue;
+                    }
+                    if (task.nextRunMs <= target
+                            && (earliest == null || task.nextRunMs < earliest.nextRunMs)) {
+                        earliest = task;
+                    }
+                }
+                if (earliest == null) break;
+                clockMs.set(earliest.nextRunMs);
+                earliest.command.run();
+                if (!earliest.isCancelled() && earliest.periodMs > 0) {
+                    earliest.nextRunMs += earliest.periodMs;
+                } else {
+                    tasks.remove(earliest);
+                }
             }
+            clockMs.set(target);
+        }
+
+        @Override
+        public ScheduledFuture<?> scheduleWithFixedDelay(
+                Runnable command, long initialDelay, long delay, TimeUnit unit) {
+            ProbeTask task = new ProbeTask(
+                command, clockMs.get() + unit.toMillis(initialDelay), unit.toMillis(delay));
+            tasks.add(task);
+            return task;
+        }
+
+        @Override
+        public ScheduledFuture<?> scheduleAtFixedRate(
+                Runnable command, long initialDelay, long period, TimeUnit unit) {
+            return scheduleWithFixedDelay(command, initialDelay, period, unit);
+        }
+
+        @Override
+        public ScheduledFuture<?> schedule(Runnable command, long delay, TimeUnit unit) {
+            ProbeTask task = new ProbeTask(command, clockMs.get() + unit.toMillis(delay), 0L);
+            tasks.add(task);
+            return task;
+        }
+
+        @Override
+        public <V> ScheduledFuture<V> schedule(Callable<V> callable, long delay, TimeUnit unit) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override public void shutdown() { shutdown.set(true); }
+
+        @Override
+        public List<Runnable> shutdownNow() {
+            shutdown.set(true);
+            tasks.clear();
+            return List.of();
+        }
+
+        @Override public boolean isShutdown() { return shutdown.get(); }
+        @Override public boolean isTerminated() { return shutdown.get(); }
+        @Override public boolean awaitTermination(long timeout, TimeUnit unit) { return true; }
+        @Override public void execute(Runnable command) { command.run(); }
+
+        private final class ProbeTask implements ScheduledFuture<Object> {
+            private final Runnable command;
+            private long nextRunMs;
+            private final long periodMs;
+            private final AtomicBoolean cancelled = new AtomicBoolean();
+
+            ProbeTask(Runnable command, long nextRunMs, long periodMs) {
+                this.command = command;
+                this.nextRunMs = nextRunMs;
+                this.periodMs = periodMs;
+            }
+
+            @Override
+            public long getDelay(TimeUnit unit) {
+                return unit.convert(nextRunMs - clockMs.get(), TimeUnit.MILLISECONDS);
+            }
+
+            @Override
+            public int compareTo(Delayed other) {
+                return Long.compare(
+                    getDelay(TimeUnit.MILLISECONDS), other.getDelay(TimeUnit.MILLISECONDS));
+            }
+
+            @Override
+            public boolean cancel(boolean mayInterruptIfRunning) {
+                return cancelled.compareAndSet(false, true);
+            }
+
+            @Override public boolean isCancelled() { return cancelled.get(); }
+            @Override public boolean isDone() { return cancelled.get(); }
+            @Override public Object get() { return null; }
+            @Override public Object get(long timeout, TimeUnit unit) { return null; }
         }
     }
 }

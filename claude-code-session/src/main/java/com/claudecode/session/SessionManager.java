@@ -495,6 +495,9 @@ public class SessionManager {
         "parent-session".getBytes(UTF_8),
     };
 
+    record MetadataScanStats(int skippedLines, int parsedLines) {
+    }
+
     private static final class ReAppendMetadataAccumulator {
         ObjectNode lastPrompt;
         ObjectNode title;
@@ -505,12 +508,19 @@ public class SessionManager {
         ObjectNode mode;
         ObjectNode worktree;
         ObjectNode parentSession;
+        int skippedLines;
+        int parsedLines;
 
         void acceptLine(byte[] buf, int start, int end) {
-            if (start >= end || isKnownNonMetadataPrefix(buf, start, end)
-                    || !mightBeSessionMetadataBytes(buf, start, end)) {
+            if (start >= end) {
                 return;
             }
+            if (isKnownNonMetadataPrefix(buf, start, end)
+                    || !mightBeSessionMetadataBytes(buf, start, end)) {
+                skippedLines++;
+                return;
+            }
+            parsedLines++;
             String line = new String(buf, start, end - start, UTF_8);
             try {
                 JsonNode parsed = JsonUtils.getMapper().readTree(line);
@@ -540,9 +550,13 @@ public class SessionManager {
      * of scope.
      */
     public void reAppendSessionMetadata(String sessionId) {
-        if (StringUtils.isBlank(sessionId)) return;
+        reAppendSessionMetadataWithStats(sessionId);
+    }
+
+    MetadataScanStats reAppendSessionMetadataWithStats(String sessionId) {
+        if (StringUtils.isBlank(sessionId)) return new MetadataScanStats(0, 0);
         Path file = getSessionFile(sessionId);
-        if (!Files.isReadable(file)) return;
+        if (!Files.isReadable(file)) return new MetadataScanStats(0, 0);
         ReAppendMetadataAccumulator acc = new ReAppendMetadataAccumulator();
         // Stream raw UTF-8 bytes so multi-megabyte conversation lines whose root
         // "type" is user/assistant/progress/system/file-history-snapshot are skipped
@@ -583,6 +597,7 @@ public class SessionManager {
                             continue;
                         }
                         if (isKnownNonMetadataPrefix(buf, pos, read)) {
+                            acc.skippedLines++;
                             skippingLine = true;
                             pos = read;
                             break;
@@ -616,7 +631,7 @@ public class SessionManager {
                 acc.acceptLine(rawLine, 0, lineEnd);
             }
         } catch (IOException _) {
-            return;
+            return new MetadataScanStats(acc.skippedLines, acc.parsedLines);
         }
 
         SessionStorage ss = new SessionStorage();
@@ -629,6 +644,7 @@ public class SessionManager {
         appendMetadataCopy(ss, file, acc.mode, sessionId, "mode");
         appendMetadataCopy(ss, file, acc.worktree, sessionId, null);
         appendMetadataCopy(ss, file, acc.parentSession, sessionId, "parentSessionId");
+        return new MetadataScanStats(acc.skippedLines, acc.parsedLines);
     }
 
     private static int indexOfNewline(byte[] buf, int from, int end) {
