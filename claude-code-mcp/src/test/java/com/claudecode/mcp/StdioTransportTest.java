@@ -223,6 +223,35 @@ class StdioTransportTest {
 
     @Test
     @DisabledOnOs(OS.WINDOWS)
+    void crashedProcessClosingStdinDuringWriteStillReportsExitCodeAndStderr() throws Exception {
+        McpServerConfig config = new McpServerConfig(
+            "crash-write-server",
+            "bash",
+            List.of("-c", "echo 'boom crash stderr' >&2; exec 0<&-; sleep 0.05; exit 42"),
+            Map.of(),
+            false,
+            "stdio"
+        );
+
+        ObjectNode largeParams = MAPPER.createObjectNode();
+        largeParams.put("payload", "x".repeat(256 * 1024));
+
+        StdioTransport transport = new StdioTransport(config);
+        try {
+            transport.start();
+            McpException err = assertThrows(McpException.class,
+                () -> transport.sendRequest("initialize", largeParams));
+            assertTrue(Strings.CS.contains(err.getMessage(), "42"),
+                "Expected exit code 42 in error message, got: " + err.getMessage());
+            assertTrue(Strings.CS.contains(err.getMessage(), "boom crash stderr"),
+                "Expected stderr in error message, got: " + err.getMessage());
+        } finally {
+            transport.close();
+        }
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
     void errorResponseThrows() throws Exception {
         // Server that always returns an error
         McpServerConfig config = new McpServerConfig(

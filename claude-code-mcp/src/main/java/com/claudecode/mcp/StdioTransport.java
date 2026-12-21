@@ -43,6 +43,7 @@ public class StdioTransport implements McpTransport {
     private Process process;
     private BufferedWriter writer;
     private BufferedReader reader;
+    private volatile Thread stderrThread;
     private final AtomicInteger requestId = new AtomicInteger(0);
 
     private final Map<Integer, CompletableFuture<JsonNode>> pending = new ConcurrentHashMap<>();
@@ -87,7 +88,7 @@ public class StdioTransport implements McpTransport {
                 new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8));
 
             Thread.ofVirtual().name("mcp-stdio-read-" + config.name()).start(this::readLoop);
-            Thread.ofVirtual().name("mcp-stdio-err-" + config.name()).start(this::drainStderr);
+            stderrThread = Thread.ofVirtual().name("mcp-stdio-err-" + config.name()).start(this::drainStderr);
 
             LOG.debug("Started MCP server '{}': {} {}", config.name(), config.command(), config.args());
         } catch (IOException e) {
@@ -189,13 +190,21 @@ public class StdioTransport implements McpTransport {
         if (proc != null) {
             if (proc.isAlive()) {
                 try {
-                    proc.waitFor(100, TimeUnit.MILLISECONDS);
+                    proc.waitFor(250, TimeUnit.MILLISECONDS);
                 } catch (InterruptedException _) {
                     Thread.currentThread().interrupt();
                 }
             }
             if (!proc.isAlive()) {
                 exitCode = proc.exitValue();
+                Thread errThread = stderrThread;
+                if (errThread != null && errThread != Thread.currentThread()) {
+                    try {
+                        errThread.join(250);
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
             }
         }
         String stderrSummary;
@@ -232,8 +241,25 @@ public class StdioTransport implements McpTransport {
         try {
             writeLine(JsonUtils.getMapper().writeValueAsString(reply));
         } catch (IOException e) {
-            throw new McpException("Failed to reply to server request on '" + config.name() + "'", e);
+            throw writeFailure("Failed to reply to server request on '" + config.name() + "'", e);
         }
+    }
+
+    private McpException writeFailure(String defaultMessage, IOException cause) {
+        Process proc = process;
+        if (!closed && proc != null) {
+            if (proc.isAlive()) {
+                try {
+                    proc.waitFor(250, TimeUnit.MILLISECONDS);
+                } catch (InterruptedException _) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            if (!proc.isAlive()) {
+                return new McpException(buildExitReason(), cause);
+            }
+        }
+        return new McpException(defaultMessage, cause);
     }
 
     private synchronized void writeLine(String line) throws IOException {
@@ -290,7 +316,7 @@ public class StdioTransport implements McpTransport {
                 writeLine(JsonUtils.getMapper().writeValueAsString(request));
             } catch (IOException e) {
                 pending.remove(id);
-                throw new McpException("Communication error with MCP server '" + config.name() + "'", e);
+                throw writeFailure("Communication error with MCP server '" + config.name() + "'", e);
             }
 
             long timeoutMs = requestTimeoutMs(method);
@@ -340,7 +366,7 @@ public class StdioTransport implements McpTransport {
             if (params != null) notif.set("params", params);
             writeLine(JsonUtils.getMapper().writeValueAsString(notif));
         } catch (IOException e) {
-            throw new McpException("Failed to send notification " + method
+            throw writeFailure("Failed to send notification " + method
                 + " to '" + config.name() + "'", e);
         }
     }

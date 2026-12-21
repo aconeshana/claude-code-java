@@ -268,6 +268,29 @@ class OtelTelemetryFrameworkTest {
     }
 
     @Test
+    void rotatingJsonlWriterRotatesBeforeCoalescedBatchOvershootsMaxBytes(@TempDir Path tempDir)
+            throws Exception {
+        Path logFile = tempDir.resolve("coalesced").resolve(OtlpJsonlFileExporters.LOGS_FILE_NAME);
+        OtlpJsonlFileExporters.RotatingJsonlWriter writer =
+            new OtlpJsonlFileExporters.RotatingJsonlWriter(logFile, 1024L, 2);
+        try {
+            // First flushed record is smaller than the 1024-byte floor (e.g., ~901 bytes).
+            writer.appendLine("a".repeat(900));
+            // Second export is a coalesced shutdown batch whose combined size exceeds maxBytes.
+            writer.appendLine("b".repeat(3000));
+        } finally {
+            writer.close();
+        }
+
+        Path backup1 = logFile.resolveSibling(OtlpJsonlFileExporters.LOGS_FILE_NAME + ".1");
+        assertTrue(Files.isRegularFile(logFile));
+        assertTrue(Files.isRegularFile(backup1),
+            "Expected rotation to .1 when appending coalesced batch would exceed maxBytes");
+        assertEquals(901L, Files.size(backup1));
+        assertEquals(3001L, Files.size(logFile));
+    }
+
+    @Test
     void otlpHttpJsonExporterSendsGzipPayloadsWithStaticAndDynamicHeadersHelper(@TempDir Path tempDir)
             throws Exception {
         List<CapturedRequest> captured = new CopyOnWriteArrayList<>();

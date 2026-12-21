@@ -98,8 +98,8 @@ public final class OtlpJsonlFileExporters {
                         log.warn("[3P telemetry] Refusing to write OTLP JSONL to symlink: {}", targetFile);
                         return;
                     }
-                    rotateIfNeeded();
                     byte[] bytes = (jsonLine + "\n").getBytes(StandardCharsets.UTF_8);
+                    rotateIfNeeded(bytes.length);
                     Files.write(
                         targetFile,
                         bytes,
@@ -110,7 +110,7 @@ public final class OtlpJsonlFileExporters {
             }
         }
 
-        private void rotateIfNeeded() throws IOException {
+        private void rotateIfNeeded(long incomingBytes) throws IOException {
             if (!Files.exists(targetFile) || Files.isSymbolicLink(targetFile)) {
                 return;
             }
@@ -120,7 +120,7 @@ public final class OtlpJsonlFileExporters {
             } catch (NoSuchFileException _) {
                 return;
             }
-            if (size < maxBytes) {
+            if (size <= 0L || (size < maxBytes && size + incomingBytes <= maxBytes)) {
                 return;
             }
             if (maxBackups == 0) {
