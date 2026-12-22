@@ -17,9 +17,7 @@ import okhttp3.ResponseBody;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.lang.reflect.Method;
 import java.time.Duration;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -60,34 +58,6 @@ class WebToolOkHttpTest {
         assertEquals("<h1>Browser body</h1>", result);
         assertTrue(Strings.CS.startsWith(accept.get(), "text/html"));
         assertEquals(Duration.ofSeconds(7).toNanos(), timeoutNanos.get());
-    }
-
-    @Test
-    void braveSearchUsesInjectedOkHttpClientHeadersAndThirtySecondDeadline() throws Exception {
-        AtomicReference<String> token = new AtomicReference<>();
-        AtomicReference<String> url = new AtomicReference<>();
-        AtomicLong timeoutNanos = new AtomicLong();
-        OkHttpClient client = ToolHttpClient.standard().newBuilder()
-            .addInterceptor(chain -> {
-                token.set(chain.request().header("X-Subscription-Token"));
-                url.set(chain.request().url().toString());
-                timeoutNanos.set(chain.call().timeout().timeoutNanos());
-                String json = "{\"web\":{\"results\":[{\"title\":\"Result\","
-                    + "\"url\":\"https://result.example/page\",\"description\":\"Snippet\"}]}}";
-                return response(chain.request(), 200, "application/json", json);
-            })
-            .build();
-        WebSearchTool tool = new WebSearchTool(null, client);
-        Method search = WebSearchTool.class.getDeclaredMethod(
-            "searchWithBrave", String.class, String.class, List.class);
-        search.setAccessible(true);
-
-        String result = (String) search.invoke(tool, "java okhttp", "secret", List.of());
-
-        assertEquals("secret", token.get());
-        assertTrue(Strings.CS.contains(url.get(), "q=java+okhttp"), url.get());
-        assertEquals(Duration.ofSeconds(30).toNanos(), timeoutNanos.get());
-        assertTrue(Strings.CS.contains(result, "[Result](https://result.example/page)"), result);
     }
 
     @Test

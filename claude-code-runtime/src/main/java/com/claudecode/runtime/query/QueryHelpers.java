@@ -519,7 +519,7 @@ final class QueryHelpers {
 
         if (toolSearchEnabled
                 && !engine.getConfig().featureFlags().isEnabled(FeatureFlag.DEFERRED_TOOLS_DELTA)) {
-            List<String> deferredNames = engine.getConfig().toolExecutor().getDeferredToolNames();
+            List<String> deferredNames = engine.getConfig().toolExecutor().getDeferredToolNames(model);
             if (!deferredNames.isEmpty()) {
                 String deferredListing = deferredNames.stream().sorted()
                     .collect(Collectors.joining("\n"));
@@ -792,7 +792,7 @@ final class QueryHelpers {
         QuerySessionSpec config = engine.getConfig();
         if (config.agentId() != null) return null;
         List<String> lines = config.toolExecutor()
-            .workerToolContextLines(CoordinatorMode.defaultSpawnDepth() > 1);
+            .workerToolContextLines(CoordinatorMode.defaultSpawnDepth() > 1, resolveRuntimeModel(engine));
         if (lines.isEmpty()) return null;
         StringBuilder sb = new StringBuilder();
         sb.append("<system-reminder>\n# workerToolsContext\n");

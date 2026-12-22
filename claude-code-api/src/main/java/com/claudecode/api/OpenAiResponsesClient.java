@@ -10,6 +10,7 @@ import com.claudecode.core.message.TextBlock;
 import com.claudecode.core.message.ThinkingBlock;
 import com.claudecode.core.message.ToolUseBlock;
 import com.claudecode.core.message.Usage;
+import com.claudecode.core.message.WebSearchToolResultBlock;
 import com.claudecode.core.metrics.LlmRequestTraceCollector;
 import com.claudecode.core.prompt.SystemPromptConstants;
 import com.claudecode.core.serialization.JsonUtils;
@@ -17,11 +18,14 @@ import com.claudecode.http.HttpCalls;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.net.IDN;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -211,9 +215,35 @@ public final class OpenAiResponsesClient implements LlmClient {
             }
         }
 
+        boolean hasHostedWebSearch = false;
         if (request.tools() != null && !request.tools().isEmpty()) {
-            ArrayNode tools = root.putArray("tools");
+            ArrayNode tools = JsonUtils.getMapper().createArrayNode();
             for (CreateMessageRequest.ToolDefinition tool : request.tools()) {
+                if (isWebSearchServerTool(tool)) {
+                    hasHostedWebSearch = true;
+                    ObjectNode item = tools.addObject();
+                    item.put("type", "web_search");
+                    if (tool.allowedDomains() != null && !tool.allowedDomains().isEmpty()) {
+                        Set<String> normalized = new LinkedHashSet<>();
+                        for (String domain : tool.allowedDomains()) {
+                            String clean = normalizeFilterDomain(domain);
+                            if (StringUtils.isNotBlank(clean)) {
+                                normalized.add(clean);
+                                if (normalized.size() >= 100) {
+                                    break;
+                                }
+                            }
+                        }
+                        if (!normalized.isEmpty()) {
+                            ArrayNode allowed = JsonUtils.getMapper().createArrayNode();
+                            for (String clean : normalized) {
+                                allowed.add(clean);
+                            }
+                            item.putObject("filters").set("allowed_domains", allowed);
+                        }
+                    }
+                    continue;
+                }
                 if (tool.inputSchema() == null) continue;
                 ObjectNode item = tools.addObject();
                 item.put("type", "function");
@@ -224,18 +254,175 @@ public final class OpenAiResponsesClient implements LlmClient {
                     VendorSchemaSanitizer.sanitizeToolSchema(projected, baseUrl, effectiveModel));
                 if (tool.strict() != null) item.put("strict", tool.strict());
             }
+            if (!tools.isEmpty()) {
+                root.set("tools", tools);
+            }
         }
         if (request.toolChoice() != null) {
             if (Strings.CS.equals("tool", request.toolChoice().type())
                     && request.toolChoice().name() != null) {
-                ObjectNode choice = root.putObject("tool_choice");
-                choice.put("type", "function");
-                choice.put("name", request.toolChoice().name());
+                if (hasHostedWebSearch && Strings.CS.equals("web_search", request.toolChoice().name())) {
+                    if (isOpenAiReasoningModel(effectiveModel)) {
+                        root.put("tool_choice", "auto");
+                    } else {
+                        root.putObject("tool_choice").put("type", "web_search");
+                    }
+                } else {
+                    ObjectNode choice = root.putObject("tool_choice");
+                    choice.put("type", "function");
+                    choice.put("name", request.toolChoice().name());
+                }
             } else {
                 root.put("tool_choice", openAiToolChoice(request.toolChoice().type()));
             }
         }
         return LlmWireBodyFinalizer.finalizeForApi(root);
+    }
+
+    static boolean isOpenAiReasoningModel(String model) {
+        if (StringUtils.isBlank(model)) {
+            return false;
+        }
+        String lower = model.trim().toLowerCase(Locale.ROOT);
+        int slash = lower.lastIndexOf('/');
+        String leaf = slash >= 0 ? lower.substring(slash + 1) : lower;
+        return Strings.CS.startsWith(leaf, "o1")
+            || Strings.CS.startsWith(leaf, "o3")
+            || Strings.CS.startsWith(leaf, "o4")
+            || Strings.CS.startsWith(leaf, "gpt-5")
+            || Strings.CS.startsWith(leaf, "codex")
+            || Strings.CS.contains(leaf, "-codex");
+    }
+
+    private static boolean isWebSearchServerTool(CreateMessageRequest.ToolDefinition tool) {
+        if (tool == null) return false;
+        return Strings.CS.startsWith(StringUtils.defaultString(tool.type()), "web_search")
+            || (tool.inputSchema() == null && Strings.CS.equals("web_search", tool.name()));
+    }
+
+    static String normalizeFilterDomain(String raw) {
+        if (StringUtils.isBlank(raw)) {
+            return "";
+        }
+        String trimmed = raw.trim().toLowerCase(Locale.ROOT);
+        if (Strings.CS.startsWith(trimmed, "http://")) {
+            trimmed = trimmed.substring("http://".length());
+        } else if (Strings.CS.startsWith(trimmed, "https://")) {
+            trimmed = trimmed.substring("https://".length());
+        }
+        int end = trimmed.length();
+        for (char sep : new char[] {'/', '?', '#', '\\'}) {
+            int idx = trimmed.indexOf(sep);
+            if (idx >= 0 && idx < end) {
+                end = idx;
+            }
+        }
+        trimmed = trimmed.substring(0, end);
+        if (Strings.CS.contains(trimmed, "@")) {
+            return "";
+        }
+        int colon = trimmed.indexOf(':');
+        if (colon >= 0) {
+            if (!isValidPortSuffix(trimmed.substring(colon + 1))) {
+                return "";
+            }
+            trimmed = trimmed.substring(0, colon);
+        }
+        while (Strings.CS.startsWith(trimmed, "*.")) {
+            trimmed = trimmed.substring(2);
+        }
+        while (Strings.CS.startsWith(trimmed, ".")) {
+            trimmed = trimmed.substring(1);
+        }
+        while (Strings.CS.endsWith(trimmed, ".")) {
+            trimmed = trimmed.substring(0, trimmed.length() - 1);
+        }
+        if (StringUtils.isBlank(trimmed)) {
+            return "";
+        }
+        int asciiDotsBefore = countDots(trimmed);
+        try {
+            trimmed = IDN.toASCII(trimmed, IDN.ALLOW_UNASSIGNED | IDN.USE_STD3_ASCII_RULES)
+                .toLowerCase(Locale.ROOT);
+        } catch (IllegalArgumentException _) {
+            return "";
+        }
+        if (countDots(trimmed) != asciiDotsBefore) {
+            return "";
+        }
+        if (Strings.CS.startsWith(trimmed, "www.")) {
+            trimmed = trimmed.substring(4);
+        }
+        if (StringUtils.isBlank(trimmed) || !Strings.CS.contains(trimmed, ".")
+                || Strings.CS.contains(trimmed, "..")
+                || trimmed.charAt(0) == '-' || trimmed.charAt(trimmed.length() - 1) == '-'
+                || trimmed.charAt(trimmed.length() - 1) == '.') {
+            return "";
+        }
+        for (int i = 0; i < trimmed.length(); i++) {
+            char c = trimmed.charAt(i);
+            boolean ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-';
+            if (!ok) {
+                return "";
+            }
+        }
+        return trimmed;
+    }
+
+    private static boolean isValidPortSuffix(String port) {
+        if (port.isEmpty() || port.length() > 5) {
+            return false;
+        }
+        int value = 0;
+        for (int i = 0; i < port.length(); i++) {
+            char c = port.charAt(i);
+            if (c < '0' || c > '9') {
+                return false;
+            }
+            value = value * 10 + (c - '0');
+        }
+        return value >= 1 && value <= 65535;
+    }
+
+    private static int countDots(String value) {
+        int count = 0;
+        for (int i = 0; i < value.length(); i++) {
+            if (value.charAt(i) == '.') {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static String extractHostedToolError(JsonNode item) {
+        if (item == null || !item.isObject()) {
+            return null;
+        }
+        if (item.hasNonNull("error")) {
+            JsonNode err = item.get("error");
+            if (err.isTextual() && StringUtils.isNotBlank(err.asText())) {
+                return err.asText();
+            }
+            if (err.isObject()) {
+                String code = err.path("code").asText("");
+                String message = err.path("message").asText("");
+                if (StringUtils.isNotBlank(code) && StringUtils.isNotBlank(message)) {
+                    return code + ": " + message;
+                }
+                if (StringUtils.isNotBlank(code)) {
+                    return code;
+                }
+                if (StringUtils.isNotBlank(message)) {
+                    return message;
+                }
+            }
+            return Strings.CS.equals("failed", item.path("status").asText())
+                ? "web_search_failed" : "web_search_error";
+        }
+        if (Strings.CS.equals("failed", item.path("status").asText())) {
+            return "web_search_failed";
+        }
+        return null;
     }
 
     private static boolean containsRedactedThinking(List<?> items) {
@@ -308,13 +495,34 @@ public final class OpenAiResponsesClient implements LlmClient {
         JsonNode root = JsonUtils.getMapper().readTree(responseBody);
         List<ContentBlock> content = new ArrayList<>();
         JsonNode output = root.get("output");
+        Map<String, WebSearchToolResultBlock.Hit> responseCitations = new LinkedHashMap<>();
+        collectCitationsFromOutputArray(output, responseCitations);
         boolean sawFunctionCall = false;
         if (output != null && output.isArray()) {
-            for (JsonNode item : output) {
+            int lastSuccessfulWebSearchIdx = -1;
+            for (int i = 0; i < output.size(); i++) {
+                JsonNode candidate = output.get(i);
+                String type = candidate.path("type").asText("");
+                if ((Strings.CS.equals("web_search_call", type)
+                        || Strings.CS.equals("web_search_preview_call", type))
+                        && HostedTool.from(candidate) != null
+                        && extractHostedToolError(candidate) == null) {
+                    lastSuccessfulWebSearchIdx = i;
+                }
+            }
+            for (int i = 0; i < output.size(); i++) {
+                JsonNode item = output.get(i);
                 if (Strings.CS.equals("function_call", item.path("type").asText())) {
                     sawFunctionCall = true;
                 }
-                appendOutputItem(content, item);
+                boolean aggregatedIntoLaterSearch = lastSuccessfulWebSearchIdx >= 0
+                    && i != lastSuccessfulWebSearchIdx
+                    && extractHostedToolError(item) == null;
+                appendOutputItem(
+                    content,
+                    item,
+                    i == lastSuccessfulWebSearchIdx ? responseCitations : null,
+                    aggregatedIntoLaterSearch);
             }
         }
         String stop = stopReason(root);
@@ -332,7 +540,11 @@ public final class OpenAiResponsesClient implements LlmClient {
             parseUsage(root.get("usage")));
     }
 
-    private static void appendOutputItem(List<ContentBlock> content, JsonNode item) {
+    private static void appendOutputItem(
+            List<ContentBlock> content,
+            JsonNode item,
+            Map<String, WebSearchToolResultBlock.Hit> responseCitations,
+            boolean aggregatedIntoLaterSearch) {
         switch (item.path("type").asText()) {
             case "message" -> {
                 JsonNode parts = item.get("content");
@@ -364,16 +576,90 @@ public final class OpenAiResponsesClient implements LlmClient {
                 }
                 content.add(new ThinkingBlock(summary.toString(), encrypted));
             }
-            default -> appendHostedTool(content, item);
+            default -> appendHostedTool(content, item, responseCitations, aggregatedIntoLaterSearch);
         }
     }
 
-    private static void appendHostedTool(List<ContentBlock> content, JsonNode item) {
+    private static void appendHostedTool(
+            List<ContentBlock> content,
+            JsonNode item,
+            Map<String, WebSearchToolResultBlock.Hit> responseCitations,
+            boolean aggregatedIntoLaterSearch) {
         HostedTool hosted = HostedTool.from(item);
         if (hosted == null) return;
         content.add(new ServerToolUseBlock(hosted.id(), hosted.name(), hosted.input()));
-        content.add(new ServerToolResultBlock(hosted.id(), hosted.name(), item.deepCopy(),
-            item.hasNonNull("error"), item.path("type").asText()));
+        JsonNode resultPayload = item.deepCopy();
+        if ((Strings.CS.equals("web_search", hosted.name())
+                || Strings.CS.equals("web_search_preview", hosted.name()))
+                && resultPayload instanceof ObjectNode obj) {
+            if (aggregatedIntoLaterSearch) {
+                if (obj.get("action") instanceof ObjectNode actionObj) {
+                    actionObj.remove("sources");
+                }
+            } else if (responseCitations != null && !responseCitations.isEmpty()) {
+                ArrayNode citations = obj.putArray("citations");
+                for (WebSearchToolResultBlock.Hit hit : responseCitations.values()) {
+                    ObjectNode entry = citations.addObject();
+                    entry.put("title", hit.title());
+                    entry.put("url", hit.url());
+                }
+            }
+        }
+        content.add(new ServerToolResultBlock(hosted.id(), hosted.name(), resultPayload,
+            extractHostedToolError(item) != null, item.path("type").asText()));
+    }
+
+    private static void collectCitationsFromActionSources(
+            JsonNode action, Map<String, WebSearchToolResultBlock.Hit> out) {
+        if (action == null || !action.isObject()) return;
+        JsonNode sources = action.get("sources");
+        if (sources == null || !sources.isArray()) return;
+        for (JsonNode source : sources) {
+            String url = source.path("url").asText("");
+            if (StringUtils.isBlank(url)) continue;
+            String title = source.path("title").asText("");
+            if (StringUtils.isBlank(title)) title = url;
+            out.putIfAbsent(url, new WebSearchToolResultBlock.Hit(title, url));
+        }
+    }
+
+    private static void collectCitationsFromAnnotation(
+            JsonNode ann, Map<String, WebSearchToolResultBlock.Hit> out) {
+        if (ann == null || !ann.isObject()) return;
+        if (!Strings.CS.equals("url_citation", ann.path("type").asText())) return;
+        String url = ann.path("url").asText("");
+        if (StringUtils.isBlank(url)) return;
+        String title = ann.path("title").asText("");
+        if (StringUtils.isBlank(title)) title = url;
+        out.putIfAbsent(url, new WebSearchToolResultBlock.Hit(title, url));
+    }
+
+    private static void collectCitationsFromMessageItem(
+            JsonNode item, Map<String, WebSearchToolResultBlock.Hit> out) {
+        if (item == null || !item.isObject()) return;
+        JsonNode parts = item.get("content");
+        if (parts == null || !parts.isArray()) return;
+        for (JsonNode part : parts) {
+            JsonNode annotations = part.get("annotations");
+            if (annotations == null || !annotations.isArray()) continue;
+            for (JsonNode ann : annotations) {
+                collectCitationsFromAnnotation(ann, out);
+            }
+        }
+    }
+
+    private static void collectCitationsFromOutputArray(
+            JsonNode output, Map<String, WebSearchToolResultBlock.Hit> out) {
+        if (output == null || !output.isArray()) return;
+        for (JsonNode item : output) {
+            String type = item.path("type").asText("");
+            if ((Strings.CS.equals("web_search_call", type) || Strings.CS.equals("web_search_preview_call", type))
+                    && extractHostedToolError(item) == null) {
+                collectCitationsFromActionSources(item.get("action"), out);
+            } else if (Strings.CS.equals("message", type)) {
+                collectCitationsFromMessageItem(item, out);
+            }
+        }
     }
 
     private static JsonNode parseArguments(String arguments) {
@@ -434,16 +720,28 @@ public final class OpenAiResponsesClient implements LlmClient {
         return config.model();
     }
 
+    @Override
+    public String providerName() {
+        return "openai_responses";
+    }
+
     static final class ResponsesEventTranslator implements EventSourceStreamBridge.EventTranslator {
+        private static final int WEB_SEARCH_RESULT_INDEX = -1000;
         private final Map<Integer, FunctionCallState> calls = new LinkedHashMap<>();
         private final Map<Integer, Boolean> textBlocks = new LinkedHashMap<>();
         private final Map<Integer, Boolean> reasoningBlocks = new LinkedHashMap<>();
         private final Map<String, Integer> reasoningParts = new LinkedHashMap<>();
         private final Map<String, Integer> activeReasoningByItem = new LinkedHashMap<>();
+        private final Map<String, WebSearchToolResultBlock.Hit> webSearchCitations = new LinkedHashMap<>();
+        private final Set<String> emittedHostedIds = new LinkedHashSet<>();
+        private final Set<Integer> occupiedOutputIndices = new LinkedHashSet<>();
         private final TextCallRescue.StreamBuffer textRescue;
         private int nextReasoningIndex = -1;
         private int maxOutputIndex;
         private Integer lastTextIndex;
+        private String lastWebSearchCallId;
+        private String lastSuccessfulWebSearchCallId;
+        private String lastWebSearchError;
         private String responseId;
         private String model;
         private boolean finished;
@@ -466,6 +764,7 @@ public final class OpenAiResponsesClient implements LlmClient {
                 case "response.output_text.delta" -> {
                     int index = event.path("output_index").asInt(0);
                     maxOutputIndex = Math.max(maxOutputIndex, index);
+                    lastTextIndex = index;
                     String immediate = textRescue.onTextDelta(event.path("delta").asText(""));
                     if (StringUtils.isNotEmpty(immediate)) {
                         ensureTextStarted(index, sink);
@@ -474,6 +773,8 @@ public final class OpenAiResponsesClient implements LlmClient {
                     }
                 }
                 case "response.output_text.done" -> stopText(event.path("output_index").asInt(0), event, sink);
+                case "response.output_text.annotation.added" ->
+                    collectCitationsFromAnnotation(event.path("annotation"), webSearchCitations);
                 case "response.reasoning_text.delta", "response.reasoning_summary.delta",
                      "response.reasoning_summary_text.delta" -> {
                     int index = reasoningIndex(event, sink);
@@ -523,6 +824,7 @@ public final class OpenAiResponsesClient implements LlmClient {
 
         private void ensureTextStarted(int index, Consumer<StreamEvent> sink) {
             lastTextIndex = index;
+            occupiedOutputIndices.add(index);
             if (textBlocks.putIfAbsent(index, Boolean.TRUE) == null) {
                 sink.accept(new StreamEvent.ContentBlockStart(index, new TextBlock("")));
             }
@@ -602,16 +904,12 @@ public final class OpenAiResponsesClient implements LlmClient {
             }
             HostedTool hosted = HostedTool.from(item);
             if (hosted != null) {
-                sink.accept(new StreamEvent.ContentBlockStart(index,
-                    new ServerToolUseBlock(hosted.id(), hosted.name(), hosted.input()), event));
-                sink.accept(new StreamEvent.ContentBlockStop(index, event));
-                sink.accept(new StreamEvent.ContentBlockStart(index,
-                    new ServerToolResultBlock(hosted.id(), hosted.name(), item.deepCopy(),
-                        item.hasNonNull("error"), item.path("type").asText()), event));
-                sink.accept(new StreamEvent.ContentBlockStop(index, event));
+                emittedHostedIds.add(hosted.id());
+                emitHostedTool(index, hosted, item, event, sink);
                 return;
             }
             if (Strings.CS.equals("message", item.path("type").asText())) {
+                collectCitationsFromMessageItem(item, webSearchCitations);
                 stopText(index, event, sink);
                 return;
             }
@@ -625,9 +923,36 @@ public final class OpenAiResponsesClient implements LlmClient {
             calls.remove(index);
         }
 
+        private void emitHostedTool(
+                int index, HostedTool hosted, JsonNode item, JsonNode event, Consumer<StreamEvent> sink) {
+            occupiedOutputIndices.add(index);
+            sink.accept(new StreamEvent.ContentBlockStart(index,
+                new ServerToolUseBlock(hosted.id(), hosted.name(), hosted.input()), event));
+            if (hosted.input() != null && !hosted.input().isEmpty()) {
+                sink.accept(new StreamEvent.ContentBlockDelta(index,
+                    new Delta.InputJsonDelta(hosted.input().toString()), event));
+            }
+            sink.accept(new StreamEvent.ContentBlockStop(index, event));
+            String hostedError = extractHostedToolError(item);
+            sink.accept(new StreamEvent.ContentBlockStart(index,
+                new ServerToolResultBlock(hosted.id(), hosted.name(), item.deepCopy(),
+                    hostedError != null, item.path("type").asText()), event));
+            sink.accept(new StreamEvent.ContentBlockStop(index, event));
+            if (Strings.CS.equals("web_search", hosted.name())
+                    || Strings.CS.equals("web_search_preview", hosted.name())) {
+                lastWebSearchCallId = hosted.id();
+                if (hostedError == null) {
+                    lastSuccessfulWebSearchCallId = hosted.id();
+                    collectCitationsFromActionSources(item.get("action"), webSearchCitations);
+                }
+                lastWebSearchError = hostedError;
+            }
+        }
+
         private void emitCall(int index, FunctionCallState state, JsonNode event, Consumer<StreamEvent> sink) {
             if (state.emitted) return;
             state.emitted = true;
+            occupiedOutputIndices.add(index);
             String arguments = state.arguments.isEmpty() ? "{}" : state.arguments.toString();
             parseArguments(arguments);
             sink.accept(new StreamEvent.ContentBlockStart(index,
@@ -699,6 +1024,7 @@ public final class OpenAiResponsesClient implements LlmClient {
             if (!rescued.calls().isEmpty()) {
                 for (TextCallRescue.WrittenCall wc : rescued.calls()) {
                     int idx = ++maxOutputIndex;
+                    occupiedOutputIndices.add(idx);
                     sink.accept(new StreamEvent.ContentBlockStart(idx,
                         new ToolUseBlock(TextCallRescue.nextCallId(), wc.name(),
                             JsonUtils.getMapper().createObjectNode()), raw));
@@ -707,6 +1033,33 @@ public final class OpenAiResponsesClient implements LlmClient {
                     sink.accept(new StreamEvent.ContentBlockStop(idx, raw));
                 }
                 stop = "tool_use";
+            }
+
+            JsonNode output = response.path("output");
+            collectCitationsFromOutputArray(output, webSearchCitations);
+            if (output.isArray()) {
+                for (int i = 0; i < output.size(); i++) {
+                    JsonNode item = output.get(i);
+                    HostedTool hosted = HostedTool.from(item);
+                    if (hosted != null
+                            && (Strings.CS.equals("web_search", hosted.name())
+                                || Strings.CS.equals("web_search_preview", hosted.name()))
+                            && emittedHostedIds.add(hosted.id())) {
+                        int targetIdx = occupiedOutputIndices.contains(i) ? ++maxOutputIndex : i;
+                        maxOutputIndex = Math.max(maxOutputIndex, targetIdx);
+                        emitHostedTool(targetIdx, hosted, item, raw, sink);
+                    }
+                }
+            }
+            if (lastWebSearchCallId != null) {
+                boolean hasSuccessfulSearch = lastSuccessfulWebSearchCallId != null;
+                String targetId = hasSuccessfulSearch ? lastSuccessfulWebSearchCallId : lastWebSearchCallId;
+                String errorCode = hasSuccessfulSearch ? null : lastWebSearchError;
+                List<WebSearchToolResultBlock.Hit> hits = errorCode != null
+                    ? null : List.copyOf(webSearchCitations.values());
+                sink.accept(new StreamEvent.ContentBlockStart(WEB_SEARCH_RESULT_INDEX,
+                    new WebSearchToolResultBlock(targetId, hits, errorCode), raw));
+                sink.accept(new StreamEvent.ContentBlockStop(WEB_SEARCH_RESULT_INDEX, raw));
             }
 
             sink.accept(new StreamEvent.MessageDelta(

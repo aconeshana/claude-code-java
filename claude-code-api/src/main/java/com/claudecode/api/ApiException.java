@@ -50,6 +50,7 @@ public class ApiException extends RuntimeException implements FriendlyApiError {
         this.friendlyMessage = friendlyMessage;
     }
 
+    @Override
     public int statusCode() {
         return statusCode;
     }

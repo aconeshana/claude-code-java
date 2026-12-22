@@ -5,11 +5,13 @@ import com.claudecode.core.message.ContentBlock;
 import com.claudecode.core.message.DocumentBlock;
 import com.claudecode.core.message.ImageBlock;
 import com.claudecode.core.message.RedactedThinkingBlock;
+import com.claudecode.core.message.ServerToolUseBlock;
 import com.claudecode.core.message.TextBlock;
 import com.claudecode.core.message.ThinkingBlock;
 import com.claudecode.core.message.ToolResultBlock;
 import com.claudecode.core.message.ToolUseBlock;
 import com.claudecode.core.message.Usage;
+import com.claudecode.core.message.WebSearchToolResultBlock;
 import com.claudecode.core.metrics.LlmRequestTraceCollector;
 import com.claudecode.core.model.ModelNames;
 import com.claudecode.core.prompt.SystemPromptConstants;
@@ -190,6 +192,11 @@ public final class GeminiClient implements LlmClient {
         return config.model();
     }
 
+    @Override
+    public String providerName() {
+        return "gemini";
+    }
+
     private String resolveModelId(CreateMessageRequest request) {
         String raw = request != null && StringUtils.isNotBlank(request.model())
             ? request.model() : config.model();
@@ -297,10 +304,24 @@ public final class GeminiClient implements LlmClient {
         if (signedParts > 0) {
             opts.put("thought_signatures_attached", signedParts);
         }
-        int declCount = body.path("tools").isArray() && !body.path("tools").isEmpty()
-            ? body.path("tools").get(0).path("functionDeclarations").size() : 0;
+        int declCount = countFunctionDeclarations(body);
         opts.put("tools_count", declCount);
         trace.recordWireDispatch("gemini", basePrefix, effectiveModel, opts);
+    }
+
+    static int countFunctionDeclarations(JsonNode body) {
+        JsonNode tools = body.path("tools");
+        if (!tools.isArray()) {
+            return 0;
+        }
+        int total = 0;
+        for (JsonNode tool : tools) {
+            JsonNode decls = tool.path("functionDeclarations");
+            if (decls.isArray()) {
+                total += decls.size();
+            }
+        }
+        return total;
     }
 
     private static int countThoughtSignatures(JsonNode contents) {
@@ -375,8 +396,16 @@ public final class GeminiClient implements LlmClient {
         boolean toolChoiceNone = request.toolChoice() != null
             && Strings.CS.equals("none", request.toolChoice().type());
         if (request.tools() != null && !request.tools().isEmpty() && !toolChoiceNone) {
+            boolean hasGoogleSearch = false;
             ArrayNode decls = JsonUtils.getMapper().createArrayNode();
             for (CreateMessageRequest.ToolDefinition tool : request.tools()) {
+                if (isWebSearchServerTool(tool)) {
+                    hasGoogleSearch = true;
+                    continue;
+                }
+                if (tool.inputSchema() == null) {
+                    continue;
+                }
                 ObjectNode decl = decls.addObject();
                 decl.put("name", toGeminiFuncName(tool.name()));
                 if (StringUtils.isNotBlank(tool.description())) {
@@ -384,23 +413,34 @@ public final class GeminiClient implements LlmClient {
                 }
                 decl.set("parametersJsonSchema", VendorSchemaSanitizer.normalizeForGemini(tool.inputSchema()));
             }
-            ArrayNode toolsArr = root.putArray("tools");
-            toolsArr.addObject().set("functionDeclarations", decls);
-
-            ObjectNode fcConfig = root.putObject("toolConfig").putObject("functionCallingConfig");
-            if (request.toolChoice() != null) {
-                String tcType = request.toolChoice().type();
-                if (Strings.CS.equals("any", tcType) || Strings.CS.equals("required", tcType)) {
-                    fcConfig.put("mode", "ANY");
-                } else if (Strings.CS.equals("tool", tcType)
-                        && StringUtils.isNotBlank(request.toolChoice().name())) {
-                    fcConfig.put("mode", "ANY");
-                    fcConfig.putArray("allowedFunctionNames").add(toGeminiFuncName(request.toolChoice().name()));
-                } else {
-                    fcConfig.put("mode", "AUTO");
+            if (hasGoogleSearch || !decls.isEmpty()) {
+                ArrayNode toolsArr = root.putArray("tools");
+                if (hasGoogleSearch) {
+                    toolsArr.addObject().putObject("google_search");
                 }
-            } else {
-                fcConfig.put("mode", "AUTO");
+                if (!decls.isEmpty()) {
+                    toolsArr.addObject().set("functionDeclarations", decls);
+                    ObjectNode toolCfg = root.putObject("toolConfig");
+                    if (hasGoogleSearch) {
+                        toolCfg.put("includeServerSideToolInvocations", true);
+                    }
+                    ObjectNode fcConfig = toolCfg.putObject("functionCallingConfig");
+                    if (request.toolChoice() != null) {
+                        String tcType = request.toolChoice().type();
+                        if (Strings.CS.equals("any", tcType) || Strings.CS.equals("required", tcType)) {
+                            fcConfig.put("mode", "ANY");
+                        } else if (Strings.CS.equals("tool", tcType)
+                                && StringUtils.isNotBlank(request.toolChoice().name())
+                                && !(hasGoogleSearch && Strings.CS.equals("web_search", request.toolChoice().name()))) {
+                            fcConfig.put("mode", "ANY");
+                            fcConfig.putArray("allowedFunctionNames").add(toGeminiFuncName(request.toolChoice().name()));
+                        } else {
+                            fcConfig.put("mode", "AUTO");
+                        }
+                    } else {
+                        fcConfig.put("mode", "AUTO");
+                    }
+                }
             }
         } else if (toolChoiceNone && request.tools() != null && !request.tools().isEmpty()) {
             root.putObject("toolConfig").putObject("functionCallingConfig").put("mode", "NONE");
@@ -583,7 +623,9 @@ public final class GeminiClient implements LlmClient {
         }
 
         if (request.thinking() != null && Strings.CS.equals("disabled", request.thinking().type())) {
-            gen.putObject("thinkingConfig").put("thinkingBudget", 0);
+            if (!cannotDisableGeminiThinking(model)) {
+                gen.putObject("thinkingConfig").put("thinkingBudget", 0);
+            }
         } else {
             String effort = ReasoningNormalizer.resolveEffectiveEffort(request);
             if (StringUtils.isNotBlank(effort)) {
@@ -636,6 +678,11 @@ public final class GeminiClient implements LlmClient {
 
     private static boolean isGeminiGenerationThreeOrNewer(String model) {
         return geminiGeneration(model) >= 3;
+    }
+
+    static boolean cannotDisableGeminiThinking(String model) {
+        return isGeminiGenerationThreeOrNewer(model)
+            || (geminiGeneration(model) >= 2 && Strings.CI.contains(model, "-pro"));
     }
 
     private static String toGeminiThinkingLevel(String effort, String model) {
@@ -697,6 +744,22 @@ public final class GeminiClient implements LlmClient {
                         sawToolCall = true;
                     }
                 }
+            }
+            List<String> groundingQueries = new ArrayList<>();
+            Map<String, WebSearchToolResultBlock.Hit> groundingHits = new LinkedHashMap<>();
+            if (extractGrounding(cand, groundingQueries, groundingHits)) {
+                String srvId = "srvtoolu_gem_" + UUID.randomUUID().toString().substring(0, 8);
+                ObjectNode input = JsonUtils.getMapper().createObjectNode();
+                if (!groundingQueries.isEmpty()) {
+                    input.put("query", groundingQueries.getFirst());
+                }
+                int insertAt = 0;
+                while (insertAt < blocks.size() && blocks.get(insertAt) instanceof ThinkingBlock) {
+                    insertAt++;
+                }
+                blocks.add(insertAt, new ServerToolUseBlock(srvId, "web_search", input));
+                blocks.add(insertAt + 1,
+                    new WebSearchToolResultBlock(srvId, List.copyOf(groundingHits.values()), null));
             }
             String finishReason = cand.path("finishReason").asText("");
             if (!sawToolCall && (Strings.CS.equals("MALFORMED_FUNCTION_CALL", finishReason)
@@ -871,13 +934,58 @@ public final class GeminiClient implements LlmClient {
             .replace(SystemPromptConstants.SYSTEM_PROMPT_DYNAMIC_BOUNDARY, "");
     }
 
+    private static boolean isWebSearchServerTool(CreateMessageRequest.ToolDefinition tool) {
+        if (tool == null) return false;
+        return Strings.CS.startsWith(StringUtils.defaultString(tool.type()), "web_search")
+            || (tool.inputSchema() == null && Strings.CS.equals("web_search", tool.name()));
+    }
+
+    private static boolean extractGrounding(
+            JsonNode cand, List<String> queriesOut, Map<String, WebSearchToolResultBlock.Hit> hitsOut) {
+        JsonNode meta = firstObject(cand, "groundingMetadata", "grounding_metadata");
+        if (meta == null) return false;
+        boolean found = false;
+        JsonNode queries = meta.hasNonNull("webSearchQueries")
+            ? meta.get("webSearchQueries") : meta.get("web_search_queries");
+        if (queries != null && queries.isArray()) {
+            for (JsonNode q : queries) {
+                String text = q.asText("");
+                if (StringUtils.isNotBlank(text)) {
+                    found = true;
+                    if (!queriesOut.contains(text)) queriesOut.add(text);
+                }
+            }
+        }
+        JsonNode chunks = meta.hasNonNull("groundingChunks")
+            ? meta.get("groundingChunks") : meta.get("grounding_chunks");
+        if (chunks != null && chunks.isArray()) {
+            for (JsonNode chunk : chunks) {
+                JsonNode web = firstObject(chunk, "web", "web");
+                if (web == null) continue;
+                String uri = firstText(web, "uri", "url");
+                if (StringUtils.isBlank(uri)) continue;
+                String title = firstText(web, "title", "title", uri);
+                if (StringUtils.isBlank(title)) title = uri;
+                found = true;
+                hitsOut.putIfAbsent(uri, new WebSearchToolResultBlock.Hit(title, uri));
+            }
+        }
+        return found;
+    }
+
     private static final class GeminiStreamTranslator implements EventSourceStreamBridge.EventTranslator {
+        private static final int WEB_SEARCH_RESULT_INDEX = -1000;
         private final String fallbackModel;
         private final Set<String> offeredTools;
         private final TextCallRescue.StreamBuffer textRescue;
+        private final List<String> groundingQueries = new ArrayList<>();
+        private final Map<String, WebSearchToolResultBlock.Hit> groundingHits = new LinkedHashMap<>();
         private boolean started;
         private boolean finished;
         private boolean sawToolCall;
+        private boolean groundingSeen;
+        private boolean groundingUseEmitted;
+        private String groundingToolUseId;
         private Integer thinkingBlockIndex;
         private Integer textBlockIndex;
         private int nextBlockIndex;
@@ -925,6 +1033,16 @@ public final class GeminiClient implements LlmClient {
                 if (parts.isArray()) {
                     for (JsonNode part : parts) {
                         processPart(part, chunk, sink);
+                    }
+                }
+                if (extractGrounding(cand, groundingQueries, groundingHits)) {
+                    groundingSeen = true;
+                    if (groundingToolUseId == null) {
+                        groundingToolUseId = "srvtoolu_gem_" + UUID.randomUUID().toString().substring(0, 8);
+                    }
+                    if (!groundingUseEmitted && !groundingQueries.isEmpty()
+                            && textBlockIndex == null && thinkingBlockIndex == null) {
+                        emitGroundingServerToolUse(groundingQueries.getFirst(), chunk, sink);
                     }
                 }
                 String finishReason = cand.path("finishReason").asText("");
@@ -1073,11 +1191,43 @@ public final class GeminiClient implements LlmClient {
                 }
                 finalStopReason = "tool_use";
             }
+            if (groundingSeen) {
+                if (groundingToolUseId == null) {
+                    groundingToolUseId = "srvtoolu_gem_" + UUID.randomUUID().toString().substring(0, 8);
+                }
+                if (!groundingUseEmitted) {
+                    emitGroundingServerToolUse(
+                        groundingQueries.isEmpty() ? "" : groundingQueries.getFirst(), null, sink);
+                }
+                sink.accept(new StreamEvent.ContentBlockStart(WEB_SEARCH_RESULT_INDEX,
+                    new WebSearchToolResultBlock(
+                        groundingToolUseId, List.copyOf(groundingHits.values()), null),
+                    null));
+                sink.accept(new StreamEvent.ContentBlockStop(WEB_SEARCH_RESULT_INDEX, null));
+            }
 
             String stop = sawToolCall ? "tool_use"
                 : (finalStopReason != null ? finalStopReason : "end_turn");
             sink.accept(new StreamEvent.MessageDelta(new MessageDeltaData(stop, null), latestUsage));
             sink.accept(new StreamEvent.MessageStop());
+        }
+
+        private void emitGroundingServerToolUse(String query, JsonNode rawChunk, Consumer<StreamEvent> sink) {
+            groundingUseEmitted = true;
+            closeThinking(rawChunk, sink);
+            closeText(rawChunk, sink);
+            ObjectNode input = JsonUtils.getMapper().createObjectNode();
+            if (StringUtils.isNotBlank(query)) {
+                input.put("query", query);
+            }
+            int idx = nextBlockIndex++;
+            sink.accept(new StreamEvent.ContentBlockStart(
+                idx, new ServerToolUseBlock(groundingToolUseId, "web_search", input), rawChunk));
+            if (!input.isEmpty()) {
+                sink.accept(new StreamEvent.ContentBlockDelta(
+                    idx, new Delta.InputJsonDelta(input.toString()), rawChunk));
+            }
+            sink.accept(new StreamEvent.ContentBlockStop(idx, rawChunk));
         }
     }
 }

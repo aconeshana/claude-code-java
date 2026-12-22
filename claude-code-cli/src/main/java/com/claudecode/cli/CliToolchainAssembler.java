@@ -19,11 +19,13 @@ import com.claudecode.core.engine.SessionIdentity;
 import com.claudecode.core.engine.StreamingClient;
 import com.claudecode.core.engine.SubAgentLifecycleListener;
 import com.claudecode.core.engine.ToolSearchGate;
+import com.claudecode.core.engine.WebSearchGate;
 import com.claudecode.core.message.SkillListingEntry;
 import com.claudecode.core.model.CustomModelCatalog;
 import com.claudecode.core.model.CustomModelConfig;
 import com.claudecode.core.model.ModelApiProtocol;
 import com.claudecode.core.model.ModelCatalog;
+import com.claudecode.core.model.ModelNames;
 import com.claudecode.core.platform.Platform;
 import com.claudecode.core.process.SubprocessEnvironment;
 import com.claudecode.core.prompt.SystemPromptConfig;
@@ -115,6 +117,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
@@ -189,6 +192,7 @@ final class CliToolchainAssembler {
 
         StreamingClient client;
         LlmClient llmClient = null;
+        CustomModelRoutingClient routingClient = null;
         ApiConfig.ApiProvider resolvedApiProvider = ApiProviderResolver.resolve();
         ConfigLoader.Credentials credentials = resolveFallbackCredentials(
             workspace.configLoader(), resolvedApiProvider, modelOptions.apiKey());
@@ -210,8 +214,9 @@ final class CliToolchainAssembler {
                 fallbackClient = new CredentialGuardedLlmClient(
                     fallbackClient, modelAvailability.showBuiltInModelFamilies());
             }
-            llmClient = CustomModelRoutingClient.standard(
+            routingClient = CustomModelRoutingClient.standard(
                 fallbackClient, customModelCatalog::find, RuntimeSettings::loadImageModelName);
+            llmClient = routingClient;
             client = new LlmClientAdapter(llmClient);
 
             if (resolvedApiProvider == ApiConfig.ApiProvider.ANTHROPIC
@@ -238,18 +243,85 @@ final class CliToolchainAssembler {
         ModelApiProtocol fallbackProtocol =
             resolvedApiProvider == ApiConfig.ApiProvider.OPENAI_COMPAT
                 ? ModelApiProtocol.OPENAI_CHAT : ModelApiProtocol.ANTHROPIC;
-        ToolSearchGate.configureProtocolResolver(candidateModel ->
-            customModelCatalog.find(candidateModel)
+        final CustomModelRoutingClient activeRoutingClient = routingClient;
+        Function<String, Optional<CustomModelConfig>> catalogLookup = candidateModel -> {
+            if (StringUtils.isBlank(candidateModel)) return Optional.empty();
+            Optional<CustomModelConfig> exact = customModelCatalog.find(candidateModel);
+            if (exact.isPresent()) return exact;
+            String normalized = ModelNames.normalizeModelStringForApi(candidateModel);
+            if (!Strings.CS.equals(candidateModel, normalized)) {
+                Optional<CustomModelConfig> byNormalized = customModelCatalog.find(normalized);
+                if (byNormalized.isPresent()) return byNormalized;
+            }
+            String parsed = ModelNames.parseUserSpecifiedModel(candidateModel.trim());
+            if (!Strings.CS.equals(candidateModel, parsed) && !Strings.CS.equals(normalized, parsed)) {
+                Optional<CustomModelConfig> byParsed = customModelCatalog.find(parsed);
+                if (byParsed.isPresent()) return byParsed;
+            }
+            String canonical = ModelNames.parseUserSpecifiedModel(ModelNames.normalizeModelStringForApi(parsed));
+            if (!Strings.CS.equals(parsed, canonical)
+                    && !Strings.CS.equals(candidateModel, canonical)
+                    && !Strings.CS.equals(normalized, canonical)) {
+                return customModelCatalog.find(canonical);
+            }
+            return Optional.empty();
+        };
+        Function<String, ModelApiProtocol> perModelProtocolResolver = candidateModel -> {
+            if (activeRoutingClient != null) {
+                Optional<ModelApiProtocol> effective = activeRoutingClient.resolveEffectiveProtocol(candidateModel);
+                if (effective.isPresent()) return effective.get();
+            }
+            return catalogLookup.apply(candidateModel)
                 .map(CustomModelConfig::protocol)
-                .orElse(fallbackProtocol));
+                .orElse(fallbackProtocol);
+        };
+        ToolSearchGate.configureProtocolResolver(perModelProtocolResolver);
         @Explanation("Per-model baseUrl lookup shared by every first-party/third-party "
             + "gate below, so they judge the endpoint a request is actually routed to "
             + "instead of a single process-wide ANTHROPIC_BASE_URL.")
-        Function<String, String> perModelBaseUrlResolver = candidateModel ->
-            customModelCatalog.find(candidateModel).map(CustomModelConfig::baseUrl).orElse(clientBaseUrl);
+        Function<String, String> perModelBaseUrlResolver = candidateModel -> {
+            if (activeRoutingClient != null) {
+                Optional<String> effective = activeRoutingClient.resolveEffectiveBaseUrl(candidateModel);
+                if (effective.isPresent()) return effective.get();
+            }
+            return catalogLookup.apply(candidateModel).map(CustomModelConfig::baseUrl).orElse(clientBaseUrl);
+        };
         MidConversationSystemSupport.configureBaseUrlResolver(perModelBaseUrlResolver);
         ToolSearchGate.configureBaseUrlResolver(perModelBaseUrlResolver);
         RequestMessageNormalizer.configureBaseUrlResolver(perModelBaseUrlResolver);
+        Function<String, ModelApiProtocol> customWebSearchProtocolResolver = candidateModel -> {
+            if (activeRoutingClient != null) {
+                Optional<ModelApiProtocol> effective = activeRoutingClient.resolveEffectiveProtocol(candidateModel);
+                if (effective.isPresent()) return effective.get();
+            }
+            return catalogLookup.apply(candidateModel)
+                .map(CustomModelConfig::protocol)
+                .orElse(null);
+        };
+        String cliExplicitBaseUrl = modelOptions.baseUrl();
+        Function<String, String> customWebSearchBaseUrlResolver = candidateModel -> {
+            if (activeRoutingClient != null) {
+                Optional<String> effective = activeRoutingClient.resolveEffectiveBaseUrl(candidateModel);
+                if (effective.isPresent()) return effective.get();
+            }
+            return catalogLookup.apply(candidateModel)
+                .map(CustomModelConfig::baseUrl)
+                .orElse(StringUtils.isNotBlank(cliExplicitBaseUrl) ? cliExplicitBaseUrl : null);
+        };
+        WebSearchGate.configureProtocolResolver(customWebSearchProtocolResolver);
+        WebSearchGate.configureBaseUrlResolver(customWebSearchBaseUrlResolver);
+        WebSearchGate.configureProviderResolver(candidateModel -> {
+            ModelApiProtocol customProtocol = customWebSearchProtocolResolver.apply(candidateModel);
+            if (customProtocol == null) {
+                return null;
+            }
+            return switch (customProtocol) {
+                case ANTHROPIC -> "anthropic";
+                case OPENAI_CHAT -> "openai_chat";
+                case OPENAI_RESPONSES -> "openai_responses";
+                case GEMINI -> "gemini";
+            };
+        });
 
         ToolRegistry toolRegistry = new ToolRegistry();
         toolRegistry.setDestructiveCommandWarningEnabled(

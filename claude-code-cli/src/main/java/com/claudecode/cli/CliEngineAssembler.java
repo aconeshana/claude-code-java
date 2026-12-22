@@ -39,6 +39,8 @@ import com.claudecode.core.attachment.TodoReminderAttachmentProvider;
 import com.claudecode.core.attachment.TaskReminderAttachmentProvider;
 import com.claudecode.core.attachment.TokenUsageAttachmentProvider;
 import com.claudecode.core.config.ClaudePaths;
+import com.claudecode.core.message.AssistantMessage;
+import com.claudecode.core.message.Message;
 import com.claudecode.core.message.MessageConstants;
 import com.claudecode.core.message.PlanModeInstructions;
 import com.claudecode.runtime.query.AutoDreamEngine;
@@ -59,6 +61,7 @@ import com.claudecode.core.message.TokenEstimator;
 import com.claudecode.core.message.Usage;
 import com.claudecode.core.message.UsageSnapshot;
 import com.claudecode.core.model.ModelNames;
+import com.claudecode.core.model.PermissionModeKind;
 import com.claudecode.core.process.SubprocessEnvironment;
 import com.claudecode.core.prompt.McpInstructionEntry;
 import com.claudecode.core.prompt.OutputStyleConfig;
@@ -129,6 +132,43 @@ final class CliEngineAssembler {
     private static final Logger log = LoggerFactory.getLogger(CliEngineAssembler.class);
 
     private CliEngineAssembler() {}
+
+    static String resolveLiveRuntimeModel(QuerySession live, String fallbackModel) {
+        if (live == null) {
+            return StringUtils.isNotBlank(fallbackModel)
+                ? ModelNames.parseUserSpecifiedModel(fallbackModel)
+                : fallbackModel;
+        }
+        String override = live.configuration().getModelOverride();
+        if (StringUtils.isNotBlank(override)) {
+            return ModelNames.parseUserSpecifiedModel(override);
+        }
+        QuerySessionSpec spec = live.configuration().getConfig();
+        String baseModel = spec != null && StringUtils.isNotBlank(spec.model())
+            ? spec.model()
+            : fallbackModel;
+        if (StringUtils.isBlank(baseModel)) {
+            return baseModel;
+        }
+        PermissionModeKind mode = null;
+        if (spec != null && spec.permissionModeSupplier() != null) {
+            try {
+                mode = spec.permissionModeSupplier().get();
+            } catch (Exception _) {
+                // permission subsystem mid-teardown — treat as non-plan
+            }
+        }
+        boolean exceeds200k = false;
+        List<Message> messages = live.conversation().getMessages();
+        for (int i = messages.size() - 1; i >= 0; i--) {
+            if (messages.get(i) instanceof AssistantMessage am
+                    && am.message() != null && am.message().usage() != null) {
+                exceeds200k = TokenEstimator.contextTokens(am.message().usage(), baseModel) > 200_000;
+                break;
+            }
+        }
+        return ModelNames.runtimeMainLoopModel(baseModel, mode, exceeds200k);
+    }
 
     record EngineRuntime(
             QuerySession engine,
@@ -429,10 +469,17 @@ final class CliEngineAssembler {
                 .maxBudgetUsd(effectiveMaxBudgetUsd)
                 .taskBudgetTokens(request.model().taskBudget())
                 .toolExecutor(toolRegistry)
-                .tools(List.copyOf(toolRegistry.getFrozenInitialEagerToolNames(sessionIdentity.get())))
-                .initialToolBaselineSupplier(() -> List.copyOf(
-                    toolRegistry.getFrozenInitialEagerToolNames(sessionIdentity.get())))
-                .liveToolNamesSupplier(() -> toolRegistry.getLiveSessionToolNames(sessionIdentity.get()))
+                .tools(List.copyOf(toolRegistry.getFrozenInitialEagerToolNames(
+                    sessionIdentity.get(), resolveLiveRuntimeModel(null, resolvedModel))))
+                .initialToolBaselineSupplier(() -> {
+                    String currentModel = resolveLiveRuntimeModel(engineRef.get(), resolvedModel);
+                    return List.copyOf(
+                        toolRegistry.getFrozenInitialEagerToolNames(sessionIdentity.get(), currentModel));
+                })
+                .liveToolNamesSupplier(() -> {
+                    String currentModel = resolveLiveRuntimeModel(engineRef.get(), resolvedModel);
+                    return toolRegistry.getLiveSessionToolNames(sessionIdentity.get(), currentModel);
+                })
                 .claudeMdContentSupplier(claudeMdSupplier)
                 .promptRuntimeSupplier(promptRuntimeSupplier)
                 .includeGitInstructionsSupplier(GitSettings::shouldIncludeGitInstructions)

@@ -987,14 +987,18 @@ public class ToolRegistry implements ToolExecutor {
             + tool.name() + "\", then retry this call.";
     }
 
-    private static boolean toolSearchEnabled(ToolExecutionContext context) {
+    private boolean toolSearchEnabled(ToolExecutionContext context) {
+        if (isProgressiveGatewayMode()) {
+            return true;
+        }
         return context != null
             ? ToolSearchGate.isEnabled(context.currentModel())
             : ToolSearchGate.isEnabled();
     }
 
-    private static boolean isModelVisible(Tool<?, ?> tool, ToolExecutionContext context) {
-        if (!tool.isEnabled()) return false;
+    private boolean isModelVisible(Tool<?, ?> tool, ToolExecutionContext context) {
+        String currentModel = context != null ? context.currentModel() : null;
+        if (!tool.isEnabled(currentModel)) return false;
         if (!isCoordinatorToolAllowed(tool.name(), context)) return false;
         return !ToolSearchTool.NAME.equals(tool.name()) || toolSearchEnabled(context);
     }
@@ -1040,8 +1044,13 @@ public class ToolRegistry implements ToolExecutor {
 
     @Override
     public List<String> workerToolContextLines(boolean includeAgent) {
+        return workerToolContextLines(includeAgent, null);
+    }
+
+    @Override
+    public List<String> workerToolContextLines(boolean includeAgent, String model) {
         return tools.values().stream()
-            .filter(Tool::isEnabled)
+            .filter(t -> t.isEnabled(model))
             .filter(t -> !t.isMcp())
             .map(Tool::name)
             .filter(name -> !WORKER_CONTEXT_EXCLUDED.contains(name))
@@ -1052,6 +1061,23 @@ public class ToolRegistry implements ToolExecutor {
                 String hint = tool != null ? tool.searchHint() : "";
                 return StringUtils.isBlank(hint) ? name : name + ": " + hint;
             })
+            .toList();
+    }
+
+    @Override
+    public List<String> getEnabledToolNames(String model) {
+        Map<String, Integer> order = modelVisibleOrderIndex();
+        boolean toolSearchAvailable = isProgressiveGatewayMode()
+            || (StringUtils.isNotBlank(model)
+                ? ToolSearchGate.isEnabled(model)
+                : ToolSearchGate.isEnabled());
+        return tools.values().stream()
+            .filter(tool -> tool.isEnabled(model))
+            .filter(tool -> !ToolSearchTool.NAME.equals(tool.name()) || toolSearchAvailable)
+            .sorted(Comparator.comparingInt((Tool<?, ?> tool) ->
+                    order.getOrDefault(tool.name(), Integer.MAX_VALUE))
+                .thenComparing(Tool::name))
+            .map(Tool::name)
             .toList();
     }
 
@@ -1288,10 +1314,15 @@ public class ToolRegistry implements ToolExecutor {
      * tool names included in wire {@code tools[]} for {@code sessionId}.
      */
     public Set<String> getFrozenInitialEagerToolNames(String sessionId) {
+        return getFrozenInitialEagerToolNames(sessionId, null);
+    }
+
+    /** Model-aware form of {@link #getFrozenInitialEagerToolNames(String)}. */
+    public Set<String> getFrozenInitialEagerToolNames(String sessionId, String currentModel) {
         SessionCapabilityFilter filter = this.capabilityFilter;
         if (filter == null || !filter.isProgressiveModeEnabled()) {
             return tools.values().stream()
-                .filter(Tool::isEnabled)
+                .filter(t -> t.isEnabled(currentModel))
                 .filter(t -> !ToolSearchTool.isDeferredTool(t))
                 .map(Tool::name)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
@@ -1321,17 +1352,22 @@ public class ToolRegistry implements ToolExecutor {
      * without touching wire {@code tools[]}.
      */
     public List<String> getLiveSessionToolNames(String sessionId) {
+        return getLiveSessionToolNames(sessionId, null);
+    }
+
+    /** Model-aware form of {@link #getLiveSessionToolNames(String)}. */
+    public List<String> getLiveSessionToolNames(String sessionId, String currentModel) {
         SessionCapabilityFilter filter = this.capabilityFilter;
         if (filter == null) {
             return tools.values().stream()
-                .filter(Tool::isEnabled)
+                .filter(t -> t.isEnabled(currentModel))
                 .map(Tool::name)
                 .sorted()
                 .toList();
         }
         String sid = sessionId != null ? sessionId : "";
         return tools.values().stream()
-            .filter(Tool::isEnabled)
+            .filter(t -> t.isEnabled(currentModel))
             .filter(t -> isToolAllowedByFilter(t, sid, filter))
             .map(Tool::name)
             .sorted()
@@ -1340,8 +1376,9 @@ public class ToolRegistry implements ToolExecutor {
 
     /** Returns all tools currently allowed in {@code context}'s session. */
     public List<Tool<?, ?>> getSessionAllowedTools(ToolExecutionContext context) {
+        String currentModel = context != null ? context.currentModel() : null;
         return tools.values().stream()
-            .filter(Tool::isEnabled)
+            .filter(t -> t.isEnabled(currentModel))
             .filter(t -> isToolAllowedInSession(t, context))
             .sorted(Comparator.comparing(Tool::name))
             .toList();
@@ -1353,11 +1390,12 @@ public class ToolRegistry implements ToolExecutor {
      */
     public List<Tool<?, ?>> getActiveDeferredTools(ToolExecutionContext context) {
         String sessionId = context != null && context.sessionId() != null ? context.sessionId() : "";
+        String currentModel = context != null ? context.currentModel() : null;
         Set<String> frozenEager = isProgressiveGatewayMode()
             ? getFrozenInitialEagerToolNames(sessionId)
             : Set.of();
         return tools.values().stream()
-            .filter(Tool::isEnabled)
+            .filter(t -> t.isEnabled(currentModel))
             .filter(t -> isToolAllowedInSession(t, context))
             .filter(t -> {
                 if (SessionCapabilityFilter.KERNEL_TOOLS.contains(t.name())) return false;
@@ -1442,7 +1480,7 @@ public class ToolRegistry implements ToolExecutor {
             Set<String> frozenEager = getFrozenInitialEagerToolNames(sid);
             SessionCapabilityFilter filter = this.capabilityFilter;
             return tools.values().stream()
-                .filter(Tool::isEnabled)
+                .filter(t -> t.isEnabled(model))
                 .filter(t -> frozenEager.contains(t.name())
                     || (filter != null && isToolAllowedByFilter(t, sid, filter)))
                 .sorted(Comparator.comparing(Tool::name))
@@ -1455,7 +1493,7 @@ public class ToolRegistry implements ToolExecutor {
         boolean toolSearchActive = StringUtils.isNotBlank(model)
             ? ToolSearchGate.isEnabled(model) : ToolSearchGate.isEnabled();
         return tools.values().stream()
-            .filter(Tool::isEnabled)
+            .filter(t -> t.isEnabled(model))
             .sorted(Comparator.comparing(Tool::name))
             .map(t -> new StreamingClient.StreamRequest.ToolDef(
                 t.name(), t.prompt(null), modelVisibleSchema(t), null, null, null, null,
@@ -1488,8 +1526,13 @@ public class ToolRegistry implements ToolExecutor {
 
     @Override
     public List<String> getDeferredToolNames() {
+        return getDeferredToolNames(null);
+    }
+
+    @Override
+    public List<String> getDeferredToolNames(String model) {
         return tools.values().stream()
-            .filter(Tool::isEnabled)
+            .filter(t -> t.isEnabled(model))
             .filter(ToolSearchTool::isDeferredTool)
             .sorted(Comparator.comparing(Tool::name))
             .map(Tool::name)

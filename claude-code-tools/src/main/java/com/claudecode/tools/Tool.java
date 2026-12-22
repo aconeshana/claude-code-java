@@ -208,6 +208,19 @@ public abstract class Tool<I, O> {
         return true;
     }
 
+    /** Model-aware enablement check for tools whose availability depends on the active model. */
+    public boolean isEnabled(String currentModel) {
+        return isEnabled();
+    }
+
+    /**
+     * Whether this tool is currently disabled specifically because the active model or endpoint
+     * does not support it (as opposed to session mode, feature flags, or workspace configuration).
+     */
+    public boolean isModelUnsupported(String currentModel) {
+        return false;
+    }
+
     /** Maximum size in characters for this tool's result before it is capped. */
     public int maxResultSizeChars() {
         return 100_000;

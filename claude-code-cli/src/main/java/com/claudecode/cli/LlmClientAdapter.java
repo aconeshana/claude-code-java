@@ -226,6 +226,7 @@ public class LlmClientAdapter implements StreamingClient {
             effectiveMaxTokens);
         boolean hasThinking = thinkingSelection.hasThinking();
         PromptCaching.CacheDecision promptCache = PromptCaching.resolve(request.model());
+        boolean webSearchSideQuery = Strings.CS.equals("web_search_tool", request.querySource());
 
         CreateMessageRequest.Builder requestBuilder = CreateMessageRequest.builder()
             .model(request.model())
@@ -235,7 +236,7 @@ public class LlmClientAdapter implements StreamingClient {
             .stream(request.stream())
             .temperature(hasThinking ? null : 1.0)
             .skipCacheWrite(request.skipCacheWrite())
-            .promptCachingEnabled(promptCache.enabled())
+            .promptCachingEnabled(!webSearchSideQuery && promptCache.enabled())
             .promptCacheTtl(promptCache.ttl())
             .querySource(request.querySource())
             .cancellationRegistrar(request.abortController() != null
@@ -245,6 +246,14 @@ public class LlmClientAdapter implements StreamingClient {
             .speed(request.fastMode() ? "fast" : null)
             .thinking(thinkingSelection.config())
             .streamConnectTimeout(streamConnectTimeout);
+
+        if (StringUtils.isNotBlank(request.toolChoice())) {
+            String tc = request.toolChoice().trim();
+            requestBuilder.toolChoice(switch (tc) {
+                case "auto", "any", "none" -> new CreateMessageRequest.ToolChoice(tc, null);
+                default -> CreateMessageRequest.ToolChoice.forTool(tc);
+            });
+        }
 
         // feature: shouldIncludeFirstPartyOnlyBetas  suppresses
 
@@ -307,7 +316,9 @@ public class LlmClientAdapter implements StreamingClient {
         // (system/tools/model/betas/effort) BEFORE the call so phase 2 can
         // later compare the returned cache-read tokens against this baseline.
 
-        PromptCacheBreakDetection.recordPromptState(buildCacheSnapshot(apiRequest, request.agentId()));
+        if (!webSearchSideQuery) {
+            PromptCacheBreakDetection.recordPromptState(buildCacheSnapshot(apiRequest, request.agentId()));
+        }
 
         // DUMP_PROMPTS=1: dump the exact wire body (same serialization the
         // Anthropic client sends, cache_control and all) keyed by session id.
@@ -544,12 +555,15 @@ public class LlmClientAdapter implements StreamingClient {
 
     @Override
     public String provider() {
-        String type = llmClient.getClass().getSimpleName().toLowerCase(Locale.ROOT);
-        if (Strings.CS.contains(type, "vertex")) return "vertex";
-        if (Strings.CS.contains(type, "foundry")) return "foundry";
-        if (Strings.CS.contains(type, "bedrock")) return "bedrock";
-        if (Strings.CS.contains(type, "gemini")) return "gemini";
-        return Strings.CS.contains( type, "openai") ? "openai" : "firstParty";
+        String resolved = llmClient.providerName();
+        return StringUtils.isNotBlank(resolved) ? resolved : "firstParty";
+    }
+
+    @Override
+    public String provider(String model) {
+        String resolved = StringUtils.isNotBlank(model)
+            ? llmClient.providerName(model) : llmClient.providerName();
+        return StringUtils.isNotBlank(resolved) ? resolved : provider();
     }
 
     /** Adapts api module's StreamEvent iterator to core module's StreamingEvent iterator. */
@@ -739,6 +753,23 @@ public class LlmClientAdapter implements StreamingClient {
             return visibleOutputCompleted;
         }
 
+        private boolean countsAsVisibleOutput(String blockType) {
+            if (blockType == null
+                    || Strings.CS.equals("thinking", blockType)
+                    || Strings.CS.equals("redacted_thinking", blockType)) {
+                return false;
+            }
+            boolean webSearchSideQuery = request != null
+                && Strings.CS.equals("web_search_tool", request.querySource());
+            if (webSearchSideQuery
+                    && (Strings.CS.equals("server_tool_use", blockType)
+                        || Strings.CS.equals("server_tool_result", blockType)
+                        || Strings.CS.equals("web_search_tool_result", blockType))) {
+                return false;
+            }
+            return true;
+        }
+
         private void switchToStandardSpeed() {
             if (apiRequest == null || !Strings.CS.equals("fast", apiRequest.speed())) return;
             apiRequest = withoutFastSpeed(apiRequest);
@@ -763,6 +794,9 @@ public class LlmClientAdapter implements StreamingClient {
                 apiEvents = List.<StreamEvent>of(new StreamEvent.Error(creationFailure)).iterator();
             }
             blockTypes.clear();
+            if (request != null && Strings.CS.equals("web_search_tool", request.querySource())) {
+                pendingCoreEvents.addLast(new StreamingEvent.FallbackBeganEvent());
+            }
             return true;
         }
 
@@ -909,8 +943,7 @@ public class LlmClientAdapter implements StreamingClient {
                         deltaType = "input_json_delta";
                     }
                     String blockType = blockTypes.get(cbd.index());
-                    if (blockType != null && !Strings.CS.equals("thinking", blockType)
-                            && !Strings.CS.equals("redacted_thinking", blockType)) {
+                    if (countsAsVisibleOutput(blockType)) {
                         visibleOutputCompleted = true;
                         if (Strings.CS.equals("tool_use", blockType)) completedToolUse = true;
                     }
@@ -920,8 +953,7 @@ public class LlmClientAdapter implements StreamingClient {
                 }
                 case StreamEvent.ContentBlockStop cbs -> {
                     String type = blockTypes.remove(cbs.index());
-                    if (type != null && !Strings.CS.equals("thinking", type)
-                            && !Strings.CS.equals("redacted_thinking", type)) {
+                    if (countsAsVisibleOutput(type)) {
                         visibleOutputCompleted = true;
                         if (Strings.CS.equals("tool_use", type)) completedToolUse = true;
                     }
@@ -940,14 +972,18 @@ public class LlmClientAdapter implements StreamingClient {
                         stopReason, stopSequence, usage, md.rawEvent(), stopDetails);
                 }
                 case StreamEvent.MessageStop ignored -> {
-                    // Record the end of this assistant turn so the next request
-                    // can measure the idle gap for TTL-expiry detection.
-                    lastAssistantTurnMsBySource.put(PROMPT_CACHE_SOURCE, System.currentTimeMillis());
-                    // Phase 2 of prompt-cache-break detection: compare the
-                    // returned cache-read tokens to phase 1's baseline.
-                    PromptCacheBreakDetection.checkResponseForCacheBreak(
-                        PROMPT_CACHE_SOURCE, cacheReadTokens, cacheCreationTokens,
-                        timeSinceLastAssistantMs, null);
+                    boolean sideQuery = request != null
+                        && Strings.CS.equals("web_search_tool", request.querySource());
+                    if (!sideQuery) {
+                        // Record the end of this assistant turn so the next request
+                        // can measure the idle gap for TTL-expiry detection.
+                        lastAssistantTurnMsBySource.put(PROMPT_CACHE_SOURCE, System.currentTimeMillis());
+                        // Phase 2 of prompt-cache-break detection: compare the
+                        // returned cache-read tokens to phase 1's baseline.
+                        PromptCacheBreakDetection.checkResponseForCacheBreak(
+                            PROMPT_CACHE_SOURCE, cacheReadTokens, cacheCreationTokens,
+                            timeSinceLastAssistantMs, null);
+                    }
                     yield new StreamingEvent.MessageStopEvent(ignored.rawEvent());
                 }
                 case StreamEvent.Error err ->

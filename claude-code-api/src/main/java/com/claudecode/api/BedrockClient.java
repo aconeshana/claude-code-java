@@ -39,6 +39,11 @@ public class BedrockClient implements LlmClient {
         return config.model();
     }
 
+    @Override
+    public String providerName() {
+        return "bedrock";
+    }
+
     /** Returns the configured AWS region. */
     public String getRegion() {
         return config.region();

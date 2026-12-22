@@ -337,8 +337,11 @@ final class CliHeadlessSessionFactory {
         HookEngine hookEngine = new HookEngine(hooksSettings, effectiveWorkDir, identity);
         hookEngine.http().replacePolicy(loadHttpHookPolicyForProject(effectiveWorkDirPath));
         List<String> initialTools = capabilityService != null
-            ? List.copyOf(toolRegistry.getFrozenInitialEagerToolNames(sessionId))
-            : toolRegistry.getAll().stream().map(Tool::name).toList();
+            ? List.copyOf(toolRegistry.getFrozenInitialEagerToolNames(sessionId, startModel))
+            : toolRegistry.getAll().stream()
+                .filter(t -> t.isEnabled(startModel))
+                .map(Tool::name)
+                .toList();
 
         QuerySessionSpec.Builder builder = QuerySessionSpec.builder()
             .llmClient(client)
@@ -377,9 +380,17 @@ final class CliHeadlessSessionFactory {
             builder
                 .featureFlags(flags)
                 .attachmentService(attachments)
-                .initialToolBaselineSupplier(() -> List.copyOf(
-                    toolRegistry.getFrozenInitialEagerToolNames(sessionId)))
-                .liveToolNamesSupplier(() -> toolRegistry.getLiveSessionToolNames(sessionId))
+                .initialToolBaselineSupplier(() -> {
+                    String currentModel = CliEngineAssembler.resolveLiveRuntimeModel(
+                        engineRef.get(), startModel);
+                    return List.copyOf(
+                        toolRegistry.getFrozenInitialEagerToolNames(sessionId, currentModel));
+                })
+                .liveToolNamesSupplier(() -> {
+                    String currentModel = CliEngineAssembler.resolveLiveRuntimeModel(
+                        engineRef.get(), startModel);
+                    return toolRegistry.getLiveSessionToolNames(sessionId, currentModel);
+                })
                 .mcpServerInstructionsSupplier(() -> {
                     try {
                         return capabilityService.sessionMcpInstructions(sessionId);

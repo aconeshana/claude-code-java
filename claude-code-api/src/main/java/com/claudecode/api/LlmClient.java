@@ -2,6 +2,8 @@ package com.claudecode.api;
 
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
+import org.apache.commons.lang3.Strings;
 
 /**
  * Unified LLM client interface.
@@ -72,4 +74,23 @@ public interface LlmClient {
 
     /** Returns the current model name. */
     String getModel();
+
+    /**
+     * Returns the API provider family identifier ({@code firstParty}, {@code bedrock},
+     * {@code vertex}, {@code foundry}, {@code gemini}, {@code openai}, {@code openai_responses}).
+     */
+    default String providerName() {
+        String type = getClass().getSimpleName().toLowerCase(Locale.ROOT);
+        if (Strings.CS.contains(type, "vertex")) return "vertex";
+        if (Strings.CS.contains(type, "foundry")) return "foundry";
+        if (Strings.CS.contains(type, "bedrock")) return "bedrock";
+        if (Strings.CS.contains(type, "gemini")) return "gemini";
+        if (Strings.CS.contains(type, "responses")) return "openai_responses";
+        return Strings.CS.contains(type, "openai") ? "openai" : "firstParty";
+    }
+
+    /** Model-aware variant of {@link #providerName()} for routing clients. */
+    default String providerName(String model) {
+        return providerName();
+    }
 }

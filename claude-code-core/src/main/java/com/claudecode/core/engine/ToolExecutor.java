@@ -98,6 +98,11 @@ public interface ToolExecutor {
         return List.of();
     }
 
+    /** Model-aware form of {@link #getDeferredToolNames()}. */
+    default List<String> getDeferredToolNames(String model) {
+        return getDeferredToolNames();
+    }
+
     /**
      * Lists the tools a coordinator's workers inherit, one {@code "Name"} or
      * {@code "Name: searchHint"} line per tool, sorted. Used to build the
@@ -105,6 +110,21 @@ public interface ToolExecutor {
      */
     default List<String> workerToolContextLines(boolean includeAgent) {
         return List.of();
+    }
+
+    /** Model-aware form of {@link #workerToolContextLines(boolean)}. */
+    default List<String> workerToolContextLines(boolean includeAgent, String model) {
+        return workerToolContextLines(includeAgent);
+    }
+
+    /**
+     * Returns all model-enabled tool names (eager and deferred) for {@code model} in canonical
+     * order, without progressive-gateway collapsing. Used by sub-agent tool restriction assembly.
+     */
+    default List<String> getEnabledToolNames(String model) {
+        return getToolDefinitions().stream()
+            .map(StreamingClient.StreamRequest.ToolDef::name)
+            .toList();
     }
 
     /**

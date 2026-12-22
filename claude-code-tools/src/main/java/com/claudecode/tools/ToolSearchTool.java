@@ -32,6 +32,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
 /** ToolSearchTool — fetches full schema definitions for deferred tools so they can be called. */
@@ -171,10 +172,17 @@ public class ToolSearchTool extends AnnotatedTool<JsonNode, ToolSearchTool.Outpu
 
     @Override
     public boolean isEnabled() {
+        return isEnabled(null);
+    }
+
+    @Override
+    public boolean isEnabled(String currentModel) {
         if (toolRegistry != null && toolRegistry.isProgressiveGatewayMode()) {
             return true;
         }
-        return ToolSearchGate.isEnabled();
+        return StringUtils.isNotBlank(currentModel)
+            ? ToolSearchGate.isEnabled(currentModel)
+            : ToolSearchGate.isEnabled();
     }
 
     /** ToolSearch is an internal read-only discovery step. */
@@ -205,11 +213,14 @@ public class ToolSearchTool extends AnnotatedTool<JsonNode, ToolSearchTool.Outpu
         }
 
         boolean progressiveMode = toolRegistry != null && toolRegistry.isProgressiveGatewayMode();
+        String currentModel = context != null ? context.currentModel() : null;
         List<Tool<?, ?>> allTools = toolRegistry == null
             ? List.of()
             : progressiveMode
                 ? toolRegistry.getSessionAllowedTools(context)
-                : new ArrayList<>(toolRegistry.getAll());
+                : toolRegistry.getAll().stream()
+                    .filter(t -> t.isEnabled(currentModel))
+                    .toList();
         List<Tool<?, ?>> deferredTools = toolRegistry == null
             ? List.of()
             : progressiveMode
@@ -222,23 +233,77 @@ public class ToolSearchTool extends AnnotatedTool<JsonNode, ToolSearchTool.Outpu
             List<String> requested = Stream.of(selectMatcher.group(1).split(","))
                 .map(String::trim).filter(s -> !s.isEmpty()).toList();
             Set<String> found = new LinkedHashSet<>();
+            Set<String> unsupportedRequested = new LinkedHashSet<>();
             for (String name : requested) {
-                findByName(deferredTools, name).or(() -> findByName(allTools, name))
-                    .ifPresent(t -> found.add(t.name()));
+                Optional<Tool<?, ?>> hit = findByName(deferredTools, name)
+                    .or(() -> findByName(allTools, name));
+                if (hit.isPresent()) {
+                    found.add(hit.get().name());
+                } else {
+                    findModelUnsupportedTool(name, context, currentModel)
+                        .ifPresent(unsupportedRequested::add);
+                }
             }
-            return found.isEmpty()
-                ? output(List.of(), query, deferredTools.size(), safePendingMcpServers(),
-                    progressiveMode, context)
-                : output(List.copyOf(found), query, deferredTools.size(), List.of(),
+            List<String> unsupportedList = List.copyOf(unsupportedRequested);
+            if (found.isEmpty() && !unsupportedList.isEmpty()) {
+                return unsupportedModelOutput(unsupportedList, query, deferredTools.size(), currentModel);
+            }
+            if (found.isEmpty()) {
+                return output(List.of(), query, deferredTools.size(), safePendingMcpServers(),
                     progressiveMode, context);
+            }
+            Output matched = output(List.copyOf(found), query, deferredTools.size(), List.of(),
+                progressiveMode, context);
+            if (!unsupportedList.isEmpty()) {
+                List<ContentBlock> blocks = new ArrayList<>(matched.modelContent().blocks());
+                blocks.add(new TextBlock(unsupportedModelMessage(unsupportedList, currentModel)));
+                return new Output(matched.matches(), matched.query(), matched.totalDeferredTools(),
+                    matched.pendingMcpServers(), new RawBlocksOutput(List.copyOf(blocks)));
+            }
+            return matched;
         }
 
         List<String> matches = searchToolsWithKeywords(query, deferredTools, allTools, maxResults);
         if (matches.isEmpty()) {
+            Optional<String> unsupported = findModelUnsupportedTool(query.trim(), context, currentModel);
+            if (unsupported.isPresent()) {
+                return unsupportedModelOutput(List.of(unsupported.get()), query, deferredTools.size(), currentModel);
+            }
             return output(List.of(), query, deferredTools.size(), safePendingMcpServers(),
                 progressiveMode, context);
         }
         return output(matches, query, deferredTools.size(), List.of(), progressiveMode, context);
+    }
+
+    private Optional<String> findModelUnsupportedTool(
+            String rawName, ToolExecutionContext context, String currentModel) {
+        if (toolRegistry == null || StringUtils.isBlank(rawName)) {
+            return Optional.empty();
+        }
+        for (Tool<?, ?> candidate : toolRegistry.getAll()) {
+            boolean nameMatches = Strings.CI.equals(candidate.name(), rawName)
+                || candidate.aliases().stream().anyMatch(alias -> Strings.CI.equals(alias, rawName));
+            if (nameMatches
+                    && toolRegistry.isToolAllowedInSession(candidate, context)
+                    && candidate.isModelUnsupported(currentModel)) {
+                return Optional.of(candidate.name());
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static Output unsupportedModelOutput(
+            List<String> toolNames, String query, int totalDeferredTools, String currentModel) {
+        String message = unsupportedModelMessage(toolNames, currentModel);
+        return new Output(List.of(), query, totalDeferredTools, List.of(),
+            new RawBlocksOutput(List.of(new TextBlock(message))));
+    }
+
+    private static String unsupportedModelMessage(List<String> toolNames, String currentModel) {
+        String names = String.join(", ", toolNames);
+        String modelSuffix = StringUtils.isNotBlank(currentModel) ? " (" + currentModel + ")" : "";
+        return names + " is not supported by the current model/endpoint" + modelSuffix
+            + ". Do not call " + names + "; answer using other available tools or existing knowledge.";
     }
 
     private Output output(List<String> matches, String query, int totalDeferredTools,

@@ -272,15 +272,17 @@ final class CliSessionCapabilityService implements SessionCapabilityPort {
             CapabilityConfigStore.loadProjectDefaults(projectDir);
         Set<String> savedSkillsOff = SkillOverrideSettings.disabled(projectDir);
         String model = resolveModel(modelOverride);
+        String resolvedModel = ModelNames.parseUserSpecifiedModel(model);
         String protocol = resolveProtocol(model).configValue();
-        Set<String> frozenEager = toolRegistry.getFrozenInitialEagerToolNames(resolvedSessionId);
+        Set<String> frozenEager = toolRegistry.getFrozenInitialEagerToolNames(
+            resolvedSessionId, resolvedModel);
 
         int savedTokens = 0;
 
         // 1. Built-in tools
         List<BuiltInToolItem> builtInItems = new ArrayList<>();
         List<Tool<?, ?>> allRegistered = toolRegistry.getAll().stream()
-            .filter(Tool::isEnabled)
+            .filter(t -> t.isEnabled(resolvedModel))
             .filter(t -> !t.isMcp() && !Strings.CS.startsWith(t.name(), "mcp__"))
             .sorted(Comparator.comparing(Tool::name))
             .toList();

@@ -9,19 +9,19 @@ import com.claudecode.core.engine.AbortController;
 import com.claudecode.core.engine.StreamingClient.StreamingEvent;
 import com.claudecode.core.engine.ThinkingClearLatch;
 import com.claudecode.core.message.TextBlock;
+import com.claudecode.core.message.ServerToolResultBlock;
 import com.claudecode.core.message.ServerToolUseBlock;
 import com.claudecode.core.message.WebSearchToolResultBlock;
 import com.claudecode.core.message.Usage;
+import com.claudecode.core.model.CustomModelConfig;
+import com.claudecode.core.model.ModelApiProtocol;
 import com.claudecode.core.serialization.JsonUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.Map;
-import java.util.List;
+import java.util.*;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -986,5 +986,156 @@ class LlmClientAdapterTest {
         var userId = JsonUtils.getMapper().readTree(metadata.get("user_id").asText());
         assertTrue(userId.has("device_id") && userId.has("session_id"),
             "malformed extra degrades to identity-only metadata");
+    }
+
+    @Test
+    void adapterForwardsToolChoiceDisablesCacheForWebSearchSideQueryAndUnwrapsRoutingProvider() {
+        StreamingClient.StreamRequest request = new StreamingClient.StreamRequest(
+            "claude-sonnet-4-5-20250929",
+            4096,
+            "You run a web search for another Claude model.",
+            List.of(new StreamingClient.StreamRequest.RequestMessage("user", "Perform a web search")),
+            true,
+            List.of(StreamingClient.StreamRequest.ToolDef.serverTool(
+                "web_search_20250305", "web_search", 8, null, null)),
+            null, null, null, null, null, "web_search", null,
+            false, "sess-ws", null, true, "web_search_tool", null, null, false, null, null);
+
+        CreateMessageRequest captured = capture(request);
+
+        assertNotNull(captured.toolChoice(), "StreamRequest.toolChoice must be forwarded");
+        assertEquals("tool", captured.toolChoice().type());
+        assertEquals("web_search", captured.toolChoice().name());
+        assertFalse(captured.promptCachingEnabled(),
+            "web_search_tool side-query must disable prompt caching like 2.1.311");
+        assertFalse(LlmClientAdapter.lastAssistantTurnMsBySource.containsKey("repl_main_thread"),
+            "web_search_tool side-query must not pollute main REPL cache-break tracking");
+
+        LlmClient bedrock = new BedrockClient(new ApiConfig.BedrockConfig("us-east-1", "claude-sonnet-4-5"));
+        LlmClient routed = CustomModelRoutingClient.standard(bedrock, _ -> Optional.empty());
+        assertEquals("bedrock", new LlmClientAdapter(routed).provider(),
+            "provider() must unwrap CustomModelRoutingClient instead of returning firstParty");
+    }
+
+    @Test
+    void zeroArgProviderPreservesFallbackProviderWhenLaunchedWithCustomModel() {
+        CustomModelConfig codexCfg = new CustomModelConfig(
+            "gpt-5-codex", ModelApiProtocol.OPENAI_RESPONSES, "https://proxy.example.com/v1", "sk-test", Map.of());
+        LlmClient firstPartyFallback = new LlmClient() {
+            @Override public Iterator<StreamEvent> createMessageStream(CreateMessageRequest request) {
+                return List.<StreamEvent>of().iterator();
+            }
+            @Override public ApiMessage createMessage(CreateMessageRequest request) {
+                throw new UnsupportedOperationException();
+            }
+            @Override public String getModel() { return "gpt-5-codex"; }
+            @Override public String providerName() { return "firstParty"; }
+        };
+        LlmClient routed = CustomModelRoutingClient.standard(
+            firstPartyFallback,
+            name -> Strings.CS.equals("gpt-5-codex", name) ? Optional.of(codexCfg) : Optional.empty());
+        LlmClientAdapter adapter = new LlmClientAdapter(routed);
+
+        assertEquals("firstParty", adapter.provider(),
+            "0-arg provider() must return fallback provider (not pinned startup custom model's protocol)");
+        assertEquals("openai_responses", adapter.provider("gpt-5-codex"),
+            "model-aware provider(model) must resolve custom model's routed protocol");
+        assertEquals("firstParty", adapter.provider("claude-sonnet-4-6"),
+            "model-aware provider(model) for built-in model must return fallback provider");
+    }
+
+    @Test
+    void webSearchSideQueryStreamingRetryEmitsFallbackBeganEventAfterHostedServerBlocks() {
+        AtomicInteger attempts = new AtomicInteger();
+        LlmClient flakyClient = new LlmClient() {
+            @Override
+            public Iterator<StreamEvent> createMessageStream(CreateMessageRequest request) {
+                if (attempts.getAndIncrement() == 0) {
+                    return List.<StreamEvent>of(
+                        new StreamEvent.ContentBlockStart(0,
+                            new ServerToolUseBlock("ws_1", "web_search", JsonUtils.getMapper().createObjectNode())),
+                        new StreamEvent.ContentBlockStop(0),
+                        new StreamEvent.ContentBlockStart(0,
+                            new ServerToolResultBlock("ws_1", "web_search",
+                                JsonUtils.getMapper().createObjectNode().put("status", "failed"),
+                                true, "web_search_call")),
+                        new StreamEvent.ContentBlockStop(0),
+                        new StreamEvent.Error(new ApiStreamException("closed", 0, ApiStreamException.Reason.STALE_CONNECTION))
+                    ).iterator();
+                }
+                return List.<StreamEvent>of(
+                    new StreamEvent.ContentBlockStart(0, new TextBlock("")),
+                    new StreamEvent.ContentBlockDelta(0, new Delta.TextDelta("Retried ok")),
+                    new StreamEvent.ContentBlockStop(0),
+                    new StreamEvent.MessageStop()
+                ).iterator();
+            }
+
+            @Override
+            public ApiMessage createMessage(CreateMessageRequest request) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public String getModel() {
+                return "gpt-5-codex";
+            }
+        };
+
+        StreamingClient.StreamRequest request = new StreamingClient.StreamRequest(
+            "gpt-5-codex", 4096, "Search once.",
+            List.of(new StreamingClient.StreamRequest.RequestMessage("user", "Java 25")),
+            true,
+            List.of(StreamingClient.StreamRequest.ToolDef.serverTool("web_search_20250305", "web_search", 8, null, null)),
+            null, null, null, null, null, "web_search", null,
+            false, "sess-retry", null, true, "web_search_tool", null, null, false, null, null);
+
+        List<StreamingEvent> events = new ArrayList<>();
+        new LlmClientAdapter(flakyClient).createStream(request).forEachRemaining(events::add);
+
+        assertEquals(2, attempts.get(), "Expected streaming retry on STALE_CONNECTION");
+        assertTrue(events.stream().anyMatch(StreamingEvent.FallbackBeganEvent.class::isInstance),
+            "web_search_tool streaming retry must emit FallbackBeganEvent so accumulators clear Attempt-1 state: " + events);
+
+        // Round 14 #2: Anthropic native web_search_tool_result must ALSO allow retry before text output completes.
+        AtomicInteger anthropicAttempts = new AtomicInteger();
+        LlmClient flakyAnthropic = new LlmClient() {
+            @Override
+            public Iterator<StreamEvent> createMessageStream(CreateMessageRequest req) {
+                if (anthropicAttempts.getAndIncrement() == 0) {
+                    return List.<StreamEvent>of(
+                        new StreamEvent.ContentBlockStart(0,
+                            new ServerToolUseBlock("srvtoolu_1", "web_search", JsonUtils.getMapper().createObjectNode())),
+                        new StreamEvent.ContentBlockStop(0),
+                        new StreamEvent.ContentBlockStart(1,
+                            new WebSearchToolResultBlock("srvtoolu_1", null, "unavailable")),
+                        new StreamEvent.ContentBlockStop(1),
+                        new StreamEvent.Error(new ApiStreamException("closed", 0, ApiStreamException.Reason.STALE_CONNECTION))
+                    ).iterator();
+                }
+                return List.<StreamEvent>of(
+                    new StreamEvent.ContentBlockStart(0, new TextBlock("")),
+                    new StreamEvent.ContentBlockDelta(0, new Delta.TextDelta("Retried anthropic ok")),
+                    new StreamEvent.ContentBlockStop(0),
+                    new StreamEvent.MessageStop()
+                ).iterator();
+            }
+
+            @Override
+            public ApiMessage createMessage(CreateMessageRequest req) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public String getModel() {
+                return "claude-sonnet-4-6";
+            }
+        };
+        List<StreamingEvent> anthropicEvents = new ArrayList<>();
+        new LlmClientAdapter(flakyAnthropic).createStream(request).forEachRemaining(anthropicEvents::add);
+        assertEquals(2, anthropicAttempts.get(),
+            "Anthropic web_search_tool_result error before text must not block streaming retry");
+        assertTrue(anthropicEvents.stream().anyMatch(StreamingEvent.FallbackBeganEvent.class::isInstance),
+            "Anthropic web_search_tool retry must emit FallbackBeganEvent: " + anthropicEvents);
     }
 }

@@ -70,6 +70,16 @@ final class CredentialGuardedLlmClient implements LlmClient {
         return delegate.getModel();
     }
 
+    @Override
+    public String providerName() {
+        return delegate.providerName();
+    }
+
+    @Override
+    public String providerName(String model) {
+        return delegate.providerName(model);
+    }
+
     private void requireUsable() {
         if (!usable) throw new ApiException(ERROR_MESSAGE, 401, "authentication_error");
     }

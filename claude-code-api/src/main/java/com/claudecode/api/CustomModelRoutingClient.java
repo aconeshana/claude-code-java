@@ -35,6 +35,8 @@ public final class CustomModelRoutingClient implements LlmClient {
         new ConcurrentHashMap<>();
     private final Set<CustomModelConfig> effortUnsupported = ConcurrentHashMap.newKeySet();
     private final Set<CustomModelConfig> thinkingOffUnsupported = ConcurrentHashMap.newKeySet();
+    private final Set<CustomModelConfig> toolChoiceUnsupported = ConcurrentHashMap.newKeySet();
+    private final Set<CustomModelConfig> webSearchToolChoiceUnsupported = ConcurrentHashMap.newKeySet();
     private final ConcurrentHashMap<CustomModelConfig, ProtocolFallbackPolicy.FormatMode> learnedFormatMode =
         new ConcurrentHashMap<>();
     private final ImageCaptionCache captionCache = new ImageCaptionCache();
@@ -159,10 +161,18 @@ public final class CustomModelRoutingClient implements LlmClient {
         }
         CreateMessageRequest current = effectiveRequest(route, original);
         boolean firstAttempt = true;
+        CustomModelConfig primaryProtoKey = route.effectiveConfig() != null
+            ? route.effectiveConfig() : route.baseConfig();
+        boolean pendingThinkingOff = false;
+        boolean pendingWebSearchToolChoice = false;
+        boolean pendingToolChoice = false;
 
-        for (int attempt = 0; attempt < 4; attempt++) {
+        for (int attempt = 0; attempt < 5; attempt++) {
             try {
-                return call.invoke(route.client(), current, firstAttempt);
+                T result = call.invoke(route.client(), current, firstAttempt);
+                commitLearnedCapabilities(
+                    primaryProtoKey, pendingThinkingOff, pendingWebSearchToolChoice, pendingToolChoice);
+                return result;
             } catch (ApiException failure) {
                 firstAttempt = false;
                 CustomModelConfig key = route.baseConfig();
@@ -187,7 +197,7 @@ public final class CustomModelRoutingClient implements LlmClient {
 
                 // 3. thinking: {type: "disabled"} rejection retry
                 if (ProtocolFallbackPolicy.isThinkingOffRefusal(failure, current)) {
-                    thinkingOffUnsupported.add(key);
+                    pendingThinkingOff = true;
                     if (trace != null) {
                         trace.recordAdaptiveFallback(
                             "disabled_thinking_stripped", "disabled", "omitted", failure.statusCode());
@@ -196,7 +206,25 @@ public final class CustomModelRoutingClient implements LlmClient {
                     continue;
                 }
 
-                // 4. Structured output format degradation (json_schema -> json_object -> system prompt)
+                // 4. Forced tool_choice rejection retry (e.g. reasoning models rejecting {"type":"web_search"})
+                if (ProtocolFallbackPolicy.isToolChoiceRefusal(failure, current)) {
+                    if (isWebSearchForcedToolChoice(current)) {
+                        pendingWebSearchToolChoice = true;
+                    } else {
+                        pendingToolChoice = true;
+                    }
+                    if (trace != null) {
+                        trace.recordAdaptiveFallback(
+                            "tool_choice_relaxed",
+                            current.toolChoice() != null ? current.toolChoice().type() : "tool",
+                            "auto",
+                            failure.statusCode());
+                    }
+                    current = ProtocolFallbackPolicy.withAutoToolChoice(current);
+                    continue;
+                }
+
+                // 5. Structured output format degradation (json_schema -> json_object -> system prompt)
                 if (ProtocolFallbackPolicy.isFormatRefusal(failure)
                         && ProtocolFallbackPolicy.hasStructuredFormat(original)) {
                     ProtocolFallbackPolicy.FormatMode prevMode = learnedFormatMode.getOrDefault(
@@ -210,13 +238,46 @@ public final class CustomModelRoutingClient implements LlmClient {
                                 "format_degraded", prevMode.name(), nextMode.name(), failure.statusCode());
                         }
                         current = effectiveRequest(route, original);
+                        if (pendingThinkingOff
+                                && current.thinking() != null
+                                && Strings.CS.equals("disabled", current.thinking().type())) {
+                            current = ProtocolFallbackPolicy.withoutDisabledThinking(current);
+                        }
+                        if ((pendingWebSearchToolChoice || pendingToolChoice)
+                                && current.toolChoice() != null
+                                && !Strings.CS.equals("auto", current.toolChoice().type())
+                                && !Strings.CS.equals("none", current.toolChoice().type())) {
+                            current = ProtocolFallbackPolicy.withAutoToolChoice(current);
+                        }
                         continue;
                     }
                 }
                 throw failure;
             }
         }
-        return call.invoke(route.client(), current, false);
+        T result = call.invoke(route.client(), current, false);
+        commitLearnedCapabilities(
+            primaryProtoKey, pendingThinkingOff, pendingWebSearchToolChoice, pendingToolChoice);
+        return result;
+    }
+
+    private void commitLearnedCapabilities(
+            CustomModelConfig protoKey,
+            boolean learnedThinkingOff,
+            boolean learnedWebSearchToolChoice,
+            boolean learnedToolChoice) {
+        if (protoKey == null) {
+            return;
+        }
+        if (learnedThinkingOff) {
+            thinkingOffUnsupported.add(protoKey);
+        }
+        if (learnedWebSearchToolChoice) {
+            webSearchToolChoiceUnsupported.add(protoKey);
+        }
+        if (learnedToolChoice) {
+            toolChoiceUnsupported.add(protoKey);
+        }
     }
 
     private <T> T retryAcrossProtocols(
@@ -240,15 +301,49 @@ public final class CustomModelRoutingClient implements LlmClient {
             CustomModelConfig altConfig = withProtocol(baseConfig, candidate);
             LlmClient altClient = clients.computeIfAbsent(altConfig, clientFactory);
             Route altRoute = new Route(baseConfig, altConfig, altClient);
-            try {
-                T result = call.invoke(altClient, effectiveRequest(altRoute, original), false);
-                learnedProtocol.put(baseConfig, candidate);
-                return result;
-            } catch (ApiException nextFailure) {
-                lastFailure = nextFailure;
-                prevProtocol = candidate;
-                if (!ProtocolFallbackPolicy.isWrongEndpoint(nextFailure)) {
-                    throw nextFailure;
+            CreateMessageRequest altRequest = effectiveRequest(altRoute, original);
+            boolean learnedThinkingOff = false;
+            boolean learnedWebSearchToolChoice = false;
+            boolean learnedToolChoice = false;
+            for (int paramAttempt = 0; paramAttempt < 3; paramAttempt++) {
+                try {
+                    T result = call.invoke(altClient, altRequest, false);
+                    learnedProtocol.put(baseConfig, candidate);
+                    commitLearnedCapabilities(
+                        altConfig, learnedThinkingOff, learnedWebSearchToolChoice, learnedToolChoice);
+                    return result;
+                } catch (ApiException nextFailure) {
+                    if (ProtocolFallbackPolicy.isThinkingOffRefusal(nextFailure, altRequest)) {
+                        learnedThinkingOff = true;
+                        if (trace != null) {
+                            trace.recordAdaptiveFallback(
+                                "disabled_thinking_stripped", "disabled", "omitted", nextFailure.statusCode());
+                        }
+                        altRequest = ProtocolFallbackPolicy.withoutDisabledThinking(altRequest);
+                        continue;
+                    }
+                    if (ProtocolFallbackPolicy.isToolChoiceRefusal(nextFailure, altRequest)) {
+                        if (isWebSearchForcedToolChoice(altRequest)) {
+                            learnedWebSearchToolChoice = true;
+                        } else {
+                            learnedToolChoice = true;
+                        }
+                        if (trace != null) {
+                            trace.recordAdaptiveFallback(
+                                "tool_choice_relaxed",
+                                altRequest.toolChoice() != null ? altRequest.toolChoice().type() : "tool",
+                                "auto",
+                                nextFailure.statusCode());
+                        }
+                        altRequest = ProtocolFallbackPolicy.withAutoToolChoice(altRequest);
+                        continue;
+                    }
+                    lastFailure = nextFailure;
+                    prevProtocol = candidate;
+                    if (!ProtocolFallbackPolicy.isWrongEndpoint(nextFailure)) {
+                        throw nextFailure;
+                    }
+                    break;
                 }
             }
         }
@@ -259,13 +354,21 @@ public final class CustomModelRoutingClient implements LlmClient {
         CreateMessageRequest current = routeImagesFor(route, request);
         CustomModelConfig key = route.baseConfig();
         if (key == null) return current;
+        CustomModelConfig protoKey = route.effectiveConfig() != null ? route.effectiveConfig() : key;
         if (effortUnsupported.contains(key)) {
             current = withoutEffort(current);
         }
-        if (thinkingOffUnsupported.contains(key)
+        if (thinkingOffUnsupported.contains(protoKey)
                 && current.thinking() != null
                 && Strings.CS.equals("disabled", current.thinking().type())) {
             current = ProtocolFallbackPolicy.withoutDisabledThinking(current);
+        }
+        if (current.toolChoice() != null
+                && !Strings.CS.equals("auto", current.toolChoice().type())
+                && !Strings.CS.equals("none", current.toolChoice().type())
+                && (toolChoiceUnsupported.contains(protoKey)
+                    || (webSearchToolChoiceUnsupported.contains(protoKey) && isWebSearchForcedToolChoice(current)))) {
+            current = ProtocolFallbackPolicy.withAutoToolChoice(current);
         }
         ProtocolFallbackPolicy.FormatMode fmtMode = learnedFormatMode.get(key);
         if (fmtMode != null && fmtMode != ProtocolFallbackPolicy.FormatMode.NATIVE) {
@@ -356,12 +459,62 @@ public final class CustomModelRoutingClient implements LlmClient {
         return fallback.getModel();
     }
 
+    @Override
+    public String providerName() {
+        return fallback.providerName();
+    }
+
+    @Override
+    public String providerName(String model) {
+        return resolveCustomModel(model)
+            .map(config -> switch (learnedProtocol.getOrDefault(config, config.protocol())) {
+                case ANTHROPIC -> "anthropic";
+                case OPENAI_CHAT -> "openai_chat";
+                case OPENAI_RESPONSES -> "openai_responses";
+                case GEMINI -> "gemini";
+            })
+            .orElseGet(() -> fallback.providerName(model));
+    }
+
+    /**
+     * Resolves the active wire protocol for {@code model}, stripping context suffixes (such as
+     * {@code [1m]}) and reflecting any runtime {@code WrongEndpoint} fallback learned for this
+     * endpoint.
+     */
+    public Optional<ModelApiProtocol> resolveEffectiveProtocol(String model) {
+        return resolveCustomModel(model)
+            .map(config -> learnedProtocol.getOrDefault(config, config.protocol()));
+    }
+
+    /**
+     * Resolves the configured {@code baseUrl} for {@code model}, stripping context suffixes (such
+     * as {@code [1m]}).
+     */
+    public Optional<String> resolveEffectiveBaseUrl(String model) {
+        return resolveCustomModel(model).map(CustomModelConfig::baseUrl);
+    }
+
     private Optional<CustomModelConfig> resolveCustomModel(String model) {
-        if (model == null) return Optional.empty();
+        if (StringUtils.isBlank(model)) return Optional.empty();
         Optional<CustomModelConfig> exact = resolver.apply(model);
         if (exact.isPresent()) return exact;
         String normalized = ModelNames.normalizeModelStringForApi(model);
-        return Strings.CS.equals(model, normalized) ? Optional.empty() : resolver.apply(normalized);
+        if (!Strings.CS.equals(model, normalized)) {
+            Optional<CustomModelConfig> byNormalized = resolver.apply(normalized);
+            if (byNormalized.isPresent()) return byNormalized;
+        }
+        String parsed = ModelNames.parseUserSpecifiedModel(model.trim());
+        if (!Strings.CS.equals(model, parsed) && !Strings.CS.equals(normalized, parsed)) {
+            Optional<CustomModelConfig> byParsed = resolver.apply(parsed);
+            if (byParsed.isPresent()) return byParsed;
+        }
+        String canonical = ModelNames.parseUserSpecifiedModel(ModelNames.normalizeModelStringForApi(parsed));
+        if (!Strings.CS.equals(parsed, canonical)
+                && !Strings.CS.equals(model, canonical)
+                && !Strings.CS.equals(normalized, canonical)) {
+            return resolver.apply(canonical);
+        }
+        return Optional.empty();
     }
 
     private boolean learnUnsupportedEffort(
@@ -395,6 +548,13 @@ public final class CustomModelRoutingClient implements LlmClient {
             || Strings.CS.contains(message, "unrecognized")
             || Strings.CS.contains(message, "not permitted");
         return namesEffort && rejectsParameter;
+    }
+
+    private static boolean isWebSearchForcedToolChoice(CreateMessageRequest request) {
+        return request != null
+            && request.toolChoice() != null
+            && Strings.CS.equals("tool", request.toolChoice().type())
+            && Strings.CS.equals("web_search", request.toolChoice().name());
     }
 
     private static boolean hasEffort(CreateMessageRequest request) {

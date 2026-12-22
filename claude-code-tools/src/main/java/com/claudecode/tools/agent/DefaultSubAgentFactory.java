@@ -355,7 +355,7 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
             : (sessionIdentity != null ? sessionIdentity : SessionIdentity.newRandom());
         boolean sdkSubAgent = request.async()
             || Boolean.parseBoolean(System.getProperty("claude.code.nonInteractive", "false"));
-        List<String> effectiveToolNames = effectiveToolNames(request);
+        List<String> effectiveToolNames = effectiveToolNames(request, model);
         ToolExecutionContext toolDefinitionContext = toolDefinitionSnapshotContext(
             request, effectiveSessionIdentity.get(), resolvedCwd, model,
             effectiveToolNames, agentId);
@@ -1342,11 +1342,12 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
     }
 
     ToolExecutor createRestrictedToolExecutor(SubAgentRequest request) {
-        List<String> effectiveToolNames = effectiveToolNames(request);
+        String resolvedModel = resolvedSubAgentModel(request.model());
+        List<String> effectiveToolNames = effectiveToolNames(request, resolvedModel);
         ToolExecutionContext context = toolDefinitionSnapshotContext(
             request, request.parentContext() != null
                 ? request.parentContext().sessionId() : "subagent-tool-snapshot",
-            resolveWorkingDirectory(request), resolvedSubAgentModel(request.model()),
+            resolveWorkingDirectory(request), resolvedModel,
             effectiveToolNames, request.agentId());
         return createRestrictedToolExecutor(request, effectiveToolNames, context);
     }
@@ -1358,8 +1359,8 @@ public class DefaultSubAgentFactory implements SubAgentFactory {
             toolExecutor, request, effectiveToolNames, toolDefinitionContext);
     }
 
-    private List<String> effectiveToolNames(SubAgentRequest request) {
-        return SubAgentToolRestrictions.effectiveToolNames(toolExecutor, request);
+    private List<String> effectiveToolNames(SubAgentRequest request, String resolvedModel) {
+        return SubAgentToolRestrictions.effectiveToolNames(toolExecutor, request, resolvedModel);
     }
 
     private String resolveWorkingDirectory(SubAgentRequest request) {

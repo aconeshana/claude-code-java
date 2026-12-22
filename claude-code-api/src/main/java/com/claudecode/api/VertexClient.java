@@ -41,6 +41,11 @@ public class VertexClient implements LlmClient {
         return config.model();
     }
 
+    @Override
+    public String providerName() {
+        return "vertex";
+    }
+
     /** Returns the configured project ID. */
     public String getProjectId() {
         return config.projectId();

@@ -52,6 +52,14 @@ public interface StreamingClient {
     }
 
     /**
+     * Model-aware provider family used by per-model capability gates such as
+     * {@link WebSearchGate}. Defaults to {@link #provider()}.
+     */
+    default String provider(String model) {
+        return provider();
+    }
+
+    /**
      * A simplified request record for the streaming client.
      *
      * <p>Phase 1 additions: {@code fallbackModel}, {@code maxOutputTokensOverride},

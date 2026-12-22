@@ -1,6 +1,7 @@
 package com.claudecode.api;
 
 import com.claudecode.core.annotation.Explanation;
+import com.claudecode.core.engine.WebSearchGate;
 import com.claudecode.core.model.ModelApiProtocol;
 import com.claudecode.core.serialization.JsonUtils;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -57,7 +58,20 @@ final class ProtocolFallbackPolicy {
 
     private static final Pattern THINKING_OFF_REFUSAL = Pattern.compile(
         "(?i)(?:thinking|reasoning).*(?:cannot be disabled|must be enabled|disabled.*not supported"
-            + "|not support.*disabled|invalid.*disabled)");
+            + "|not support.*disabled|invalid.*disabled)"
+            + "|budget\\s*0\\s*is\\s*invalid"
+            + "|only\\s*works\\s*in\\s*thinking\\s*mode"
+            + "|thinking[_\\s]?budget.*not\\s*supported");
+
+    private static final Pattern TOOL_CHOICE_REFUSAL = Pattern.compile(
+        "(?i)\\btool[_\\s]?choice\\b[^.\\n]{0,120}?(?:not\\s*supported|unsupported|is\\s+invalid"
+            + "|not\\s*allowed|cannot\\s*be\\s*used|only\\s*supports?\\s*['\"]?auto|only\\s*allowed)"
+            + "|\\b(?:invalid|unsupported|unknown|unrecognized)\\s+"
+            + "(?:(?:value|parameter|type|option)(?:\\s*:\\s*|\\s+(?:for\\s+)?))?['\"]?tool[_\\s]?choice\\b"
+            + "|\\b(?:invalid|unsupported|unknown|unrecognized)\\s+tool(?:\\s+(?:type|name))?\\b[^.\\n]{0,60}?"
+            + "\\b(?:in|for|when\\s+using)\\s+(?:(?:the\\s+)?(?:parameter|field)\\s+)?['\"]?tool[_\\s]?choice\\b"
+            + "|\\b(?:forced|specific)\\s+(?:\\w+\\s+)?['\"]?tool[_\\s]?choice\\b[^.\\n]{0,80}?"
+            + "(?:not\\s*supported|unsupported|not\\s*allowed|cannot\\s*be\\s*used)");
 
     private ProtocolFallbackPolicy() {}
 
@@ -137,6 +151,40 @@ final class ProtocolFallbackPolicy {
         return StringUtils.isNotBlank(msg) && THINKING_OFF_REFUSAL.matcher(msg).find();
     }
 
+    static boolean isToolChoiceRefusal(ApiException failure, CreateMessageRequest request) {
+        if (failure == null || (failure.statusCode() != 400 && failure.statusCode() != 422)) {
+            return false;
+        }
+        if (request == null || request.toolChoice() == null) {
+            return false;
+        }
+        String type = request.toolChoice().type();
+        if (Strings.CS.equals("auto", type) || Strings.CS.equals("none", type)) {
+            return false;
+        }
+        String msg = failure.getMessage();
+        if (StringUtils.isBlank(msg)) {
+            return false;
+        }
+        String cleaned = WebSearchGate.stripEchoedQueryPrompt(msg);
+        if (WebSearchGate.isUnsupportedWebSearchError(cleaned)
+                || WebSearchGate.isWebSearchParameterOrQueryError(cleaned)) {
+            return false;
+        }
+        String lower = cleaned.toLowerCase(Locale.ROOT);
+        if (Strings.CS.contains(lower, "not found")
+                || WebSearchGate.hasMissingFromToolsPhrase(lower)
+                || Strings.CS.contains(lower, "not defined")
+                || WebSearchGate.hasEmptyToolsPhrase(lower)
+                || WebSearchGate.isUnsupportedMaxUsesFieldError(lower)
+                || Strings.CS.contains(lower, "schema")
+                || (WebSearchGate.isUnsupportedToolKindOutsideToolChoice(lower)
+                    && !WebSearchGate.hasReasoningModelQualifier(lower))) {
+            return false;
+        }
+        return TOOL_CHOICE_REFUSAL.matcher(cleaned).find();
+    }
+
     static boolean hasStructuredFormat(CreateMessageRequest request) {
         return request != null
             && request.outputConfig() != null
@@ -187,7 +235,17 @@ final class ProtocolFallbackPolicy {
 
     static CreateMessageRequest withoutDisabledThinking(CreateMessageRequest request) {
         if (request == null || request.thinking() == null) return request;
-        return rebuildRequest(request, request.systemPrompt(), request.outputConfig(), null);
+        return rebuildRequest(request, request.systemPrompt(), request.outputConfig(), null, request.toolChoice());
+    }
+
+    static CreateMessageRequest withAutoToolChoice(CreateMessageRequest request) {
+        if (request == null || request.toolChoice() == null) return request;
+        return rebuildRequest(
+            request,
+            request.systemPrompt(),
+            request.outputConfig(),
+            request.thinking(),
+            new CreateMessageRequest.ToolChoice("auto", null));
     }
 
     static String formatInstruction(JsonNode fmt) {
@@ -208,6 +266,15 @@ final class ProtocolFallbackPolicy {
             String systemPrompt,
             CreateMessageRequest.OutputConfig outputConfig,
             CreateMessageRequest.ThinkingConfig thinking) {
+        return rebuildRequest(request, systemPrompt, outputConfig, thinking, request.toolChoice());
+    }
+
+    private static CreateMessageRequest rebuildRequest(
+            CreateMessageRequest request,
+            String systemPrompt,
+            CreateMessageRequest.OutputConfig outputConfig,
+            CreateMessageRequest.ThinkingConfig thinking,
+            CreateMessageRequest.ToolChoice toolChoice) {
         return CreateMessageRequest.builder()
             .model(request.model())
             .maxTokens(request.maxTokens())
@@ -222,7 +289,7 @@ final class ProtocolFallbackPolicy {
             .topK(request.topK())
             .thinking(thinking)
             .effort(request.effort())
-            .toolChoice(request.toolChoice())
+            .toolChoice(toolChoice)
             .outputConfig(outputConfig)
             .speed(request.speed())
             .contextManagement(request.contextManagement())

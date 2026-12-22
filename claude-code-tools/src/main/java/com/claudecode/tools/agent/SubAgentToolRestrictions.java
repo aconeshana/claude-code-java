@@ -83,9 +83,13 @@ final class SubAgentToolRestrictions {
     }
 
     static List<String> effectiveToolNames(ToolExecutor toolExecutor, SubAgentRequest request) {
+        return effectiveToolNames(toolExecutor, request, null);
+    }
+
+    static List<String> effectiveToolNames(
+            ToolExecutor toolExecutor, SubAgentRequest request, String resolvedModel) {
         List<String> source = request.tools().isEmpty()
-            ? toolExecutor.getToolDefinitions().stream()
-                .map(StreamingClient.StreamRequest.ToolDef::name).toList()
+            ? toolExecutor.getEnabledToolNames(resolvedModel)
             : request.tools();
         Set<String> denied = new HashSet<>(request.fork()
             ? Set.of() : AgentTool.AGENT_DISALLOWED_TOOLS);

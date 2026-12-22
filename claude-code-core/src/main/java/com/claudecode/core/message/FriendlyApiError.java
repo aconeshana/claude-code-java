@@ -9,4 +9,9 @@ public interface FriendlyApiError {
 
     /** Curated, non-raw text for this failure, or {@code null} if no known pattern matched. */
     String friendlyMessage();
+
+    /** HTTP status code associated with this API failure, or {@code 0} for non-HTTP / transport errors. */
+    default int statusCode() {
+        return 0;
+    }
 }
