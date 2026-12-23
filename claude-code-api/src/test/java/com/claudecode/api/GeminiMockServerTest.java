@@ -1,15 +1,6 @@
 /*
- * Gemini protocol unit tests ported from yetone/magpie (https://github.com/yetone/magpie),
- * Copyright (c) 2026 yetone, licensed under the MIT License:
- *   - internal/provider/gemini_api_test.go
- *   - internal/gateway/gemini_bare_host_test.go
- *   - internal/gateway/gemini_level_test.go
- *   - internal/gateway/gemini_bool_schema_test.go
- *   - internal/gateway/gemini_first_turn_test.go
- *   - internal/gateway/gemini_tools_test.go
- *   - internal/gateway/gemini_function_parts_test.go
- *   - internal/gateway/gemini_image_test.go
- *   - internal/gateway/opencode_gemini_test.go
+ * Gemini protocol unit tests covering base URL normalization, thinkingLevel,
+ * boolean schema handling, turn pairing, function parts, and image inputs.
  */
 package com.claudecode.api;
 
@@ -35,7 +26,7 @@ import org.junit.jupiter.api.Test;
  * Acceptance suite exercising {@link GeminiClient} and {@link ProtocolWireCodec} against
  * {@link MockGeminiServer}'s strict Google AI Studio / Vertex AI wire validator.
  */
-class MagpieGeminiMockServerTest {
+class GeminiMockServerTest {
 
     @Test
     void bareHostRelayPrefixAndPastedActionUrlsNormalizeCleanly() throws Exception {

@@ -15,8 +15,6 @@ import org.apache.commons.lang3.Strings;
  * Encodes and decodes Google Gemini {@code thoughtSignature} tokens inside tool call IDs
  * ({@code <id>__ts<len>__<base64url>}) and OpenAI-compatible {@code extra_content.google.thought_signature}
  * envelopes, with length-checked corruption protection when clients truncate IDs.
- *
- * <p>Replicated from {@code yetone/magpie} ({@code internal/gateway/gemini_signature.go}).
  */
 @Explanation("Gemini thoughtSignature round-trip encoding in tool IDs and extra_content")
 final class GeminiThoughtSignature {

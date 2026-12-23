@@ -455,7 +455,7 @@ public final class OpenAiResponsesClient implements LlmClient {
         if (Strings.CS.equals("reasoning", type)) {
             String enc = item.path("encrypted_content").asText("");
             if (!forClientRelay && ClaudeSeal.isSealed(enc)) {
-                // Never forward magpie-claude1: sealed payloads to OpenAI Responses upstreams.
+                // Never forward poco-claude1: sealed payloads to OpenAI Responses upstreams.
                 item.remove("encrypted_content");
                 if (item.path("summary").isEmpty()) {
                     return;

@@ -1,6 +1,5 @@
 /*
- * Acceptance scenarios adapted from yetone/magpie (https://github.com/yetone/magpie),
- * Copyright (c) 2026 yetone, licensed under the MIT License.
+ * HTTP+SSE and unary JSON gateway protocol acceptance tests.
  */
 package com.claudecode.gateway;
 
@@ -49,10 +48,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 /**
- * HTTP+SSE and unary JSON wire acceptance suite adapted from {@code yetone/magpie}
- * ({@code gateway_test.go}).
+ * HTTP+SSE and unary JSON wire acceptance suite.
  */
-class MagpieGatewayProtocolAcceptanceTest {
+class GatewayProtocolAcceptanceTest {
 
     private static final String TOKEN = "m".repeat(48);
     private static final MediaType JSON = MediaType.get("application/json");

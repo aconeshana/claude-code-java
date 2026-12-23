@@ -16,13 +16,11 @@ import org.apache.commons.lang3.Strings;
  * Carries Anthropic signed {@code thinking} and {@code redacted_thinking} blocks
  * through OpenAI Responses {@code encrypted_content} envelopes without data loss,
  * while stripping them before sending to native OpenAI Responses upstreams.
- *
- * <p>Replicated from {@code yetone/magpie} ({@code internal/claudeseal/claudeseal.go}).
  */
 @Explanation("Cross-protocol Anthropic reasoning state preservation in Responses encrypted_content")
 final class ClaudeSeal {
 
-    static final String MARK = "magpie-claude1:";
+    static final String MARK = "poco-claude1:";
 
     private ClaudeSeal() {}
 

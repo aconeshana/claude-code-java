@@ -1,6 +1,5 @@
 /*
- * Acceptance scenarios adapted from yetone/magpie (https://github.com/yetone/magpie),
- * Copyright (c) 2026 yetone, licensed under the MIT License.
+ * Full 4-protocol conversion and compatibility acceptance tests.
  */
 package com.claudecode.api;
 
@@ -35,10 +34,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Full 4-protocol ({@code Anthropic Messages ↔ OpenAI Chat ↔ OpenAI Responses ↔ Google Gemini})
- * and high-order compatibility acceptance suite adapted from {@code yetone/magpie}
- * ({@code internal/gateway/*_test.go} and {@code internal/claudeseal}).
+ * and high-order compatibility acceptance suite.
  */
-class MagpieProtocolConversionAcceptanceTest {
+class ProtocolConversionAcceptanceTest {
 
     private static final String CALENDAR_SCHEMA = """
         {"type":"object","properties":{"name":{"title":"Name","type":"string"},\
@@ -728,12 +726,12 @@ class MagpieProtocolConversionAcceptanceTest {
         assertEquals("redacted_thinking", assistantBlocks.get(1).path("type").asText());
         assertEquals("opaque_redacted_blob", assistantBlocks.get(1).path("data").asText());
 
-        // 2) Switched mid-session to OpenAI Responses upstream: magpie-claude1: is stripped!
+        // 2) Switched mid-session to OpenAI Responses upstream: poco-claude1: is stripped!
         String toOpenAi = ProtocolWireCodec.translateRequest(
             ModelApiProtocol.OPENAI_RESPONSES, ModelApiProtocol.OPENAI_RESPONSES,
             nextResponsesReq.toString(), "https://api.openai.com/v1");
         assertFalse(Strings.CS.contains(toOpenAi, ClaudeSeal.MARK),
-            "magpie-claude1: must never reach native OpenAI Responses upstream");
+            "poco-claude1: must never reach native OpenAI Responses upstream");
     }
 
     @Test

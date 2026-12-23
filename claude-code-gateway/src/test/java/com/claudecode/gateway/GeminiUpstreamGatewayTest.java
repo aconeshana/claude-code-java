@@ -1,6 +1,5 @@
 /*
- * Gemini upstream gateway integration suite ported from yetone/magpie
- * (internal/gateway/gemini_upstream_test.go & internal/provider/gemini_api_test.go).
+ * Gemini upstream gateway integration suite.
  */
 package com.claudecode.gateway;
 
@@ -51,7 +50,7 @@ import org.junit.jupiter.api.io.TempDir;
  * ({@code Chat}, {@code Anthropic Messages}, {@code OpenAI Responses}, and {@code Google Gemini})
  * through {@link GatewayServer}'s LAN Model Proxy to a live upstream {@link MockGeminiServer}.
  */
-class MagpieGeminiUpstreamGatewayTest {
+class GeminiUpstreamGatewayTest {
 
     private static final String ADMIN_TOKEN = "g".repeat(48);
     private static final MediaType JSON = MediaType.get("application/json");

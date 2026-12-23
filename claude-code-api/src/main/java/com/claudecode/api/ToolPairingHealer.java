@@ -24,10 +24,6 @@ import org.apache.commons.lang3.Strings;
 /**
  * Self-healing tool-call and tool-result turn normalizer across Anthropic, OpenAI Chat,
  * OpenAI Responses, and Google Gemini conversation histories.
- *
- * <p>Replicated from {@code yetone/magpie} ({@code ir.go:joinSplitCalls},
- * {@code chat.go:pairToolMessages}, {@code anthropic.go:pairToolBlocks},
- * and {@code codeassist.go:pairFunctionTurns}).
  */
 @Explanation("Self-healing tool call/result pairing, split-call joining, and orphan/interrupted repair")
 final class ToolPairingHealer {

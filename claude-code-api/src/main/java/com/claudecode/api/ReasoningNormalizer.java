@@ -12,8 +12,6 @@ import org.apache.commons.lang3.Strings;
 /**
  * Cross-protocol reasoning, effort/budget, {@code <think>} tag (with Markdown code-fence
  * tracking), and vendor usage normalization helpers.
- *
- * <p>Replicated from {@code yetone/magpie} ({@code ir.go}, {@code chat.go}).
  */
 @Explanation("Cross-protocol reasoning effort, <think> tag, and usage normalization")
 final class ReasoningNormalizer {

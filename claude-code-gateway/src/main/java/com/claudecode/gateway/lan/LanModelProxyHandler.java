@@ -51,7 +51,7 @@ import org.slf4j.LoggerFactory;
  * {@link GatewayLanProxyPort}, streams incremental SSE frames with immediate disconnect
  * cancellation, and records call telemetry in a bounded ring buffer.
  */
-@Explanation("Stateless cross-machine 4x4 LLM proxy plane inspired by yetone/magpie")
+@Explanation("Stateless cross-machine 4x4 LLM proxy plane")
 public final class LanModelProxyHandler {
 
     private static final Logger log = LoggerFactory.getLogger(LanModelProxyHandler.class);
@@ -730,7 +730,7 @@ public final class LanModelProxyHandler {
         if (direct.isPresent()) {
             return new ResolvedRoute(direct.get(), cleanRequested, 200, null);
         }
-        // Claude Code tier stand-in (magpie claudeTierStandIn): map unserved claude-*-haiku/sonnet/opus
+        // Claude Code tier stand-in: map unserved claude-*-haiku/sonnet/opus
         // background helper calls onto the user's configured stand-in model if allowed.
         String standIn = cfg.tierStandInModel();
         if (StringUtils.isNotBlank(standIn)

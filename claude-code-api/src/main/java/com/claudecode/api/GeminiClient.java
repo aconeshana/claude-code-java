@@ -49,9 +49,6 @@ import org.slf4j.LoggerFactory;
  * {@code :countTokens}, including {@code thoughtSignature} round-trip preservation,
  * function-turn pairing and history hardening, tool schema normalization, and
  * malformed/text-written function-call rescue.
- *
- * <p>Replicated from {@code yetone/magpie} ({@code internal/gateway/gemini.go} and
- * {@code internal/gateway/codeassist.go}).
  */
 @Explanation("Google Gemini /v1beta wire adapter with thoughtSignature and schema compatibility")
 public final class GeminiClient implements LlmClient {

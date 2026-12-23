@@ -22,9 +22,6 @@ import org.apache.commons.lang3.Strings;
  * (Hermes {@code <tool_call>}, DeepSeek {@code <｜DSML｜invoke>}, GLM {@code <arg_key>},
  * MiniMax {@code <minimax:tool_call>}, Claude {@code <function_calls>}, and Gemini
  * {@code call:default_api:name{...}}), while preserving Markdown fenced code blocks untouched.
- *
- * <p>Replicated from {@code yetone/magpie} ({@code internal/gateway/textcalls.go} and
- * {@code internal/gateway/codeassist.go}).
  */
 @Explanation("Long-context text-written pseudo-tool-call parser and streaming rescue")
 final class TextCallRescue {

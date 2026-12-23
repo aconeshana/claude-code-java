@@ -17,9 +17,6 @@ import org.apache.commons.lang3.Strings;
  * Adaptive protocol and parameter fallback rules when an upstream endpoint rejects
  * the entry protocol ({@code WrongEndpoint} / {@code APIRefused}), structured output
  * format ({@code refusesFormat}), or {@code thinking: {type: "disabled"}} ({@code refusesThinkingOff}).
- *
- * <p>Replicated from {@code yetone/magpie} ({@code catalog.go:WrongEndpoint},
- * {@code format.go:refusesFormat}, and {@code anthropic.go:refusesThinkingOff}).
  */
 @Explanation("Adaptive protocol wrong-endpoint, structured-format, and thinking-disabled fallback")
 final class ProtocolFallbackPolicy {

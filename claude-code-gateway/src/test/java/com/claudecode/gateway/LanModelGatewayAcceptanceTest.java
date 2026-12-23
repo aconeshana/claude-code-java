@@ -1,5 +1,5 @@
 /*
- * LAN Model Gateway acceptance suite inspired by yetone/magpie (internal/gateway/lan_test.go & gateway_test.go).
+ * LAN Model Gateway acceptance suite.
  */
 package com.claudecode.gateway;
 
@@ -226,7 +226,7 @@ class LanModelGatewayAcceptanceTest {
         LanGatewayConfigStore.GatewayKey key = lanStore.createKey("Linux Devbox", List.of());
         lanStore.updateSettings(true, false, "", false, List.of());
 
-        // 1. Anthropic client sending placeholder Bearer + real x-api-key (magpie callerKeys case)
+        // 1. Anthropic client sending placeholder Bearer + real x-api-key
         try (Response r = client.newCall(new Request.Builder()
                 .url(baseUrl("/v1/messages"))
                 .header("Authorization", "Bearer placeholder-not-a-key")
@@ -275,7 +275,7 @@ class LanModelGatewayAcceptanceTest {
             assertThat(sse).contains("event: response.created")
                 .contains("event: response.output_text.delta")
                 .contains("event: response.function_call_arguments.delta")
-                .contains("magpie-claude1:")
+                .contains("poco-claude1:")
                 .contains("event: response.completed");
         }
 
@@ -414,7 +414,7 @@ class LanModelGatewayAcceptanceTest {
 
     @Test
     @Timeout(30)
-    void fullFourByFiveRecordedWireMatrixCoversGlm53HaikuAndMagpieGeminiAcrossToolsEffortsAndVision()
+    void fullFourByFiveRecordedWireMatrixCoversGlm53HaikuAndGeminiAcrossToolsEffortsAndVision()
             throws Exception {
         String pngBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
         List<JsonNode> anthropicBodies = new CopyOnWriteArrayList<>();

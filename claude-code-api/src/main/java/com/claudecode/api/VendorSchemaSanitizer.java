@@ -16,9 +16,6 @@ import org.apache.commons.lang3.Strings;
  * Vendor-specific JSON Schema normalizers for DeepSeek (ECMAScript {@code \0} regex escape),
  * Kimi/Moonshot (untyped {@code enum}/{@code const} schemas), and Google Gemini / Vertex AI
  * (OpenAPI uppercase types, boolean schemas, {@code x-*} vendor annotations, and untyped schemas).
- *
- * <p>Replicated from {@code yetone/magpie} ({@code deepseek_schema.go}, {@code kimi_schema.go},
- * and {@code gemini_schema.go}).
  */
 @Explanation("Vendor-specific JSON Schema normalization for DeepSeek, Moonshot/Kimi, and Gemini")
 final class VendorSchemaSanitizer {

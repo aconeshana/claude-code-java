@@ -1,6 +1,5 @@
 /*
- * Reusable Google Gemini (/v1beta & Code Assist) mock server inspired by yetone/magpie's
- * Gemini test suite (internal/provider/gemini_api_test.go & internal/gateway/gemini_*_test.go).
+ * Reusable Google Gemini (/v1beta & Code Assist) mock server.
  */
 package com.claudecode.api;
 
@@ -38,8 +37,8 @@ import org.apache.commons.lang3.Strings;
  * ({@code :generateContent}, {@code :streamGenerateContent?alt=sse}, JSON-array
  * {@code :streamGenerateContent}, {@code :countTokens}, and {@code GET /models}).
  *
- * <p>By default, enforces real Google AI Studio / Vertex AI wire invariants taken from
- * {@code yetone/magpie}'s Gemini test suites (no top-level {@code model}/{@code stream} fields,
+ * <p>By default, enforces real Google AI Studio / Vertex AI wire invariants (no top-level
+ * {@code model}/{@code stream} fields,
  * history must open with a {@code user} turn, {@code gemini-3+}/{@code gemini-4+} models must use
  * {@code thinkingLevel} instead of a positive {@code thinkingBudget}, and tool schemas must not
  * contain boolean schema nodes or {@code x-*} extension keywords).

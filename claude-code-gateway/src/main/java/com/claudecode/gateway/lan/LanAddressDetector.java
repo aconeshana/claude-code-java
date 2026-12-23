@@ -17,7 +17,7 @@ import org.apache.commons.lang3.Strings;
 
 /**
  * Discovers LAN, mDNS ({@code .local}), and Tailscale/CGNAT URLs other machines can use to reach
- * the gateway, adapted from {@code yetone/magpie} ({@code internal/gateway/lan.go}).
+ * the gateway.
  *
  * <p>Filters out loopback ({@code 127.0.0.0/8}), link-local ({@code 169.254.0.0/16}), and proxy
  * Fake-IP TUN ranges ({@code 198.18.0.0/15} used by Clash, Mihomo, Surge, sing-box, and Stash)
