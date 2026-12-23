@@ -23,6 +23,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -100,6 +101,7 @@ public final class GatewayServer implements AutoCloseable {
     private final Object bindLock = new Object();
     private volatile String currentBoundHost;
     private volatile HttpServer server;
+    private volatile ExecutorService serverExecutor;
     private final String localMachineHostName;
     private final GatewayRouter router;
 
@@ -615,7 +617,10 @@ public final class GatewayServer implements AutoCloseable {
             if (Strings.CS.equals(currentBoundHost, targetHost)) return;
             int activePort = current.getAddress().getPort();
             String previousHost = currentBoundHost;
-            current.stop(0);
+            ExecutorService previousExecutor = serverExecutor;
+            server = null;
+            serverExecutor = null;
+            stopServer(current, previousExecutor);
             try {
                 server = bindWithRetry(targetHost, activePort);
                 currentBoundHost = targetHost;
@@ -701,10 +706,26 @@ public final class GatewayServer implements AutoCloseable {
             new InetSocketAddress(address, targetPort), 0);
         // One virtual thread per exchange: every SSE connection parks its own
         // lane thread while REST handlers finish quickly.
-        created.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
+        ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+        created.setExecutor(executor);
         created.createContext("/", router::routeGuarded);
         created.start();
+        serverExecutor = executor;
         return created;
+    }
+
+    private static void stopServer(HttpServer snapshot, ExecutorService executor) {
+        if (snapshot != null) snapshot.stop(0);
+        if (executor == null) return;
+        executor.shutdown();
+        try {
+            if (!executor.awaitTermination(2, TimeUnit.SECONDS)) {
+                executor.shutdownNow();
+            }
+        } catch (InterruptedException _) {
+            executor.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static String detectLocalHostName() {
@@ -733,11 +754,14 @@ public final class GatewayServer implements AutoCloseable {
     public void close() {
         awakeGuard.close();
         HttpServer snapshot;
+        ExecutorService executor;
         synchronized (bindLock) {
             snapshot = server;
+            executor = serverExecutor;
             server = null;
+            serverExecutor = null;
         }
-        if (snapshot != null) snapshot.stop(0);
+        stopServer(snapshot, executor);
         mirror.detach();
         contextTimeline.close();
         sessionsApi.closeAll();

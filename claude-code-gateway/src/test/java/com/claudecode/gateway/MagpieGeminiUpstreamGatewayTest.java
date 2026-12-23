@@ -7,9 +7,15 @@ package com.claudecode.gateway;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.claudecode.api.ApiConfig;
+import com.claudecode.api.ApiMessage;
+import com.claudecode.api.CreateMessageRequest;
+import com.claudecode.api.Delta;
 import com.claudecode.api.GeminiClient;
 import com.claudecode.api.LlmClient;
+import com.claudecode.api.MessageDeltaData;
 import com.claudecode.api.MockGeminiServer;
+import com.claudecode.api.StreamEvent;
+import com.claudecode.core.message.Usage;
 import com.claudecode.core.model.ModelApiProtocol;
 import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.gateway.lan.GatewayLanProxyPort;
@@ -21,9 +27,14 @@ import com.claudecode.runtime.sessionhost.SessionOpenRequest;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.LockSupport;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -252,5 +263,90 @@ class MagpieGeminiUpstreamGatewayTest {
         assertThat(last.body().has("model")).isFalse();
         assertThat(last.body().has("stream")).isFalse();
         assertThat(last.contents().toString()).contains(expectedText);
+    }
+
+    @Test
+    @Timeout(10)
+    void gatewayCloseWaitsForInFlightStreamingHandlerTeardownBeforeTempDirDeletion() throws Exception {
+        CountDownLatch closeEntered = new CountDownLatch(1);
+        AtomicBoolean handlerFinished = new AtomicBoolean(false);
+        LlmClient slowClosingClient = new LlmClient() {
+            @Override
+            public ApiMessage createMessage(CreateMessageRequest request) {
+                throw new UnsupportedOperationException("not used");
+            }
+
+            @Override
+            public Iterator<StreamEvent> createMessageStream(CreateMessageRequest request) {
+                List<StreamEvent> events = List.of(
+                    new StreamEvent.ContentBlockDelta(0, new Delta.TextDelta("hi"), null),
+                    new StreamEvent.MessageDelta(new MessageDeltaData("end_turn", null),
+                        new Usage(3, 5, 0, 0), null),
+                    new StreamEvent.MessageStop(null));
+                Iterator<StreamEvent> delegate = events.iterator();
+                final class ClosingIterator implements Iterator<StreamEvent>, AutoCloseable {
+                    @Override public boolean hasNext() { return delegate.hasNext(); }
+                    @Override public StreamEvent next() { return delegate.next(); }
+                    @Override public void close() {
+                        closeEntered.countDown();
+                        LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(150));
+                        handlerFinished.set(true);
+                    }
+                }
+                return new ClosingIterator();
+            }
+
+            @Override
+            public String getModel() {
+                return "slow-gemini";
+            }
+        };
+
+        LanGatewayConfigStore lanStore = new LanGatewayConfigStore(tempDir.resolve("drain-gateway.json"));
+        LanGatewayConfigStore.GatewayKey lanKey = lanStore.createKey("Drain Check", List.of());
+        lanStore.updateSettings(true, false, "", false, List.of());
+
+        GatewayLanProxyPort proxyPort = new GatewayLanProxyPort() {
+            @Override
+            public List<SharedModel> listModels(boolean includeDefaultProvider) {
+                return List.of(new SharedModel("slow-gemini", "gemini", false, 1_048_576L));
+            }
+
+            @Override
+            public Optional<LlmClient> resolveClient(String modelName, boolean allowDefaultProvider) {
+                return Strings.CS.equals("slow-gemini", modelName)
+                    ? Optional.of(slowClosingClient) : Optional.empty();
+            }
+
+            @Override
+            public Optional<ModelApiProtocol> upstreamProtocol(String modelName) {
+                return Optional.of(ModelApiProtocol.GEMINI);
+            }
+        };
+
+        gateway = GatewayServer.builder(
+                new GatewayServer.Config("127.0.0.1", 0), ADMIN_TOKEN, registry)
+            .lanGateway(lanStore, proxyPort)
+            .build();
+        gateway.start();
+        String gw = "http://127.0.0.1:" + gateway.port();
+
+        try (Response r = http.newCall(new Request.Builder()
+                .url(gw + "/v1/chat/completions")
+                .header("Authorization", "Bearer " + lanKey.secret())
+                .post(RequestBody.create("""
+                    {"model":"slow-gemini","stream":true,"messages":[{"role":"user","content":"hi"}]}
+                    """, JSON))
+                .build()).execute()) {
+            assertThat(r.code()).isEqualTo(200);
+            assertThat(r.body().string()).contains("\"content\":\"hi\"").contains("[DONE]");
+        }
+
+        assertThat(closeEntered.await(2, TimeUnit.SECONDS)).isTrue();
+        gateway.close();
+        gateway = null;
+        assertThat(handlerFinished.get())
+            .as("gateway.close() must wait for in-flight handler teardown so @TempDir deletion cannot race disk writes")
+            .isTrue();
     }
 }

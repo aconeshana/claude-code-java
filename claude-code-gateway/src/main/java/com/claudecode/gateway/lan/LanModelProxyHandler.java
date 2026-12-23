@@ -602,6 +602,7 @@ public final class LanModelProxyHandler {
         long ttftMs = 0L;
         String streamError = null;
         boolean clientDisconnected = false;
+        boolean usageRecorded = false;
 
         try (exchange) {
             exchange.getResponseHeaders().set("Content-Type",
@@ -646,26 +647,50 @@ public final class LanModelProxyHandler {
                     out.write(']');
                     out.flush();
                 }
+                // Close upstream stream and persist usage before closing `out` sends EOF,
+                // so callers that immediately tear down the server/store observe finished writes.
+                usageRecorded = true;
+                finishStreamingUsage(stream, projector, key, clientIp, clientProtocol, targetProtocol,
+                    requestedModel, route.resolvedModel, streamError, false, ttftMs, startNanos);
             } catch (IOException _) {
                 // Downstream LAN client closed connection (e.g. Ctrl+C); abort upstream immediately.
                 clientDisconnected = true;
             }
         } finally {
-            if (stream instanceof AutoCloseable closeable) {
-                try { closeable.close(); } catch (Exception _) { }
+            if (!usageRecorded) {
+                finishStreamingUsage(stream, projector, key, clientIp, clientProtocol, targetProtocol,
+                    requestedModel, route.resolvedModel, streamError, clientDisconnected, ttftMs, startNanos);
             }
-            Usage u = projector.usage();
-            long inTok = u.inputTokens() + u.cacheReadInputTokens() + u.cacheCreationInputTokens();
-            long outTok = u.outputTokens();
-            if (inTok > 0 || outTok > 0) {
-                configStore.recordUsage(key.id(), inTok, outTok);
-            }
-            int recordedStatus = streamError != null ? 502 : (clientDisconnected ? 499 : 200);
-            String errNote = clientDisconnected ? "client disconnected" : streamError;
-            recordCall(key, clientIp, clientProtocol, targetProtocol, requestedModel,
-                route.resolvedModel, true, recordedStatus, ttftMs, elapsedMs(startNanos),
-                inTok, outTok, errNote);
         }
+    }
+
+    private void finishStreamingUsage(
+            Iterator<StreamEvent> stream,
+            ProtocolWireCodec.StreamProjector projector,
+            LanGatewayConfigStore.GatewayKey key,
+            String clientIp,
+            ModelApiProtocol clientProtocol,
+            ModelApiProtocol targetProtocol,
+            String requestedModel,
+            String resolvedModel,
+            String streamError,
+            boolean clientDisconnected,
+            long ttftMs,
+            long startNanos) {
+        if (stream instanceof AutoCloseable closeable) {
+            try { closeable.close(); } catch (Exception _) { }
+        }
+        Usage u = projector.usage();
+        long inTok = u.inputTokens() + u.cacheReadInputTokens() + u.cacheCreationInputTokens();
+        long outTok = u.outputTokens();
+        if (inTok > 0 || outTok > 0) {
+            configStore.recordUsage(key.id(), inTok, outTok);
+        }
+        int recordedStatus = streamError != null ? 502 : (clientDisconnected ? 499 : 200);
+        String errNote = clientDisconnected ? "client disconnected" : streamError;
+        recordCall(key, clientIp, clientProtocol, targetProtocol, requestedModel,
+            resolvedModel, true, recordedStatus, ttftMs, elapsedMs(startNanos),
+            inTok, outTok, errNote);
     }
 
     private static boolean writeFrame(
