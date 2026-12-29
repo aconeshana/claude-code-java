@@ -431,24 +431,29 @@ public final class CronStore {
     }
 
     private static Path projectRoot() {
-        Path start = projectRootOverride;
-        if (start == null) {
-            start = CwdState.getOriginalCwd();
-        }
+        Path configured = projectRootOverride;
+        if (configured != null) return configured;
+        Path start = CwdState.getOriginalCwd();
         if (start == null) {
             start = Path.of(System.getProperty("user.dir"));
         }
+        return resolveProjectRoot(start);
+    }
+
+    /** The task file, scheduler lease and watcher belong to the same Git root. */
+    static Path resolveProjectRoot(Path start) {
+        if (start == null) return projectRoot();
         Path gitRoot = GitUtils.findCanonicalGitRoot(start);
         return (gitRoot != null ? gitRoot : start).toAbsolutePath().normalize();
     }
 
     static synchronized void configureProjectRootForTest(Path projectRoot) {
-        projectRootOverride = projectRoot;
+        projectRootOverride = projectRoot == null ? null : resolveProjectRoot(projectRoot);
         JOBS.clear();
         scheduledTasksEnabled = false;
     }
 
-    /** Runtime composition-root override used by SDK/headless schedulers. */
+    /** The scheduler resolves its root once, before polling for new task files. */
     static synchronized void configureProjectRootForRuntime(Path projectRoot) {
         if (projectRoot != null) projectRootOverride = projectRoot.toAbsolutePath().normalize();
     }

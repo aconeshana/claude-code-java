@@ -124,8 +124,8 @@ public final class CronScheduler {
         this(isLoading, onFire, System::currentTimeMillis,
             LoopPromptResolver.global(), LoopWakeupManager.global(), isKilled,
             () -> true, null, _ -> true,
-            () -> CronJitterConfig.DEFAULT, projectRoot, lockIdentity,
-            () -> lockIdentity, CronSchedulerLock::sameProcess, false);
+            () -> CronJitterConfig.DEFAULT, CronStore.resolveProjectRoot(projectRoot), lockIdentity,
+            () -> lockIdentity, CronSchedulerLock::sameProcess, true);
     }
 
     CronScheduler(BooleanSupplier isLoading, Consumer<FiredTask> onFire,
@@ -200,8 +200,7 @@ public final class CronScheduler {
         if (started) return;
         started = true;
         CronStore.configureProjectRootForRuntime(projectRoot);
-        if (deferUntilEnabled && !assistantMode.getAsBoolean()
-                && !CronStore.scheduledTasksEnabled()
+        if (deferUntilEnabled && !CronStore.scheduledTasksEnabled()
                 && !CronStore.hasDurableTasksSync()) {
             startEnablePoll();
             return;
@@ -232,19 +231,25 @@ public final class CronScheduler {
     }
 
     private void startEnablePoll() {
+        // An idle gateway must not create .claude or a lease in the user's
+        // checkout. Another process can add the first task after we start,
+        // before there is a directory for the regular watcher to monitor.
         enablePollExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = Thread.ofVirtual().unstarted(r);
             t.setName("cron-scheduler-enable");
             return t;
         });
         enablePollExecutor.scheduleAtFixedRate(() -> {
-            if (CronStore.scheduledTasksEnabled()) enableScheduler();
+            if (CronStore.scheduledTasksEnabled() || CronStore.hasDurableTasksSync()) {
+                enableScheduler();
+            }
         }, CHECK_INTERVAL_MS, CHECK_INTERVAL_MS, TimeUnit.MILLISECONDS);
     }
 
     /** Stop polling, watcher/lease probes, and release the project lease. */
     public synchronized void stop() {
         started = false;
+        boolean releaseLease = executor != null && owner;
         if (enablePollExecutor != null) {
             enablePollExecutor.shutdownNow();
             enablePollExecutor = null;
@@ -267,7 +272,7 @@ public final class CronScheduler {
             try { watchService.close(); } catch (IOException _) { }
             watchService = null;
         }
-        if (owner) schedulerLock.release();
+        if (releaseLease) schedulerLock.release();
         owner = true;
     }
 

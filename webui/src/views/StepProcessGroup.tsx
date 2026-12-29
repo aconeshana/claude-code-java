@@ -166,7 +166,7 @@ export const StepProcessGroup = memo(function StepProcessGroup({
     ? `${label}${countSuffix}`
     : `${label}${t('message.turnProcess.separator')}${detail}`
   const activity: ProcessTitleActivity = closed
-    ? summary.counts[0]?.kind ?? 'thinking'
+    ? summary.counts[0]?.kind ?? summary.incomplete?.[0] ?? 'thinking'
     : live.activity
 
   const collapsed = grouped && !open

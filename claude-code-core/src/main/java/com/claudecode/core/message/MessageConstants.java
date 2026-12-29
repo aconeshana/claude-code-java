@@ -200,6 +200,41 @@ public final class MessageConstants {
         return ac.content().stream().anyMatch(ToolUseBlock.class::isInstance);
     }
 
+    /** Counts a user prompt consistently in chat history and per-turn file diffs. */
+    public static boolean opensTurn(UserMessage user) {
+        if (user == null || user.isMeta() || user.isCompactSummary() || user.toolUseResult() != null
+                || isInterruptionMessage(user)) {
+            return false;
+        }
+        if (user.message() == null || user.message().blocks() == null) return true;
+        return user.message().blocks().stream()
+            .noneMatch(ToolResultBlock.class::isInstance);
+    }
+
+    /** A stop marker belongs to the preceding turn, even when stored as text blocks. */
+    public static boolean isInterruptionMessage(UserMessage user) {
+        if (user == null || user.isMeta() || user.isCompactSummary()) return false;
+        MessageContent content = user.message();
+        if (content == null) return false;
+        String text = content.text();
+        if (text == null && content.blocks() != null) {
+            StringBuilder body = new StringBuilder();
+            for (ContentBlock block : content.blocks()) {
+                if (block instanceof ToolResultBlock || block instanceof ImageBlock) {
+                    return false;
+                }
+                if (block instanceof TextBlock(String text1)) {
+                    body.append(text1);
+                }
+            }
+            text = body.toString();
+        }
+        if (text == null) return false;
+        String trimmed = text.trim();
+        return INTERRUPT_MESSAGE.equals(trimmed)
+            || INTERRUPT_MESSAGE_FOR_TOOL_USE.equals(trimmed);
+    }
+
     public static boolean isToolUseResultMessage(Message message) {
         if (!(message instanceof UserMessage um)) return false;
         if (um.toolUseResult() != null) return true;

@@ -53,18 +53,17 @@ final class CronSchedulerLock {
             return true;
         } catch (IOException _) {
             LockInfo existing = read();
-            if (existing != null && identity.equals(existing.identity())) {
-                if (existing.pid() != ProcessHandle.current().pid()) {
-                    try {
-                        Files.writeString(path, body(), StandardCharsets.UTF_8,
-                            StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
-                    } catch (IOException _) { }
-                }
-                return true;
+            if (existing != null && sameProcess(existing.pid(), existing.procStart())) {
+                // Independent profiles can both call themselves "web-daemon".
+                // Only the owning process may renew a live lease.
+                return existing.pid() == ProcessHandle.current().pid()
+                    && identity.equals(existing.identity());
             }
-            if (existing != null
-                    && sameProcess(existing.pid(), existing.procStart())) return false;
             try {
+                // A concurrent CREATE_NEW may have published the file but not
+                // yet its JSON. Let the next probe retry a fresh partial file.
+                if (existing == null && Files.getLastModifiedTime(path).toMillis()
+                        > System.currentTimeMillis() - 5_000L) return false;
                 Files.deleteIfExists(path);
                 Files.writeString(path, body(), StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
@@ -77,7 +76,8 @@ final class CronSchedulerLock {
 
     synchronized void release() {
         LockInfo existing = read();
-        if (existing != null && identity.equals(existing.identity())) {
+        if (existing != null && existing.pid() == ProcessHandle.current().pid()
+                && identity.equals(existing.identity())) {
             try { Files.deleteIfExists(path); } catch (IOException _) { }
         }
     }

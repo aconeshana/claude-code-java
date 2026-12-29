@@ -1,15 +1,22 @@
 package com.claudecode.cli;
 
 import com.claudecode.core.config.VersionInfo;
+import com.claudecode.core.platform.Platform;
 import com.claudecode.runtime.gateway.GatewaySupervisorPort;
 import com.claudecode.runtime.webworker.WebWorkerDirectory;
 import com.claudecode.runtime.webworker.WebWorkerRegistration;
+import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
@@ -20,6 +27,7 @@ import org.apache.commons.lang3.Strings;
 final class WebCliLifecycle {
 
     private static final Duration STOP_TIMEOUT = Duration.ofSeconds(5);
+    private static final Duration WINDOWS_STOP_GRACE = Duration.ofSeconds(3);
     private static final long POLL_MILLIS = 100;
 
     private WebCliLifecycle() {
@@ -50,15 +58,21 @@ final class WebCliLifecycle {
             return 0;
         }
 
-        // SIGTERM, not destroyForcibly: the gateway's shutdown hook is what closes
-        // the server and removes the record, and killing past it would leave both
-        // behind for the next start to trip over.
-        handle.get().destroy();
-        if (!awaitGone(handle.get())) {
+        // Windows terminates a process without running its shutdown hooks.
+        // Give the gateway a chance to close its sessions and release its
+        // scheduler lease. Older gateways only understand process signals.
+        if (!Platform.IS_WINDOWS || !requestWindowsStop(recordFile, gateway, handle.get())) {
+            handle.get().destroy();
+        }
+        if (!awaitGone(handle.get(), STOP_TIMEOUT)) {
             err.println("claude web (pid " + gateway.pid() + ") did not stop within "
                 + STOP_TIMEOUT.toSeconds() + "s.");
-            err.println("It may be wedged; 'kill -9 " + gateway.pid() + "' will end it,"
-                + " but its discovery record will need 'rm " + recordFile + "' afterwards.");
+            if (Platform.IS_WINDOWS) {
+                err.println("Check the process in Task Manager and retry 'claude web stop'.");
+            } else {
+                err.println("It may be wedged; 'kill -9 " + gateway.pid() + "' will end it,"
+                    + " but its discovery record will need 'rm " + recordFile + "' afterwards.");
+            }
             return 1;
         }
 
@@ -166,8 +180,47 @@ final class WebCliLifecycle {
 
     // ------------------------------------------------------------- internals
 
-    private static boolean awaitGone(ProcessHandle handle) {
-        long deadline = System.nanoTime() + STOP_TIMEOUT.toNanos();
+    /** Wait for a shutdown hook, or a local Windows stop request for this instance. */
+    static void awaitStop(Path recordFile, CountDownLatch stopped) throws InterruptedException {
+        Optional<WebGatewayRecord> current = Platform.IS_WINDOWS
+            ? WebGatewayRecord.readLive(recordFile)
+                .filter(gateway -> gateway.pid() == ProcessHandle.current().pid())
+            : Optional.empty();
+        if (current.isEmpty()) {
+            stopped.await();
+            return;
+        }
+        Path request = stopFile(recordFile, current.get());
+        while (!stopped.await(250, TimeUnit.MILLISECONDS)) {
+            if (Files.isRegularFile(request, LinkOption.NOFOLLOW_LINKS)) return;
+        }
+    }
+
+    private static Path stopFile(Path recordFile, WebGatewayRecord gateway) {
+        return recordFile.resolveSibling("web-gateway-" + gateway.pid() + "-"
+            + gateway.startedAtMillis() + ".stop");
+    }
+
+    private static boolean requestWindowsStop(Path recordFile, WebGatewayRecord gateway,
+                                              ProcessHandle handle) {
+        Path request = stopFile(recordFile, gateway);
+        try {
+            Files.createFile(request);
+        } catch (FileAlreadyExistsException _) {
+            // A concurrent stop owns the marker and will clean it up.
+            return awaitGone(handle, WINDOWS_STOP_GRACE);
+        } catch (IOException _) {
+            return false;
+        }
+        try {
+            return awaitGone(handle, WINDOWS_STOP_GRACE);
+        } finally {
+            try { Files.deleteIfExists(request); } catch (IOException _) { }
+        }
+    }
+
+    private static boolean awaitGone(ProcessHandle handle, Duration timeout) {
+        long deadline = System.nanoTime() + timeout.toNanos();
         while (System.nanoTime() < deadline) {
             if (!handle.isAlive()) return true;
             sleepPoll();

@@ -6,8 +6,8 @@ import com.claudecode.core.text.FormatUtils;
 import com.claudecode.core.diff.FileChangeResult;
 import com.claudecode.core.diff.StructuredPatchHunk;
 import com.claudecode.core.message.Message;
+import com.claudecode.core.message.MessageConstants;
 import com.claudecode.core.message.MessageContent;
-import com.claudecode.core.message.ToolResultBlock;
 import com.claudecode.core.message.UserMessage;
 import com.claudecode.core.serialization.JsonUtils;
 
@@ -61,10 +61,7 @@ public final class TurnDiffExtractor {
         for (Message message : messages) {
             if (!(message instanceof UserMessage user)) continue;
 
-            boolean isToolResult = user.toolUseResult() != null
-                || firstBlockIsToolResult(user.message());
-
-            if (!isToolResult && !user.isMeta()) {
+            if (MessageConstants.opensTurn(user)) {
                 if (currentTurn != null && !currentTurn.files.isEmpty()) {
                     completedTurns.add(currentTurn.build());
                 }
@@ -112,13 +109,6 @@ public final class TurnDiffExtractor {
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
-
-    private static boolean firstBlockIsToolResult(MessageContent content) {
-        return content != null
-            && content.blocks() != null
-            && !content.blocks().isEmpty()
-            && content.blocks().getFirst() instanceof ToolResultBlock;
-    }
 
     private static String promptPreview(MessageContent content) {
         String text = content != null && content.isText() ? content.text() : "";

@@ -1,5 +1,5 @@
 /**
- * Vendored verbatim from deepseek-ai/deepseek-harness
+ * Adapted from deepseek-ai/deepseek-harness
  * `packages/client/ui-chat/src/client/locale.ts` (`message.stepProcess.*` subset).
  */
 import type { LocaleDict, LocaleId } from '../../src/i18n/types'
@@ -36,6 +36,8 @@ export const stepProcessZh = {
   'message.stepProcess.done.questions': '向用户提出了问题',
   'message.stepProcess.done.tools': '已调用工具',
   'message.stepProcess.done.context': '已注入上下文',
+  'message.stepProcess.incomplete.changes': '文件修改未完成',
+  'message.stepProcess.incomplete.tools': '{count} 次工具调用未完成',
   'message.stepProcess.joinTwo': '{first}并{second}',
   'message.stepProcess.comma': '，',
   'message.stepProcess.sharedPrefix': '已',
@@ -73,6 +75,8 @@ export const stepProcessEn: Record<keyof typeof stepProcessZh, string> = {
   'message.stepProcess.done.questions': 'Asked questions',
   'message.stepProcess.done.tools': 'Called tools',
   'message.stepProcess.done.context': 'Injected context',
+  'message.stepProcess.incomplete.changes': 'File changes incomplete',
+  'message.stepProcess.incomplete.tools': 'Incomplete tool calls ({count})',
   'message.stepProcess.joinTwo': '{first} and {second}',
   'message.stepProcess.comma': ', ',
   'message.stepProcess.sharedPrefix': '',

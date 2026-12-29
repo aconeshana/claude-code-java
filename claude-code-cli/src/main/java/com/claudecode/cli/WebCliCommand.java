@@ -217,16 +217,22 @@ public class WebCliCommand implements Callable<Integer> {
                         mirror.publishTaskBoard(listing.sessionId(), snapshot);
                     }
                 });
-            CountDownLatch stopped = new CountDownLatch(1);
-            Runtime.getRuntime().addShutdownHook(Thread.ofPlatform().unstarted(() -> {
-                try { taskBoardSub.close(); } catch (Exception _) { }
-                ccConnectManager.close();
-                runtime.close();
-                stopped.countDown();
-            }));
-                out.println(runtime.start().url());
-                stopped.await();
-                return 0;
+                // Both the shutdown hook and a cooperative Windows stop must
+                // close the same resources before the process exits.
+                try (CliResourceScope shutdown = new CliResourceScope()) {
+                    shutdown.own(runtime);
+                    shutdown.own(ccConnectManager);
+                    shutdown.own(cronDaemon);
+                    shutdown.own(taskBoardSub);
+                    CountDownLatch stopped = new CountDownLatch(1);
+                    Runtime.getRuntime().addShutdownHook(Thread.ofPlatform().unstarted(() -> {
+                        shutdown.close();
+                        stopped.countDown();
+                    }));
+                    out.println(runtime.start().url());
+                    WebCliLifecycle.awaitStop(ClaudePaths.WEB_GATEWAY_JSON, stopped);
+                    return 0;
+                }
             }
         }
     }

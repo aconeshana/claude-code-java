@@ -186,7 +186,7 @@ final class GatewayMessagesSnapshotHandler {
         long totalTurns = 0;
         if (numbered) {
             for (Message row : rows) {
-                if (row instanceof UserMessage user && opensTurn(user)) totalTurns += 1;
+                if (row instanceof UserMessage user && MessageConstants.opensTurn(user)) totalTurns += 1;
             }
         }
 
@@ -201,10 +201,10 @@ final class GatewayMessagesSnapshotHandler {
                 messagesNode.add(assistantEntry(assistant, resultsByUseId,
                     numbered ? openTurn : 0, allowPending));
             } else if (row instanceof UserMessage user) {
-                if (isInterruptionMessage(user)) {
+                if (MessageConstants.isInterruptionMessage(user)) {
                     applyInterruptionMarker(messagesNode, user, numbered ? openTurn : 0);
                 } else {
-                    if (numbered && opensTurn(user)) openTurn += 1;
+                    if (numbered && MessageConstants.opensTurn(user)) openTurn += 1;
                     ObjectNode entry = userEntry(user);
                     if (entry != null) messagesNode.add(entry);
                 }
@@ -231,39 +231,6 @@ final class GatewayMessagesSnapshotHandler {
             }
         }
         return resultsByUseId;
-    }
-
-    private static boolean opensTurn(UserMessage user) {
-        if (user.isMeta() || user.isCompactSummary() || user.toolUseResult() != null
-                || isInterruptionMessage(user)) {
-            return false;
-        }
-        if (user.message() == null || user.message().blocks() == null) return true;
-        return user.message().blocks().stream()
-            .noneMatch(ToolResultBlock.class::isInstance);
-    }
-
-    private static boolean isInterruptionMessage(UserMessage user) {
-        if (user == null || user.isMeta() || user.isCompactSummary()) return false;
-        MessageContent content = user.message();
-        if (content == null) return false;
-        String text = content.text();
-        if (text == null && content.blocks() != null) {
-            StringBuilder body = new StringBuilder();
-            for (ContentBlock block : content.blocks()) {
-                if (block instanceof ToolResultBlock || block instanceof ImageBlock) {
-                    return false;
-                }
-                if (block instanceof TextBlock(String text1)) {
-                    body.append(text1);
-                }
-            }
-            text = body.toString();
-        }
-        if (text == null) return false;
-        String trimmed = text.trim();
-        return MessageConstants.INTERRUPT_MESSAGE.equals(trimmed)
-            || MessageConstants.INTERRUPT_MESSAGE_FOR_TOOL_USE.equals(trimmed);
     }
 
     private static void applyInterruptionMarker(
@@ -342,7 +309,7 @@ final class GatewayMessagesSnapshotHandler {
 
     private static ObjectNode userEntry(UserMessage message) {
         if (message.isMeta() || Boolean.TRUE.equals(message.isVisibleInTranscriptOnly())
-                || isInterruptionMessage(message)) {
+                || MessageConstants.isInterruptionMessage(message)) {
             return null;
         }
         if (message.isCompactSummary()) return compactSummaryEntry(message);

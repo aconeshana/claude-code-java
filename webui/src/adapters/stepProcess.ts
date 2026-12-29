@@ -30,6 +30,8 @@ export type RunningProcessActivity = Exclude<ProcessActivity, 'context'>
 
 export interface ProcessActivitySummary {
   readonly counts: readonly { readonly kind: ProcessActivity; readonly count: number }[]
+  /** Calls without a successful result, including an interrupted permission request. */
+  readonly incomplete?: readonly RunningProcessActivity[]
   readonly running: RunningProcessActivity | undefined
   readonly runningDetail: string
   /** Latest human-readable detail across settled calls (for settled single-line context). */
@@ -171,8 +173,9 @@ function liveReasoningDetail(steps: readonly ProcessStepInput[]): string {
  * Rank categories by distinct call count, breaking ties by first appearance.
  * Mirrors upstream `processActivity` (`conversation-nodes/process-activity.ts`).
  */
-export function summarizeProcessSteps(steps: readonly ProcessStepInput[]): ProcessActivitySummary {
+export function summarizeProcessSteps(steps: readonly ProcessStepInput[], closed = false): ProcessActivitySummary {
   const counts = new Map<ProcessActivity, number>()
+  const incomplete: RunningProcessActivity[] = []
   const seen = new Set<string>()
   let running: RunningProcessActivity | undefined
   let runningDetail = ''
@@ -185,9 +188,13 @@ export function summarizeProcessSteps(steps: readonly ProcessStepInput[]): Proce
       seen.add(call.toolUseId)
       totalCalls += 1
       const kind = activityOfTool(call.name)
-      counts.set(kind, (counts.get(kind) ?? 0) + 1)
       const detail = liveToolDetail(call.name, call.args)
       if (detail !== '') lastDetail = detail
+      if (call.status === 'failed' || (closed && call.status === 'pending')) {
+        incomplete.push(kind)
+        continue
+      }
+      counts.set(kind, (counts.get(kind) ?? 0) + 1)
       if (call.status === 'pending') {
         running = kind
         runningDetail = detail
@@ -202,6 +209,7 @@ export function summarizeProcessSteps(steps: readonly ProcessStepInput[]): Proce
 
   return {
     counts: [...counts].map(([kind, count]) => ({ kind, count })).sort((a, b) => b.count - a.count),
+    incomplete,
     running,
     runningDetail,
     lastDetail,
@@ -209,11 +217,21 @@ export function summarizeProcessSteps(steps: readonly ProcessStepInput[]): Proce
   }
 }
 
-/**
- * Compose a closed group's localized title from its top three categories without counts.
- * Verbatim from upstream `packages/client/ui-chat/src/client/chat/step-process.ts`.
- */
+/** A denied or interrupted tool request must never be described as a completed action. */
 export function processTitle(
+  summary: ProcessActivitySummary,
+  t: StepProcessTranslate,
+): string {
+  const incomplete = summary.incomplete ?? []
+  if (incomplete.length === 0) return completedTitle(summary, t)
+  const label = incomplete.every(kind => kind === 'edit' || kind === 'write')
+    ? t('message.stepProcess.incomplete.changes')
+    : t('message.stepProcess.incomplete.tools', { count: incomplete.length })
+  if (summary.counts.length === 0) return label
+  return completedTitle(summary, t) + t('message.stepProcess.comma') + label
+}
+
+function completedTitle(
   summary: ProcessActivitySummary,
   t: StepProcessTranslate,
 ): string {

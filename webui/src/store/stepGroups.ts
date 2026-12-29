@@ -70,6 +70,7 @@ export function buildChatFlowEntries(
         open: item.part !== 'tools' && item.message.open,
         synthetic: item.message.synthetic,
       })),
+      closed,
     )
     const turn = pending.find((item) => item.message.turn !== undefined)?.message.turn
     entries.push({
