@@ -67,7 +67,7 @@ final class CliWebCronDaemon implements AutoCloseable {
 
     /** Starts the resident scheduler. */
     void start() {
-        scheduler.start();
+        scheduler.startWhenNeeded();
     }
 
     /** Reloads durable tasks from disk in place (used by Restart Runtime). */

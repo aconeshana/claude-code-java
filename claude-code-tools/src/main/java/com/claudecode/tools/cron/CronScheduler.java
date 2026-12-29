@@ -125,7 +125,7 @@ public final class CronScheduler {
             LoopPromptResolver.global(), LoopWakeupManager.global(), isKilled,
             () -> true, null, _ -> true,
             () -> CronJitterConfig.DEFAULT, CronStore.resolveProjectRoot(projectRoot), lockIdentity,
-            () -> lockIdentity, CronSchedulerLock::sameProcess, true);
+            () -> lockIdentity, CronSchedulerLock::sameProcess, false);
     }
 
     CronScheduler(BooleanSupplier isLoading, Consumer<FiredTask> onFire,
@@ -196,11 +196,20 @@ public final class CronScheduler {
     }
 
     /** Start polling, durable-file watching, and the project lease. */
-    public synchronized void start() {
+    public void start() {
+        start(deferUntilEnabled && !assistantMode.getAsBoolean());
+    }
+
+    /** Let an idle web gateway discover work without claiming an empty project. */
+    public void startWhenNeeded() {
+        start(true);
+    }
+
+    private synchronized void start(boolean waitForTasks) {
         if (started) return;
         started = true;
         CronStore.configureProjectRootForRuntime(projectRoot);
-        if (deferUntilEnabled && !CronStore.scheduledTasksEnabled()
+        if (waitForTasks && !CronStore.scheduledTasksEnabled()
                 && !CronStore.hasDurableTasksSync()) {
             startEnablePoll();
             return;
