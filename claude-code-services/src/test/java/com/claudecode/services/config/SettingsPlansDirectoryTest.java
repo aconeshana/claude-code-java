@@ -2,7 +2,7 @@ package com.claudecode.services.config;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-
+import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -53,7 +53,8 @@ class SettingsPlansDirectoryTest {
         Path result = WorkspaceSettings.resolvePlansDirectory(
             project, "  ", tempDir.resolve("config/plans"));
 
-        assertEquals(project.resolve("  ").toAbsolutePath().normalize(), result);
+        Path expected = File.separatorChar == '\\' ? tempDir.resolve("config/plans") : project.resolve("  ");
+        assertEquals(expected.toAbsolutePath().normalize(), result);
         assertTrue(Files.isDirectory(result));
     }
 

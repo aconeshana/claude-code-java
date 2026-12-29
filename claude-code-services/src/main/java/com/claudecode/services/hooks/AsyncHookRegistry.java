@@ -1,5 +1,6 @@
 package com.claudecode.services.hooks;
 
+import com.claudecode.core.process.ProcessTreeTerminator;
 import com.claudecode.core.engine.AsyncHookResponse;
 import com.claudecode.core.serialization.JsonUtils;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -80,7 +81,7 @@ final class AsyncHookRegistry {
                 LOG.debug("Finalizing completed async hook {}", pending.processId);
             } else {
                 if (pending.process.isAlive()) {
-                    pending.process.destroyForcibly();
+                    ProcessTreeTerminator.terminateNow(pending.process);
                 }
                 pending.status = AsyncStatus.CANCELLED;
                 LOG.debug("Killed in-flight async hook {} on shutdown", pending.processId);

@@ -1,5 +1,6 @@
 package com.claudecode.services.plugins.runtime;
 
+import com.claudecode.core.io.PathUtils;
 import com.claudecode.services.plugins.marketplace.UserConfigOption;
 import com.claudecode.core.process.SubprocessEnvironment;
 
@@ -43,10 +44,10 @@ public final class PluginVariables {
     public static String substitutePluginPaths(String value, Path pluginRoot, Path dataDir) {
         String out = value;
         if (pluginRoot != null) {
-            out = PLUGIN_ROOT.matcher(out).replaceAll(Matcher.quoteReplacement(pluginRoot.toString()));
+            out = PLUGIN_ROOT.matcher(out).replaceAll(Matcher.quoteReplacement(PathUtils.toForwardSlashes(pluginRoot)));
         }
         if (dataDir != null) {
-            out = PLUGIN_DATA.matcher(out).replaceAll(Matcher.quoteReplacement(dataDir.toString()));
+            out = PLUGIN_DATA.matcher(out).replaceAll(Matcher.quoteReplacement(PathUtils.toForwardSlashes(dataDir)));
         }
         return out;
     }

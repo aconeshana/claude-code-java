@@ -1,5 +1,6 @@
 package com.claudecode.cli;
 
+import com.claudecode.session.TranscriptRecorder;
 import com.claudecode.api.CustomModelJsonStore;
 import com.claudecode.core.config.ClaudePaths;
 import com.claudecode.core.message.Message;
@@ -386,6 +387,14 @@ final class CliHeadlessGatewaySessions implements GatewayHeadlessSessions {
         HeadlessSessionLink link = removed.link();
         if (link != null) link.close();
         removed.assembled().abort().abort("gateway_session_closed");
+        var transcript = removed.assembled().engine().execution().getTranscriptSink();
+        if (transcript instanceof TranscriptRecorder recorder) {
+            if (!recorder.releaseSessionState(sessionId, 2_000)) {
+                log.warn("Transcript still draining on gateway session close: {}", sessionId);
+            }
+        } else if (transcript != null) {
+            transcript.awaitPendingWrites(sessionId, 2_000);
+        }
         factory.releaseSession(sessionId);
         TaskRegistry.global().store().updateStatus(removed.taskId(), TaskStatus.COMPLETED);
         return true;

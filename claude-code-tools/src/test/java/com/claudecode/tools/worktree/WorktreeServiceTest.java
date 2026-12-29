@@ -1,5 +1,6 @@
 package com.claudecode.tools.worktree;
 
+import com.claudecode.core.testing.FileSystemSupport;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
@@ -619,6 +620,7 @@ class WorktreeServiceTest {
 
     @Test
     void symlinkDirectories_symlinksConfiguredDirIntoNewWorktree(@TempDir Path repo) throws Exception {
+        FileSystemSupport.requireSymlinks(repo);
         assumeTrue(gitAvailable(), "git executable not available");
         initRepoWithOneCommit(repo);
         // A gitignored derived dir in the main repo (like node_modules).

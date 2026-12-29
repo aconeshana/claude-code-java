@@ -5,11 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.claudecode.core.testing.FileSystemSupport;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
-import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
@@ -30,10 +29,7 @@ class RemoteAttachmentStoreTest {
         assertTrue(stored.startsWith(tempDir.toRealPath().resolve(".claude/remote-attachments")));
         assertEquals("__.._report.txt", stored.getFileName().toString());
         assertArrayEquals(new byte[] {1, 2, 3}, Files.readAllBytes(stored));
-        assertEquals("rw-------", Files.getPosixFilePermissions(stored).stream()
-            .collect(Collectors.collectingAndThen(
-                Collectors.toSet(),
-                PosixFilePermissions::toString)));
+        FileSystemSupport.assertPrivateFile(stored);
         assertThrows(IllegalArgumentException.class, () -> RemoteAttachmentStore.persist(
             tempDir.toString(), "../session", "../message", attachment));
     }

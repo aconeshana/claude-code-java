@@ -1,5 +1,6 @@
 package com.claudecode.services.statusline;
 
+import com.claudecode.core.process.ProcessTreeTerminator;
 import com.claudecode.services.process.PlatformShellCommand;
 import java.io.InputStream;
 import org.slf4j.Logger;
@@ -47,22 +48,22 @@ public final class StatusLineExecutor {
             pb.redirectErrorStream(false);
             process = pb.start();
 
-            // Write the status-line JSON to stdin, then close it so the command
-            // sees EOF and can produce output.
-            try (var stdin = process.getOutputStream()) {
-                stdin.write((jsonInput + "\n").getBytes(StandardCharsets.UTF_8));
-            } catch (IOException _) {
-                // Command may exit without reading stdin (EPIPE) — not fatal.
-            }
-
             Process p = process;
+            // Some commands produce output before consuming all of stdin.
+            Thread.ofVirtual().start(() -> {
+                try (var stdin = p.getOutputStream()) {
+                    stdin.write((jsonInput + "\n").getBytes(StandardCharsets.UTF_8));
+                } catch (IOException _) {
+                    // A command may exit without reading stdin.
+                }
+            });
             StringBuilder stdout = new StringBuilder();
             Thread stdoutDrain = Thread.ofVirtual().start(() -> drain(p.getInputStream(), stdout));
             Thread stderrDrain = Thread.ofVirtual().start(() -> drain(p.getErrorStream(), null));
 
             boolean completed = process.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS);
             if (!completed) {
-                process.destroyForcibly();
+                ProcessTreeTerminator.terminateNow(process);
                 return Optional.empty();
             }
             // Process has exited; the drains will see EOF and finish promptly.
@@ -80,7 +81,7 @@ public final class StatusLineExecutor {
             Thread.currentThread().interrupt();
             // InterruptedException only fires after pb.start() succeeded, so
             // process is guaranteed non-null here.
-            process.destroyForcibly();
+            ProcessTreeTerminator.terminateNow(process);
             return Optional.empty();
         }
     }

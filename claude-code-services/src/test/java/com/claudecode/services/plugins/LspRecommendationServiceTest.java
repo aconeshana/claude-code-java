@@ -5,7 +5,7 @@ import com.claudecode.services.plugins.marketplace.InstalledPluginsStore;
 import com.claudecode.services.plugins.marketplace.MarketplacePluginEntry;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
+import java.io.File;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LspRecommendationServiceTest {
 
+    private static final String INSTALLED_COMMAND = File.separatorChar == '\\' ? "cmd.exe" : "sh";
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private static JsonNode lspServers(String json) {
@@ -54,7 +55,7 @@ class LspRecommendationServiceTest {
         LspRecommendationService svc = service();
         Map<String, List<MarketplacePluginEntry>> catalog = new LinkedHashMap<>();
         catalog.put("claude-code-marketplace",
-            List.of(entry("typescript", "TypeScript LSP", tsLspServers("sh"))));
+            List.of(entry("typescript", "TypeScript LSP", tsLspServers(INSTALLED_COMMAND))));
 
         List<LspPluginRecommendation> got = svc.matchAgainst(catalog, ".ts");
 
@@ -70,7 +71,7 @@ class LspRecommendationServiceTest {
         LspRecommendationService svc = service();
         Map<String, List<MarketplacePluginEntry>> catalog = new LinkedHashMap<>();
         catalog.put("claude-code-marketplace",
-            List.of(entry("typescript", "TypeScript LSP", tsLspServers("sh"))));
+            List.of(entry("typescript", "TypeScript LSP", tsLspServers(INSTALLED_COMMAND))));
 
         assertTrue(svc.matchAgainst(catalog, ".py").isEmpty());
     }
@@ -91,7 +92,7 @@ class LspRecommendationServiceTest {
         LspRecommendationService svc = service();
         Map<String, List<MarketplacePluginEntry>> catalog = new LinkedHashMap<>();
         catalog.put("claude-code-marketplace",
-            List.of(entry("typescript", "TypeScript LSP", tsLspServers("sh"))));
+            List.of(entry("typescript", "TypeScript LSP", tsLspServers(INSTALLED_COMMAND))));
 
         // An installed plugin is skipped by matchAgainst via isInstalled; here
         // we just verify a never-suggest entry is excluded (same exclusion path).
@@ -104,7 +105,7 @@ class LspRecommendationServiceTest {
         LspRecommendationService svc = service();
         Map<String, List<MarketplacePluginEntry>> catalog = new LinkedHashMap<>();
         catalog.put("claude-code-marketplace",
-            List.of(entry("typescript", "TypeScript LSP", tsLspServers("sh"))));
+            List.of(entry("typescript", "TypeScript LSP", tsLspServers(INSTALLED_COMMAND))));
 
         svc.addToNeverSuggest("typescript@claude-code-marketplace");
         assertTrue(svc.matchAgainst(catalog, ".ts").isEmpty());
@@ -115,9 +116,9 @@ class LspRecommendationServiceTest {
         LspRecommendationService svc = service();
         Map<String, List<MarketplacePluginEntry>> catalog = new LinkedHashMap<>();
         catalog.put("thirdparty",
-            List.of(entry("ts-third", "Third-party TS", tsLspServers("sh"))));
+            List.of(entry("ts-third", "Third-party TS", tsLspServers(INSTALLED_COMMAND))));
         catalog.put("claude-code-marketplace",
-            List.of(entry("ts-official", "Official TS", tsLspServers("sh"))));
+            List.of(entry("ts-official", "Official TS", tsLspServers(INSTALLED_COMMAND))));
 
         List<LspPluginRecommendation> got = svc.matchAgainst(catalog, ".ts");
         assertEquals(2, got.size());

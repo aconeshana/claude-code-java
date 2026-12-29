@@ -23,8 +23,21 @@ application {
     )
 }
 
+val isWindowsHost = System.getProperty("os.name", "").lowercase().contains("windows")
+val windowsManifest = layout.projectDirectory.file("src/main/windows/poco.manifest")
+
 graalvmNative {
     binaries {
+        // GraalVM's native entry point receives narrow argv and loads JNI libraries
+        // before Java can change the console encoding. Set the process code page at link time.
+        if (isWindowsHost) {
+            configureEach {
+                buildArgs.addAll(
+                    "-H:NativeLinkerOption=/MANIFEST:EMBED",
+                    "-H:NativeLinkerOption=/MANIFESTINPUT:${windowsManifest.asFile.absolutePath}",
+                )
+            }
+        }
         named("main") {
             imageName = "poco"
             mainClass = "com.claudecode.cli.ClaudeCodeCli"
@@ -84,6 +97,9 @@ graalvmNative {
 // `main` spelling left `nativeQuickCompile` and `nativeReleaseCompile` unbuildable with the
 // repository's default configuration cache, which are the two the startup smoke asks for.
 tasks.configureEach {
+    if (isWindowsHost && name.startsWith("native") && name.endsWith("Compile")) {
+        inputs.file(windowsManifest).withPathSensitivity(PathSensitivity.RELATIVE)
+    }
     val generatesResourcesConfig = name.startsWith("generate") && name.endsWith("ResourcesConfigFile")
     if (generatesResourcesConfig || name.startsWith("native")) {
         notCompatibleWithConfigurationCache(
@@ -167,7 +183,6 @@ val vendorCcConnect = distributionTarget.ccConnectTarget?.let { ccConnectTarget 
 // pnpm when it is available; a machine without node/pnpm produces a JAR
 // without the bundle, and the gateway serves its "not packaged" landing page.
 val webuiDir = rootProject.layout.projectDirectory.dir("webui")
-val isWindowsHost = System.getProperty("os.name", "").lowercase().contains("windows")
 val buildWebui = tasks.register<Exec>("buildWebui") {
     group = "webui"
     description = "Installs and builds the webui React frontend into webui/dist."
@@ -372,8 +387,7 @@ val flagStartupSmokeCases = listOf(
 
 tasks.register<Test>("flagStartupSmoke") {
     group = "verification"
-    description = "Runs every planned startup flag as a real process, against the fat JAR and " +
-        "any native image already built."
+    description = "Runs startup flags against the built distributions or a single -PsmokeNativeBinary=<file>."
     val testSourceSet = sourceSets.named("test").get()
     testClassesDirs = testSourceSet.output.classesDirs
     classpath = testSourceSet.runtimeClasspath
@@ -381,19 +395,29 @@ tasks.register<Test>("flagStartupSmoke") {
     filter.isFailOnNoMatchingTests = true
     // Cases of one target share a home directory and a recorded session, so they run in sequence.
     maxParallelForks = 1
-    val smokeJar = tasks.shadowJar.flatMap { it.archiveFile }
     val smokeBuildDirectory = layout.buildDirectory
     val requireNative = providers.gradleProperty("smokeRequireNative")
-    val smokeTargets = providers.gradleProperty("smokeTargets")
-    // Resolved when the fork is about to start rather than while configuring, so the
-    // configuration cache never has to serialize a resolved artifact path.
+    val binary = providers.gradleProperty("smokeNativeBinary").orNull
+    val selected = providers.gradleProperty("smokeTargets").orNull
+    require(binary == null || selected == null) { "Use either smokeNativeBinary or smokeTargets." }
+    if (binary != null) {
+        val executable = rootProject.file(binary)
+        inputs.file(executable).withPropertyName("smokeNativeBinary")
+        systemProperty("smoke.nativeBinary", executable.absolutePath)
+        systemProperty("smoke.targets", "external")
+    } else {
+        selected?.let { systemProperty("smoke.targets", it) }
+        val targets = selected.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        if (targets.isEmpty() || "jar" in targets) {
+            val smokeJar = tasks.shadowJar.flatMap { it.archiveFile }
+            dependsOn(tasks.shadowJar)
+            doFirst { systemProperty("smoke.jar", smokeJar.get().asFile.absolutePath) }
+        }
+    }
     doFirst {
-        systemProperty("smoke.jar", smokeJar.get().asFile.absolutePath)
         systemProperty("smoke.buildDir", smokeBuildDirectory.get().asFile.absolutePath)
         requireNative.orNull?.let { systemProperty("smoke.requireNative", it) }
-        smokeTargets.orNull?.let { systemProperty("smoke.targets", it) }
     }
-    dependsOn(tasks.shadowJar)
     inputs.files(flagStartupSmokeCases)
         .withPropertyName("flagStartupSmokeCases")
         .withPathSensitivity(PathSensitivity.RELATIVE)

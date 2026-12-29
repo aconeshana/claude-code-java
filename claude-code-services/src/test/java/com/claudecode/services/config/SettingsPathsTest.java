@@ -108,7 +108,7 @@ class SettingsPathsTest {
     void policySettingsDropInDirectory_isSiblingToTheManagedSettingsFile() {
         System.setProperty("os.name", "Mac OS X");
 
-        assertEquals(Path.of("/Library/Application Support/ClaudeCode/managed-settings.d"),
+        assertEquals(Path.of("/Library/Application Support/ClaudeCode/managed-settings.d").toAbsolutePath(),
             SettingsPaths.policySettingsDropInDirectory());
     }
 }

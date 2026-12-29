@@ -1,10 +1,12 @@
 package com.claudecode.services.agent;
 
+import com.claudecode.core.state.CwdState;
 import com.claudecode.core.message.Message;
 import com.claudecode.core.message.MessageContent;
 import com.claudecode.core.message.UserMessage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -20,13 +22,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AgentSummaryServiceTest {
 
-    private String savedUserDir;
+    private final Path previousProject = CwdState.getOriginalCwd();
+
+    @TempDir Path cwd;
 
     @AfterEach
-    void restoreUserDir() {
-        if (savedUserDir != null) {
-            System.setProperty("user.dir", savedUserDir);
-        }
+    void restoreSessionProject() {
+        CwdState.setOriginalCwd(previousProject);
     }
 
     private static List<Message> sampleTranscript(int n) {
@@ -38,12 +40,10 @@ class AgentSummaryServiceTest {
     }
 
     private void enableFlag(String flag) throws IOException {
-        savedUserDir = System.getProperty("user.dir");
-        Path cwd = Files.createTempDirectory("cc-agent-settings");
         Path settings = cwd.resolve(".claude").resolve("settings.json");
         Files.createDirectories(settings.getParent());
         Files.writeString(settings, "{\"" + flag + "\": true}");
-        System.setProperty("user.dir", cwd.toString());
+        CwdState.setOriginalCwd(cwd);
     }
 
     @Test

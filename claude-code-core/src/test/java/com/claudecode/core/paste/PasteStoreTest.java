@@ -2,6 +2,7 @@ package com.claudecode.core.paste;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.claudecode.core.testing.FileSystemSupport;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicReference;
@@ -11,7 +12,7 @@ import org.junit.jupiter.api.io.TempDir;
 class PasteStoreTest {
 
     @Test
-    void stagedContentIsReadableBeforeTheAsynchronousFileWriteRuns(@TempDir Path tmp) {
+    void stagedContentIsReadableBeforeTheAsynchronousFileWriteRuns(@TempDir Path tmp) throws Exception {
         String content = "large prompt paste";
         String hash = PasteStore.hashPastedText(content);
         AtomicReference<Runnable> queued = new AtomicReference<>();
@@ -21,6 +22,7 @@ class PasteStoreTest {
         assertEquals(content, PasteStore.retrievePastedText(hash, tmp),
             "released Rzi/vzi exposes the in-flight content synchronously");
         queued.get().run();
+        FileSystemSupport.assertPrivateFile(tmp.resolve(hash + ".txt"));
         assertEquals(content, PasteStore.retrievePastedText(hash, tmp));
     }
 

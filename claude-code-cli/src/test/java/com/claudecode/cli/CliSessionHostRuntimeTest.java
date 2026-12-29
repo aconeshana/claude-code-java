@@ -1,5 +1,6 @@
 package com.claudecode.cli;
 
+import com.claudecode.core.testing.FileSystemSupport;
 import org.apache.commons.lang3.Strings;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -16,8 +17,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.Arrays;
-import java.nio.file.attribute.PosixFilePermission;
-import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -110,8 +109,9 @@ class CliSessionHostRuntimeTest {
     @Test
     void sessionHostAcceptsOnlyTheProjectComposedIntoThisJvm() throws Exception {
         Path project = Files.createDirectory(tempDir.resolve("project")).toRealPath();
-        Path alias = tempDir.resolve("project-alias");
-        Files.createSymbolicLink(alias, project);
+        Path alias = FileSystemSupport.supportsSymlinks(tempDir)
+            ? Files.createSymbolicLink(tempDir.resolve("project-alias"), project)
+            : project.resolve("../project");
         Path another = Files.createDirectory(tempDir.resolve("another")).toRealPath();
 
         CliSessionHostRuntime.requireCurrentProject(project.toString(), "");
@@ -135,8 +135,7 @@ class CliSessionHostRuntimeTest {
         assertFalse(Strings.CS.contains(text, "env_file"));
         assertFalse(Files.exists(credentials));
         assertFalse(CliSessionHostRuntime.hasSavedFeishuCredentials(config));
-        assertEquals(Set.of(PosixFilePermission.OWNER_READ,
-            PosixFilePermission.OWNER_WRITE), Files.getPosixFilePermissions(config));
+        FileSystemSupport.assertPrivateFile(config);
         assertTrue(Strings.CS.contains(text, "[display]")
                 && Strings.CS.contains(text, "mode = \"quiet\""),
             "starter config must default display.mode to quiet");

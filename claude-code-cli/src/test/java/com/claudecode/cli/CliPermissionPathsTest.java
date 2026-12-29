@@ -12,7 +12,7 @@ class CliPermissionPathsTest {
     @Test
     void plansCarveOutUsesConfiguredPlansDirectory() {
         Path cwd = Path.of("/workspace/project");
-        Path configured = Path.of("/workspace/project/.claude/custom-plans");
+        Path configured = cwd.resolve(".claude/custom-plans").toAbsolutePath();
         Path previous = PlanFiles.getPlansDirectory();
         PlanFiles.configurePlansDirectory(configured);
         try {

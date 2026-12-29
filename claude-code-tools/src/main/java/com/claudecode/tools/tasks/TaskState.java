@@ -29,6 +29,16 @@ public record TaskState(
     Optional<DreamTaskDetails> dreamDetails
 ) {
 
+    // Consecutive Windows clock reads can have exactly the same timestamp.
+    // Keep creation/completion order stable even when the store iterates by hash.
+    private static Instant lastTimestamp = Instant.MIN;
+
+    private static synchronized Instant nextTimestamp() {
+        Instant now = Instant.now();
+        lastTimestamp = now.isAfter(lastTimestamp) ? now : lastTimestamp.plusNanos(1);
+        return lastTimestamp;
+    }
+
     public TaskState {
         dreamDetails = dreamDetails == null ? Optional.empty() : dreamDetails;
     }
@@ -40,7 +50,7 @@ public record TaskState(
             TaskStatus.PENDING,
             description,
             Optional.empty(),
-            Instant.now(),
+            nextTimestamp(),
             Optional.empty(),
             false,
             Optional.empty(),
@@ -63,7 +73,7 @@ public record TaskState(
             TaskStatus.PENDING,
             description,
             Optional.empty(),
-            Instant.now(),
+            nextTimestamp(),
             Optional.empty(),
             false,
             Optional.empty(),
@@ -86,7 +96,7 @@ public record TaskState(
             TaskStatus.PENDING,
             description,
             Optional.empty(),
-            Instant.now(),
+            nextTimestamp(),
             Optional.empty(),
             false,
             Optional.empty(),
@@ -109,7 +119,7 @@ public record TaskState(
             TaskStatus.PENDING,
             description,
             Optional.empty(),
-            Instant.now(),
+            nextTimestamp(),
             Optional.empty(),
             false,
             Optional.empty(),
@@ -126,7 +136,7 @@ public record TaskState(
 
     public TaskState withStatus(TaskStatus newStatus) {
         TaskStateMachine.validateTransition(this.status, newStatus);
-        Optional<Instant> end = newStatus.isTerminal() ? Optional.of(Instant.now()) : this.endTime;
+        Optional<Instant> end = newStatus.isTerminal() ? Optional.of(nextTimestamp()) : this.endTime;
         return new TaskState(id, type, newStatus, description, toolUseId, startTime, end, notified,
             progressSummary, errorMessage, finalMessage, usage, worktreePath, exitCode, agentId, claimedBy,
             dreamDetails);

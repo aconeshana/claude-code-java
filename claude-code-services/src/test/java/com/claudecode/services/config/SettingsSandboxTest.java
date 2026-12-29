@@ -139,7 +139,7 @@ class SettingsSandboxTest {
             assertFalse(config.network().allowedDomains().contains("user.example"),
                 "disabled sources must not contribute merged WebFetch rules");
             assertTrue(config.filesystem().allowWrite().stream()
-                .anyMatch(p ->Strings.CS.endsWith( p, "/user")),
+                .anyMatch(p ->Path.of(p).endsWith("user")),
                 "filesystem permission extraction follows TS's fixed per-source loop");
             assertTrue(config.filesystem().allowWrite().contains("/user-fs"),
                 "sandbox filesystem paths also follow the fixed per-source loop");

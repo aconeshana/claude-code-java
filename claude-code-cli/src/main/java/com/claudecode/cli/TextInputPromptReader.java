@@ -1,10 +1,15 @@
 package com.claudecode.cli;
 
-import java.io.ByteArrayOutputStream;
+import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.PushbackInputStream;
+import java.io.StringWriter;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -26,6 +31,29 @@ final class TextInputPromptReader {
     record Result(String prompt, boolean timedOut) {}
 
     private TextInputPromptReader() {}
+
+    /** Decode redirected text and SDK input identically, including Windows PowerShell files. */
+    static BufferedReader openReader(InputStream stdin) throws IOException {
+        return openReader(stdin, stdin.read());
+    }
+
+    private static BufferedReader openReader(InputStream stdin, int firstByte) throws IOException {
+        PushbackInputStream input = new PushbackInputStream(stdin, 3);
+        if (firstByte >= 0) input.unread(firstByte);
+        Charset charset = StandardCharsets.UTF_8;
+        // Only probe a possible BOM. A live SDK sender may be waiting for a response.
+        if (firstByte == 0xef || firstByte == 0xff || firstByte == 0xfe) {
+            byte[] prefix = input.readNBytes(firstByte == 0xef ? 3 : 2);
+            if (Arrays.equals(prefix, "\uFEFF".getBytes(StandardCharsets.UTF_16LE))) {
+                charset = StandardCharsets.UTF_16LE;
+            } else if (Arrays.equals(prefix, "\uFEFF".getBytes(StandardCharsets.UTF_16BE))) {
+                charset = StandardCharsets.UTF_16BE;
+            } else if (!Arrays.equals(prefix, "\uFEFF".getBytes(StandardCharsets.UTF_8))) {
+                input.unread(prefix);
+            }
+        }
+        return new BufferedReader(new InputStreamReader(input, charset));
+    }
 
     static Result resolve(String argvPrompt, InputStream stdin, boolean stdinIsTty,
                           Duration firstByteTimeout) throws IOException {
@@ -53,10 +81,9 @@ final class TextInputPromptReader {
 
         if (firstByte < 0) return new Result(prompt, false);
 
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        bytes.write(firstByte);
-        stdin.transferTo(bytes);
-        String stdinText = bytes.toString(StandardCharsets.UTF_8);
+        StringWriter text = new StringWriter();
+        openReader(stdin, firstByte).transferTo(text);
+        String stdinText = text.toString();
         if (prompt.isEmpty()) return new Result(stdinText, false);
         if (stdinText.isEmpty()) return new Result(prompt, false);
         return new Result(prompt + "\n" + stdinText, false);

@@ -1,5 +1,6 @@
 package com.claudecode.services.statusline;
 
+import com.claudecode.core.process.ShellArguments;
 import org.apache.commons.lang3.Strings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -7,7 +8,6 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -118,7 +118,7 @@ class StatusLineExecutorTest {
         AtomicReference<String> resolved = new AtomicReference<>();
         StatusLineExecutor executor = new StatusLineExecutor(tmp.toString(), command -> {
             resolved.set(command);
-            return List.of("bash", "-c", "printf resolved-shell");
+            return ShellArguments.bash("printf resolved-shell");
         });
 
         assertEquals("resolved-shell",

@@ -10,6 +10,7 @@ import com.claudecode.runtime.query.QuerySession;
 import com.claudecode.runtime.interaction.SudoPasswordInteraction;
 import com.claudecode.core.platform.Platform;
 import com.claudecode.core.process.ExecutableFinder;
+import com.claudecode.core.process.ShellArguments;
 import com.claudecode.core.process.SubprocessEnvironment;
 import com.claudecode.core.text.FormatUtils;
 import com.claudecode.core.text.XmlEscaper;
@@ -242,9 +243,7 @@ public final class BashModeExecutor {
             cwdTracker = ShellWorkingDirectoryTracker.start(
                 path, queryEngine.configuration().workingDirectoryController(),
                 SubprocessEnvironment::get);
-            ProcessBuilder pb = new ProcessBuilder(
-                ExecutableFinder.bashExecutable(), "-c",
-                cwdTracker.wrap(commandToExecute));
+            ProcessBuilder pb = new ProcessBuilder(ShellArguments.bash(cwdTracker.wrap(commandToExecute)));
             if (Platform.IS_WINDOWS) {
                 pb.environment().put("SHELL", ExecutableFinder.bashExecutable());
             }

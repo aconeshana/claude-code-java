@@ -1,5 +1,6 @@
 package com.claudecode.session;
 
+import com.claudecode.core.io.FileUtils;
 import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.core.text.XmlTagUtils;
 import com.claudecode.core.util.UuidUtils;
@@ -8,6 +9,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Instant;
@@ -57,22 +59,28 @@ final class SessionCatalog {
     }
 
     static Listing forProject(SessionManager manager, Predicate<String> builtInCommand) {
+        return forProject(manager, builtInCommand, Visibility.PROJECT);
+    }
+
+    static Listing forProject(SessionManager manager, Predicate<String> builtInCommand,
+                              Visibility visibility) {
         return new Listing(deduplicate(candidates(List.of(new Source(
             manager.projectDirectory(), manager.projectPath(), false)))), builtInCommand,
-            Visibility.PICKER);
+            visibility);
     }
 
     static Listing forManagers(List<SessionManager> managers, Predicate<String> builtInCommand) {
         List<Source> sources = managerSources(managers);
         List<Candidate> discovered = candidates(sources);
         if (discovered.isEmpty()) discovered = candidates(historicalSources(managers));
-        return new Listing(deduplicate(discovered), builtInCommand, Visibility.PICKER);
+        return new Listing(deduplicate(discovered), builtInCommand, Visibility.PROJECT);
     }
 
-    static List<Entry> searchEntries(List<SessionManager> managers, Predicate<String> builtInCommand) {
+    static List<Entry> searchEntries(List<SessionManager> managers, Predicate<String> builtInCommand,
+                                     Visibility visibility) {
         List<Candidate> discovered = candidates(managerSources(managers));
         if (discovered.isEmpty()) discovered = candidates(historicalSources(managers));
-        return enrichBatch(discovered, builtInCommand, Visibility.PICKER);
+        return enrichBatch(discovered, builtInCommand, visibility);
     }
 
     /**
@@ -170,9 +178,13 @@ final class SessionCatalog {
     }
 
     static List<Entry> enrichSdkBatch(List<Candidate> candidates, Predicate<String> builtIn,
-                                      boolean includeProgrammatic) {
+                                      ListSessionsOptions options) {
+        boolean scoped = StringUtils.isNotBlank(options.dir());
         return parallelMap(candidates, candidate -> enrichSdk(candidate, builtIn,
-            includeProgrammatic).orElse(null)).stream().filter(Objects::nonNull).toList();
+                options.effectiveIncludeProgrammatic())
+            .filter(entry -> !scoped || entry.alias()
+                || !projectKeyCollision(candidate.projectPath(), entry.info().cwd()))
+            .orElse(null)).stream().filter(Objects::nonNull).toList();
     }
 
     static List<Source> allProjectSources(SessionManager manager) {
@@ -356,6 +368,23 @@ final class SessionCatalog {
         return result;
     }
 
+    // The on-disk project name is lossy: e.g. sibling directories 甲 and 乙
+    // both become "-". Keep compatibility with moved transcripts and aliases,
+    // but never continue an unrelated session just because its key collides.
+    private static boolean projectKeyCollision(String project, String recorded) {
+        if (project == null || recorded == null || project.equals(recorded)) return false;
+        try {
+            Path expected = Path.of(project);
+            Path actual = Path.of(recorded).toAbsolutePath().normalize();
+            if (FileUtils.pathsEqual(expected, actual)) return false;
+            String expectedKey = SessionManager.compatibleDirectoryKey(SessionManager.sanitizePath(project));
+            String actualKey = SessionManager.compatibleDirectoryKey(SessionManager.sanitizePath(actual.toString()));
+            return FileUtils.pathsEqual(Path.of(expectedKey), Path.of(actualKey));
+        } catch (InvalidPathException _) {
+            return true;
+        }
+    }
+
     static Optional<Entry> enrich(Candidate candidate, LiteSessionReader.LiteSessionFile lite,
                                           Predicate<String> builtInCommand, Visibility visibility) {
         String head = lite.head();
@@ -364,9 +393,15 @@ final class SessionCatalog {
         String sessionKind = firstParentField(head, "sessionKind");
         String entrypoint = firstString(head, "entrypoint");
         if (entrypoint == null) entrypoint = lastString(tail, "entrypoint");
+        // Print mode records its own turns as sdk-cli. A subsequent -p -c must
+        // see those turns even though the interactive picker hides SDK traffic.
+        boolean printSession = visibility == Visibility.PRINT
+            && Strings.CS.equals("sdk-cli", entrypoint);
         boolean programmatic = Strings.CS.equalsAny(sessionKind, "daemon", "daemon-worker")
-            || entrypoint != null && SDK_ENTRYPOINTS.contains(entrypoint);
-        if (visibility == Visibility.PICKER) {
+            || !printSession && entrypoint != null && SDK_ENTRYPOINTS.contains(entrypoint);
+        boolean scoped = visibility == Visibility.PROJECT || visibility == Visibility.PRINT;
+        boolean picker = visibility == Visibility.PICKER || scoped;
+        if (picker) {
             if (StringUtils.isNotBlank(firstString(head, "teamName")) || programmatic
                     || Strings.CS.contains(head, "<command-name>/loop</command-name>")) return Optional.empty();
         } else if (visibility == Visibility.SDK_INTERACTIVE && programmatic) return Optional.empty();
@@ -376,12 +411,15 @@ final class SessionCatalog {
         String summaryField = lastTypedString(tail, "summary", "summary");
         String lastPrompt = lastString(tail, "lastPrompt");
         String firstPrompt = firstPrompt(head, builtInCommand, candidate.transcript());
-        if (visibility != Visibility.PICKER && StringUtils.firstNonBlank(customTitle, aiTitle, summaryField,
+        if (!picker && StringUtils.firstNonBlank(customTitle, aiTitle, summaryField,
                 lastPrompt, firstPrompt) == null) return Optional.empty();
         String summary = StringUtils.firstNonBlank(customTitle, aiTitle, lastPrompt, summaryField, firstPrompt, "(session)");
         String relocatedCwd = lastTypedString(tail, "relocated", "relocatedCwd");
         String cwd = StringUtils.firstNonBlank(relocatedCwd, firstString(head, "cwd"), candidate.projectPath());
-        if (visibility == Visibility.PICKER && candidate.projectPath() == null
+        if (scoped && !candidate.alias() && projectKeyCollision(candidate.projectPath(), cwd)) {
+            return Optional.empty();
+        }
+        if (picker && candidate.projectPath() == null
                 && StringUtils.isBlank(cwd)) return Optional.empty();
         String gitBranch = StringUtils.firstNonBlank(lastString(tail, "gitBranch"), firstString(head, "gitBranch"));
         String tag = lastTypedString(tail, "tag", "tag");
@@ -551,7 +589,7 @@ final class SessionCatalog {
         return Instant.ofEpochMilli(Math.max(0, fallback));
     }
 
-    enum Visibility { PICKER, SDK_ALL, SDK_INTERACTIVE }
+    enum Visibility { PICKER, PROJECT, PRINT, SDK_ALL, SDK_INTERACTIVE }
     interface IoObserver {
         IoObserver NONE = new IoObserver() {
             @Override public void started() {}

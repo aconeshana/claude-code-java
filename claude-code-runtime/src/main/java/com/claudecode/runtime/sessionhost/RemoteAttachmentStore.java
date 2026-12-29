@@ -1,5 +1,6 @@
 package com.claudecode.runtime.sessionhost;
 
+import com.claudecode.runtime.sessionlink.OwnerOnlyPermissions;
 import com.claudecode.core.annotation.Explanation;
 import com.claudecode.core.io.FileUtils;
 import java.io.IOException;
@@ -72,6 +73,7 @@ public final class RemoteAttachmentStore {
                 Files.createDirectory(current, DIRECTORY_MODE);
             } catch (UnsupportedOperationException _) {
                 Files.createDirectory(current);
+                OwnerOnlyPermissions.restrictDirectory(current);
             } catch (FileAlreadyExistsException raced) {
                 if (Files.isSymbolicLink(current)
                         || !Files.isDirectory(current, LinkOption.NOFOLLOW_LINKS)) {
@@ -98,7 +100,9 @@ public final class RemoteAttachmentStore {
         try {
             return Files.newByteChannel(target, options, FILE_MODE);
         } catch (UnsupportedOperationException _) {
-            return Files.newByteChannel(target, options);
+            SeekableByteChannel channel = Files.newByteChannel(target, options);
+            OwnerOnlyPermissions.restrictFile(target);
+            return channel;
         }
     }
 

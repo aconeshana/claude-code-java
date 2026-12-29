@@ -3,6 +3,7 @@ package com.claudecode.cli;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.claudecode.core.process.ShellArguments;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -87,7 +88,7 @@ class DetachedWebGatewayTest {
         Path record = home.resolve("web-gateway.json");
         Path log = home.resolve("web-gateway.log");
         DetachedWebGateway.ProcessLauncher crashing = (_, _) ->
-            new ProcessBuilder("/bin/sh", "-c", "exit 42").start();
+            new ProcessBuilder(ShellArguments.bash("exit 42")).start();
 
         long startedNanos = System.nanoTime();
         assertThatThrownBy(() -> new DetachedWebGateway(record, log, crashing, 10_000).start())
@@ -104,7 +105,7 @@ class DetachedWebGatewayTest {
         Path record = home.resolve("web-gateway.json");
         Path log = home.resolve("web-gateway.log");
         DetachedWebGateway.ProcessLauncher raced = (_, _) -> {
-            Process child = new ProcessBuilder("/bin/sh", "-c", "exit 0").start();
+            Process child = new ProcessBuilder(ShellArguments.bash("exit 0")).start();
             WebGatewayRecord.write(record, new WebGatewayRecord(
                 ProcessHandle.current().pid(), URL, "0.2.14", 1_700_000_000_000L));
             return child;

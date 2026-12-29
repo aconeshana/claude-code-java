@@ -2,6 +2,7 @@ package com.claudecode.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claudecode.runtime.sessionlink.SessionLinkEndpoint;
 import com.claudecode.core.message.Message;
 import com.claudecode.core.metrics.SessionMetricsSnapshot;
 import com.claudecode.core.serialization.JsonUtils;
@@ -52,7 +53,7 @@ class RemoteSessionContextPortTest {
 
     @BeforeEach
     void listen() throws IOException {
-        root = Files.createTempDirectory(Path.of("/tmp"), "rscp");
+        root = Files.createTempDirectory(SessionLinkEndpoint.socketTempRoot(), "rscp");
         socketPath = root.resolve("w.sock");
         server = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
         server.bind(UnixDomainSocketAddress.of(socketPath));
@@ -142,7 +143,7 @@ class RemoteSessionContextPortTest {
     @Test
     @Timeout(30)
     void readsUsageAndMetricsFromTheTranscriptInTheReportedWorkDir() throws Exception {
-        Path work = Files.createTempDirectory(Path.of("/tmp"), "rscp-work");
+        Path work = Files.createTempDirectory(SessionLinkEndpoint.socketTempRoot(), "rscp-work");
         Files.writeString(work.resolve("s-1.jsonl"), "{\"type\":\"user\"}\n");
         Thread host = hostListing("s-1", work.toString(), List.of());
         List<Message> rows = new ArrayList<>();

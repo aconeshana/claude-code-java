@@ -2,16 +2,23 @@ package com.claudecode.cli;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claudecode.core.platform.Platform;
 import com.claudecode.core.config.VersionInfo;
 import com.claudecode.runtime.gateway.GatewaySupervisorPort;
 import com.claudecode.runtime.webworker.WebWorkerDirectory;
 import com.claudecode.runtime.webworker.WebWorkerRegistration;
+
+import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.TimeUnit;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
@@ -220,17 +227,23 @@ class WebCliLifecycleTest {
         assertThat(captured.toString()).contains("No claude web gateway is running.");
     }
 
+    private static Process sleepingChild() throws IOException {
+        return Platform.IS_WINDOWS
+            ? new ProcessBuilder("powershell.exe", "-NoProfile", "-Command", "Start-Sleep 300").start()
+            : new ProcessBuilder("sleep", "300").start();
+    }
+
     @Test
     @Timeout(30)
     void stopEndsALiveOwner() throws Exception {
-        Process child = new ProcessBuilder("sleep", "300").start();
+        Process child = sleepingChild();
         try {
             writeRecord(child.pid(), GATEWAY_VERSION);
 
             assertThat(WebCliLifecycle.stop(recordFile(), out, err)).isZero();
 
             assertThat(captured.toString()).contains("Stopped claude web (pid " + child.pid() + ")");
-            assertThat(child.isAlive()).isFalse();
+            assertThat(child.waitFor(2, TimeUnit.SECONDS)).isTrue();
             assertThat(child.onExit().get()).isNotNull();
         } finally {
             child.destroyForcibly();
@@ -239,6 +252,8 @@ class WebCliLifecycleTest {
 
     @Test
     @Timeout(60)
+    @DisabledOnOs(value = OS.WINDOWS,
+        disabledReason = "Windows ProcessHandle.destroy uses TerminateProcess, not SIGTERM")
     void stopReportsAProcessThatIgnoresTheSignal() throws Exception {
 
         Process child = new ProcessBuilder("python3", "-u", "-c",
@@ -269,7 +284,7 @@ class WebCliLifecycleTest {
     @Test
     @Timeout(30)
     void stopRemovesTheDiscoveryRecord() throws Exception {
-        Process child = new ProcessBuilder("sleep", "300").start();
+        Process child = sleepingChild();
         try {
             writeRecord(child.pid(), GATEWAY_VERSION);
 
@@ -286,7 +301,7 @@ class WebCliLifecycleTest {
     @Test
     @Timeout(30)
     void restartStopsRunningGatewayAndStartsAFreshOne() throws Exception {
-        Process child = new ProcessBuilder("sleep", "300").start();
+        Process child = sleepingChild();
         Path logFile = home.resolve("web-gateway.log");
         String freshUrl = "http://127.0.0.1:19845/?token=fresh";
         try {
@@ -296,7 +311,7 @@ class WebCliLifecycleTest {
                 recordFile(), () -> new GatewaySupervisorPort.Started(freshUrl), logFile, out, err);
 
             assertThat(code).isZero();
-            assertThat(child.isAlive()).isFalse();
+            assertThat(child.waitFor(2, TimeUnit.SECONDS)).isTrue();
             assertThat(recordFile()).doesNotExist();
             assertThat(captured.toString())
                 .contains("Stopped claude web (pid " + child.pid() + ").")

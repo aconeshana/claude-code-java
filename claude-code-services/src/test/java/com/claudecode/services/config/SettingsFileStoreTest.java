@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.claudecode.core.testing.FileSystemSupport;
 import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.permissions.RuleSource;
 
@@ -177,6 +178,7 @@ class SettingsFileStoreTest {
     void mutateWritesThroughABrokenSymlinkLikeNode() throws IOException {
         Path link = tmp.resolve("settings.json");
         Path missingTarget = tmp.resolve("missing-target.json");
+        FileSystemSupport.requireSymlinks(link.getParent());
         Files.createSymbolicLink(link, missingTarget);
 
         SettingsFileStore.mutate(link, root -> root.put("enabled", true));

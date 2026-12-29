@@ -28,6 +28,13 @@ class PowerShellToolTest {
     }
 
     @Test
+    void executionErrorsAreMarkedForTheModelWhilePreservingTheRawString() {
+        var call = tool.callWithResult(input(""), ctx());
+        assertEquals("Error: command is required", call.rawResult());
+        assertTrue(call.mappedResult().isError());
+    }
+
+    @Test
     void maxResultSizeChars_matchesReleased197() {
         assertEquals(30_000, tool.maxResultSizeChars());
     }

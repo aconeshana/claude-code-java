@@ -174,7 +174,7 @@ class ReplCommandUiBridgeTest {
 
         assertEquals(List.of(
             "effort", "model", "notice:high", "theme:dark", "config", "status", "usage",
-            "permissions", "add:/work", "agents", "sandbox", "memory", "edit:/tmp/x.md",
+            "permissions", "add:/work", "agents", "sandbox", "memory", "edit:" + Path.of("/tmp/x.md"),
             "clear", "switch:s-1", "reset-cost", "resume", "rewind",
             "help", "diff", "export:md", "copy:txt:true", "context", "tag-removal",
             "doctor", "stats", "skills", "hooks", "mcp",

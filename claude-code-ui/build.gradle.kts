@@ -1,6 +1,7 @@
 plugins { `java-library` }
 
 dependencies {
+    testImplementation(testFixtures(project(":claude-code-core")))
     implementation(project(":claude-code-core"))
     implementation(project(":claude-code-commands"))
     implementation(project(":claude-code-permissions"))

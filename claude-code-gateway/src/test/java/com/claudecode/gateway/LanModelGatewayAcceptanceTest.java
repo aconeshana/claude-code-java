@@ -5,6 +5,7 @@ package com.claudecode.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claudecode.core.testing.FileSystemSupport;
 import com.claudecode.api.ApiMessage;
 import com.claudecode.api.CreateMessageRequest;
 import com.claudecode.api.CustomModelRoutingClient;
@@ -157,6 +158,7 @@ class LanModelGatewayAcceptanceTest {
     void strictPlaneIsolationBlocksLanKeysAndForwardedCallersFromHostSessionAndAdminApis() throws Exception {
         startGateway();
         LanGatewayConfigStore.GatewayKey key = lanStore.createKey("Windows Workstation", List.of());
+        FileSystemSupport.assertPrivateFile(tempDir.resolve("gateway.json"));
         lanStore.updateSettings(true, false, "", false, List.of());
 
         // 1. A valid sk-poco-... key is strictly forbidden from touching /api/* or /webui/*

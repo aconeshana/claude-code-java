@@ -122,11 +122,21 @@ public final class SessionSearch {
         return searchCustomTitle(query, true, 0);
     }
 
+    /** The print-mode title lookup includes previous CLI print turns. */
+    public List<LocatedSession> searchExactCustomTitleForPrint(String query) {
+        return searchCustomTitle(query, true, 0, SessionCatalog.Visibility.PRINT);
+    }
+
     /** Case-insensitive exact/contains title search across worktrees, aliases and fallback dirs. */
     public List<LocatedSession> searchCustomTitle(String query, boolean exact, int limit) {
+        return searchCustomTitle(query, exact, limit, SessionCatalog.Visibility.PROJECT);
+    }
+
+    private List<LocatedSession> searchCustomTitle(String query, boolean exact, int limit,
+                                                   SessionCatalog.Visibility visibility) {
         String normalized = query == null ? "" : query.toLowerCase(Locale.ROOT).trim();
         if (normalized.isEmpty()) return List.of();
-        List<SessionCatalog.Entry> matches = SessionCatalog.searchEntries(managers(), builtInCommand)
+        List<SessionCatalog.Entry> matches = SessionCatalog.searchEntries(managers(), builtInCommand, visibility)
             .stream().filter(entry -> {
                 String title = StringUtils.isNotBlank(entry.info().customTitle())
                     ? entry.info().customTitle() : entry.aiTitle();

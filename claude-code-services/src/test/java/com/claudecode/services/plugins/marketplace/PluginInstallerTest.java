@@ -157,7 +157,7 @@ class PluginInstallerTest {
             pluginsRoot.resolve("installed_plugins.json")).load().installationsOf("hello@test-mkt");
         assertEquals(2, entries.size());
         assertTrue(entries.stream().allMatch(entry -> Strings.CS.equals(entry.version(), "2.0.0")));
-        assertTrue(entries.stream().allMatch(entry -> Strings.CS.endsWith(entry.installPath(), "/hello/2.0.0")));
+        assertTrue(entries.stream().allMatch(entry -> Path.of(entry.installPath()).endsWith("hello/2.0.0")));
         JsonNode settingsJson = JsonUtils.getMapper().readTree(userSettings.toFile());
         assertFalse(settingsJson.get("enabledPlugins").get("hello@test-mkt").asBoolean(),
             "update must preserve the disabled state");

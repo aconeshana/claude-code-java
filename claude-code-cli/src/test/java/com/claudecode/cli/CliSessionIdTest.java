@@ -30,7 +30,7 @@ class CliSessionIdTest {
         CliLaunchAbort invalid = assertThrows(CliLaunchAbort.class,
             () -> resolve(tempDir, snapshot("--session-id", "not-a-uuid"), invalidError));
         assertEquals(1, invalid.exitCode());
-        assertEquals("Error: Invalid session ID. Must be a valid UUID.\n", invalidError.toString());
+        assertEquals("Error: Invalid session ID. Must be a valid UUID.\n", invalidError.toString().replace("\r\n", "\n"));
 
         String existing = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
         SessionManager manager = new SessionManager(tempDir, "/workspace/project");
@@ -43,7 +43,7 @@ class CliSessionIdTest {
                 output(collisionError)));
         assertEquals(1, collision.exitCode());
         assertEquals("Error: Session ID " + existing + " is already in use.\n",
-            collisionError.toString());
+            collisionError.toString().replace("\r\n", "\n"));
     }
 
     @Test
@@ -58,7 +58,7 @@ class CliSessionIdTest {
                 () -> resolve(tempDir, snapshot(argv), error));
             assertEquals(1, failure.exitCode());
             assertEquals("Error: --session-id can only be used with --continue or --resume "
-                + "if --fork-session is also specified.\n", error.toString());
+                + "if --fork-session is also specified.\n", error.toString().replace("\r\n", "\n"));
         }
     }
 

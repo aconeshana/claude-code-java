@@ -1,5 +1,6 @@
 package com.claudecode.cli;
 
+import com.claudecode.runtime.sessionlink.OwnerOnlyPermissions;
 import com.claudecode.core.platform.Platform;
 import com.claudecode.runtime.sessionhost.CollaborationSetupPort;
 import java.io.IOException;
@@ -8,7 +9,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
-import java.nio.file.attribute.PosixFilePermission;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -100,22 +100,14 @@ final class CcConnectSupport {
             Path executable = dir.resolve(
                 Strings.CS.endsWith(resource, ".exe") ? "cc-connect.exe" : "cc-connect");
             Files.copy(input, executable, StandardCopyOption.REPLACE_EXISTING);
-            restrict(executable, Set.of(PosixFilePermission.OWNER_READ,
-                PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE));
+            OwnerOnlyPermissions.restrictExecutable(executable);
             return executable;
         }
     }
 
     /** Creates a private short path that remains below macOS' Unix socket limit. */
     static Path createSocketDirectory() throws IOException {
-        Path shortTempRoot = Path.of("/tmp");
-        if (!Files.isDirectory(shortTempRoot)) {
-            shortTempRoot = Path.of(System.getProperty("java.io.tmpdir"));
-        }
-        Path dir = Files.createTempDirectory(shortTempRoot, "ccsh-");
-        restrict(dir, Set.of(PosixFilePermission.OWNER_READ,
-            PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE));
-        return dir;
+        return CliSessionHostRuntime.createSocketDirectory();
     }
 
     static void writeStarterConfig(Path config, String projectName,
@@ -152,8 +144,7 @@ final class CcConnectSupport {
                 toml(projectName), toml(workDir));
         Files.writeString(config, body, StandardOpenOption.CREATE,
             StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
-        restrict(config, Set.of(PosixFilePermission.OWNER_READ,
-            PosixFilePermission.OWNER_WRITE));
+        OwnerOnlyPermissions.restrictFile(config);
     }
 
     static List<String> setupCommand(Path executable, Path config, Path credentialEnv,
@@ -245,14 +236,6 @@ final class CcConnectSupport {
         String value = name == null ? "claude-code" : name.toString();
         value = value.replaceAll("[^A-Za-z0-9._-]+", "-");
         return StringUtils.isBlank(value) ? "claude-code" : value;
-    }
-
-    static void restrict(Path path, Set<PosixFilePermission> permissions) {
-        try {
-            Files.setPosixFilePermissions(path, permissions);
-        } catch (UnsupportedOperationException | IOException _) {
-            // Windows has no POSIX permission view.
-        }
     }
 
     private static String toml(String value) {

@@ -5,6 +5,7 @@ import org.apache.commons.lang3.Strings;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -22,6 +23,8 @@ import javax.imageio.metadata.IIOMetadata;
 import javax.imageio.metadata.IIOMetadataNode;
 import javax.imageio.stream.ImageInputStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.w3c.dom.NodeList;
 
@@ -45,6 +48,9 @@ class ImageResizerTest {
     @Test
     void frozenResizeMetadataUsesTheSameDimensionConstraintAsTheReleasedProcessor() {
         assertEquals(
+            new ImageResizer.PastedDims(9000, 1, 2000, 1),
+            ImageResizer.constrainedDimensions(new ImageResizer.PastedDims(9000, 1, 9000, 1)));
+        assertEquals(
             new ImageResizer.PastedDims(3000, 3000, 2000, 2000),
             ImageResizer.constrainedDimensions(
                 new ImageResizer.PastedDims(3000, 3000, 3000, 3000)));
@@ -52,6 +58,28 @@ class ImageResizerTest {
             new ImageResizer.PastedDims(1300, 1300, 1300, 1300),
             ImageResizer.constrainedDimensions(
                 new ImageResizer.PastedDims(1300, 1300, 1300, 1300)));
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void windowsFallbackResizesAndEnforcesTheWireBudgetWithoutAwtInTheChild() throws Exception {
+        var result = WindowsImageResizer.tryResize(noisyPng(2100, 700),
+            new ImageResizer.PastedDims(2100, 700, 2100, 700), ImageResizer.API_IMAGE_WIRE_TARGET_SIZE);
+        assertNotNull(result);
+        assertTrue(result.buffer().length <= ImageResizer.API_IMAGE_WIRE_TARGET_SIZE);
+        assertEquals("image/jpeg", result.mediaType());
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(result.buffer()));
+        assertEquals(2000, image.getWidth());
+        assertEquals(667, image.getHeight());
+        assertEquals(new ImageResizer.PastedDims(2100, 700, 2000, 667), result.dimensions());
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void windowsFallbackRejectsInvalidInput() {
+        var result = WindowsImageResizer.tryResize(new byte[]{1, 2, 3},
+            new ImageResizer.PastedDims(3000, 30, 3000, 30), ImageResizer.API_IMAGE_WIRE_TARGET_SIZE);
+        assertNull(result);
     }
 
     @Test

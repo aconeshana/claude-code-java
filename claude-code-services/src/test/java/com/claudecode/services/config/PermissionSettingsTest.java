@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import com.claudecode.permissions.PermissionBehavior;
 import com.claudecode.permissions.PermissionRule;
 import com.claudecode.permissions.RuleSource;
@@ -28,6 +29,11 @@ import org.junit.jupiter.api.io.TempDir;
  * boundaries, strict execution reads, and raw-preserving editable writes.
  */
 class PermissionSettingsTest {
+
+    @AfterEach
+    void awaitLocalSettingsWrite() throws InterruptedException {
+        assertTrue(GitSettings.awaitPendingGitignoreUpdates(Duration.ofSeconds(5)));
+    }
 
     @TempDir
     Path tempDir;

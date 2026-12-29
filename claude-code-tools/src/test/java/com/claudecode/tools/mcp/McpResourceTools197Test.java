@@ -116,11 +116,14 @@ class McpResourceTools197Test {
 
         assertEquals("WIRE197-BINARY",
             Files.readString(persisted, StandardCharsets.UTF_8));
-        assertEquals("{\"contents\":[{\"uri\":\"wire://catalog/blob\","
-            + "\"mimeType\":\"application/pdf\",\"blobSavedTo\":\""
-            + persisted + "\",\"text\":\"[Resource from wireblob at "
-            + "wire://catalog/blob] Binary content (application/pdf, 14 bytes) saved to "
-            + persisted + "\"}]}", output.text());
+        var expected = JsonUtils.getMapper().createObjectNode();
+        expected.putArray("contents").addObject()
+            .put("uri", "wire://catalog/blob")
+            .put("mimeType", "application/pdf")
+            .put("blobSavedTo", persisted.toString())
+            .put("text", "[Resource from wireblob at wire://catalog/blob] Binary content "
+                + "(application/pdf, 14 bytes) saved to " + persisted);
+        assertEquals(expected.toString(), output.text());
         assertEquals(output.text(),
             JsonUtils.getMapper().valueToTree(output.toolUseResult()).toString());
         assertFalse(Strings.CS.contains(output.text(), "V0lSRTE5Ny1CSU5BUlk="));

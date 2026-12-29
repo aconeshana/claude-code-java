@@ -1,8 +1,10 @@
 package com.claudecode.permissions;
 
+import com.claudecode.core.testing.FileSystemSupport;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -68,13 +70,13 @@ class WorkingDirectoryPathsTest {
     void macOsPrivateVarAliasIsNormalized() {
 
         // them via literal string replacement, not real symlink resolution.
-        assertTrue(WorkingDirectoryPaths.isWithin(
+        assertEquals(File.separatorChar == '/', WorkingDirectoryPaths.isWithin(
             Path.of("/private/var/folders/x/file.txt"), Path.of("/var/folders/x")));
     }
 
     @Test
     void macOsPrivateTmpAliasIsNormalized() {
-        assertTrue(WorkingDirectoryPaths.isWithin(
+        assertEquals(File.separatorChar == '/', WorkingDirectoryPaths.isWithin(
             Path.of("/private/tmp/file.txt"), Path.of("/tmp")));
     }
 
@@ -84,6 +86,7 @@ class WorkingDirectoryPathsTest {
         Path outside = temp.resolve("outside");
         Files.createDirectories(project);
         Files.createDirectories(outside);
+        FileSystemSupport.requireSymlinks(project);
         Files.createSymbolicLink(project.resolve("data"), outside);
         ToolPermissionContext ctx = ToolPermissionContext.builder().workingDirectory(project).build();
 

@@ -13,6 +13,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -41,8 +42,9 @@ class SettingsPermissionRuleTest {
     }
 
     @AfterEach
-    void restore() {
+    void restore() throws InterruptedException {
         System.setProperty("user.home", originalHome);
+        assertTrue(GitSettings.awaitPendingGitignoreUpdates(Duration.ofSeconds(5)));
     }
 
     @Test

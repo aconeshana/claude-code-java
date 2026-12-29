@@ -2,6 +2,7 @@ package com.claudecode.cli;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claudecode.core.testing.FileSystemSupport;
 import com.claudecode.gateway.GatewayWorkspaceFilePort;
 import com.claudecode.gateway.GatewayWorkspaceFilePort.TextFile;
 import java.io.IOException;
@@ -74,6 +75,7 @@ class CliWorkspaceFileReaderTest {
     void refusesSymlinkEscapingWorkspace() throws IOException {
         Path outside = Files.createTempFile("outside", ".txt");
         Files.writeString(outside, "secret", StandardCharsets.UTF_8);
+        FileSystemSupport.requireSymlinks(workspace);
         Files.createSymbolicLink(workspace.resolve("link.txt"), outside);
 
         assertThat(read("link.txt")).isEmpty();

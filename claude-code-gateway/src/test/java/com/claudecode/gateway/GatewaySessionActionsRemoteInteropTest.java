@@ -2,6 +2,7 @@ package com.claudecode.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claudecode.runtime.sessionlink.SessionLinkEndpoint;
 import com.claudecode.core.message.SDKMessage;
 import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.runtime.sessionhost.SessionHostInfo;
@@ -16,6 +17,7 @@ import com.claudecode.runtime.webworker.WebWorkerDirectory;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -69,7 +71,7 @@ class GatewaySessionActionsRemoteInteropTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        home = Files.createTempDirectory(Path.of("/tmp"), "gsar");
+        home = Files.createTempDirectory(SessionLinkEndpoint.socketTempRoot(), "gsar");
         hostedId = UUID.randomUUID().toString();
         foreignId = UUID.randomUUID().toString();
         // The gateway's own session, listed by the registry below, and one from
@@ -279,7 +281,9 @@ class GatewaySessionActionsRemoteInteropTest {
             try {
                 deleteTreeOnce(path);
                 return;
-            } catch (DirectoryNotEmptyException _) {
+            } catch (DirectoryNotEmptyException | AccessDeniedException _) {
+                // The asynchronous index rename can briefly keep the temporary file open
+                // on Windows. The final pass below still propagates a persistent failure.
                 LockSupport.parkNanos(Duration.ofMillis(25).toNanos());
             }
         }

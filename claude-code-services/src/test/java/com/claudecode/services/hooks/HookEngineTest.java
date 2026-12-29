@@ -14,8 +14,9 @@ import com.claudecode.core.process.SubprocessEnvironment;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.io.File;
 import org.junit.jupiter.api.Test;
-
+import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -522,7 +523,7 @@ class HookEngineTest {
         Path captureFile = Files.createTempFile("hook-input-capture", ".txt");
         try {
             SessionIdentity shared = SessionIdentity.of("initial-session");
-            BashCommandHook hook = new BashCommandHook("printenv HOOK_INPUT > " + captureFile);
+            BashCommandHook hook = new BashCommandHook("printenv HOOK_INPUT > " + shellPath(captureFile));
             HookMatcher matcher = new HookMatcher(Optional.empty(), List.of(hook));
             HookEngine engine = new HookEngine(
                 new HooksSettings(Map.of(HookEvent.SESSION_START, List.of(matcher))), "/tmp", shared);
@@ -906,6 +907,8 @@ class HookEngineTest {
                 effects.add("watch:" + paths);
             }
         };
+        String one = Path.of("/tmp/one").toAbsolutePath().toString();
+        String two = Path.of("/tmp/two").toAbsolutePath().toString();
         CallbackHook first = new CallbackHook("first", (_, _) -> {
             ObjectNode output = MAPPER.createObjectNode();
             output.put("systemMessage", "one");
@@ -914,7 +917,7 @@ class HookEngineTest {
             specific.put("hookEventName", "SessionStart");
             specific.put("sessionTitle", "First");
             specific.put("reloadSkills", true);
-            specific.putArray("watchPaths").add("/tmp/one");
+            specific.putArray("watchPaths").add(one);
             return output;
         }, Optional.empty());
         CallbackHook second = new CallbackHook("second", (_, _) -> {
@@ -923,7 +926,7 @@ class HookEngineTest {
             ObjectNode specific = output.putObject("hookSpecificOutput");
             specific.put("hookEventName", "SessionStart");
             specific.put("sessionTitle", "Second");
-            specific.putArray("watchPaths").add("/tmp/two");
+            specific.putArray("watchPaths").add(two);
             return output;
         }, Optional.empty());
         HookEngine engine = new HookEngine(HooksSettings.EMPTY, "/tmp");
@@ -935,7 +938,7 @@ class HookEngineTest {
 
         assertEquals(List.of(
             "message:one", "terminal:\u001b]0;one\u0007", "message:two",
-            "title:Second", "reload", "watch:[/tmp/one, /tmp/two]"), effects);
+            "title:Second", "reload", "watch:" + List.of(one, two)), effects);
     }
 
     @Test
@@ -965,7 +968,7 @@ class HookEngineTest {
         Path marker = Files.createTempFile("async-hook-marker", ".txt");
         Files.deleteIfExists(marker);
         try {
-            String cmd = "cat >/dev/null; printf '{\"async\":true}\\n'; sleep 0.3; touch " + marker + "; exit 0";
+            String cmd = "cat >/dev/null; printf '{\"async\":true}\\n'; sleep 0.3; touch " + shellPath(marker) + "; exit 0";
             BashCommandHook hook = new BashCommandHook(cmd);
             HookEngine engine = new HookEngine(HooksSettings.EMPTY, "/tmp");
 
@@ -1020,7 +1023,7 @@ class HookEngineTest {
         Files.deleteIfExists(marker);
         try {
             String cmd = "cat >/dev/null; printf '{\"async\":true,\"asyncTimeout\":200}\\n'; sleep 1; touch "
-                + marker + "; exit 0";
+                + shellPath(marker) + "; exit 0";
             BashCommandHook hook = new BashCommandHook(cmd);
             HookEngine engine = new HookEngine(HooksSettings.EMPTY, "/tmp");
 
@@ -1047,7 +1050,7 @@ class HookEngineTest {
         Files.deleteIfExists(marker);
         try {
             String cmd = "cat >/dev/null; printf '{\"async\":true}\\n'; sleep 2; touch "
-                + marker + "; exit 0";
+                + shellPath(marker) + "; exit 0";
             BashCommandHook hook = new BashCommandHook(
                 cmd, Optional.empty(), Optional.empty(), Optional.of(1), Optional.empty(),
                 false, false, false);
@@ -1155,7 +1158,7 @@ class HookEngineTest {
         try {
             String cmd = "cat >/dev/null; printf '{\"async\":true}\\n'; sleep 0.3; "
                 + "printf '{\"first\":\"response\"}\\n'; printf '{\"second\":\"response\"}\\n'; "
-                + "touch " + marker + "; exit 0";
+                + "touch " + shellPath(marker) + "; exit 0";
             BashCommandHook hook = new BashCommandHook(cmd);
             HookEngine engine = new HookEngine(HooksSettings.EMPTY, "/tmp");
 
@@ -1189,7 +1192,7 @@ class HookEngineTest {
         Files.deleteIfExists(marker);
         try {
             String cmd = "cat >/dev/null; printf '{\"async\":true}\\n'; sleep 0.2; touch "
-                + marker + "; exit 0";
+                + shellPath(marker) + "; exit 0";
             BashCommandHook hook = new BashCommandHook(cmd);
             HookEngine engine = new HookEngine(HooksSettings.EMPTY, "/tmp");
 
@@ -1242,7 +1245,7 @@ class HookEngineTest {
         Files.deleteIfExists(marker);
         try {
             String cmd = "cat >/dev/null; printf '{\"async\":true}\\n'; sleep 5; touch "
-                + marker + "; exit 0";
+                + shellPath(marker) + "; exit 0";
             BashCommandHook hook = new BashCommandHook(cmd);
             HookEngine engine = new HookEngine(HooksSettings.EMPTY, "/tmp");
 
@@ -1266,6 +1269,18 @@ class HookEngineTest {
     }
 
     // ---- test helpers ---------------------------------------------------
+
+    private static String shellPath(Path path) {
+        return "'" + path.toString().replace(File.separatorChar, '/').replace("'", "'\"'\"'") + "'";
+    }
+
+    @Test
+    void timeoutCoversWaitingForTheFirstLine(@TempDir Path dir) {
+        HookEngine engine = new HookEngine(HooksSettings.EMPTY, dir.toString());
+        BashCommandHook hook = new BashCommandHook("sleep 2; touch late.txt; echo late");
+        assertInstanceOf(HookResult.Skip.class, engine.executeBashHook(hook, HookInput.forStop(false), 1));
+        assertFalse(waitForFile(dir.resolve("late.txt"), 1500), "timed-out child must not run late commands");
+    }
 
     private static boolean waitForFile(Path file, long timeoutMs) {
         long deadline = System.nanoTime() + timeoutMs * 1_000_000L;

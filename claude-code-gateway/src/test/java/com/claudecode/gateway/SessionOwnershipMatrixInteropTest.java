@@ -2,6 +2,7 @@ package com.claudecode.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claudecode.runtime.sessionlink.SessionLinkEndpoint;
 import com.claudecode.core.message.SDKMessage;
 import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.runtime.sessionhost.SessionHostInfo;
@@ -78,7 +79,7 @@ class SessionOwnershipMatrixInteropTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        root = Files.createTempDirectory(Path.of("/tmp"), "own-matrix-");
+        root = Files.createTempDirectory(SessionLinkEndpoint.socketTempRoot(), "own-matrix-");
         workerDir = root.resolve("workers");
         socketPath = root.resolve("tui.sock");
         workerServer = ServerSocketChannel.open(StandardProtocolFamily.UNIX);

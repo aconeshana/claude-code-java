@@ -229,6 +229,27 @@ Download the binary matching your platform from [Releases](../../releases):
 > and cannot be reused across OS/arch; Apple Silicon / Windows ARM must be built on a
 > matching machine.
 
+### Windows launch
+
+Open PowerShell in the download folder and run the x64 executable. No Java installation is required.
+
+```powershell
+.\poco-windows-amd64.exe --version
+.\poco-windows-amd64.exe --cwd 'D:\Work\Example Project'
+```
+
+Replace the example path with an existing project directory. If Windows reports a missing
+`VCRUNTIME140.dll` or `VCRUNTIME140_1.dll`, install the
+[Microsoft Visual C++ v14 Redistributable for x64](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170).
+
+The Bash tool uses Git for Windows.
+If Git is installed in a custom location outside PATH, set `$env:CLAUDE_CODE_GIT_BASH_PATH`
+to the full path of `bash.exe` in the current PowerShell window.
+
+When piping Unicode text from Windows PowerShell 5.1, run
+`$OutputEncoding = [Text.UTF8Encoding]::new($false)` in that window first to preserve
+the characters on their way to the executable.
+
 ### macOS launch
 
 After downloading, add the executable bit before running (macOS/browsers don't preserve

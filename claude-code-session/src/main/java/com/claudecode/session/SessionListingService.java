@@ -47,7 +47,7 @@ public final class SessionListingService {
                 int end = Math.min(candidates.size(), start + READ_BATCH_SIZE);
                 for (SessionCatalog.Entry entry : SessionCatalog.enrichSdkBatch(
                         candidates.subList(start, end), builtInCommand,
-                        options.effectiveIncludeProgrammatic())) {
+                        options)) {
                     unique.putIfAbsent(entry.info().id(), entry);
                 }
             }
@@ -56,7 +56,7 @@ public final class SessionListingService {
             for (int start = 0; start < candidates.size(); start += READ_BATCH_SIZE) {
                 int end = Math.min(candidates.size(), start + READ_BATCH_SIZE);
                 enriched.addAll(SessionCatalog.enrichSdkBatch(candidates.subList(start, end),
-                    builtInCommand, options.effectiveIncludeProgrammatic()));
+                    builtInCommand, options));
             }
             enriched.sort(Comparator.comparingLong((SessionCatalog.Entry e) -> e.info().lastModified())
                 .reversed().thenComparing(e -> e.info().id(), Comparator.reverseOrder()));

@@ -50,7 +50,7 @@ class RemoteWorkerFeedTest {
 
     @BeforeEach
     void listen() throws IOException {
-        socketPath = Files.createTempDirectory(Path.of("/tmp"), "rwf").resolve("s.sock");
+        socketPath = Files.createTempDirectory(SessionLinkEndpoint.socketTempRoot(), "rwf").resolve("s.sock");
         server = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
         server.bind(UnixDomainSocketAddress.of(socketPath));
     }
@@ -145,6 +145,44 @@ class RemoteWorkerFeedTest {
         assertThat(unexpectedRequest).isNotDone();
         assertThat(hub.replayAfter(0).stream().map(MirrorHub.MirrorFrame::event))
             .doesNotContain("output.text", "sessions.changed");
+    }
+
+    @Test
+    void remoteFeedAcknowledgesTerminalExit() throws Exception {
+        assertTerminalEndAcknowledged(false);
+    }
+
+    @Test
+    void controlOnlyFeedAlsoAcknowledgesTerminalExit() throws Exception {
+        assertTerminalEndAcknowledged(true);
+    }
+
+    private void assertTerminalEndAcknowledged(boolean selfHosted) throws Exception {
+        var ack = new CompletableFuture<SessionLinkFrame>();
+        try (var feed = new RemoteWorkerFeed(new MirrorHub(registry),
+                new SessionLinkEndpoint.UnixDomain(socketPath), "tok", selfHosted, null)) {
+            Thread.ofVirtual().start(() -> {
+                try {
+                    peer = server.accept();
+                    peerInput = Channels.newInputStream(peer);
+                    SessionLinkFrame hello = readFrame();
+                    writeFrame(SessionLinkFrame.response(hello.id(), hello.name(), null,
+                        JsonUtils.getMapper().createObjectNode()));
+                    writeFrame(SessionLinkFrame.event("session.ended", "terminal-1",
+                        JsonUtils.getMapper().createObjectNode().put("notification_id", "end-12")
+                            .put("reason", "terminal_exit")));
+                    ack.complete(readFrame());
+                } catch (IOException failure) {
+                    ack.completeExceptionally(failure);
+                }
+            });
+            feed.start();
+            SessionLinkFrame request = ack.get(3, TimeUnit.SECONDS);
+            assertThat(request.name()).isEqualTo("session.ended.ack");
+            assertThat(request.sessionId()).isEqualTo("terminal-1");
+            assertThat(request.payload().size()).isOne();
+            assertThat(request.payload().path("notification_id").asText()).isEqualTo("end-12");
+        }
     }
 
     private static void awaitReplay(MirrorHub hub, String event) throws InterruptedException {

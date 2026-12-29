@@ -176,9 +176,11 @@ class StatusLineControllerTest {
             () -> true,
             () -> 120);
 
+        // Pace against a monotonic deadline. A 1 ms sleep can take a full Windows timer tick.
+        long start = System.nanoTime();
         for (int i = 0; i < 400; i++) {
             c.scheduleProgressUpdate();
-            Thread.sleep(1);
+            TimeUnit.NANOSECONDS.sleep(start + TimeUnit.MILLISECONDS.toNanos(i + 1) - System.nanoTime());
         }
 
         assertTrue(waitFor(() -> renderCount.get() >= 1), "progress burst must repaint");

@@ -65,9 +65,12 @@ public final class ImageResizer {
         } catch (IOException | LinkageError _) {
             img = null;
         }
-        // ImageIO can't decode (WebP without plugin, etc.) — fall back to original.
+        // A standalone Windows image may not have the JDK's AWT libraries.
         if (img == null) {
             String detected = detectMediaType(imageBuffer, ext);
+            ResizeResult resized = WindowsImageResizer.tryResize(
+                imageBuffer, headerDimensions, API_IMAGE_WIRE_TARGET_SIZE);
+            if (resized != null) return resized;
             int base64Size = (imageBuffer.length * 4 + 2) / 3;
             if (base64Size <= API_IMAGE_MAX_BASE64_SIZE) {
                 return new ResizeResult(imageBuffer, detected, null);
@@ -100,7 +103,7 @@ public final class ImageResizer {
         if (!needsDimResize) {
             if (isPng) {
                 byte[] png = encodePng(img);
-                if (png.length <= IMAGE_TARGET_RAW_SIZE) {
+                if (png.length > 0 && png.length <= IMAGE_TARGET_RAW_SIZE) {
                     return new ResizeResult(png, "image/png",
                         new PastedDims(originalWidth, originalHeight, originalWidth, originalHeight));
                 }
@@ -115,17 +118,10 @@ public final class ImageResizer {
             // fall through to dim resize
         }
 
-        // Constrain dimensions preserving aspect ratio
-        int width  = originalWidth;
-        int height = originalHeight;
-        if (width > IMAGE_MAX_WIDTH) {
-            height = (int) Math.round((double) height * IMAGE_MAX_WIDTH / width);
-            width  = IMAGE_MAX_WIDTH;
-        }
-        if (height > IMAGE_MAX_HEIGHT) {
-            width  = (int) Math.round((double) width * IMAGE_MAX_HEIGHT / height);
-            height = IMAGE_MAX_HEIGHT;
-        }
+        PastedDims dims = constrainedDimensions(
+            new PastedDims(originalWidth, originalHeight, originalWidth, originalHeight));
+        int width = dims.displayWidth();
+        int height = dims.displayHeight();
 
         BufferedImage resized = resize(img, width, height);
 
@@ -140,7 +136,7 @@ public final class ImageResizer {
         // Still too large after resize → PNG compression
         if (isPng) {
             byte[] png = encodePng(resized);
-            if (png.length <= IMAGE_TARGET_RAW_SIZE) {
+            if (png.length > 0 && png.length <= IMAGE_TARGET_RAW_SIZE) {
                 return new ResizeResult(png, "image/png",
                     new PastedDims(originalWidth, originalHeight, width, height));
             }
@@ -157,7 +153,7 @@ public final class ImageResizer {
 
         // Last resort: resize smaller + JPEG q20
         int smallerWidth  = Math.min(width, 1000);
-        int smallerHeight = (int) Math.round((double) height * smallerWidth / Math.max(width, 1));
+        int smallerHeight = Math.max(1, (int) Math.round((double) height * smallerWidth / Math.max(width, 1)));
         BufferedImage smaller = resize(img, smallerWidth, smallerHeight);
         byte[] jpeg = encodeJpeg(smaller, 20);
         return new ResizeResult(jpeg, "image/jpeg",
@@ -246,7 +242,7 @@ public final class ImageResizer {
             height = IMAGE_MAX_HEIGHT;
         }
         return new PastedDims(
-            dimensions.originalWidth(), dimensions.originalHeight(), width, height);
+            dimensions.originalWidth(), dimensions.originalHeight(), Math.max(1, width), Math.max(1, height));
     }
 
     private static String dimensionFailureMessage() {
@@ -382,9 +378,13 @@ public final class ImageResizer {
         try {
             image = ImageIO.read(new ByteArrayInputStream(buffer));
         } catch (IOException | LinkageError _) {
-            return buffer;
+            image = null;
         }
-        if (image == null) return buffer;
+        if (image == null) {
+            ResizeResult resized = WindowsImageResizer.tryResize(
+                buffer, dimensionsFromSupportedHeader(buffer), maxBytes);
+            return resized == null ? buffer : resized.buffer();
+        }
 
         byte[] smallest = buffer;
         int high = 90;

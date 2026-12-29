@@ -15,6 +15,7 @@ import com.claudecode.core.io.FileUtils;
 import com.claudecode.core.platform.Platform;
 import com.claudecode.core.process.DetachedSession;
 import com.claudecode.core.process.ExecutableFinder;
+import com.claudecode.core.process.ShellArguments;
 import com.claudecode.core.process.ProcessTreeTerminator;
 import com.claudecode.core.process.SubprocessEnvironment;
 import java.io.BufferedReader;
@@ -195,7 +196,7 @@ public class LocalShellTask {
         if (decision.isSandboxed()) {
             return manager.wrap(command, cwd, cfg);
         }
-        return List.of(ExecutableFinder.bashExecutable(), "-c", command);
+        return ShellArguments.bash(command);
     }
 
     /**
@@ -218,7 +219,7 @@ public class LocalShellTask {
         ProcessBuilder pb = new ProcessBuilder(argv);
         SubprocessEnvironment.applyTo(pb.environment());
         RipGrepUtil.ensureInPath(pb.environment());
-        if (Platform.IS_WINDOWS) {
+        if (Platform.IS_WINDOWS && explicitArgv == null) {
             pb.environment().put("SHELL", ExecutableFinder.bashExecutable());
         }
         if (workingDirectory != null) {

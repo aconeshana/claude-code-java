@@ -87,7 +87,7 @@ final class TaskActivityDescription {
             try {
                 String relative = normalizedCwd.relativize(normalizedPath).toString();
                 if (!relative.isEmpty() && !Strings.CS.startsWith(relative, "..")) {
-                    return relative;
+                    return relative.replace(File.separatorChar, '/');
                 }
             } catch (IllegalArgumentException _) {
                 // Different filesystem roots cannot be relativized; keep the original below.

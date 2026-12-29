@@ -1,4 +1,7 @@
-plugins { `java-library` }
+plugins {
+    `java-library`
+    `java-test-fixtures`
+}
 
 dependencies {
     api(libs.commons.lang3)
@@ -7,4 +10,7 @@ dependencies {
     api(libs.jackson.jsr310)
     api(libs.jackson.yaml)
     api(libs.icu4j)
+
+    testFixturesImplementation(enforcedPlatform(libs.junit.bom))
+    testFixturesImplementation(libs.junit.jupiter)
 }

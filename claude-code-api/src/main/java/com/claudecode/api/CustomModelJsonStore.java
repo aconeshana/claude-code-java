@@ -10,24 +10,19 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.apache.commons.lang3.StringUtils;
 
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermission;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 /** Atomic, owner-readable persistence for user-defined model endpoints. */
 @Explanation("Separate model.json persistence for user-defined endpoints")
 public final class CustomModelJsonStore implements CustomModelCatalog {
     private static final int FORMAT_VERSION = 1;
-    private static final Set<PosixFilePermission> OWNER_ONLY = Set.of(
-        PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE);
 
     private final Path file;
 
@@ -93,20 +88,12 @@ public final class CustomModelJsonStore implements CustomModelCatalog {
         }
         try {
             FileUtils.atomicReplace(file, temp -> {
+                FileUtils.setOwnerOnlyPermissions(temp);
                 JsonUtils.getMapper().writerWithDefaultPrettyPrinter().writeValue(temp.toFile(), document);
-                applyOwnerOnlyPermissions(temp);
             });
-            applyOwnerOnlyPermissions(file);
+            FileUtils.setOwnerOnlyPermissions(file);
         } catch (Exception e) {
             throw new CustomModelConfigException("Unable to save custom model configuration", e);
-        }
-    }
-
-    private static void applyOwnerOnlyPermissions(Path target) throws IOException {
-        try {
-            Files.setPosixFilePermissions(target, OWNER_ONLY);
-        } catch (UnsupportedOperationException _) {
-            // Windows and non-POSIX filesystems have no POSIX permission view.
         }
     }
 

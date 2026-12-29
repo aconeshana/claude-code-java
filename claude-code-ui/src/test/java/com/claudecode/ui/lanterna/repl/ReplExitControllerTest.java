@@ -7,6 +7,7 @@ import com.googlecode.lanterna.input.KeyStroke;
 import com.googlecode.lanterna.input.KeyType;
 import org.junit.jupiter.api.Test;
 
+import java.io.File;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
@@ -285,8 +286,9 @@ class ReplExitControllerTest {
     @Test
     void signalRaiseCannotDeliverASuspendToThisProcess() {
 
-        assertEquals("Unhandled signal: SIGSTOP", raiseFailureMessage("STOP"));
-        assertEquals("Unhandled signal: SIGTSTP", raiseFailureMessage("TSTP"));
+        String prefix = File.separatorChar == '\\' ? "Unknown signal: " : "Unhandled signal: SIG";
+        assertEquals(prefix + "STOP", raiseFailureMessage("STOP"));
+        assertEquals(prefix + "TSTP", raiseFailureMessage("TSTP"));
     }
 
     private static String raiseFailureMessage(String name) {

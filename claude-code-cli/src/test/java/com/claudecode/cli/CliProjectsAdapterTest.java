@@ -2,6 +2,9 @@ package com.claudecode.cli;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
+import org.junit.jupiter.api.AfterEach;
+import com.claudecode.services.config.GitSettings;
 import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.core.state.CwdState;
 import com.claudecode.gateway.GatewayProjectsPort;
@@ -29,6 +32,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class CliProjectsAdapterTest {
+
+    @AfterEach
+    void awaitLocalSettingsWrite() throws InterruptedException {
+        assertThat(GitSettings.awaitPendingGitignoreUpdates(Duration.ofSeconds(5))).isTrue();
+    }
 
     @TempDir
     Path tempDir;

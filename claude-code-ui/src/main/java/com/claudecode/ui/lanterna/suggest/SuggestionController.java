@@ -13,6 +13,8 @@ import com.claudecode.tools.skills.Skill;
 import com.claudecode.core.prompt.ArgumentSubstitutor;
 import com.claudecode.ui.settings.UiSettings;
 import com.googlecode.lanterna.gui2.WindowBasedTextGUI;
+
+import java.io.File;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
@@ -163,7 +165,8 @@ public final class SuggestionController implements AutoCloseable {
         // without the leading mode marker, so the mode must come from InputPanel.
         if (bashMode) {
             String token = beforeCursor.substring(beforeCursor.lastIndexOf(' ') + 1);
-            if (!token.isEmpty() && (isPathLike(token) || Strings.CS.contains(token, "/"))) {
+            if (!token.isEmpty() && (isPathLike(token) || Strings.CS.contains(token, "/")
+                    || Strings.CS.contains(token, File.separator))) {
                 lastSuggestionKind = "bash-path";
                 scheduleBashPathSuggestions(token);
                 return;
@@ -376,6 +379,10 @@ public final class SuggestionController implements AutoCloseable {
     }
 
     private static boolean isPathLike(String t) {
+        if (File.separatorChar == '\\') {
+            t = t.replace('\\', '/');
+            if (t.matches("^[A-Za-z]:/.*")) return true;
+        }
         return Strings.CS.startsWith(t, "~/") || Strings.CS.startsWith(t, "/") || Strings.CS.startsWith(t, "./")
             || Strings.CS.startsWith(t, "../") || Strings.CS.equals(t, "~") || Strings.CS.equals(t, ".") || Strings.CS.equals(t, "..");
     }

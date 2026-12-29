@@ -6,11 +6,9 @@ import com.claudecode.core.serialization.JsonUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermission;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Instant;
@@ -38,8 +36,6 @@ public final class LanGatewayConfigStore {
     public static final String KEY_PREFIX = "sk-poco-";
     private static final int FORMAT_VERSION = 1;
     private static final SecureRandom RANDOM = new SecureRandom();
-    private static final Set<PosixFilePermission> OWNER_ONLY = Set.of(
-        PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE);
 
     /** Immutable snapshot of the persisted LAN gateway configuration. */
     public record LanGatewayConfig(
@@ -345,20 +341,12 @@ public final class LanGatewayConfigStore {
         if (file == null || file.getParent() == null) return;
         try {
             FileUtils.atomicReplace(file, temp -> {
+                FileUtils.trySetOwnerOnlyPermissions(temp);
                 JsonUtils.getMapper().writerWithDefaultPrettyPrinter().writeValue(temp.toFile(), root);
-                applyOwnerOnlyPermissions(temp);
             });
-            applyOwnerOnlyPermissions(file);
+            FileUtils.trySetOwnerOnlyPermissions(file);
         } catch (Exception _) {
             // Keep in-memory state if disk write fails on read-only test fs.
-        }
-    }
-
-    private static void applyOwnerOnlyPermissions(Path target) {
-        try {
-            Files.setPosixFilePermissions(target, OWNER_ONLY);
-        } catch (UnsupportedOperationException | IOException _) {
-            // Windows / non-POSIX filesystems rely on user profile directory ACLs.
         }
     }
 }

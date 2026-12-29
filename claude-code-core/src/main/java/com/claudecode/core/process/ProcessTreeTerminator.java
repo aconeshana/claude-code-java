@@ -1,5 +1,6 @@
 package com.claudecode.core.process;
 
+import com.claudecode.core.platform.Platform;
 import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
@@ -12,9 +13,23 @@ public final class ProcessTreeTerminator {
 
     private ProcessTreeTerminator() {}
 
+    public static void terminateNow(Process process) {
+        terminate(process, Duration.ZERO);
+    }
+
     public static void terminate(Process process, Duration gracePeriod) {
         if (process == null) return;
-        ProcessHandle root = process.toHandle();
+        ProcessHandle root;
+        try {
+            root = process.toHandle();
+        } catch (UnsupportedOperationException _) {
+            process.destroyForcibly();
+            return;
+        }
+        // Git for Windows starts bash via a launcher. It can spawn its child
+        // between a snapshot and termination, leaving inherited pipes open.
+        // Windows retains the creator PID after exit, unlike Unix reparenting.
+        if (Platform.IS_WINDOWS) destroyForcibly(root);
         List<ProcessHandle> descendants = root.descendants()
             .sorted(Comparator.comparingInt(ProcessTreeTerminator::depth).reversed())
             .toList();
@@ -31,8 +46,9 @@ public final class ProcessTreeTerminator {
     private static int depth(ProcessHandle handle) {
         int depth = 0;
         ProcessHandle current = handle;
-        while (current.parent().isPresent() && depth < 1_024) {
-            current = current.parent().orElseThrow();
+        while (depth < 1_024) {
+            current = current.parent().orElse(null);
+            if (current == null) break;
             depth++;
         }
         return depth;

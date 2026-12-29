@@ -224,6 +224,25 @@ Web UI 集成了 Hero 首页（实时发现并标识本机在线 `TUI` 会话）
 > **二进制跨平台限制**：native 二进制与构建平台绑定，不能跨 OS/架构复用；
 > Apple Silicon / Windows ARM 需在对应机器上构建。
 
+### Windows 启动
+
+在下载目录打开 PowerShell，运行 x64 版 EXE。无需安装 Java。
+
+```powershell
+.\poco-windows-amd64.exe --version
+.\poco-windows-amd64.exe --cwd 'D:\工作区\示例 项目'
+```
+
+把示例路径换成已有的项目目录。如果系统提示缺少 `VCRUNTIME140.dll` 或
+`VCRUNTIME140_1.dll`，请安装 [Microsoft Visual C++ v14 可再发行组件（x64）](https://learn.microsoft.com/zh-cn/cpp/windows/latest-supported-vc-redist?view=msvc-170)。
+
+使用 Bash 工具时需要 Git for Windows。
+如果 Git 安装在自定义位置且不在 PATH 中，可以在当前 PowerShell 窗口中将
+`$env:CLAUDE_CODE_GIT_BASH_PATH` 设为 `bash.exe` 的完整路径。
+
+Windows PowerShell 5.1 通过管道向外部程序发送中文时，先在当前窗口运行
+`$OutputEncoding = [Text.UTF8Encoding]::new($false)`，避免字符在传给 EXE 前变成问号。
+
 ### macOS 启动
 
 下载后，先给二进制加执行权限再运行（macOS/浏览器下载裸文件

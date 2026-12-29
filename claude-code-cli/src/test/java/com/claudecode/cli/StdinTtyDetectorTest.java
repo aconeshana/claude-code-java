@@ -30,7 +30,7 @@ class StdinTtyDetectorTest {
         }
 
         assertEquals(0, process.exitValue());
-        assertEquals("false\n", new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
+        assertEquals("false" + System.lineSeparator(), new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
     }
 
     @Test
@@ -50,7 +50,7 @@ class StdinTtyDetectorTest {
         }
 
         assertEquals(0, process.exitValue());
-        assertEquals("false\n", new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
+        assertEquals("false" + System.lineSeparator(), new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
     }
 
     /**

@@ -1,6 +1,7 @@
 plugins { `java-library` }
 
 dependencies {
+    testImplementation(testFixtures(project(":claude-code-core")))
     api(enforcedPlatform(libs.opentelemetry.bom))
 
     implementation(project(":claude-code-core"))

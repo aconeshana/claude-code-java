@@ -74,7 +74,8 @@ final class CliSessionRestoreCoordinator {
         // never gets a chance to abort a launch that --continue already answered.
         if (request.continueLastSession()) {
             SessionManager manager = new SessionManager(request.cwd());
-            String latest = latestSessionId(manager.listSessions(1));
+            String latest = latestSessionId(request.printMode()
+                ? manager.listSessionsForPrintContinuation(1) : manager.listSessions(1));
             if (latest == null) return Restoration.NONE;
             return restoreExisting(request, manager.getSessionFile(latest), latest, true);
         }

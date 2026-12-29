@@ -13,6 +13,8 @@ import com.claudecode.core.paste.PasteStore;
 import com.claudecode.tools.tasks.teammate.TeammateContextHolder;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
@@ -466,6 +468,7 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
     /** Ctrl+R entries for the requested. */
     public List<TimestampedEntry> getTimestampedEntries(
             HistoryScope scope, String project, String sessionId) {
+        ProjectFilter filter = new ProjectFilter(project);
         List<TimestampedEntry> result = new ArrayList<>(MAX_HISTORY);
         Set<String> seen = new LinkedHashSet<>();
         Set<EntryIdentity> pendingEntries = new LinkedHashSet<>();
@@ -476,7 +479,7 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
                 EntryIdentity identity = identityOf(entry);
                 pendingEntries.add(identity);
                 if (skippedEntries.contains(identity)) continue;
-                if (!scopeMatches(scope, entry.project(), entry.sessionId(), project, sessionId)) {
+                if (!scopeMatches(scope, entry.project(), entry.sessionId(), filter, sessionId)) {
                     continue;
                 }
                 if (!seen.add(entry.display())) continue;
@@ -500,7 +503,7 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
                         }
                         String entryProject = node.has("project") && node.get("project").isTextual()
                             ? node.get("project").asText() : null;
-                        if (!scopeMatches(scope, entryProject, entrySession, project, sessionId)) {
+                        if (!scopeMatches(scope, entryProject, entrySession, filter, sessionId)) {
                             return true;
                         }
                         String display = node.path("display").asText(null);
@@ -522,6 +525,7 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
     }
 
     int countEntries(String project, String modeFilter) {
+        ProjectFilter filter = new ProjectFilter(project);
         int physical = 0;
         int matching = 0;
         Set<EntryIdentity> pendingEntries = new LinkedHashSet<>();
@@ -530,7 +534,7 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
                 Entry entry = pending.get(i);
                 EntryIdentity identity = identityOf(entry);
                 pendingEntries.add(identity);
-                if (skippedEntries.contains(identity) || !projectMatches(entry.project(), project)) {
+                if (skippedEntries.contains(identity) || !filter.matches(entry.project())) {
                     continue;
                 }
                 physical++;
@@ -550,7 +554,7 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
                     }
                     String entryProject = node.has("project") && node.get("project").isTextual()
                         ? node.get("project").asText() : null;
-                    if (!projectMatches(entryProject, project)) return true;
+                    if (!filter.matches(entryProject)) return true;
                     counts[0]++;
                     if (matchesMode(node.path("display").asText(""), modeFilter)) counts[1]++;
                     return counts[0] < MAX_HISTORY;
@@ -622,6 +626,7 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
     }
 
     public List<Entry> getEntriesWithPasted(int limit, String project, String sessionId, String modeFilter) {
+        ProjectFilter filter = new ProjectFilter(project);
         if (limit <= 0) return List.of();
         List<Entry> currentSession = new ArrayList<>(Math.min(limit, MAX_HISTORY));
         List<RawEntry> otherSessions = new ArrayList<>(MAX_HISTORY);
@@ -635,7 +640,7 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
                 EntryIdentity identity = identityOf(e);
                 pendingEntries.add(identity);
                 if (skippedEntries.contains(identity)) continue;
-                if (!projectMatches(e.project(), project)) continue;
+                if (!filter.matches(e.project())) continue;
                 physical[0]++;
                 RawEntry raw = RawEntry.resolved(e);
                 if (Objects.equals(e.sessionId(), sessionId)) {
@@ -662,7 +667,7 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
                         }
                         String entryProject = node.has("project") && node.get("project").isTextual()
                             ? node.get("project").asText() : null;
-                        if (!projectMatches(entryProject, project)) return true;
+                        if (!filter.matches(entryProject)) return true;
                         String display = node.has("display") && node.get("display").isTextual()
                             ? node.get("display").asText() : null;
                         if (display == null) return true;
@@ -888,20 +893,29 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
         }
     }
 
-    private static boolean projectMatches(String entryProject, String currentProject) {
-        return entryProject != null && Objects.equals(entryProject, currentProject);
+    /** Keep stored identities exact and resolve a Windows query only once per lookup. */
+    private record ProjectFilter(String raw, String absolute) {
+        ProjectFilter(String project) {
+            this(project, File.separatorChar == '\\' && StringUtils.isNotBlank(project)
+                ? resolveProject(project) : null);
+        }
+
+        boolean matches(String entry) {
+            return entry != null && (entry.equals(raw)
+                || (absolute != null && Strings.CI.equals(entry, absolute)));
+        }
     }
 
     private static boolean scopeMatches(
             HistoryScope scope,
             String entryProject,
             String entrySession,
-            String currentProject,
+            ProjectFilter currentProject,
             String currentSession) {
         if (entryProject == null) return false;
         return switch (scope) {
             case EVERYWHERE -> true;
-            case PROJECT -> Objects.equals(entryProject, currentProject);
+            case PROJECT -> currentProject.matches(entryProject);
             case SESSION -> Objects.equals(entrySession, currentSession);
         };
     }
@@ -1019,6 +1033,7 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
             ensureHistoryFile();
             try (HistoryFileLock _ = acquireHistoryLock(historyFile)) {
                 byte[] bytes;
+                List<Entry> batch;
                 synchronized (pending) {
                     if (pending.isEmpty()) return;
 
@@ -1052,11 +1067,19 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
                         sb.append(node).append('\n');
                     }
                     bytes = sb.toString().getBytes(StandardCharsets.UTF_8);
+                    batch = List.copyOf(pending);
                     pending.clear();
                 }
                 try (FileChannel ch = FileChannel.open(historyFile,
                     StandardOpenOption.WRITE, StandardOpenOption.APPEND)) {
                     FileUtils.writeFully(ch, ByteBuffer.wrap(bytes));
+                } catch (IOException | SecurityException failure) {
+                    // Windows enforces mandatory byte-range locks at write time.
+                    // Put this batch back ahead of entries queued during the append.
+                    synchronized (pending) {
+                        pending.addAll(0, batch);
+                    }
+                    throw failure;
                 }
             }
         } catch (Exception e) {
@@ -1073,6 +1096,7 @@ public class PromptHistory implements PromptHistoryView, AutoCloseable {
             } catch (UnsupportedOperationException _) {
                 try {
                     Files.createFile(historyFile);
+                    FileUtils.trySetOwnerOnlyPermissions(historyFile);
                 } catch (FileAlreadyExistsException _) {
                     // Another writer won the create race.
                 }

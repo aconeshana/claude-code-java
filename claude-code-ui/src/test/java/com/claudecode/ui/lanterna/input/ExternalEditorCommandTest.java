@@ -34,12 +34,14 @@ class ExternalEditorCommandTest {
             "'/Applications/My Editor' --profile \"work profile\"");
         assertEquals(List.of("/Applications/My Editor", "--profile", "work profile"),
             command.executableAndArguments());
-        assertEquals(List.of("vi", "-u", "NONE", "/tmp/input file.md"),
+        assertEquals(List.of("vi", "-u", "NONE", Path.of("/tmp/input file.md").toString()),
             ExternalEditorCommand.resolve("vi -u NONE").argvFor(Path.of("/tmp/input file.md")));
     }
 
     @Test
     void parserPreservesWindowsPathSeparators() {
+        assertEquals(List.of("C:\\Tools\\Code.exe", "-w"),
+            ExternalEditorCommand.resolve("C:\\Tools\\Code.exe").executableAndArguments());
         assertEquals(List.of("D:\\tools\\editor-ok.cmd", "--wait"),
             ExternalEditorCommand.resolve("D:\\tools\\editor-ok.cmd --wait")
                 .executableAndArguments());

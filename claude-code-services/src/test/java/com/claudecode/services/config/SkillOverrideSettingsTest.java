@@ -1,5 +1,6 @@
 package com.claudecode.services.config;
 
+import java.time.Duration;
 import com.claudecode.core.serialization.JsonUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
@@ -23,6 +24,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * land in local settings as a diff against the user/project tiers.
  */
 class SkillOverrideSettingsTest {
+
+    @AfterEach
+    void awaitLocalSettingsWrite() throws InterruptedException {
+        assertTrue(GitSettings.awaitPendingGitignoreUpdates(Duration.ofSeconds(5)));
+    }
 
     @TempDir
     Path tempDir;

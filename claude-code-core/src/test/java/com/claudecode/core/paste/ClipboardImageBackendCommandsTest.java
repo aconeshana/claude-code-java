@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
@@ -26,7 +27,7 @@ class ClipboardImageBackendCommandsTest {
 
     @Test
     void windowsUsesStaFormsClipboardAndEnvironmentPathWithoutShellInterpolation() {
-        Path path = Path.of("C:\\Temp\\a'; Remove-Item C:\\important; '.png");
+        Path path = Path.of("C:\\Temp\\a'; Remove-Item important; '.png");
 
         List<String> command = WindowsClipboardImageBackend.saveCommand(path);
 
@@ -45,7 +46,8 @@ class ClipboardImageBackendCommandsTest {
 
     @Test
     void appleScriptReceivesPathAsArgumentInsteadOfEmbeddingItInSource() {
-        Path path = Path.of("/tmp/a\"; do shell script \"touch /tmp/nope\"");
+        Path path = Path.of(File.separatorChar == '\\'
+            ? "a'; do shell script 'test'" : "/tmp/a\"; do shell script \"touch /tmp/nope\"");
 
         List<String> command = AppleScriptClipboardImageBackend.saveCommand(path);
 

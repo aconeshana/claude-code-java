@@ -5,6 +5,8 @@ import com.claudecode.core.engine.ToolExecutionContext;
 import com.claudecode.core.engine.WorkingDirectoryController;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.io.File;
+
 import org.apache.commons.lang3.Strings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -52,11 +54,11 @@ class ShellWorkingDirectoryRecoveryTest {
             .build();
 
         ObjectNode input = new ObjectMapper().createObjectNode();
-        input.put("command", "pwd -P");
+        input.put("command", File.separatorChar == '\\' ? "pwd -W" : "pwd -P");
         Object output = new BashTool().call(input, context);
 
         assertEquals(original, currentCwd.get());
-        assertTrue(Strings.CS.contains(output.toString(), original.toString()),
+        assertTrue(Strings.CS.contains(output.toString(), original.toString().replace(File.separatorChar, '/')),
             "expected command to execute in recovered originalCwd, got: " + output);
     }
 

@@ -73,6 +73,19 @@ class StatusLineComponentTest {
     }
 
     @Test
+    void wideProjectNameAndFollowingSegmentUseTerminalColumns() throws Exception {
+        StatusLineComponent c = new StatusLineComponent();
+        c.setStatusText("\033[33m项目 空间\033[0m!", 1);
+        assertEquals(12, c.getPreferredSize().getColumns());
+        Rendered r = render(c);
+        assertEquals('项', r.at(1, 0));
+        assertEquals('目', r.at(3, 0));
+        assertEquals('空', r.at(6, 0));
+        assertEquals('间', r.at(8, 0));
+        assertEquals('!', r.at(10, 0));
+    }
+
+    @Test
     void preservesAnsiColor() throws Exception {
         StatusLineComponent c = new StatusLineComponent();
         // green "OK" via SGR 32 (real ESC byte)

@@ -33,6 +33,14 @@ class GitignoreHelperTest {
     }
 
     @Test
+    void gitMetadataDirectoryIsNotAWorkingTree() throws Exception {
+        Path metadata = initGitRepo("项目 repo").resolve(".git");
+        GitignoreHelper.addFileGlobRuleToGitignore(
+            ".claude/settings.local.json", metadata.toString(), home());
+        assertFalse(Files.exists(globalGitignore()));
+    }
+
+    @Test
     void outsideGitRepo_noOp() throws Exception {
         Path notARepo = tempDir.resolve("not-a-repo");
         Files.createDirectories(notARepo);

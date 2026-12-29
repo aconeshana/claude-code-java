@@ -1,9 +1,10 @@
 package com.claudecode.http;
 
-import org.apache.commons.lang3.Strings;
 import okhttp3.OkHttpClient;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.List;
+
 import org.junit.jupiter.api.MethodOrderer.OrderAnnotation;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -29,7 +30,7 @@ class SharedHttpClientTest {
             process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
 
         assertEquals(0, process.waitFor(), output);
-        assertTrue(Strings.CS.startsWith(output, "false\ntrue"), output);
+        assertEquals(List.of("false", "true"), output.lines().limit(2).toList(), output);
     }
 
     @Test

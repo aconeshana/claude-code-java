@@ -1,7 +1,7 @@
 package com.claudecode.tools.sandbox;
 
 import com.claudecode.core.engine.SandboxConfig;
-import com.claudecode.core.process.ExecutableFinder;
+import com.claudecode.core.process.ShellArguments;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -31,6 +31,6 @@ public class NoopSandboxBackend extends SandboxManager {
     public List<String> wrap(String command, Path cwd, SandboxConfig cfg) {
         // Should only be reached when a decision already resolved to unsandboxed;
         // fall back to a plain bash invocation so the caller still works.
-        return List.of(ExecutableFinder.bashExecutable(), "-c", command);
+        return ShellArguments.bash(command);
     }
 }

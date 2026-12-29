@@ -1,5 +1,6 @@
 package com.claudecode.ui.lanterna.input;
 
+import com.claudecode.core.testing.FileSystemSupport;
 import com.claudecode.core.message.PastedContent;
 import com.claudecode.core.serialization.JsonUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -185,6 +186,7 @@ class PromptHistoryTest {
 
         assertTrue(Strings.CS.contains(Files.readString(tmp.resolve("history.jsonl")),
             "written before close"));
+        FileSystemSupport.assertPrivateFile(tmp.resolve("history.jsonl"));
         Files.delete(tmp.resolve("history.jsonl"));
         Thread.sleep(20);
         assertFalse(Files.exists(tmp.resolve("history.jsonl")),

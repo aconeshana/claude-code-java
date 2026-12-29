@@ -1,5 +1,6 @@
 package com.claudecode.tools.agent;
 
+import com.claudecode.core.testing.FileSystemSupport;
 import com.claudecode.core.message.AssistantContent;
 import com.claudecode.core.message.AssistantMessage;
 import com.claudecode.core.message.ContentBlock;
@@ -74,12 +75,7 @@ class AgentContinuationServiceTest {
         AgentContinuationService.ResumeResult result =
             service.resume(agentId, "continue the audit", context);
 
-        long deadline = System.currentTimeMillis() + 2_000;
-        while (System.currentTimeMillis() < deadline
-                && registry.get(agentId).map(task -> task.status() == TaskStatus.RUNNING)
-                    .orElse(true)) {
-            Thread.onSpinWait();
-        }
+        awaitCompletion(registry, agentId);
         SubAgentRequest request = captured.get();
         assertEquals(agentId, result.agentId());
         assertEquals(agentId, request.agentId());
@@ -91,9 +87,13 @@ class AgentContinuationServiceTest {
         assertEquals(TaskStatus.COMPLETED, registry.get(agentId).orElseThrow().status());
         assertEquals("continued result",
             registry.get(agentId).orElseThrow().finalMessage().orElseThrow());
-        assertTrue(Files.isSymbolicLink(output),
-            "197 task output must point at the resumed sidechain transcript");
-        assertEquals(transcript, Files.readSymbolicLink(output));
+        if (FileSystemSupport.supportsSymlinks(temp)) {
+            assertTrue(Files.isSymbolicLink(output),
+                "197 task output must point at the resumed sidechain transcript");
+            assertEquals(transcript, Files.readSymbolicLink(output));
+        } else {
+            assertEquals("continued result", Files.readString(output));
+        }
     }
 
     @Test
@@ -117,15 +117,15 @@ class AgentContinuationServiceTest {
             JsonUtils.getMapper().writeValueAsString(persisted) + System.lineSeparator()
                 + JsonUtils.getMapper().writeValueAsString(replacement) + System.lineSeparator());
         AtomicReference<SubAgentRequest> captured = new AtomicReference<>();
+        TaskRegistry registry = new TaskRegistry(TaskStore.inMemory());
         AgentContinuationService service = new AgentContinuationService(
             request -> { captured.set(request); return SubAgentResult.of("continued"); },
-            new TaskRegistry(TaskStore.inMemory()), (_, _) -> transcript,
+            registry, (_, _) -> transcript,
             (_, _) -> temp.resolve(agentId + ".output"));
 
         service.resume(agentId, "continue", ToolExecutionContext.of(
             new AbortController(), "resume-session"));
-        long deadline = System.currentTimeMillis() + 2_000;
-        while (captured.get() == null && System.currentTimeMillis() < deadline) Thread.onSpinWait();
+        awaitCompletion(registry, agentId);
 
         assertEquals(List.of(new ToolResultBudget.Replacement("tool-1", "persisted preview")),
             captured.get().contentReplacements());
@@ -158,6 +158,7 @@ class AgentContinuationServiceTest {
         assertTrue(usagePublished.await(2, TimeUnit.SECONDS));
         assertEquals(155, registry.get(agentId).orElseThrow().usage().orElseThrow().totalTokens());
         release.countDown();
+        awaitCompletion(registry, agentId);
     }
 
     @Test
@@ -170,8 +171,9 @@ class AgentContinuationServiceTest {
                 "resume-session", null, true, agentId, null) + System.lineSeparator());
         Files.writeString(temp.resolve("agent-" + agentId + ".meta.json"),
             "{\"agentType\":\"general-purpose\",\"stoppedByUser\":true}");
+        TaskRegistry registry = new TaskRegistry(TaskStore.inMemory());
         AgentContinuationService service = new AgentContinuationService(
-            _ -> SubAgentResult.of("continued"), new TaskRegistry(TaskStore.inMemory()),
+            _ -> SubAgentResult.of("continued"), registry,
             (_, _) -> transcript, (_, _) -> temp.resolve(agentId + ".output"));
         ToolExecutionContext context = ToolExecutionContext.of(
             new AbortController(), "resume-session");
@@ -179,6 +181,7 @@ class AgentContinuationServiceTest {
         assertThrows(AgentContinuationService.UserStoppedAgentException.class,
             () -> service.resume(agentId, "model continue", context));
         service.resume(agentId, "human continue", context, true);
+        awaitCompletion(registry, agentId);
         assertFalse(new SessionStorage()
             .readAgentMetadata(transcript).orElseThrow().stoppedByUser());
     }
@@ -202,7 +205,8 @@ class AgentContinuationServiceTest {
 
         service.resume(agentId, "continue", ToolExecutionContext.of(
             new AbortController(), "resume-session"));
-        awaitCompletion(registry, agentId, captured);
+        awaitCompletion(registry, agentId);
+        assertNotNull(captured.get());
 
         assertEquals(3, captured.get().agentDepth());
         assertEquals(4, captured.get().subagentMaxDepthSnapshot());
@@ -235,21 +239,19 @@ class AgentContinuationServiceTest {
 
         service.resume(agentId, "continue", ToolExecutionContext.of(
             new AbortController(), "resume-session"));
-        awaitCompletion(registry, agentId, captured);
+        awaitCompletion(registry, agentId);
+        assertNotNull(captured.get());
 
         assertEquals(expectedDepth, captured.get().agentDepth());
         assertEquals(expectedMax, captured.get().subagentMaxDepthSnapshot());
     }
 
-    private static void awaitCompletion(TaskRegistry registry, String agentId,
-            AtomicReference<SubAgentRequest> captured) {
-        long deadline = System.currentTimeMillis() + 2_000;
-        while (System.currentTimeMillis() < deadline
-                && (captured.get() == null || registry.get(agentId)
-                    .map(task -> task.status() == TaskStatus.RUNNING).orElse(true))) {
-            Thread.onSpinWait();
+    private static void awaitCompletion(TaskRegistry registry, String agentId) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline && registry.get(agentId)
+                .map(task -> task.status() == TaskStatus.RUNNING).orElse(true)) {
+            Thread.sleep(10);
         }
-        assertNotNull(captured.get());
         assertEquals(TaskStatus.COMPLETED, registry.get(agentId).orElseThrow().status());
     }
 
@@ -283,12 +285,13 @@ class AgentContinuationServiceTest {
             "{\"agentType\":\"fork\",\"description\":\"side question\"}");
 
         AtomicReference<SubAgentRequest> captured = new AtomicReference<>();
+        TaskRegistry registry = new TaskRegistry(TaskStore.inMemory());
         AgentContinuationService service = new AgentContinuationService(
             request -> {
                 captured.set(request);
                 return SubAgentResult.of("continued");
             },
-            new TaskRegistry(TaskStore.inMemory()),
+            registry,
             (_, _) -> agentTranscript,
             (_, _) -> temp.resolve(agentId + ".output"));
 
@@ -298,10 +301,7 @@ class AgentContinuationServiceTest {
             .renderedSystemPrompt("parent-system-prompt")
             .enabledTools(List.of("Read", "Bash"))
             .build());
-        long deadline = System.currentTimeMillis() + 2_000;
-        while (captured.get() == null && System.currentTimeMillis() < deadline) {
-            Thread.onSpinWait();
-        }
+        awaitCompletion(registry, agentId);
 
         assertNotNull(captured.get());
         assertEquals(List.of("parent-u", "parent-a", "agent-u", "agent-a"),
@@ -347,10 +347,7 @@ class AgentContinuationServiceTest {
 
         AgentContinuationService.ResumeResult result =
             service.resume(agentId, "continue", context);
-        long deadline = System.currentTimeMillis() + 2_000;
-        while (captured.get() == null && System.currentTimeMillis() < deadline) {
-            Thread.onSpinWait();
-        }
+        awaitCompletion(registry, agentId);
 
         assertNotNull(captured.get());
         assertEquals("Explore", captured.get().subagentType());
@@ -374,21 +371,19 @@ class AgentContinuationServiceTest {
                 + temp.resolve("deleted-worktree").toString().replace("\\", "\\\\") + "\"}");
 
         AtomicReference<SubAgentRequest> captured = new AtomicReference<>();
+        TaskRegistry registry = new TaskRegistry(TaskStore.inMemory());
         AgentContinuationService service = new AgentContinuationService(
             request -> {
                 captured.set(request);
                 return SubAgentResult.of("continued");
-            }, new TaskRegistry(TaskStore.inMemory()), (_, _) -> transcript,
+            }, registry, (_, _) -> transcript,
             (_, _) -> temp.resolve(agentId + ".output"));
 
         service.resume(agentId, "continue", ToolExecutionContext.builder(
                 new AbortController(), sessionId)
             .workingDirectory(temp.toString())
             .build());
-        long deadline = System.currentTimeMillis() + 2_000;
-        while (captured.get() == null && System.currentTimeMillis() < deadline) {
-            Thread.onSpinWait();
-        }
+        awaitCompletion(registry, agentId);
 
         assertNotNull(captured.get());
         assertEquals(temp.toString(), captured.get().cwd());
@@ -420,10 +415,7 @@ class AgentContinuationServiceTest {
             .workingDirectory(temp.toString())
             .build(), true);
 
-        long deadline = System.currentTimeMillis() + 2_000;
-        while (captured.get() == null && System.currentTimeMillis() < deadline) {
-            Thread.onSpinWait();
-        }
+        awaitCompletion(registry, agentId);
         assertNotNull(captured.get());
         assertEquals(agentId, captured.get().agentId());
     }

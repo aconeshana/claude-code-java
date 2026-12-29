@@ -29,6 +29,6 @@ class CliSessionAssemblerTest {
 
         CliSessionAssembler.runSetupHook("init", hooks, null, output);
 
-        assertEquals("setup blocked\nsetup status\n", rendered.toString());
+        assertEquals("setup blocked\nsetup status\n", rendered.toString().replace("\r\n", "\n"));
     }
 }

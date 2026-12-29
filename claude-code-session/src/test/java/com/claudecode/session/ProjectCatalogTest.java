@@ -69,7 +69,7 @@ class ProjectCatalogTest {
 
         assertEquals(1, projects.size(), "both sessions group under their content cwd");
         ProjectInfo a = projects.getFirst();
-        assertEquals("/proj/a", a.projectPath());
+        assertEquals(Path.of("/proj/a").toAbsolutePath().toString(), a.projectPath());
         assertEquals("a", a.projectName());
         assertEquals(2, a.sessionCount());
         assertEquals(uuid(2), a.sessions().getFirst().info().id(), "newest session first");
@@ -94,7 +94,8 @@ class ProjectCatalogTest {
 
         List<ProjectInfo> projects = catalog("/proj/old").listProjects();
 
-        assertEquals(List.of("/proj/new", "/proj/old"),
+        assertEquals(List.of(Path.of("/proj/new").toAbsolutePath().toString(),
+                Path.of("/proj/old").toAbsolutePath().toString()),
             projects.stream().map(ProjectInfo::projectPath).toList());
         assertEquals(5000, projects.getFirst().lastActivityMs());
     }

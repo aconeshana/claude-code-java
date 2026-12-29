@@ -1,6 +1,7 @@
 package com.claudecode.session;
 
 import com.claudecode.core.annotation.Explanation;
+import com.claudecode.core.io.FileUtils;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -56,6 +57,7 @@ final class TranscriptAppender {
         if (create) {
             try (FileChannel channel = FileChannel.open(file, StandardOpenOption.CREATE,
                     StandardOpenOption.WRITE, StandardOpenOption.APPEND)) {
+                if (channel.size() == 0) FileUtils.trySetOwnerOnlyPermissions(file);
                 drain(channel, ByteBuffer.wrap(line.getBytes(StandardCharsets.UTF_8)), file);
                 return true;
             }

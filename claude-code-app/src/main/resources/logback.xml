@@ -19,7 +19,7 @@
     -->
     <define name="ccPid" class="com.claudecode.app.ProcessIdPropertyDefiner"/>
     <appender name="FILE" class="ch.qos.logback.core.FileAppender">
-        <file>/tmp/claude-code-java.log</file>
+        <file>${java.io.tmpdir:-/tmp}/claude-code-java.log</file>
         <append>true</append>
         <encoder>
             <pattern>%d{HH:mm:ss.SSS} [pid:${ccPid}] [%thread] %-5level %logger{30} - %msg%n%ex</pattern>

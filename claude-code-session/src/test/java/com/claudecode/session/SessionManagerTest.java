@@ -1,5 +1,6 @@
 package com.claudecode.session;
 
+import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.core.message.MessageContent;
 import com.claudecode.core.message.MessageOrigin;
 import com.claudecode.core.message.UserMessage;
@@ -83,7 +84,7 @@ class SessionManagerTest {
         String id = "test-session-id";
         Path file = manager.getSessionFile(id);
 
-        String sanitized = SessionManager.sanitizePath(TEST_CWD);
+        String sanitized = SessionManager.sanitizePath(Path.of(TEST_CWD).toAbsolutePath().toString());
         Path expected = tempDir.resolve("projects").resolve(sanitized).resolve(id + ".jsonl");
         assertEquals(expected, file);
     }
@@ -99,6 +100,32 @@ class SessionManagerTest {
     void listSessionsReturnsEmptyWhenNoSessions() {
         List<SessionInfo> sessions = manager.listSessions();
         assertTrue(sessions.isEmpty());
+    }
+
+    @Test
+    void windowsPathsAreDecodedExactlyOnceInBothTranscriptReaders() throws IOException {
+        String cwd = "D:\\temp\\new\\repo\\test\\中文 space";
+        String line = "{\"type\":\"user\",\"cwd\":\"D:\\\\temp\\\\new\\\\repo\\\\test\\\\中文 space\"}";
+        Path transcript = Files.writeString(tempDir.resolve("workspace.jsonl"), line + "\n");
+
+        assertEquals(Optional.of(cwd), SessionManager.readSessionCwd(transcript));
+        assertEquals(cwd, SessionManager.jsonStringField(line, "cwd"));
+        assertEquals(cwd, SessionManager.lastJsonStringField(line, "cwd"));
+    }
+
+    @Test
+    void onlyPrintContinuationSeesThePreviousPrintTranscript() throws IOException {
+        String printId = manager.createSession();
+        Files.createDirectories(manager.getProjectDir());
+        Files.writeString(manager.getSessionFile(printId),
+            "{\"type\":\"user\",\"entrypoint\":\"sdk-cli\",\"content\":\"first\"}\n");
+        Files.writeString(manager.getSessionFile(manager.createSession()),
+            "{\"type\":\"user\",\"entrypoint\":\"sdk-py\",\"content\":\"sdk\"}\n");
+        Files.writeString(manager.getSessionFile(manager.createSession()),
+            "{\"type\":\"user\",\"sessionKind\":\"daemon\",\"entrypoint\":\"sdk-cli\"}\n");
+        assertTrue(manager.listSessions().isEmpty());
+        assertEquals(List.of(printId), manager.listSessionsForPrintContinuation(10).stream()
+            .map(SessionInfo::id).toList());
     }
 
     @Test
@@ -474,7 +501,7 @@ class SessionManagerTest {
         Path fileB = mgrB.getSessionFile(sid);
         Files.createDirectories(fileB.getParent());
         Files.writeString(fileB,
-            "{\"type\":\"user\",\"uuid\":\"u1\",\"cwd\":\"" + projectB + "\",\"sessionId\":\"" + sid + "\"}\n");
+            "{\"type\":\"user\",\"uuid\":\"u1\",\"cwd\":" + JsonUtils.getMapper().writeValueAsString(projectB.toString()) + ",\"sessionId\":\"" + sid + "\"}\n");
 
         assertEquals(Optional.of(projectB.toString()), mgrA.findSessionWorkDir(sid));
         assertEquals(Optional.empty(), mgrA.findSessionWorkDir("../escape"));
@@ -494,9 +521,9 @@ class SessionManagerTest {
         Files.createDirectories(oldFile.getParent());
         Files.createDirectories(newFile.getParent());
         Files.writeString(oldFile,
-            "{\"type\":\"user\",\"uuid\":\"u1\",\"cwd\":\"" + olderProject + "\",\"sessionId\":\"" + sid + "\"}\n");
+            "{\"type\":\"user\",\"uuid\":\"u1\",\"cwd\":" + JsonUtils.getMapper().writeValueAsString(olderProject.toString()) + ",\"sessionId\":\"" + sid + "\"}\n");
         Files.writeString(newFile,
-            "{\"type\":\"user\",\"uuid\":\"u2\",\"cwd\":\"" + newerProject + "\",\"sessionId\":\"" + sid + "\"}\n");
+            "{\"type\":\"user\",\"uuid\":\"u2\",\"cwd\":" + JsonUtils.getMapper().writeValueAsString(newerProject.toString()) + ",\"sessionId\":\"" + sid + "\"}\n");
         Files.setLastModifiedTime(oldFile, FileTime.fromMillis(1_700_000_000_000L));
         Files.setLastModifiedTime(newFile, FileTime.fromMillis(1_700_000_100_000L));
 

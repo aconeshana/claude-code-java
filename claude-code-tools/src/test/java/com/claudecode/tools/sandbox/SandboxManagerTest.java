@@ -327,7 +327,7 @@ class SandboxManagerTest {
         SandboxConfig c = cfgWithFilesystem(List.of());
         String profile = String.join("\n", b.wrap("echo hi", cwd, c));
         assertTrue(Strings.CS.contains(profile, "settings.json"), "profile must deny writes to settings.json");
-        assertTrue(Strings.CS.contains(profile, ".claude/skills"), "profile must deny writes to .claude/skills");
+        assertTrue(Strings.CS.contains(profile.replace("\\\\", "/").replace('\\', '/'), ".claude/skills"), "profile must deny writes to .claude/skills");
         assertTrue(Strings.CS.contains(profile, "claude-") || Strings.CS.contains(profile, "claude"),
             "profile must allow the Claude temp dir");
     }

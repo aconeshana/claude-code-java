@@ -2,6 +2,7 @@ package com.claudecode.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claudecode.runtime.sessionlink.SessionLinkEndpoint;
 import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.runtime.sessionhost.SessionHostInfo;
 import com.claudecode.runtime.sessionhost.SessionHostRegistry;
@@ -63,7 +64,7 @@ class RemoteWorkerGatewayInteropTest {
 
     @BeforeEach
     void startFakeInteractiveProcess() throws IOException {
-        root = Files.createTempDirectory(Path.of("/tmp"), "rwg");
+        root = Files.createTempDirectory(SessionLinkEndpoint.socketTempRoot(), "rwg");
         socketPath = root.resolve("w.sock");
         listener = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
         listener.bind(UnixDomainSocketAddress.of(socketPath));

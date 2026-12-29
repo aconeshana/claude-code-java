@@ -88,7 +88,7 @@ class SkillsDialogTest {
         SkillsDialog d = new SkillsDialog(() -> List.of(s), HOME);
         d.show(() -> {});
         String header = d.lineTexts().stream().filter(x -> Strings.CS.startsWith(x, "User skills")).findFirst().orElse("");
-        assertTrue(Strings.CS.contains(header, "(~/.claude/skills/user)"), "home should collapse to ~; got: " + header);
+        assertTrue(Strings.CS.contains(header, "(" + Path.of("~/.claude/skills/user") + ")"), "home should collapse to ~; got: " + header);
     }
 
     @Test

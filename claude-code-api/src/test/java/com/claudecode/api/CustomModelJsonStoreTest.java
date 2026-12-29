@@ -1,5 +1,6 @@
 package com.claudecode.api;
 
+import com.claudecode.core.testing.FileSystemSupport;
 import com.claudecode.core.model.CustomModelConfig;
 import com.claudecode.core.model.ModelApiProtocol;
 import com.claudecode.core.serialization.JsonUtils;
@@ -9,9 +10,7 @@ import org.apache.commons.lang3.Strings;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermission;
 import java.util.Map;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -161,12 +160,7 @@ class CustomModelJsonStoreTest {
         assertEquals(1, document.path("version").asInt());
         assertTrue(document.path("models").isArray());
         assertEquals(0, document.path("models").size());
-        try {
-            assertEquals(Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE),
-                Files.getPosixFilePermissions(file));
-        } catch (UnsupportedOperationException _) {
-            // Windows/non-POSIX filesystems cannot expose POSIX modes.
-        }
+        FileSystemSupport.assertPrivateFile(file);
     }
 
     @Test
@@ -190,17 +184,12 @@ class CustomModelJsonStoreTest {
     }
 
     @Test
-    void usesOwnerOnlyPermissionsWherePosixIsAvailable() throws Exception {
+    void usesOwnerOnlyPermissions() throws Exception {
         Path file = tempDir.resolve("model.json");
         new CustomModelJsonStore(file).save(new CustomModelConfig(
             "claude-custom", ModelApiProtocol.ANTHROPIC,
             "https://api.anthropic.com/v1", "secret", Map.of()));
 
-        try {
-            Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(file);
-            assertEquals(Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE), permissions);
-        } catch (UnsupportedOperationException _) {
-            // Windows/non-POSIX filesystems cannot expose POSIX modes.
-        }
+        FileSystemSupport.assertPrivateFile(file);
     }
 }

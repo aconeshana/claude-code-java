@@ -4,6 +4,7 @@ plugins {
 }
 
 dependencies {
+    testImplementation(testFixtures(project(":claude-code-core")))
     implementation(project(":claude-code-core"))
     implementation(project(":claude-code-http"))
     api(libs.commons.lang3)

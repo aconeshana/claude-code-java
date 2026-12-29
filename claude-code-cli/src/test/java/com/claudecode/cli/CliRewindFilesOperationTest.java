@@ -31,7 +31,7 @@ class CliRewindFilesOperationTest {
 
         assertEquals(1, missingResumeCode);
         assertEquals("Error: --rewind-files requires --resume\n",
-            missingResumeError.toString());
+            missingResumeError.toString().replace("\r\n", "\n"));
 
         StringWriter promptError = new StringWriter();
         ClaudeCodeCli withPrompt = new ClaudeCodeCli();
@@ -42,7 +42,7 @@ class CliRewindFilesOperationTest {
 
         assertEquals(1, promptCode);
         assertEquals("Error: --rewind-files is a standalone operation and cannot be used with a prompt\n",
-            promptError.toString());
+            promptError.toString().replace("\r\n", "\n"));
     }
 
     @Test
@@ -77,8 +77,8 @@ class CliRewindFilesOperationTest {
         assertEquals(0, exitCode);
         assertEquals("before", Files.readString(changed));
         assertEquals("Files rewound to state at message " + messageId + "\n",
-            output.toString());
-        assertEquals("", error.toString());
+            output.toString().replace("\r\n", "\n"));
+        assertEquals("", error.toString().replace("\r\n", "\n"));
     }
 
     @Test
@@ -97,7 +97,7 @@ class CliRewindFilesOperationTest {
 
         assertEquals(1, exitCode);
         assertEquals("Error: --rewind-files requires a user message UUID, but missing "
-            + "is not a user message in this session\n", error.toString());
+            + "is not a user message in this session\n", error.toString().replace("\r\n", "\n"));
     }
 
     private static StreamingClient noopClient() {

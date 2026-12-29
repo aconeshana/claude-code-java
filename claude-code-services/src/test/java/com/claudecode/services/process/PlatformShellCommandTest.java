@@ -22,7 +22,9 @@ class PlatformShellCommandTest {
     void windowsDefaultFallsBackToPowerShellWhenGitBashIsUnavailable() {
         assertEquals(List.of(
             "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command",
-            "Write-Output ok"),
+            """
+            $OutputEncoding = [Console]::InputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false);
+            Write-Output ok"""),
             PlatformShellCommand.resolve(null, "Write-Output ok", Platform.WIN32,
                 () -> { throw new IllegalStateException("missing Git Bash"); },
                 () -> "powershell.exe"));

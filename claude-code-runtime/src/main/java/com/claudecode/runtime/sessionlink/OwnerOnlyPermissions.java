@@ -1,19 +1,13 @@
 package com.claudecode.runtime.sessionlink;
 
+import com.claudecode.core.io.FileUtils;
 import com.claudecode.core.annotation.Explanation;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.AclEntry;
-import java.nio.file.attribute.AclEntryFlag;
-import java.nio.file.attribute.AclEntryPermission;
-import java.nio.file.attribute.AclEntryType;
 import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
-import java.nio.file.attribute.UserPrincipal;
-import java.util.EnumSet;
-import java.util.List;
 import java.util.Set;
 
 /**
@@ -75,15 +69,6 @@ public final class OwnerOnlyPermissions {
     }
 
     static void applyOwnerOnlyAcl(AclFileAttributeView aclView, boolean directory) throws IOException {
-        UserPrincipal owner = aclView.getOwner();
-        if (owner == null) return;
-        AclEntry.Builder builder = AclEntry.newBuilder()
-            .setType(AclEntryType.ALLOW)
-            .setPrincipal(owner)
-            .setPermissions(EnumSet.allOf(AclEntryPermission.class));
-        if (directory) {
-            builder.setFlags(AclEntryFlag.FILE_INHERIT, AclEntryFlag.DIRECTORY_INHERIT);
-        }
-        aclView.setAcl(List.of(builder.build()));
+        FileUtils.applyOwnerOnlyAcl(aclView, directory);
     }
 }

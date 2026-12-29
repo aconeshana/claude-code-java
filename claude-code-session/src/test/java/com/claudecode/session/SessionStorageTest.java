@@ -1,5 +1,6 @@
 package com.claudecode.session;
 
+import com.claudecode.core.testing.FileSystemSupport;
 import org.apache.commons.lang3.Strings;
 import com.claudecode.core.serialization.JsonUtils;
 
@@ -73,7 +74,7 @@ class SessionStorageTest {
     // ---- Roundtrip tests: write → read → verify equality ----
 
     @Test
-    void roundtripUserMessage() {
+    void roundtripUserMessage() throws Exception {
         Path file = tempDir.resolve("user.jsonl");
         UserMessage msg = new UserMessage(
                 UUID.randomUUID().toString(),
@@ -83,6 +84,7 @@ class SessionStorageTest {
         );
 
         storage.appendMessage(file, msg);
+        FileSystemSupport.assertPrivateFile(file);
         List<Message> messages = storage.readMessages(file);
 
         assertEquals(1, messages.size());

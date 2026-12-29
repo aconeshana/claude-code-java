@@ -1,6 +1,8 @@
 package com.claudecode.cli.daemon;
 
 import com.claudecode.cli.ClaudeCodeCli;
+
+import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -48,6 +50,6 @@ public final class CurrentCliCommand {
         if (StringUtils.isBlank(home)) {
             throw new IllegalStateException("java.home is not set; cannot locate the java launcher");
         }
-        return Path.of(home, "bin", "java").toString();
+        return Path.of(home, "bin", File.separatorChar == '\\' ? "java.exe" : "java").toString();
     }
 }

@@ -1,5 +1,6 @@
 package com.claudecode.cli;
 
+import com.claudecode.runtime.sessionlink.OwnerOnlyPermissions;
 import com.claudecode.core.config.ClaudePaths;
 import com.claudecode.core.process.ProcessUtils;
 import com.claudecode.core.serialization.JsonUtils;
@@ -11,7 +12,6 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermission;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -20,7 +20,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -352,10 +351,7 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
                 CcConnectSupport.writeStarterConfig(config, project, workDir);
             }
             setupDir = Files.createTempDirectory("claude-code-feishu-setup-");
-            CcConnectSupport.restrict(setupDir, Set.of(
-                PosixFilePermission.OWNER_READ,
-                PosixFilePermission.OWNER_WRITE,
-                PosixFilePermission.OWNER_EXECUTE));
+            OwnerOnlyPermissions.restrictDirectory(setupDir);
             Path executable = CcConnectSupport.resolveExecutable(setupDir);
             ProcessBuilder builder = new ProcessBuilder(
                 CcConnectSupport.setupCommand(executable, config, credentialEnv, project, mode));
@@ -432,15 +428,11 @@ final class CliCcConnectManager implements GatewayCcConnectPort, AutoCloseable {
             // process would otherwise race for the same directory.
             runtimeDir = Files.createTempDirectory("claude-code-cc-connect-"
                 + key.pid() + "-" + sanitizeForPath(key.sessionId()) + "-");
-            CcConnectSupport.restrict(runtimeDir, Set.of(
-                PosixFilePermission.OWNER_READ,
-                PosixFilePermission.OWNER_WRITE,
-                PosixFilePermission.OWNER_EXECUTE));
+            OwnerOnlyPermissions.restrictDirectory(runtimeDir);
             socketDir = CcConnectSupport.createSocketDirectory();
             Path runtimeConfig = runtimeDir.resolve("cc-connect.toml");
             prepareRuntimeConfig(config, runtimeConfig);
-            CcConnectSupport.restrict(runtimeConfig, Set.of(
-                PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE));
+            OwnerOnlyPermissions.restrictFile(runtimeConfig);
             Path executable = CcConnectSupport.resolveExecutable(runtimeDir);
             Path logFile = runtimeDir.resolve("cc-connect.log");
 

@@ -1,18 +1,13 @@
 package com.claudecode.tools.files;
 
-import java.util.Locale;
-
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.Strings;
 
 import com.claudecode.core.io.PathUtils;
-import com.claudecode.core.platform.Platform;
 import com.claudecode.core.process.SubprocessEnvironment;
 import com.claudecode.core.config.ClaudePaths;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -116,25 +111,8 @@ public final class PluginCacheGlobExclusions {
 
     /** Whether two paths overlap (one is an ancestor of the other). */
     static boolean pathsOverlap(Path a, Path b) {
-        Path na = normalizeForCompare(a);
-        Path nb = normalizeForCompare(b);
-        String sep = File.separator;
-        if (na.toString().equals(sep) || nb.toString().equals(sep)) {
-            return true;
-        }
-        if (na.equals(nb)) {
-            return true;
-        }
-        String sa = na.toString() + sep;
-        String sb = nb.toString() + sep;
-        return Strings.CS.startsWith(sa, sb) || Strings.CS.startsWith(sb, sa);
-    }
-
-    private static Path normalizeForCompare(Path p) {
-        Path n = p.toAbsolutePath().normalize();
-        if (Platform.IS_WINDOWS) {
-            return Path.of(n.toString().toLowerCase(Locale.ROOT));
-        }
-        return n;
+        Path left = a.toAbsolutePath().normalize();
+        Path right = b.toAbsolutePath().normalize();
+        return left.startsWith(right) || right.startsWith(left);
     }
 }

@@ -2,6 +2,8 @@ package com.claudecode.services.telemetry;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.claudecode.core.testing.FileSystemSupport;
+import com.claudecode.core.platform.Platform;
 import com.claudecode.core.message.Usage;
 import com.claudecode.core.process.SubprocessEnvironment;
 import com.claudecode.core.serialization.JsonUtils;
@@ -55,6 +57,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class OtelTelemetryFrameworkTest {
+
+    private static String helperOutput(String value) {
+        return Platform.IS_WINDOWS ? "echo " + value : "printf '%s' '" + value + "'";
+    }
 
     @AfterEach
     void tearDown() {
@@ -321,7 +327,7 @@ class OtelTelemetryFrameworkTest {
         server.start();
         try {
             String endpoint = "http://127.0.0.1:" + server.getAddress().getPort();
-            String helperCmd = "printf '{\"x-dynamic\":\"token-xyz\"}'";
+            String helperCmd = helperOutput("{\"x-dynamic\":\"token-xyz\"}");
             Map<String, String> env = new LinkedHashMap<>();
             env.put("CLAUDE_CODE_ENABLE_TELEMETRY", "1");
             env.put("OTEL_METRICS_EXPORTER", "otlp");
@@ -477,13 +483,13 @@ class OtelTelemetryFrameworkTest {
 
     @Test
     void otelHeadersHelperCachesWithinDebounceAndHandlesFailuresGracefully(@TempDir Path tempDir) {
-        OtelHeadersHelper helper = new OtelHeadersHelper("printf '{\"Authorization\":\"Bearer secret\"}'", 60_000L, tempDir);
+        OtelHeadersHelper helper = new OtelHeadersHelper(helperOutput("{\"Authorization\":\"Bearer secret\"}"), 60_000L, tempDir);
         Map<String, String> first = helper.resolveHeaders();
         assertEquals(Map.of("Authorization", "Bearer secret"), first);
         // Cached hit
         assertEquals(first, helper.resolveHeaders());
 
-        OtelHeadersHelper badJson = new OtelHeadersHelper("printf 'not-json'", 60_000L, tempDir);
+        OtelHeadersHelper badJson = new OtelHeadersHelper(helperOutput("not-json"), 60_000L, tempDir);
         assertTrue(badJson.resolveHeaders().isEmpty());
 
         OtelHeadersHelper nonZero = new OtelHeadersHelper("exit 2", 60_000L, tempDir);
@@ -601,7 +607,9 @@ class OtelTelemetryFrameworkTest {
     @Test
     void otelHeadersHelperHandlesLargeStderrWithoutDeadlocking(@TempDir Path tempDir) {
         // Emit >128KB to stderr (exceeds OS 64KB pipe buffer) before writing valid JSON to stdout
-        String cmd = "python3 -c 'import sys; sys.stderr.write(\"x\"*131072); sys.stderr.flush(); print(\"{\\\"x-big\\\":\\\"ok\\\"}\")'";
+        String cmd = Platform.IS_WINDOWS
+            ? "(for /L %i in (1,1,2048) do @echo " + "x".repeat(80) + ") 1>&2 & echo {\"x-big\":\"ok\"}"
+            : "python3 -c 'import sys; sys.stderr.write(\"x\"*131072); sys.stderr.flush(); print(\"{\\\"x-big\\\":\\\"ok\\\"}\")'";
         OtelHeadersHelper helper = new OtelHeadersHelper(cmd, 60_000L, tempDir);
         Map<String, String> headers = helper.resolveHeaders();
         assertEquals(Map.of("x-big", "ok"), headers);
@@ -613,6 +621,7 @@ class OtelTelemetryFrameworkTest {
         Files.createDirectories(otelDir);
         Path sentinel = tempDir.resolve("sentinel.txt");
         Files.writeString(sentinel, "DO_NOT_TOUCH");
+        FileSystemSupport.requireSymlinks(otelDir);
         Files.createSymbolicLink(otelDir.resolve(OtlpJsonlFileExporters.LOGS_FILE_NAME), sentinel);
 
         Telemetry.initialize(Map.of(
@@ -710,7 +719,8 @@ class OtelTelemetryFrameworkTest {
             "otelHeadersHelper should retry once failure backoff window has passed");
 
         // Interrupting a blocked helper call must preserve Thread.currentThread().isInterrupted().
-        OtelHeadersHelper slowHelper = new OtelHeadersHelper("sleep 10", 60_000L, tempDir);
+        OtelHeadersHelper slowHelper = new OtelHeadersHelper(
+            Platform.IS_WINDOWS ? "ping -n 11 127.0.0.1 > NUL" : "sleep 10", 60_000L, tempDir);
         CountDownLatch started = new CountDownLatch(1);
         AtomicBoolean interruptRestored = new AtomicBoolean(false);
         Thread worker = new Thread(() -> {

@@ -1,5 +1,6 @@
 package com.claudecode.app.smoke;
 
+import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -11,6 +12,13 @@ record SmokeTarget(String name, List<String> launch) {
 
     private static final List<String> NATIVE_FLAVOURS =
         List.of("nativeQuickCompile", "nativeCompile", "nativeReleaseCompile");
+
+    static SmokeTarget external(Path binary) {
+        if (!Files.isRegularFile(binary) || !Files.isExecutable(binary)) {
+            throw new IllegalArgumentException("Not an executable file: " + binary);
+        }
+        return new SmokeTarget("external", List.of(binary.toAbsolutePath().toString()));
+    }
 
     /**
      * The jar is supplied by the task that runs this, which builds it first. Native images are
@@ -30,8 +38,9 @@ record SmokeTarget(String name, List<String> launch) {
                 "-jar", jar.toString())));
         }
         for (String flavour : NATIVE_FLAVOURS) {
-            Path binary = buildDirectory.resolve("native/" + flavour + "/poco");
-            if (Files.isExecutable(binary)) {
+            Path binary = buildDirectory.resolve("native").resolve(flavour)
+                .resolve(File.separatorChar == '\\' ? "poco.exe" : "poco");
+            if (Files.isRegularFile(binary) && Files.isExecutable(binary)) {
                 targets.add(new SmokeTarget(flavour, List.of(binary.toString())));
             }
         }

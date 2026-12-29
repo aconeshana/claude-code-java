@@ -23,7 +23,7 @@ class ToolVisualContractRegistryTest {
             "{\"pattern\":\"needle\",\"path\":\"src/main\"}", false);
 
         assertEquals("Search", view.displayName());
-        assertEquals("(pattern: \"needle\", path: \"src/main\")", view.argsPart());
+        assertEquals("(pattern: \"needle\", path: \"" + Path.of("src/main") + "\")", view.argsPart());
     }
 
     @Test

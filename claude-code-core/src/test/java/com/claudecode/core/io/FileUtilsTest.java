@@ -1,5 +1,6 @@
 package com.claudecode.core.io;
 
+import com.claudecode.core.testing.FileSystemSupport;
 import org.apache.commons.lang3.Strings;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -276,6 +277,7 @@ class FileUtilsTest {
     void resolvesNonexistentTailBelowSymlinkForPermissionChecks() throws IOException {
         Path outside = Files.createDirectory(tmp.resolve("outside"));
         Path link = tmp.resolve("link");
+        FileSystemSupport.requireSymlinks(link.getParent());
         Files.createSymbolicLink(link, outside);
         Path requested = link.resolve("new/file.txt");
         assertTrue(FileUtils.pathsForPermissionCheck(requested)
@@ -286,6 +288,7 @@ class FileUtilsTest {
     void duplicatePathUsesCanonicalSymlinkTarget() throws IOException {
         Path target = Files.writeString(tmp.resolve("target.md"), "body");
         Path alias = tmp.resolve("alias.md");
+        FileSystemSupport.requireSymlinks(alias.getParent());
         Files.createSymbolicLink(alias, target.getFileName());
         Set<Path> loaded = new HashSet<>();
 

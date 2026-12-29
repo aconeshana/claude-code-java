@@ -26,6 +26,7 @@ class TaskListPanelTest {
 
     @Test
     void releasedIconsUseFilledAndEmptySmallSquares() {
+        SubprocessEnvironment.updateRuntime(Map.of("TERM", "xterm-256color"));
         TaskListPanel panel = panel(List.of(
             row("1", "active", TaskBoardPort.Status.IN_PROGRESS, false, null, null),
             row("2", "pending", TaskBoardPort.Status.PENDING, false, null, null)), 2);

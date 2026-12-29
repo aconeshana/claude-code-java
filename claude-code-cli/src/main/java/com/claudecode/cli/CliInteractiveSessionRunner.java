@@ -706,7 +706,7 @@ final class CliInteractiveSessionRunner {
             String detail = root.getMessage();
             input.errorOutput().println("Error: " + root.getClass().getSimpleName()
                 + (StringUtils.isNotBlank(detail) ? ": " + detail : "")
-                + " (see /tmp/claude-code-java.log)");
+                + " (see " + Path.of(System.getProperty("java.io.tmpdir"), "claude-code-java.log") + ")");
             return 1;
         } finally {
             finalizeInteractiveSession(agentSummaryService, hookEngine);

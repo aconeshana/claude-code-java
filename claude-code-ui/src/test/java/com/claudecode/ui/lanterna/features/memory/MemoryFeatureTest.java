@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.googlecode.lanterna.TextColor;
+
+import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -52,7 +54,7 @@ class MemoryFeatureTest {
     @Test
     void shortenMemoryPathPrefersHomeShorthand() {
         Path homeFile = Path.of(System.getProperty("user.home")).resolve(".claude/CLAUDE.md");
-        assertTrue(Strings.CS.startsWith(MemoryFeature.shortenMemoryPath(homeFile), "~/"),
+        assertTrue(Strings.CS.startsWith(MemoryFeature.shortenMemoryPath(homeFile), "~" + File.separator),
             "home-relative paths shorten to ~/");
     }
 
@@ -60,7 +62,7 @@ class MemoryFeatureTest {
     void shortenMemoryPathPrefersCwdShorthandForProjectFiles() {
         Path cwdFile = Path.of(System.getProperty("user.dir")).resolve("CLAUDE.md");
         String shortened = MemoryFeature.shortenMemoryPath(cwdFile);
-        assertTrue(Strings.CS.startsWith(shortened, "./") || Strings.CS.startsWith(shortened, "~/"),
+        assertTrue(Strings.CS.startsWith(shortened, "./") || Strings.CS.startsWith(shortened, "~" + File.separator),
             "cwd/home-relative paths shorten, got: " + shortened);
     }
 

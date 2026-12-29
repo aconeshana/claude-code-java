@@ -1,5 +1,6 @@
 package com.claudecode.services.hooks;
 
+import java.nio.file.Path;
 import org.apache.commons.lang3.Strings;
 
 import com.claudecode.core.engine.AbortController;
@@ -328,7 +329,7 @@ class HookInputTest {
     void baseFields_deriveTranscriptPathFromSessionIdAndCwd() {
         JsonNode node = json(HookInput.forUserPromptSubmit("hi", "abc-123", "/tmp/proj", null));
         String path = node.path("transcript_path").asText();
-        assertTrue(Strings.CS.endsWith(path, "/abc-123.jsonl"),
+        assertTrue(Path.of(path).endsWith("abc-123.jsonl"),
             "transcript_path must be <projectDir>/<sessionId>.jsonl, got: " + path);
         assertTrue(Strings.CS.contains(path, "projects"),
             "transcript_path must live under the projects dir, got: " + path);

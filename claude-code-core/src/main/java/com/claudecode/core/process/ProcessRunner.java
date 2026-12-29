@@ -30,6 +30,17 @@ public final class ProcessRunner {
 
     public static ProcessResult run(
         List<String> command, Path cwd, Duration timeout, Map<String, String> env) {
+        return run(command, cwd, timeout, env, null);
+    }
+
+    /** Writes UTF-8 input concurrently with both output drains, within the same timeout. */
+    public static ProcessResult runWithInput(
+            List<String> command, Path cwd, Duration timeout, String input) {
+        return run(command, cwd, timeout, Map.of(), input);
+    }
+
+    private static ProcessResult run(List<String> command, Path cwd, Duration timeout,
+                                     Map<String, String> env, String input) {
         ProcessBuilder pb = new ProcessBuilder(command);
         if (cwd != null) pb.directory(cwd.toAbsolutePath().toFile());
         SubprocessEnvironment.applyTo(pb.environment());
@@ -41,8 +52,18 @@ public final class ProcessRunner {
             return ProcessResult.failure();
         }
         try {
-            try { process.getOutputStream().close(); } catch (IOException _) {}
             try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+                if (input == null) {
+                    try { process.getOutputStream().close(); } catch (IOException _) {}
+                } else {
+                    executor.submit(() -> {
+                        try (var stream = process.getOutputStream()) {
+                            stream.write(input.getBytes(StandardCharsets.UTF_8));
+                        } catch (IOException _) {
+                            // The child may reject input and exit early. Keep its exit status.
+                        }
+                    });
+                }
                 Future<String> stdout = executor.submit(() ->
                     new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
                 Future<String> stderr = executor.submit(() ->
@@ -52,11 +73,11 @@ public final class ProcessRunner {
                     finished = waitFor(process, timeout);
                 } catch (InterruptedException _) {
                     Thread.currentThread().interrupt();
-                    process.destroyForcibly();
+                    ProcessTreeTerminator.terminateNow(process);
                     return ProcessResult.failure();
                 }
                 if (!finished) {
-                    process.destroyForcibly();
+                    ProcessTreeTerminator.terminateNow(process);
                     return ProcessResult.timeout();
                 }
                 try {

@@ -2,6 +2,8 @@ package com.claudecode.permissions;
 
 import com.claudecode.core.engine.FileReadIgnorePattern;
 import org.apache.commons.lang3.StringUtils;
+
+import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -61,14 +63,13 @@ final class FilePermissionRuleMatcher {
             ? normalizePathText(effectiveContext.originalWorkingDirectory().toString())
             : normalizePathText(rooted.root());
         String candidate = absoluteCandidate(input, root);
-        if (!isWithin(candidate, root)) return false;
-
         boolean caseFold = behavior != PermissionBehavior.ALLOW
             && isWindowsPath(candidate, root);
         String comparisonCandidate = caseFold
             ? candidate.toLowerCase(Locale.ROOT) : candidate;
         String comparisonRoot = caseFold
             ? root.toLowerCase(Locale.ROOT) : root;
+        if (!isWithin(comparisonCandidate, comparisonRoot)) return false;
         String relative = comparisonCandidate.equals(comparisonRoot)
             ? ""
             : comparisonCandidate.substring(comparisonRoot.length()).replaceFirst("^/", "");
@@ -166,6 +167,11 @@ final class FilePermissionRuleMatcher {
             // by patternWithRoot for // patterns. Read-side safety has already
             // decided whether an untrusted UNC path is acceptable.
             value = "/" + value.substring(2);
+        } else if (File.separatorChar == '\\' && Strings.CS.startsWith(value, "/")
+                && root.matches("^[A-Za-z]:/.*")) {
+            // A single leading separator on Windows is relative to the current
+            // drive. Do not infer the drive from a rule targeting another one.
+            value = Path.of("/").toAbsolutePath().toString().replace('\\', '/') + value.substring(1);
         }
         boolean absolute =Strings.CS.startsWith( value, "/") || value.matches("^[A-Za-z]:/.*");
         return normalizePathText(absolute ? value : root + "/" + value);

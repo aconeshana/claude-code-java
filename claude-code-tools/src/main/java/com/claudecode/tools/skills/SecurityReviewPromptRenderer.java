@@ -6,6 +6,7 @@ import org.apache.commons.lang3.Strings;
 import com.claudecode.core.engine.ToolExecutionContext;
 import com.claudecode.core.process.DetachedSession;
 import com.claudecode.core.process.ExecutableFinder;
+import com.claudecode.core.process.ShellArguments;
 import com.claudecode.session.SessionManager;
 import com.claudecode.core.text.FormatUtils;
 
@@ -105,8 +106,7 @@ final class SecurityReviewPromptRenderer {
             String command, Path cwd, ToolExecutionContext context) {
         Process process = null;
         try {
-            process = DetachedSession.apply(new ProcessBuilder(
-                ExecutableFinder.bashExecutable(), "-c", command)
+            process = DetachedSession.apply(new ProcessBuilder(ShellArguments.bash(command))
                 .directory(cwd.toFile()))
                 .start();
             Process running = process;

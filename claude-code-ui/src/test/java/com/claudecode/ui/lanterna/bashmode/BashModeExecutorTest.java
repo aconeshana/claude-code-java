@@ -29,11 +29,11 @@ class BashModeExecutorTest {
 
     @Test
     void resolvesQuotedRelativeImagePathWithoutRunningShell() {
-        Path cwd = Path.of("/tmp/project");
+        Path cwd = Path.of("/tmp/project").toAbsolutePath();
         assertEquals(cwd.resolve("generated image.png"),
             BashModeExecutor.resolveImgcatPath(
                 "imgcat 'generated image.png'", cwd));
-        assertEquals(Path.of("/tmp/image.png"),
+        assertEquals(Path.of("/tmp/image.png").toAbsolutePath(),
             BashModeExecutor.resolveImgcatPath(
                 "/Applications/iTerm.app/Contents/Resources/utilities/imgcat -- /tmp/image.png",
                 cwd));

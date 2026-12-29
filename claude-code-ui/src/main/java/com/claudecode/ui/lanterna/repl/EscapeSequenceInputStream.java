@@ -145,6 +145,7 @@ final class EscapeSequenceInputStream extends InputStream {
         closed = true;
         notifyAll();
         readerThread.interrupt();
+        if (source instanceof WindowsConsoleInput console) console.close();
     }
 
     int readerThreadPriority() {

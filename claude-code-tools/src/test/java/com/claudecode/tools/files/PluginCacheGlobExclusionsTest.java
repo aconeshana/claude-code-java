@@ -79,7 +79,7 @@ class PluginCacheGlobExclusionsTest {
         // No CLAUDE_CODE_PLUGIN_CACHE_DIR / CLAUDE_CONFIG_DIR in the test env → ~/.claude/plugins/cache.
         Path dir = PluginCacheGlobExclusions.pluginCacheDir();
         assertTrue(dir.isAbsolute(), "plugin cache dir must be absolute");
-        assertTrue(Strings.CS.endsWith(dir.toString(), "plugins/cache"),
+        assertTrue(dir.endsWith("plugins/cache"),
             "default cache dir is <configHome>/plugins/cache: " + dir);
         if (System.getenv("CLAUDE_CODE_PLUGIN_CACHE_DIR") == null) {
             assertTrue(dir.startsWith(ClaudePaths.CLAUDE_HOME));

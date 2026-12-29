@@ -325,7 +325,8 @@ class CliHeadlessGatewaySessionsTest {
 
         Path transcript = new SessionManager(mainProject.toString())
             .getSessionFile(sessionId);
-        // The recorder's write queue is asynchronous; wait until the rows land.
+        assertThat(sessions.close(sessionId)).isTrue();
+        // Closing a headless session must drain the asynchronous writer.
         List<String> rows = awaitRows(transcript, 1);
         assertThat(rows).isNotEmpty();
         List<String> starts = rows.stream()

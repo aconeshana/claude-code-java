@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -233,6 +234,16 @@ final class RemoteWorkerFeed implements AutoCloseable {
         log.debug("[remote-feed] frame name={} session={} selfHosted={}",
             frame.name(), frame.sessionId(), selfHosted);
         if (frame.sessionId() == null) return;
+        if (Strings.CS.equals("session.ended", frame.name())) {
+            // Every lifecycle subscriber must acknowledge, even a control-only feed.
+            // The reader thread also dispatches the response, so never wait here.
+            String notificationId = payloadOf(frame).path("notification_id").asText("");
+            if (StringUtils.isNotBlank(notificationId)) {
+                client.request("session.ended.ack", frame.sessionId(),
+                    JsonUtils.getMapper().createObjectNode().put("notification_id", notificationId));
+            }
+            subscribed.remove(frame.sessionId());
+        }
         if (selfHosted) {
             // A self-hosted headless endpoint is already followed directly in-process by
             // MirrorHub. Keep this connection control-only (session.list / collaboration.*);

@@ -21,7 +21,8 @@ public record ExternalEditorCommand(List<String> executableAndArguments) {
 
     public static ExternalEditorCommand resolve(String configured) {
         List<String> argv = parseArgv(configured);
-        String executable = PathUtils.basename(argv.getFirst()).toLowerCase(Locale.ROOT);
+        String executable = PathUtils.basename(argv.getFirst()).toLowerCase(Locale.ROOT)
+            .replaceFirst("\\.(exe|cmd|bat)$", "");
         if (Strings.CS.equals(executable, "code") && !hasWaitArgument(argv)) {
             argv = withAppendedArgument(argv, "-w");
         } else if (Strings.CS.equals(executable, "subl") && !hasWaitArgument(argv)) {

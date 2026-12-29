@@ -155,7 +155,7 @@ public final class TuiOutputGuard implements AutoCloseable {
     }
 
     static Path diagnosticPathForPid(long pid) {
-        return Path.of("/tmp", DIAGNOSTIC_PREFIX + pid + ".log");
+        return Path.of(System.getProperty("java.io.tmpdir"), DIAGNOSTIC_PREFIX + pid + ".log");
     }
 
     /**

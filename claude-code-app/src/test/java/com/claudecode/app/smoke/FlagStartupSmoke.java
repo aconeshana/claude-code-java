@@ -36,7 +36,10 @@ class FlagStartupSmoke {
             repositoryRoot().resolve(PLAN), repositoryRoot().resolve(MATRIX));
         Path smokeRoot = smokeRoot();
         Files.createDirectories(smokeRoot);
-        List<SmokeTarget> targets = SmokeTarget.discover(jarUnderTest(), buildDirectory());
+        String binary = System.getProperty("smoke.nativeBinary");
+        List<SmokeTarget> targets = binary == null
+            ? SmokeTarget.discover(jarUnderTest(), buildDirectory())
+            : List.of(SmokeTarget.external(Path.of(binary)));
 
         Stream<DynamicTest> perTarget = targets.stream().flatMap(target ->
             casesFor(target, plan, smokeRoot.resolve(target.name())));
@@ -260,7 +263,9 @@ class FlagStartupSmoke {
     private static Path jarUnderTest() {
         String configured = System.getProperty("smoke.jar");
         if (configured != null) return Path.of(configured);
-        try (Stream<Path> jars = Files.list(buildDirectory().resolve("libs"))) {
+        Path libs = buildDirectory().resolve("libs");
+        if (!Files.isDirectory(libs)) return null;
+        try (Stream<Path> jars = Files.list(libs)) {
             return jars.filter(path -> Strings.CS.endsWith(path.getFileName().toString(), ".jar"))
                 .findFirst().orElse(null);
         } catch (IOException _) {

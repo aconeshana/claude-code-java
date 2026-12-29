@@ -49,6 +49,17 @@ class GitignoreFilterTest {
     }
 
     @Test
+    void preservesUnicodeAndWhitespaceWithoutTreatingGitErrorsAsPaths() throws Exception {
+        Path root = gitInit(Files.createDirectory(dir.resolve("repo")));
+        Files.writeString(root.resolve(".gitignore"), "*.ignored\n");
+        String ignored = root.resolve(" 中文 路径.ignored").toString();
+        assertEquals(Set.of(ignored), GitignoreFilter.ignoredPaths(root,
+            List.of(ignored, root.resolve(" 中文 路径.java").toString())));
+        Path other = Files.createDirectory(dir.resolve("outside"));
+        assertTrue(GitignoreFilter.ignoredPaths(other, List.of("kept.java")).isEmpty());
+    }
+
+    @Test
     void returnsEmptyWhenNothingIgnored() throws Exception {
         Path root = gitInit(dir);
         Path a = dir.resolve("a.txt");

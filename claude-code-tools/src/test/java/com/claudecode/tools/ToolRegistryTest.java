@@ -846,8 +846,30 @@ class ToolRegistryTest {
         assertFalse(result.isError());
         assertNotNull(captured.get());
         assertEquals("toolu_197_bash_probe", captured.get().toolUseId());
-        assertEquals("/private/tmp/cc197-can-use-tool-nonexistent",
+        assertEquals(Path.of("/private/tmp/cc197-can-use-tool-nonexistent").toString(),
             captured.get().blockedPath());
+    }
+
+    @Test
+    void bashMapsActualShellFailuresWithoutInterpretingPrintedTextAsAnError() {
+        registry.register(new BashTool());
+        var context = ToolExecutionContext.builder(new AbortController(), "shell-result")
+            .workingDirectory(projectDir.toString()).build();
+        var input = mapper.createObjectNode();
+        ToolResult failed = registry.execute("Bash", input.put("command", "exit 7"), context);
+        assertTrue(failed.isError());
+        assertTrue(Strings.CS.contains(firstText(failed), "Exit code: 7"));
+        ToolResult printed = registry.execute("Bash",
+            input.put("command", "echo 'Error: expected output'"), context);
+        assertFalse(printed.isError());
+        assertTrue(Strings.CS.contains(firstText(printed), "Error: expected output"));
+        ToolResult noMatches = registry.execute("Bash", input.put("command", "test -e missing"), context);
+        assertFalse(noMatches.isError());
+        ToolResult timedOut = registry.execute("Bash",
+            input.put("command", "sleep 1").put("timeout", 150), context);
+        assertTrue(timedOut.isError());
+        assertTrue(Strings.CS.contains(firstText(timedOut), "timed out after 150 milliseconds"));
+        assertEquals(true, ((Map<?, ?>) timedOut.toolUseResult()).get("interrupted"));
     }
 
     @Test

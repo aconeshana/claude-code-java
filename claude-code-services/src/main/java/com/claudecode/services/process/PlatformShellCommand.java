@@ -4,6 +4,7 @@ import com.claudecode.core.annotation.Explanation;
 import com.claudecode.core.platform.Platform;
 import com.claudecode.core.process.ExecutableFinder;
 import com.claudecode.core.process.PowerShellEncodedCommand;
+import com.claudecode.core.process.ShellArguments;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
@@ -31,29 +32,20 @@ public final class PlatformShellCommand {
             if (encodedPowerShell.isPresent()) return encodedPowerShell.get();
         }
         if (Strings.CI.equals("powershell", requestedShell)) {
-            return powerShell(powerShellExecutable.get(), command);
+            return ShellArguments.powerShell(powerShellExecutable.get(), command, platform);
         }
         if (!StringUtils.isBlank(requestedShell)
                 && !Strings.CI.equals("bash", requestedShell)) {
-            return List.of(requestedShell, "-c", command);
+            return ShellArguments.shell(requestedShell, command, platform);
         }
         if (platform == Platform.WIN32 && StringUtils.isBlank(requestedShell)) {
             try {
-                return bash(bashExecutable.get(), command);
+                return ShellArguments.shell(bashExecutable.get(), command, platform);
             } catch (IllegalStateException _) {
-                return powerShell(powerShellExecutable.get(), command);
+                return ShellArguments.powerShell(powerShellExecutable.get(), command, platform);
             }
         }
-        return bash(bashExecutable.get(), command);
-    }
-
-    private static List<String> bash(String executable, String command) {
-        return List.of(executable, "-c", command);
-    }
-
-    private static List<String> powerShell(String executable, String command) {
-        return List.of(executable, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command",
-            command);
+        return ShellArguments.shell(bashExecutable.get(), command, platform);
     }
 
     private static String powerShellExecutable() {

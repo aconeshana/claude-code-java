@@ -78,7 +78,7 @@ class ProcessLspServerInstanceTest {
     @Test
     void onPublishDiagnostics_convertsFileUriToPlainPath() {
         var server = new ProcessLspServerInstance("typescript", List.of("echo"), null, null);
-        Path file = Path.of("/tmp/Test.ts");
+        Path file = Path.of(System.getProperty("java.io.tmpdir"), "Test.ts").toAbsolutePath();
         String uri = file.toUri().toString();
 
         server.onPublishDiagnostics(publish(uri, lsp4jDiagnostic(1, 2, "Type error")));

@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.StreamSupport;
@@ -42,12 +43,13 @@ class SettingsEditorTest {
     }
 
     @AfterEach
-    void restoreUserSettingsHome() {
+    void restoreUserSettingsHome() throws InterruptedException {
         if (originalHome == null) {
             System.clearProperty("user.home");
         } else {
             System.setProperty("user.home", originalHome);
         }
+        assertTrue(GitSettings.awaitPendingGitignoreUpdates(Duration.ofSeconds(5)));
     }
 
     @Test

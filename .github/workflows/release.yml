@@ -179,6 +179,13 @@ jobs:
           # 仅有可执行位的场景（macOS/Linux 浏览器下载裸文件）才需要 chmod；Windows .exe 无害
           chmod +x "release/${{ matrix.asset }}" || true
 
+      - name: Smoke test the staged Windows executable
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $binary = (Resolve-Path "release/${{ matrix.asset }}").Path
+          .\gradlew.bat :claude-code-app:flagStartupSmoke "-PsmokeNativeBinary=$binary" "-Pversion=$env:RELEASE_VERSION"
+
       - name: Upload release asset
         shell: bash
         env:

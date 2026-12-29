@@ -242,8 +242,8 @@ class ResumeReplayRenderingTest {
         LanternaMessageDispatcher dispatcher = new LanternaMessageDispatcher();
         StubPanel panel = new StubPanel();
         ToolUseBlock use = new ToolUseBlock("toolu_reject_edit", "Edit",
-            JsonUtils.getMapper().readTree("{\"file_path\":\"" + file
-                + "\",\"old_string\":\"enabled: false\",\"new_string\":\"enabled: true\"}"));
+            JsonUtils.getMapper().createObjectNode().put("file_path", file.toString())
+                .put("old_string", "enabled: false").put("new_string", "enabled: true"));
         dispatcher.dispatch(new SDKMessage.Assistant(
             new AssistantMessage("assistant-edit", AssistantContent.of(List.of(use))), null), panel);
         dispatcher.dispatch(new SDKMessage.User(new UserMessage("reject-edit",
@@ -300,8 +300,8 @@ class ResumeReplayRenderingTest {
         Path file = dir.resolve("new-config.yml");
         LanternaMessageDispatcher dispatcher = new LanternaMessageDispatcher();
         StubPanel panel = new StubPanel();
-        String input = "{\"file_path\":\"" + file
-            + "\",\"content\":\"enabled: true\\nmode: fast\\n\"}";
+        String input = JsonUtils.getMapper().createObjectNode().put("file_path", file.toString())
+            .put("content", "enabled: true\nmode: fast\n").toString();
         dispatcher.dispatch(new SDKMessage.StreamEvent(
             "tool_streaming_start", "Write|toolu_reject_write"), panel);
         dispatcher.dispatch(new SDKMessage.StreamEvent(
@@ -491,7 +491,8 @@ class ResumeReplayRenderingTest {
         LanternaMessageDispatcher dispatcher = new LanternaMessageDispatcher();
         StubPanel panel = new StubPanel();
         Path file = Path.of(System.getProperty("user.dir"), "tty-accept-edits-marker.txt");
-        String input = "{\"file_path\":\"" + file + "\",\"content\":\"accept-edits-ok\\n\"}";
+        String input = JsonUtils.getMapper().createObjectNode().put("file_path", file.toString())
+            .put("content", "accept-edits-ok\n").toString();
 
         dispatcher.dispatch(new SDKMessage.StreamEvent(
             "tool_streaming_start", "Write|toolu_write"), panel);
@@ -541,7 +542,8 @@ class ResumeReplayRenderingTest {
         Path file = Path.of(System.getProperty("user.dir"), "structured-waiting.txt");
         LanternaMessageDispatcher dispatcher = new LanternaMessageDispatcher();
         StubPanel panel = new StubPanel();
-        String input = "{\"file_path\":\"" + file + "\",\"content\":\"done\\n\"}";
+        String input = JsonUtils.getMapper().createObjectNode().put("file_path", file.toString())
+            .put("content", "done\n").toString();
         dispatcher.dispatch(new SDKMessage.StreamEvent(
             "tool_streaming_start", "Write|toolu_structured_wait"), panel);
         dispatcher.dispatch(new SDKMessage.StreamEvent(

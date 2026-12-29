@@ -1,5 +1,7 @@
 package com.claudecode.services.hooks;
 
+import com.claudecode.core.io.PathUtils;
+import com.claudecode.core.process.ProcessTreeTerminator;
 import com.claudecode.core.annotation.Explanation;
 import com.claudecode.core.engine.AsyncHookResponse;
 import com.claudecode.core.process.SubprocessEnvironment;
@@ -14,7 +16,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
@@ -140,50 +145,32 @@ final class BashHookExecutor {
 
             RunningBashHook h = startProcess(cmd, input);
 
-            StringBuilder stdout = new StringBuilder();
-            boolean handedOff = false;
+            FutureTask<HookOutput> read = new FutureTask<>(() -> readForeground(h));
+            Thread.ofVirtual().name("hook-output").start(read);
+            HookOutput response;
             try {
-                String firstLine = h.stdoutReader.readLine();
-                if (firstLine != null && isAsyncHandshake(firstLine)) {
-                    if (!forceSync) {
-                        long asyncTimeoutMs = resolveAsyncTimeout(firstLine, timeoutMillis);
-                        String pid = registerPending(cmd, input, asyncTimeoutMs, h);
-                        completeInBackground(h, cmd, asyncTimeoutMs, input, pid, true);
-                        OutputDrivenAsyncCapture capture = OUTPUT_DRIVEN_ASYNC_CAPTURE.isBound()
-                            ? OUTPUT_DRIVEN_ASYNC_CAPTURE.get() : null;
-                        if (capture != null) capture.background(firstLine);
-                        handedOff = true;
-                        return HookResult.skip();
-                    }
-                    // forceSync: the async handshake is a control line, not hook
-                    // output — drop it so the real result on later lines parses
-                    // normally (the handshake is consumed, never re-injected).
-                } else if (firstLine != null) {
-                    stdout.append(firstLine).append('\n');
-                }
-                String line;
-                while ((line = h.stdoutReader.readLine()) != null) {
-                    stdout.append(line).append('\n');
-                }
-            } finally {
-                if (!handedOff) {
-                    try {
-                        h.stdoutReader.close();
-                    } catch (IOException _) {
-                        /* best-effort */
-                    }
-                }
+                // Waiting for a first line or for EOF must share the process deadline.
+                response = read.get(timeoutMillis, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException | ExecutionException | TimeoutException failure) {
+                read.cancel(true);
+                ProcessTreeTerminator.terminateNow(h.process);
+                if (failure instanceof InterruptedException interrupted) throw interrupted;
+                LOG.debug("Bash hook timed out or failed reading output", failure);
+                return HookResult.skip();
             }
-
-            boolean completed = h.process.waitFor(timeoutMillis, TimeUnit.MILLISECONDS);
-            if (!completed) {
-                h.process.destroyForcibly();
+            if (response.async()) {
+                long asyncTimeoutMs = resolveAsyncTimeout(response.text(), timeoutMillis);
+                String pid = registerPending(cmd, input, asyncTimeoutMs, h);
+                completeInBackground(h, cmd, asyncTimeoutMs, input, pid, true);
+                if (OUTPUT_DRIVEN_ASYNC_CAPTURE.isBound()) {
+                    OUTPUT_DRIVEN_ASYNC_CAPTURE.get().background(response.text());
+                }
                 return HookResult.skip();
             }
             h.stderrDrain.join(1000);
 
             int exitCode = h.process.exitValue();
-            String output = stdout.toString().trim();
+            String output = response.text().trim();
             String rawErr = h.stderr.toString();
             String err = rawErr.trim();
 
@@ -231,6 +218,23 @@ final class BashHookExecutor {
             LOG.debug("Bash hook execution error: {}", e.getMessage());
             return HookResult.skip();
         }
+    }
+
+    private record HookOutput(String text, boolean async) {}
+
+    private HookOutput readForeground(RunningBashHook hook) throws IOException, InterruptedException {
+        String first = hook.stdoutReader.readLine();
+        boolean handshake = first != null && isAsyncHandshake(first);
+        // The background consumer takes ownership of this reader after the handshake.
+        if (handshake && !forceSync) return new HookOutput(first, true);
+        StringBuilder text = new StringBuilder();
+        try (BufferedReader reader = hook.stdoutReader) {
+            if (first != null && !handshake) text.append(first).append('\n');
+            String line;
+            while ((line = reader.readLine()) != null) text.append(line).append('\n');
+        }
+        hook.process.waitFor();
+        return new HookOutput(text.toString(), false);
     }
 
     private static boolean shouldDowngradeMissingHookScript(
@@ -292,13 +296,13 @@ final class BashHookExecutor {
 
                     done = h.process.waitFor(asyncTimeoutMs, TimeUnit.MILLISECONDS);
                     if (!done) {
-                        h.process.destroyForcibly();   // asyncTimeout floor: kill a hung hook
+                        ProcessTreeTerminator.terminateNow(h.process);   // asyncTimeout floor: kill a hung hook
                     }
                     h.stderrDrain.join(1000);
                     stdoutDrain.join(2000);
                 } catch (InterruptedException _) {
                     Thread.currentThread().interrupt();
-                    h.process.destroyForcibly();
+                    ProcessTreeTerminator.terminateNow(h.process);
                     try {
                         h.stderrDrain.join(1000);
                         stdoutDrain.join(1000);
@@ -332,7 +336,7 @@ final class BashHookExecutor {
                     /* best-effort */
                 }
                 if (h.process.isAlive()) {
-                    h.process.destroyForcibly();   // double safety net against orphan processes
+                    ProcessTreeTerminator.terminateNow(h.process);   // double safety net against orphan processes
                 }
             }
         });
@@ -342,7 +346,7 @@ final class BashHookExecutor {
         Path skillRoot = registry.skillRoot(cmd);
         String command = cmd.command();
         if (skillRoot != null) {
-            command = command.replace("${CLAUDE_PLUGIN_ROOT}", skillRoot.toString());
+            command = command.replace("${CLAUDE_PLUGIN_ROOT}", PathUtils.toForwardSlashes(skillRoot));
         }
         ProcessBuilder pb = new ProcessBuilder(
             PlatformShellCommand.resolve(cmd.shell().orElse(null), command));
@@ -356,24 +360,21 @@ final class BashHookExecutor {
         } else {
             LOG.debug("Hook cwd {} does not exist; inheriting JVM cwd", hookCwd);
         }
-        pb.environment().put("HOOK_INPUT", input.toJson());
+        String json = input.toJson();
+        pb.environment().put("HOOK_INPUT", json);
         if (skillRoot != null) {
             pb.environment().put("CLAUDE_PLUGIN_ROOT", skillRoot.toString());
         }
         pb.redirectErrorStream(false);
 
         Process process = pb.start();
-        try {
-            process.getOutputStream().write((input.toJson() + "\n").getBytes(StandardCharsets.UTF_8));
-            process.getOutputStream().close();
-        } catch (IOException stdinErr) {
-            LOG.debug("Hook stdin write failed (process likely exited early): {}", stdinErr.getMessage());
-            try {
-                process.getOutputStream().close();
-            } catch (IOException _) {
-                // The child already closed the pipe.
+        Thread.ofVirtual().name("hook-stdin").start(() -> {
+            try (var stdin = process.getOutputStream()) {
+                stdin.write((json + "\n").getBytes(StandardCharsets.UTF_8));
+            } catch (IOException stdinErr) {
+                LOG.debug("Hook stdin write failed (process likely exited early): {}", stdinErr.getMessage());
             }
-        }
+        });
 
         StringBuilder stderr = new StringBuilder();
         Thread stderrDrain = Thread.ofVirtual().start(() -> {

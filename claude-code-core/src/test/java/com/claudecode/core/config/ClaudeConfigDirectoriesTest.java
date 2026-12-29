@@ -36,7 +36,7 @@ class ClaudeConfigDirectoriesTest {
     }
 
     @Test
-    void doesNotTreatACaseOnlyDifferenceFromHomeAsTheHomeBoundary(@TempDir Path temp) throws Exception {
+    void homeBoundaryFollowsPlatformPathCaseRules(@TempDir Path temp) throws Exception {
         Path repo = temp.resolve("Repo");
         Path nested = repo.resolve("packages/app");
         Path nestedSkills = nested.resolve(".claude/skills");
@@ -47,7 +47,8 @@ class ClaudeConfigDirectoriesTest {
 
         Path homeDifferingOnlyByCase = temp.resolve("repo");
 
-        assertEquals(List.of(nestedSkills, rootSkills),
-            ClaudeConfigDirectories.projectDirs(nested, "skills", homeDifferingOnlyByCase));
+        List<Path> expected = repo.equals(homeDifferingOnlyByCase)
+            ? List.of(nestedSkills) : List.of(nestedSkills, rootSkills);
+        assertEquals(expected, ClaudeConfigDirectories.projectDirs(nested, "skills", homeDifferingOnlyByCase));
     }
 }

@@ -1,5 +1,8 @@
 package com.claudecode.ui.lanterna.suggest;
 
+import com.claudecode.core.io.PathUtils;
+
+import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -37,17 +40,15 @@ public final class DirectorySuggestionService {
         List<SuggestionPanel.Suggestion> result = new ArrayList<>();
         try {
             String home = System.getProperty("user.home", "");
-            boolean homeRelative = Strings.CS.equals(pathToken, "~")
-                || Strings.CS.startsWith(pathToken, "~/");
-            String resolved = Strings.CS.equals(pathToken, "~")
-                ? home
-                : Strings.CS.startsWith(pathToken, "~/")
-                    ? home + pathToken.substring(1)
-                    : pathToken;
+            String resolved = PathUtils.expandTilde(pathToken);
+            boolean homeRelative = !Strings.CS.equals(resolved, pathToken);
+            if (Strings.CS.equals(pathToken, "~")) resolved += "/";
+            String separator = File.separator;
+            String displaySeparator = Strings.CS.contains(pathToken, "/") ? "/" : separator;
 
             Path base;
             String prefix;
-            int lastSep = resolved.lastIndexOf('/');
+            int lastSep = Math.max(resolved.lastIndexOf('/'), resolved.lastIndexOf(separator));
             if (lastSep >= 0) {
                 base = Path.of(resolved.substring(0, lastSep + 1));
                 prefix = resolved.substring(lastSep + 1).toLowerCase(Locale.ROOT);
@@ -65,9 +66,10 @@ public final class DirectorySuggestionService {
                 .forEach(entry -> {
                     Path entryPath = base.resolve(entry.name());
                     String display = homeRelative
-                        ? "~/" + homePath.relativize(entryPath)
+                        ? "~" + separator + homePath.relativize(entryPath)
                         : entryPath.toString();
-                    if (entry.directory()) display += "/";
+                    display = display.replace(separator, displaySeparator);
+                    if (entry.directory()) display += displaySeparator;
                     result.add(SuggestionPanel.Suggestion.path(display));
                 });
         } catch (Exception _) {}

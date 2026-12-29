@@ -1,5 +1,6 @@
 package com.claudecode.services.agent;
 
+import com.claudecode.core.state.CwdState;
 import org.apache.commons.lang3.Strings;
 import com.claudecode.core.engine.AbortController;
 import com.claudecode.core.engine.FallbackTriggeredError;
@@ -26,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -42,13 +44,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AwaySummaryServiceTest {
 
-    private String savedUserDir;
+    private final Path previousProject = CwdState.getOriginalCwd();
+
+    @TempDir Path cwd;
 
     @AfterEach
-    void restoreUserDir() {
-        if (savedUserDir != null) {
-            System.setProperty("user.dir", savedUserDir);
-        }
+    void restoreSessionProject() {
+        CwdState.setOriginalCwd(previousProject);
     }
 
     private static final class RecordingStreamingClient implements StreamingClient {
@@ -165,12 +167,10 @@ class AwaySummaryServiceTest {
     }
 
     private void setFlag(String flag, boolean value) throws IOException {
-        savedUserDir = System.getProperty("user.dir");
-        Path cwd = Files.createTempDirectory("cc-away-settings");
         Path settings = cwd.resolve(".claude").resolve("settings.json");
         Files.createDirectories(settings.getParent());
         Files.writeString(settings, "{\"" + flag + "\": " + value + "}");
-        System.setProperty("user.dir", cwd.toString());
+        CwdState.setOriginalCwd(cwd);
     }
 
     @Test

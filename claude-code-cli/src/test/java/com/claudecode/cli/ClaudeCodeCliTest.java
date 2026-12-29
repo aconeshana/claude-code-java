@@ -150,6 +150,17 @@ class ClaudeCodeCliTest {
     }
 
     @Test
+    void sdkUserMessagesWithoutAUuidGetDistinctReplayIds() throws Exception {
+        var node = JsonUtils.getMapper().readTree("""
+            {"type":"user","message":{"role":"user","content":"你好 🌏"}}
+            """);
+        var first = CliHeadlessOutput.parseSdkUserInput(node, Instant.EPOCH);
+        var second = CliHeadlessOutput.parseSdkUserInput(node, Instant.EPOCH);
+        assertNotNull(UUID.fromString(first.uuid()));
+        assertNotEquals(first.uuid(), second.uuid());
+    }
+
+    @Test
     void parsesSdkUserIdentityAndPreservesEveryStructuredContentBlock() throws Exception {
         var node = JsonUtils.getMapper().readTree("""
             {

@@ -6,6 +6,7 @@ import com.claudecode.core.serialization.JsonUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -15,6 +16,54 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SessionSearchTest {
+
+    @Test
+    void projectsWithTheSameSanitizedNameDoNotShareContinuationOrTitles(@TempDir Path baseDir)
+            throws IOException {
+        SessionManager first = new SessionManager(baseDir, baseDir.resolve("项目 甲").toString());
+        SessionManager second = new SessionManager(baseDir, baseDir.resolve("项目 乙").toString());
+        assertEquals(first.projectDirectory(), second.projectDirectory());
+        assertProjectScope(baseDir, first, second);
+    }
+
+    @Test
+    void longProjectsWithTheSamePrefixDoNotShareContinuationOrTitles(@TempDir Path baseDir)
+            throws IOException {
+        Path common = baseDir.resolve("long-component/".repeat(18));
+        SessionManager first = new SessionManager(baseDir, common.resolve("a").toString());
+        SessionManager second = new SessionManager(baseDir, common.resolve("b").toString());
+        assertNotEquals(first.projectDirectory(), second.projectDirectory());
+        Files.createDirectories(second.projectDirectory());
+        assertProjectScope(baseDir, first, second);
+    }
+
+    private static void assertProjectScope(Path baseDir, SessionManager first, SessionManager second)
+            throws IOException {
+        Files.createDirectories(first.projectDirectory());
+        String id = first.createSession();
+        for (SessionManager project : List.of(first, second)) {
+            String sessionId = project == first ? id : second.createSession();
+            var row = JsonUtils.getMapper().createObjectNode()
+                .put("type", "user").put("entrypoint", "sdk-cli")
+                .put("cwd", project.projectPath()).put("content", "first");
+            Files.writeString(project.getSessionFile(sessionId),
+                row + "\n{\"type\":\"custom-title\",\"customTitle\":\"中文标题 🌏\"}\n");
+        }
+
+        assertEquals(List.of(id), first.listSessionsForPrintContinuation(5).stream()
+            .map(SessionInfo::id).toList());
+        SessionSearch search = new SessionSearch(first);
+        assertEquals(List.of(id), search.searchExactCustomTitleForPrint("中文标题 🌏").stream()
+            .map(SessionSearch.LocatedSession::id).toList());
+        assertTrue(search.searchExactCustomTitle("中文标题 🌏").isEmpty());
+
+        SessionListingService sdk = new SessionListingService(baseDir);
+        for (int limit : List.of(0, 10)) {
+            ListSessionsOptions scoped = new ListSessionsOptions(first.projectPath(), limit, 0, false, true);
+            assertEquals(List.of(id), sdk.listSessions(scoped).stream().map(SessionInfo::id).toList());
+        }
+        assertEquals(2, sdk.listSessions(ListSessionsOptions.defaults()).size());
+    }
 
     @Test
     void listsAndResolvesSessionsAcrossSameRepoWorktrees(@TempDir Path baseDir) {
@@ -33,7 +82,7 @@ class SessionSearchTest {
             search.listSessions().stream().map(SessionSearch.LocatedSession::id).sorted().toList());
         SessionSearch.LocatedSession found = search.findExactSessionId(worktreeId).orElseThrow();
         assertEquals(worktreeManager.getSessionFile(worktreeId), found.sessionFile());
-        assertEquals(worktree, found.cwd());
+        assertEquals(worktreeManager.projectPath(), found.cwd());
     }
 
     @Test
@@ -107,7 +156,8 @@ class SessionSearchTest {
         Path historical = Files.createDirectories(baseDir.resolve("projects").resolve("historical-key"));
         String id = UUID.randomUUID().toString();
         Files.writeString(historical.resolve(id + ".jsonl"),
-            "{\"type\":\"user\",\"cwd\":\"" + cwd + "\",\"message\":{\"content\":\"historical\"}}\n");
+            "{\"type\":\"user\",\"cwd\":" + JsonUtils.getMapper().writeValueAsString(cwd.toString())
+                + ",\"message\":{\"content\":\"historical\"}}\n");
 
         SessionSearch search = new SessionSearch(baseDir, cwd.toString(), () -> List.of(cwd.toString()));
 

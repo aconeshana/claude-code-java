@@ -2,6 +2,8 @@ package com.claudecode.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claudecode.core.testing.FileSystemSupport;
+import com.claudecode.runtime.sessionlink.SessionLinkEndpoint;
 import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.gateway.GatewayWorkspaceFilePort.TextFile;
 import com.claudecode.runtime.sessionhost.SessionHostInfo;
@@ -49,7 +51,7 @@ class RemoteWorkspaceFilePortTest {
 
     @BeforeEach
     void listen() throws IOException {
-        root = Files.createTempDirectory(Path.of("/tmp"), "rwfp");
+        root = Files.createTempDirectory(SessionLinkEndpoint.socketTempRoot(), "rwfp");
         socketPath = root.resolve("w.sock");
         server = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
         server.bind(UnixDomainSocketAddress.of(socketPath));
@@ -66,7 +68,7 @@ class RemoteWorkspaceFilePortTest {
     @Test
     @Timeout(30)
     void readsAFileInsideTheRemoteWorkDir() throws Exception {
-        Path work = Files.createTempDirectory(Path.of("/tmp"), "rwfp-work");
+        Path work = Files.createTempDirectory(SessionLinkEndpoint.socketTempRoot(), "rwfp-work");
         try {
             Files.createDirectories(work.resolve("src"));
             Files.writeString(work.resolve("src/App.java"), "class App {}\n");
@@ -91,7 +93,7 @@ class RemoteWorkspaceFilePortTest {
     @Test
     @Timeout(30)
     void refusesAPathThatEscapesTheRemoteWorkDir() throws Exception {
-        Path work = Files.createTempDirectory(Path.of("/tmp"), "rwfp-work");
+        Path work = Files.createTempDirectory(SessionLinkEndpoint.socketTempRoot(), "rwfp-work");
         try {
             Path outside = work.getParent().resolve("rwfp-secret.txt");
             Files.writeString(outside, "must not be served\n");
@@ -114,10 +116,11 @@ class RemoteWorkspaceFilePortTest {
     @Test
     @Timeout(30)
     void refusesAsymlinkPointingOutsideTheRemoteWorkDir() throws Exception {
-        Path work = Files.createTempDirectory(Path.of("/tmp"), "rwfp-work");
+        Path work = Files.createTempDirectory(SessionLinkEndpoint.socketTempRoot(), "rwfp-work");
         try {
-            Path outside = work.getParent().resolve("rwfp-target.txt");
+            Path outside = root.resolve("rwfp-target.txt");
             Files.writeString(outside, "must not be served\n");
+            FileSystemSupport.requireSymlinks(work);
             Files.createSymbolicLink(work.resolve("link.txt"), outside);
             Thread host = hostListing("s-1", work.toString());
             try (RemoteWorkerPool pool = poolOf(root.resolve("workers"))) {
@@ -147,7 +150,7 @@ class RemoteWorkspaceFilePortTest {
     @Test
     @Timeout(30)
     void prefersTheLocalAnswerWhenTheSessionResolvesLocally() throws Exception {
-        Path work = Files.createTempDirectory(Path.of("/tmp"), "rwfp-work");
+        Path work = Files.createTempDirectory(SessionLinkEndpoint.socketTempRoot(), "rwfp-work");
         try {
             Files.writeString(work.resolve("remote.txt"), "remote\n");
             Thread host = hostListing("s-1", work.toString());

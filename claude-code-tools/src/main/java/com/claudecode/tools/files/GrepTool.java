@@ -386,7 +386,7 @@ public class GrepTool extends AnnotatedTool<JsonNode, String> {
 
                 String limitInfo = formatLimitInfo(appliedLimit, appliedOffset);
                 StringBuilder sb = new StringBuilder();
-                sb.append("Found ").append(limited.size()).append(StringUtils.plural(limited.size(), "file"));
+                sb.append("Found ").append(limited.size()).append(' ').append(StringUtils.plural(limited.size(), "file"));
                 if (!limitInfo.isEmpty()) sb.append(' ').append(limitInfo);
                 sb.append('\n').append(limited.stream()
                     .map(GrepResult::relativePath)
@@ -454,7 +454,7 @@ public class GrepTool extends AnnotatedTool<JsonNode, String> {
             if (limited.isEmpty()) return "No files found";
             String limitInfo = formatLimitInfo(appliedLimit, appliedOffset);
             StringBuilder sb = new StringBuilder();
-            sb.append("Found ").append(limited.size()).append(StringUtils.plural(limited.size(), "file"));
+            sb.append("Found ").append(limited.size()).append(' ').append(StringUtils.plural(limited.size(), "file"));
             if (!limitInfo.isEmpty()) sb.append(' ').append(limitInfo);
             sb.append('\n').append(String.join("\n", limited));
             return sb.toString();

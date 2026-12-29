@@ -223,11 +223,11 @@ class CliSessionRestoreCoordinatorTest {
         }
 
         String notices() {
-            return notices.toString();
+            return notices.toString().replace("\r\n", "\n");
         }
 
         String errors() {
-            return errors.toString();
+            return errors.toString().replace("\r\n", "\n");
         }
 
         void assertSilent() {

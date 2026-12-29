@@ -3,6 +3,7 @@ package com.claudecode.gateway;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.claudecode.runtime.sessionlink.SessionLinkEndpoint;
 import com.claudecode.runtime.webworker.WebWorkerDirectory;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -30,7 +31,7 @@ class TranscriptSessionActionsTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        home = Files.createTempDirectory(Path.of("/tmp"), "tsa");
+        home = Files.createTempDirectory(SessionLinkEndpoint.socketTempRoot(), "tsa");
         sourceId = UUID.randomUUID().toString();
     }
 

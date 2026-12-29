@@ -12,6 +12,8 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 
 class PermissionPathAlignmentTest {
 
@@ -83,8 +85,8 @@ class PermissionPathAlignmentTest {
     @Test
     void sessionSettingsRootsFollowWorktreeRepointing() {
         Path previous = CwdState.getOriginalCwd();
-        Path launchRoot = Path.of("/tmp/launch-root");
-        Path worktreeRoot = Path.of("/tmp/launch-root/.claude/worktrees/feature");
+        Path launchRoot = Path.of("/tmp/launch-root").toAbsolutePath();
+        Path worktreeRoot = launchRoot.resolve(".claude/worktrees/feature");
         try {
             CwdState.setOriginalCwd(launchRoot);
             PermissionPathContext paths = PermissionPathContext.forSession(
@@ -110,6 +112,27 @@ class PermissionPathAlignmentTest {
         } finally {
             if (previous == null) CwdState.clearForTesting();
             else CwdState.setOriginalCwd(previous);
+        }
+    }
+
+    @Test
+    void denyAndAskApplyAcrossWindowsDirectoryCasingButAllowNeedsAnExactMatch() {
+        for (PermissionBehavior behavior : PermissionBehavior.values()) {
+            assertEquals(behavior != PermissionBehavior.ALLOW, FilePermissionRuleMatcher.matches(
+                "C:/Project/Secret/**", RuleSource.SESSION, "c:\\PROJECT\\secret\\token",
+                null, behavior));
+        }
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void projectRootCasingDoesNotBypassDenyOrAsk() {
+        var paths = PermissionPathContext.defaults(Path.of("C:/MyProject"));
+        for (PermissionBehavior behavior : PermissionBehavior.values()) {
+            assertEquals(behavior != PermissionBehavior.ALLOW, FilePermissionRuleMatcher.matches(
+                "/secret/**", RuleSource.SESSION, "C:/myproject/secret/token", paths, behavior));
+            assertFalse(FilePermissionRuleMatcher.matches(
+                "/secret/**", RuleSource.SESSION, "C:/myproject2/secret/token", paths, behavior));
         }
     }
 

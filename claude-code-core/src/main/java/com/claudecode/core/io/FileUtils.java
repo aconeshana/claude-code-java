@@ -16,6 +16,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclEntryFlag;
+import java.nio.file.attribute.AclEntryPermission;
+import java.nio.file.attribute.AclEntryType;
+import java.nio.file.attribute.AclFileAttributeView;
+import java.nio.file.attribute.UserPrincipal;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.Arrays;
 import java.util.ArrayList;
@@ -418,20 +424,38 @@ public final class FileUtils {
         }
     }
 
-    /**
-     * Best-effort POSIX {@code 0600}. Non-POSIX filesystems and permission failures are logged at
-     * debug level and otherwise ignored so callers keep their existing portable fallback behavior.
-     */
+    /** Restrict a private file to its owner where POSIX modes or ACLs are available. */
+    public static void setOwnerOnlyPermissions(Path path) throws IOException {
+        if (path.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+            Files.setPosixFilePermissions(path, EnumSet.of(
+                PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE));
+        } else {
+            AclFileAttributeView acl = Files.getFileAttributeView(path, AclFileAttributeView.class);
+            if (acl != null) applyOwnerOnlyAcl(acl, false);
+        }
+    }
+
+    /** Best-effort POSIX 0600 or owner-only Windows ACL for a private file. */
     public static void trySetOwnerOnlyPermissions(Path path) {
         try {
-            if (path.getFileSystem().supportedFileAttributeViews().contains("posix")) {
-                Files.setPosixFilePermissions(path, EnumSet.of(
-                        PosixFilePermission.OWNER_READ,
-                        PosixFilePermission.OWNER_WRITE));
-            }
+            setOwnerOnlyPermissions(path);
         } catch (IOException | UnsupportedOperationException e) {
-            LOG.debug("Could not set 0600 on {}: {}", path, e.getMessage());
+            LOG.debug("Could not set owner-only permissions on {}: {}", path, e.getMessage());
         }
+    }
+
+    /** Replace the DACL with a single owner entry, inheritable for private directories. */
+    public static void applyOwnerOnlyAcl(AclFileAttributeView aclView, boolean directory) throws IOException {
+        UserPrincipal owner = aclView.getOwner();
+        if (owner == null) return;
+        AclEntry.Builder builder = AclEntry.newBuilder()
+            .setType(AclEntryType.ALLOW)
+            .setPrincipal(owner)
+            .setPermissions(EnumSet.allOf(AclEntryPermission.class));
+        if (directory) {
+            builder.setFlags(AclEntryFlag.FILE_INHERIT, AclEntryFlag.DIRECTORY_INHERIT);
+        }
+        aclView.setAcl(List.of(builder.build()));
     }
 
     // -----------------------------------------------------------------------------------------

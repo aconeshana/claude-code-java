@@ -55,8 +55,8 @@ class McpbBundleLoaderTest {
             "server.dxt", plugin, _ -> Map.of("tags", List.of("one", "two")));
         assertFalse(loaded.needsConfig());
         assertEquals(needsConfig.extractedPath(), loaded.extractedPath(), "fresh cache is reused");
-        assertEquals(loaded.extractedPath().resolve("bin/server").toString(),
-            loaded.mcpConfig().path("command").asText());
+        assertEquals(loaded.extractedPath().resolve("bin/server"),
+            Path.of(loaded.mcpConfig().path("command").asText()));
         assertEquals("--home", loaded.mcpConfig().path("args").get(0).asText());
         assertEquals(System.getProperty("user.home"),
             loaded.mcpConfig().path("args").get(1).asText());

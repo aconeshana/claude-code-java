@@ -2,6 +2,7 @@ package com.claudecode.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claudecode.runtime.sessionlink.SessionLinkEndpoint;
 import com.claudecode.session.FileProjectIndexStore;
 import com.claudecode.session.ProjectCatalog;
 import com.claudecode.session.SessionManager;
@@ -31,7 +32,7 @@ class TranscriptSessionCatalogTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        home = Files.createTempDirectory(Path.of("/tmp"), "tsc");
+        home = Files.createTempDirectory(SessionLinkEndpoint.socketTempRoot(), "tsc");
         sourceId = UUID.randomUUID().toString();
     }
 

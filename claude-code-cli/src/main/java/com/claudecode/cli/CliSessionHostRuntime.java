@@ -171,17 +171,14 @@ final class CliSessionHostRuntime implements AutoCloseable, CollaborationSetupPo
     }
 
     static Path createSocketDirectory(Path claudeHome) throws IOException {
-        Path unixShortRoot = Path.of("/tmp");
-        Path baseRoot;
-        if (Files.isDirectory(unixShortRoot)) {
-            baseRoot = unixShortRoot;
-        } else {
+        Path baseRoot = SessionLinkEndpoint.socketTempRoot();
+        if (!Files.isDirectory(baseRoot)) {
             Path homeShort = claudeHome.resolve("r");
             Files.createDirectories(homeShort);
             OwnerOnlyPermissions.restrictDirectory(homeShort);
             baseRoot = homeShort;
         }
-        Path dir = Files.createTempDirectory(baseRoot, "ccsh-");
+        Path dir = Files.createTempDirectory(baseRoot.toAbsolutePath(), "ccsh-");
         OwnerOnlyPermissions.restrictDirectory(dir);
         return dir;
     }

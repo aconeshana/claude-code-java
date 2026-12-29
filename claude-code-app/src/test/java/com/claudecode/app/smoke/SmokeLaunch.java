@@ -1,5 +1,6 @@
 package com.claudecode.app.smoke;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -7,9 +8,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -60,8 +61,18 @@ final class SmokeLaunch {
 
     private static void configureEnvironment(
             Map<String, String> environment, Path home, String baseUrl) {
-        Map<String, String> inherited = new HashMap<>(environment);
+        // Windows commonly spells PATH as Path. Keep the OS variables needed by
+        // CreateProcess and Git for Windows, without inheriting any credentials.
+        Map<String, String> inherited = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        inherited.putAll(environment);
         environment.clear();
+        if (File.separatorChar == '\\') {
+            for (String key : List.of("SystemRoot", "WINDIR", "ComSpec", "PATHEXT", "TEMP", "TMP",
+                    "ProgramFiles", "ProgramFiles(x86)", "ProgramData")) {
+                if (inherited.containsKey(key)) environment.put(key, inherited.get(key));
+            }
+            environment.put("USERPROFILE", home.toString());
+        }
         // Subprocess lookup (git, ripgrep) needs PATH; TERM keeps terminal probing from guessing
         // capabilities off a variable that is absent rather than merely dumb.
         environment.put("PATH", inherited.getOrDefault("PATH", "/usr/bin:/bin:/usr/sbin:/sbin"));

@@ -18,7 +18,7 @@ class ScheduledAgentQueryRunnerTest {
         List<String> command = ScheduledAgentQueryRunner.commandFor(
             Path.of("/opt/claude-code-java"), task);
 
-        assertEquals("/opt/claude-code-java", command.getFirst());
+        assertEquals(Path.of("/opt/claude-code-java").toString(), command.getFirst());
         assertTrue(command.containsAll(List.of(
             "--print", "--output-format", "json", "--permission-mode", "plan",
             "--model", "claude-opus-5", "--setting-sources", "user,project,local",

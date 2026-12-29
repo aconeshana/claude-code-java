@@ -5,6 +5,7 @@ sourceSets.main {
 }
 
 dependencies {
+    testImplementation(testFixtures(project(":claude-code-core")))
     implementation(project(":claude-code-core"))
     implementation(project(":claude-code-http"))
     implementation(project(":claude-code-permissions"))

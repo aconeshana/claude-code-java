@@ -1,5 +1,6 @@
 package com.claudecode.permissions;
 
+import com.claudecode.core.testing.FileSystemSupport;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -370,6 +371,7 @@ class PermissionEngineParityTest {
         Path secret = realDir.resolve("secret.txt");
         Files.writeString(secret, "x");
         Path link = realDir.resolve("link.txt");
+        FileSystemSupport.requireSymlinks(link.getParent());
         Files.createSymbolicLink(link, secret);
 
         ToolPermissionContext ctx = ToolPermissionContext.builder()

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.claudecode.core.testing.FileSystemSupport;
 import com.claudecode.commands.Command;
 import com.claudecode.commands.CommandContext;
 import com.claudecode.commands.CommandRegistry;
@@ -421,7 +422,9 @@ class CliSkillPromptCommandTest {
         Path skillDir = Files.createDirectories(ws.resolve(".claude/skills/doc-skill"));
         Files.writeString(skillDir.resolve("inside.txt"), "INSIDE_OK");
         Files.writeString(liveWs.resolve("denied.env"), "DENIED_SECRET");
-        Files.createSymbolicLink(skillDir.resolve("escape.txt"), outside);
+        if (FileSystemSupport.supportsSymlinks(dir)) {
+            Files.createSymbolicLink(skillDir.resolve("escape.txt"), outside);
+        }
         Path skillMd = skillDir.resolve("SKILL.md");
         Files.writeString(skillMd, """
             ---
@@ -542,6 +545,7 @@ class CliSkillPromptCommandTest {
     void atMentionEnforcesDenyRulesInsideSkillRootAndIntraRootSymlinksUnderSymlinkedRoot(
             @TempDir Path dir) throws Exception {
         Path realWs = Files.createDirectories(dir.resolve("real-ws"));
+        FileSystemSupport.requireSymlinks(dir);
         Path linkWs = Files.createSymbolicLink(dir.resolve("link-ws"), realWs);
         Path skillDir = Files.createDirectories(linkWs.resolve(".claude/skills/doc-skill"));
         Files.writeString(skillDir.resolve("ok.txt"), "SKILL_OK");

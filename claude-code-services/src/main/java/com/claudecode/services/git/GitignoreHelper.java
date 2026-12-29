@@ -4,12 +4,13 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.File;
-import java.io.IOException;
+import com.claudecode.core.process.ProcessRunner;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Best-effort helper that keeps a settings file pattern out of git by appending it to the user's
@@ -19,7 +20,7 @@ import java.util.concurrent.TimeUnit;
 public final class GitignoreHelper {
 
     private static final Logger LOG = LoggerFactory.getLogger(GitignoreHelper.class);
-    private static final int GIT_TIMEOUT_SECONDS = 3;
+    private static final Duration GIT_TIMEOUT = Duration.ofSeconds(3);
 
     private GitignoreHelper() {}
 
@@ -61,29 +62,13 @@ public final class GitignoreHelper {
     }
 
     private static boolean isInsideGitRepo(String cwd, Path home) {
-        return runGitCheck(cwd, home, "rev-parse", "--is-inside-work-tree");
+        var result = ProcessRunner.run(List.of("git", "rev-parse", "--is-inside-work-tree"),
+            Path.of(cwd), GIT_TIMEOUT, Map.of("HOME", home.toString()));
+        return result.succeeded() && Strings.CS.equals("true", result.stdout().strip());
     }
 
     private static boolean isPathGitignored(String relativePath, String cwd, Path home) {
-        return runGitCheck(cwd, home, "check-ignore", relativePath);
-    }
-
-    private static boolean runGitCheck(String cwd, Path home, String... args) {
-        try {
-            String[] cmd = new String[args.length + 1];
-            cmd[0] = "git";
-            System.arraycopy(args, 0, cmd, 1, args.length);
-            ProcessBuilder pb = new ProcessBuilder(cmd)
-                .directory(new File(cwd))
-                .redirectErrorStream(true);
-            pb.environment().put("HOME", home.toString());
-            Process process = pb.start();
-            process.getInputStream().readAllBytes(); // drain to avoid blocking on full pipe buffer
-            boolean finished = process.waitFor(GIT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            return finished && process.exitValue() == 0;
-        } catch (IOException | InterruptedException e) {
-            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
-            return false;
-        }
+        return ProcessRunner.run(List.of("git", "check-ignore", "--", relativePath),
+            Path.of(cwd), GIT_TIMEOUT, Map.of("HOME", home.toString())).succeeded();
     }
 }

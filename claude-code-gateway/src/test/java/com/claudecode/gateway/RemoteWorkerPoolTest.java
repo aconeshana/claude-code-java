@@ -2,6 +2,7 @@ package com.claudecode.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claudecode.runtime.sessionlink.SessionLinkEndpoint;
 import com.claudecode.core.serialization.JsonUtils;
 import com.claudecode.runtime.sessionhost.SessionHostInfo;
 import com.claudecode.runtime.sessionhost.SessionHostRegistry;
@@ -45,7 +46,7 @@ class RemoteWorkerPoolTest {
 
     @BeforeEach
     void listen() throws IOException {
-        root = Files.createTempDirectory(Path.of("/tmp"), "rwp");
+        root = Files.createTempDirectory(SessionLinkEndpoint.socketTempRoot(), "rwp");
         socketPath = root.resolve("w.sock");
         server = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
         server.bind(UnixDomainSocketAddress.of(socketPath));

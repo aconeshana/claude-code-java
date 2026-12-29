@@ -1,5 +1,6 @@
 package com.claudecode.services.plugins.marketplace;
 
+import com.claudecode.core.testing.FileSystemSupport;
 import com.sun.net.httpserver.HttpServer;
 import com.claudecode.services.http.ServiceHttpClient;
 import org.junit.jupiter.api.AfterEach;
@@ -13,12 +14,10 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermission;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -139,9 +138,7 @@ class InstallCountsTest {
     @Test
     void rewrittenCache_hasOwnerOnlyPermissions() throws Exception {
         installCounts().get();
-        Set<PosixFilePermission> perms = Files.getPosixFilePermissions(cacheFile());
-        assertEquals(Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE),
-            perms);
+        FileSystemSupport.assertPrivateFile(cacheFile());
     }
 
     // ── cache invalidation ───────────────────────────────────────────────────

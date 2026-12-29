@@ -622,7 +622,8 @@ class DefaultSubAgentFactoryTest {
         ObjectMapper mapper = new ObjectMapper();
         String initialRequest = mapper.writeValueAsString(capturedRequests.getFirst().messages());
         String continuationRequest = mapper.writeValueAsString(capturedRequests.get(1).messages());
-        String expectedPlanPath = PlanFiles.getPlanFilePath("parent-session", "a123").toString();
+        String expectedPlanPath = PlanFiles.getPlanFilePath("parent-session", "a123").toString()
+            .replace("\\", "\\\\");
         assertFalse(Strings.CS.contains(initialRequest, "Plan mode is active."),
             "released runAgent initial messages bypass per-tool-turn plan attachments");
         assertTrue(Strings.CS.contains(continuationRequest, "Plan mode is active."));
@@ -1163,8 +1164,8 @@ class DefaultSubAgentFactoryTest {
             assertNotNull(promptId);
             assertTrue(promptId.matches("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"),
                 "child prompt id must be established before hook dispatcher creation: " + promptId);
-            assertTrue(Strings.CS.endsWith(captured.get().agentTranscriptPath(),
-                "/session-197/subagents/agent-" + captured.get().agentId() + ".jsonl"));
+            assertTrue(Path.of(captured.get().agentTranscriptPath()).endsWith(
+                "session-197/subagents/agent-" + captured.get().agentId() + ".jsonl"));
             assertEquals(1, stops.get());
         } finally {
             AgentDefinitionLoader.setCliAgentsProvider(null);

@@ -44,9 +44,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.io.PrintWriter;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -139,8 +137,7 @@ final class CliHeadlessOutput {
         scheduler.start();
 
         Thread stdinThread = Thread.startVirtualThread(() -> {
-            try (BufferedReader br = new BufferedReader(
-                    new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
+            try (BufferedReader br = TextInputPromptReader.openReader(System.in)) {
                 String line;
                 while ((line = br.readLine()) != null) {
                     if (StringUtils.isBlank(line)) continue;
@@ -693,6 +690,8 @@ final class CliHeadlessOutput {
         if (content == null || (content.text() == null && content.blocks() == null)) return null;
 
         String uuid = node.path("uuid").asText(null);
+        // SDK clients may omit the id. Queue bookkeeping and replay share this identity.
+        if (StringUtils.isBlank(uuid)) uuid = UUID.randomUUID().toString();
         return new SdkUserInput(content, uuid, receivedAt != null ? receivedAt : Instant.now());
     }
 

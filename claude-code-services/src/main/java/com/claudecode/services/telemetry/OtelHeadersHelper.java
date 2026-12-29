@@ -1,5 +1,6 @@
 package com.claudecode.services.telemetry;
 
+import com.claudecode.core.process.ProcessTreeTerminator;
 import com.claudecode.core.platform.Platform;
 import com.claudecode.core.process.ExecutableFinder;
 import com.claudecode.core.serialization.JsonUtils;
@@ -123,11 +124,11 @@ public final class OtelHeadersHelper {
         try {
             finished = process.waitFor(EXEC_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
-            process.destroyForcibly();
+            ProcessTreeTerminator.terminateNow(process);
             throw e;
         }
         if (!finished) {
-            process.destroyForcibly();
+            ProcessTreeTerminator.terminateNow(process);
             stdoutDrainer.join(1_000L);
             stderrDrainer.join(1_000L);
             throw new IOException("otelHeadersHelper timed out after " + EXEC_TIMEOUT_SECONDS + "s");

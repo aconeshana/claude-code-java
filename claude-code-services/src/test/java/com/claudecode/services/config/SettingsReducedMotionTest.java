@@ -1,5 +1,6 @@
 package com.claudecode.services.config;
 
+import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
  * across the layered settings tiers.
  */
 class SettingsReducedMotionTest {
+
+    @AfterEach
+    void awaitLocalSettingsWrite() throws InterruptedException {
+        assertTrue(GitSettings.awaitPendingGitignoreUpdates(Duration.ofSeconds(5)));
+    }
 
     @TempDir Path tempDir;
 

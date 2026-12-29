@@ -33,7 +33,7 @@ class SessionLinkClientTest {
 
     @BeforeEach
     void listen() throws IOException {
-        socketPath = Files.createTempDirectory(Path.of("/tmp"), "slc").resolve("s.sock");
+        socketPath = Files.createTempDirectory(SessionLinkEndpoint.socketTempRoot(), "slc").resolve("s.sock");
         server = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
         server.bind(UnixDomainSocketAddress.of(socketPath));
     }

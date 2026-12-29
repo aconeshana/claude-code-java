@@ -21,6 +21,7 @@ import com.googlecode.lanterna.gui2.WindowBasedTextGUI;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
@@ -739,11 +740,11 @@ class SuggestionControllerTest {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
         while (System.nanoTime() < deadline
                 && input.suggestions.stream().noneMatch(item ->
-                    Strings.CS.equals(downloads + "/", item.primary()))) {
+                    Strings.CS.equals(downloads + File.separator, item.primary()))) {
             Thread.sleep(10);
         }
         assertTrue(input.suggestions.stream().anyMatch(item ->
-                Strings.CS.equals(downloads + "/", item.primary())),
+                Strings.CS.equals(downloads + File.separator, item.primary())),
             "bash mode should complete the token after the final space without requiring @");
         controller.close();
     }

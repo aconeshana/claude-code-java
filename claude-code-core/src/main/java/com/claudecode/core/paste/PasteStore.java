@@ -7,11 +7,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermission;
-import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 
@@ -55,12 +52,7 @@ public final class PasteStore {
         try {
             Path path = directory.resolve(hash + ".txt");
             FileUtils.writeString(path, content, StandardCharsets.UTF_8);
-            try {
-                Set<PosixFilePermission> perms = EnumSet.of(
-                    PosixFilePermission.OWNER_READ,
-                    PosixFilePermission.OWNER_WRITE);
-                Files.setPosixFilePermissions(path, perms);
-            } catch (UnsupportedOperationException _) { /* Windows */ }
+            FileUtils.trySetOwnerOnlyPermissions(path);
             pendingWrites.remove(hash, content);
             removeMemoryFallback(hash);
         } catch (Exception _) {

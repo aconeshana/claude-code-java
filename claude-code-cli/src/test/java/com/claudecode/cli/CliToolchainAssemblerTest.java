@@ -72,7 +72,7 @@ class CliToolchainAssemblerTest {
 
     @Test
     void subAgentSettingsUseSessionRootRatherThanAgentWorkingDirectory() {
-        Path sessionRoot = Path.of("/tmp/session-root");
+        Path sessionRoot = Path.of("/tmp/session-root").toAbsolutePath();
         Path subAgentCwd = sessionRoot.resolve("nested-agent");
         CwdState.setOriginalCwd(sessionRoot);
 

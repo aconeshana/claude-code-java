@@ -274,7 +274,7 @@ class AgentsPanelTest {
         send(p, new KeyStroke(KeyType.ARROW_RIGHT));
 
         String screen = rendered(p);
-        assertTrue(Strings.CS.contains(screen, "Project agents (/work/.claude/agents)"), screen);
+        assertTrue(Strings.CS.contains(screen, "Project agents (" + Path.of("/work/.claude/agents") + ")"), screen);
     }
 
     @Test

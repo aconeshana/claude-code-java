@@ -122,7 +122,7 @@ class HookEngine311ParityRegressionTest {
     void missingHookScriptExitCode2DowngradesToNonBlockingWarningOnStopAndSubagentStop(@TempDir Path dir) {
         HooksSettings settings = new HooksSettings(Map.of(
             HookEvent.STOP, List.of(new HookMatcher(Optional.of(""),
-                List.of(new BashCommandHook("python3 /nonexistent_311_dir/missing_stop_hook.py"))))
+                List.of(new BashCommandHook("bash /nonexistent_311_dir/missing_stop_hook.sh; exit 2"))))
         ));
         HookEngine engine = new HookEngine(settings, dir.toString(), SessionIdentity.of("sess-p0-5"));
 

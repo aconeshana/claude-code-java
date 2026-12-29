@@ -30,6 +30,8 @@ import com.claudecode.tools.tasks.TaskStatus;
 import com.claudecode.tools.tasks.TaskStore;
 import com.claudecode.tools.tasks.TaskType;
 import com.fasterxml.jackson.databind.JsonNode;
+
+import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -232,7 +234,7 @@ class CliHeadlessSessionGoalAndHookWiringTest {
         Files.createDirectories(projectDir.resolve(".claude"));
         Files.writeString(projectDir.resolve(".claude/settings.local.json"),
             "{\"hooks\":{\"Stop\":[{\"matcher\":\"\",\"hooks\":[{\"type\":\"command\",\"command\":\"cat > '"
-                + dumped + "'\"}]}]}}");
+                + dumped.toString().replace(File.separatorChar, '/') + "'\"}]}]}}");
 
         StreamingClient simpleClient = new StreamingClient() {
             @Override

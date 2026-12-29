@@ -753,21 +753,13 @@ public class SessionStorage {
             Files.createDirectories(parent);
             trySetPosix(parent, DIR_PERMS);
         }
-        boolean isNew = !Files.exists(sessionFile);
         TranscriptAppender.append(sessionFile, json + "\n");
         try {
             appendListener.accept(sessionFile, node.deepCopy());
         } catch (RuntimeException e) {
             log.debug("Transcript append listener failed for {}: {}", sessionFile, e.getMessage());
         }
-        if (isNew) {
-
-            trySetPosix(sessionFile, FILE_PERMS);
-        }
     }
-
-    private static final Set<PosixFilePermission> FILE_PERMS = EnumSet.of(
-        PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE);
 
     private static final Set<PosixFilePermission> DIR_PERMS = EnumSet.of(
         PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE);
@@ -1447,7 +1439,7 @@ public class SessionStorage {
                 Files.setPosixFilePermissions(replacement,
                     Files.getPosixFilePermissions(sessionFile));
             } catch (UnsupportedOperationException _) {
-                // Non-POSIX filesystems retain their native ACL behavior.
+                FileUtils.trySetOwnerOnlyPermissions(replacement);
             }
         });
     }

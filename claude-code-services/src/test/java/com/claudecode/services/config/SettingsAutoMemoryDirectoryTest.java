@@ -62,8 +62,9 @@ class SettingsAutoMemoryDirectoryTest {
 
     @Test
     void userTier_absolutePath_accepted() throws IOException {
-        write(SettingsPaths.userSettingsPath(), "/tmp/accepted");
-        assertEquals("/tmp/accepted" + File.separator,
+        Path memory = homeDir.resolve("accepted");
+        write(SettingsPaths.userSettingsPath(), memory.toString().replace(File.separatorChar, '/'));
+        assertEquals(memory + File.separator,
             WorkspaceSettings.loadAutoMemoryDirectory());
     }
 
@@ -87,9 +88,10 @@ class SettingsAutoMemoryDirectoryTest {
 
     @Test
     void localPrecedenceOverUser() throws IOException {
-        write(SettingsPaths.userSettingsPath(), "/tmp/user");
-        write(SettingsPaths.localSettingsPath(workDir.toString()), "/tmp/local");
-        assertEquals("/tmp/local" + File.separator,
+        Path local = homeDir.resolve("local");
+        write(SettingsPaths.userSettingsPath(), homeDir.resolve("user").toString().replace(File.separatorChar, '/'));
+        write(SettingsPaths.localSettingsPath(workDir.toString()), local.toString().replace(File.separatorChar, '/'));
+        assertEquals(local + File.separator,
             WorkspaceSettings.loadAutoMemoryDirectory());
     }
 

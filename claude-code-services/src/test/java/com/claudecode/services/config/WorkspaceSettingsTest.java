@@ -61,9 +61,10 @@ class WorkspaceSettingsTest {
             "{\"autoMemoryDirectory\":\"/tmp/project-memory\"}");
         write(SettingsPaths.localSettingsPath(workDir.toString()),
             "{\"autoMemoryDirectory\":\"/tmp/local-memory\"}");
-        SettingsSources.applyFlagSettings(object("{\"autoMemoryDirectory\":\"/tmp/flag-memory\"}"));
+        Path flagMemory = homeDir.resolve("flag-memory");
+        SettingsSources.applyFlagSettings(object("{}").put("autoMemoryDirectory", flagMemory.toString()));
 
-        assertEquals("/tmp/flag-memory" + File.separator,
+        assertEquals(flagMemory + File.separator,
             WorkspaceSettings.loadAutoMemoryDirectory());
         assertEquals("/tmp/policy-memory", WorkspaceSettings.selectTrustedAutoMemoryDirectory(
             object("{\"autoMemoryDirectory\":\"/tmp/policy-memory\"}"),

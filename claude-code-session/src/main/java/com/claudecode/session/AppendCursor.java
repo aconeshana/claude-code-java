@@ -67,14 +67,14 @@ record AppendCursor(Object fileKey, long size, FileTime modified,
 
     /** Whether this cursor was taken at exactly the file version described. */
     boolean describes(BasicFileAttributes attributes) {
-        return Objects.equals(fileKey, attributes.fileKey())
+        return Objects.equals(fileKey, identity(attributes))
             && size == attributes.size()
             && Objects.equals(modified, attributes.lastModifiedTime());
     }
 
     private boolean continuesInto(BasicFileAttributes attributes, FileChannel channel)
             throws IOException {
-        if (fileKey == null || !fileKey.equals(attributes.fileKey())) return false;
+        if (fileKey == null || !fileKey.equals(identity(attributes))) return false;
         if (attributes.size() < parsedBytes) return false;
         ByteBuffer current = ByteBuffer.allocate(prefixTail.length);
         FileUtils.readFully(channel, current, parsedBytes - prefixTail.length);
@@ -94,7 +94,7 @@ record AppendCursor(Object fileKey, long size, FileTime modified,
         List<String> unfinished = lines(raw, complete, raw.length);
         long nextLines = parsedLines + settled.size();
         byte[] tail = complete == 0 ? prefixTail : tailOf(prefixTail, raw, complete);
-        AppendCursor next = new AppendCursor(attributes.fileKey(), fileSize,
+        AppendCursor next = new AppendCursor(identity(attributes), fileSize,
             attributes.lastModifiedTime(), parsedBytes + complete, nextLines, tail);
         return new Appended(restarted, settled, parsedLines + 1,
             unfinished, nextLines + 1, next);
@@ -109,6 +109,13 @@ record AppendCursor(Object fileKey, long size, FileTime modified,
         System.arraycopy(previousTail, previousTail.length - kept, tail, 0, kept);
         System.arraycopy(raw, 0, tail, kept, complete);
         return tail;
+    }
+
+    // The Windows provider can omit fileKey. In that case use birth time
+    // together with the byte-for-byte prefix tail check in continuesInto.
+    private static Object identity(BasicFileAttributes attributes) {
+        Object key = attributes.fileKey();
+        return key != null ? key : attributes.creationTime();
     }
 
     private static List<String> lines(byte[] raw, int from, int to) throws IOException {

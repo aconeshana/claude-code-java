@@ -172,7 +172,9 @@
 
     {
       "entry": "cwd",
-      "argv": ["--cwd", "{{scratch}}"]
+      "argv": ["--cwd", "{{scratch}}/项目 space 🌏"],
+      "dirs": ["项目 space 🌏"],
+      "note": "A Windows native image using the system ANSI code page loses Unicode command arguments before Java starts."
     },
     {
       "entry": "cwd-c-tmp",

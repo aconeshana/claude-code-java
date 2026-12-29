@@ -1,5 +1,6 @@
 package com.claudecode.tools.powershell;
 
+import com.claudecode.core.process.ProcessTreeTerminator;
 import com.claudecode.core.engine.AbortController;
 import com.claudecode.core.engine.SandboxConfig;
 import com.claudecode.core.engine.SandboxDecision;
@@ -9,12 +10,14 @@ import com.claudecode.core.imagestore.ImageResizer;
 import com.claudecode.core.message.ImageBlock;
 import com.claudecode.core.platform.Platform;
 import com.claudecode.core.process.SubprocessEnvironment;
+import com.claudecode.core.process.ShellArguments;
 import com.claudecode.core.text.StringUtils;
 import com.claudecode.permissions.PermissionDecision;
 import com.claudecode.permissions.ToolPermissionContext;
 import com.claudecode.session.SessionManager;
 import com.claudecode.tools.AnnotatedTool;
 import com.claudecode.tools.BuiltInTool;
+import com.claudecode.tools.ToolCallResult;
 import com.claudecode.tools.bash.BashTimeouts;
 import com.claudecode.tools.bash.CommandSemantics;
 import com.claudecode.tools.bash.ShellQuoteParse;
@@ -147,6 +150,11 @@ public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
 
     @Override
     public Object call(JsonNode input, ToolExecutionContext context) {
+        return callWithResult(input, context).rawResult();
+    }
+
+    @Override
+    public ToolCallResult<Object> callWithResult(JsonNode input, ToolExecutionContext context) {
         String command = input.has("command") ? input.get("command").asText("") : "";
 
         // Clamped to the documented max; values <=0 fall back to the default
@@ -165,16 +173,16 @@ public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
                 && MonitorFeatureGate.systemEnabled()) {
             String sleepBlock = detectBlockedSleepPattern(command);
             if (sleepBlock != null) {
-                return "Blocked: " + sleepBlock
+                return failure("Blocked: " + sleepBlock
                     + ". Run blocking commands in the background with run_in_background: true — "
                     + "you'll get a completion notification when done. For streaming events "
                     + "(watching logs, polling APIs), use the Monitor tool. If you genuinely need "
-                    + "a delay (rate limiting, deliberate pacing), keep it under 2 seconds.";
+                    + "a delay (rate limiting, deliberate pacing), keep it under 2 seconds.");
             }
         }
 
         if (org.apache.commons.lang3.StringUtils.isBlank(command)) {
-            return "Error: command is required";
+            return failure("Error: command is required");
         }
 
         // context is nullable at the API boundary; resolve a minimal fallback so
@@ -187,14 +195,14 @@ public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
 
         if (Platform.CURRENT == Platform.WIN32 && sandboxConfig != null
                 && sandboxConfig.enabled() && !sandboxConfig.allowUnsandboxedCommands()) {
-            return "Error: sandbox mode is enabled but no Windows sandbox backend is available; "
+            return failure("Error: sandbox mode is enabled but no Windows sandbox backend is available; "
                 + "set sandbox.allowUnsandboxedCommands to true or disable the sandbox to run "
-                + "PowerShell.";
+                + "PowerShell.");
         }
 
         SandboxDecision decision = sandboxManager.decide(command, dangerouslyDisableSandbox, sandboxConfig);
         if (decision.isReject()) {
-            return "Error: " + decision.rejectReason();
+            return failure("Error: " + decision.rejectReason());
         }
 
         try {
@@ -204,18 +212,22 @@ public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
             return executeCommand(command, timeoutMs, context, decision, sandboxConfig);
         } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
-            return "Error: command was interrupted";
+            return failure("Error: command was interrupted");
         } catch (IOException e) {
-            return "Error: " + e.getMessage();
+            return failure("Error: " + e.getMessage());
         }
     }
 
-    private Object executeCommand(String command, long timeoutMs,
+    private static ToolCallResult<Object> failure(String message) {
+        return new ToolCallResult<>(message, ToolResult.error(message));
+    }
+
+    private ToolCallResult<Object> executeCommand(String command, long timeoutMs,
                                    ToolExecutionContext context,
                                    SandboxDecision decision, SandboxConfig cfg) throws IOException, InterruptedException {
         String shell = getPowerShellPath();
         if (shell == null) {
-            return "Error: PowerShell is not available on this system.";
+            return failure("Error: PowerShell is not available on this system.");
         }
         List<String> argv = buildArgv(shell, command, context.workingDirectory(), decision, cfg);
         ProcessBuilder pb = new ProcessBuilder(argv);
@@ -232,7 +244,7 @@ public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
 
         context.abortController().onAbort(() -> {
             if (process.isAlive()) {
-                process.destroyForcibly();
+                ProcessTreeTerminator.terminateNow(process);
             }
         });
 
@@ -262,11 +274,11 @@ public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
         boolean completed = process.waitFor(timeoutMs, TimeUnit.MILLISECONDS);
 
         if (!completed) {
-            process.destroyForcibly();
+            ProcessTreeTerminator.terminateNow(process);
             process.waitFor(5, TimeUnit.SECONDS);
             stdoutThread.join(1000);
             stderrThread.join(1000);
-            return "Error: command timed out after " + timeoutMs + " milliseconds\n" + stdout + stderr;
+            return failure("Error: command timed out after " + timeoutMs + " milliseconds\n" + stdout + stderr);
         }
 
         stdoutThread.join(5000);
@@ -276,9 +288,9 @@ public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
 
         // F7: image data-URI detection (matches BashTool.tryImageResult).
         String rawStdout = stdout.toString();
-        ToolResult imageResult = tryImageResult(rawStdout);
+        ToolResult imageResult = exitCode == 0 ? tryImageResult(rawStdout) : null;
         if (imageResult != null) {
-            return imageResult;
+            return new ToolCallResult<>(imageResult, imageResult);
         }
 
         String out = truncateToolOutput(rawStdout, MAX_RESULT_CHARS);
@@ -310,7 +322,8 @@ public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
         if (interpretation.isError()) {
             result.append("\nExit code: ").append(exitCode);
         }
-        return result.toString();
+        return interpretation.isError() ? failure(result.toString())
+            : new ToolCallResult<>(result.toString(), null);
     }
 
     private List<String> buildArgv(String shell, String command, String cwdStr,
@@ -320,16 +333,16 @@ public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
             String psInvocation = shell + " -NoProfile -NonInteractive -EncodedCommand " + encoded;
             return sandboxManager.wrap(psInvocation, Path.of(cwdStr), cfg);
         }
-        return List.of(shell, "-NoProfile", "-NonInteractive", "-Command", command);
+        return ShellArguments.powerShell(shell, command, Platform.CURRENT);
     }
 
-    private String executeBackgroundCommand(String command,
+    private ToolCallResult<Object> executeBackgroundCommand(String command,
                                              ToolExecutionContext context,
                                              SandboxDecision decision,
                                              SandboxConfig cfg) throws IOException {
         String shell = getPowerShellPath();
         if (shell == null) {
-            return "Error: PowerShell is not available on this system.";
+            return failure("Error: PowerShell is not available on this system.");
         }
         List<String> argv = buildArgv(shell, command, context.workingDirectory(), decision, cfg);
         TaskRegistry registry = TaskRegistry.global();
@@ -349,8 +362,8 @@ public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
         }
         registry.registerShell(handle);
 
-        return "Command running in background with ID: " + task.id()
-            + ". Output is being written to: " + handle.getOutputPath();
+        return new ToolCallResult<>("Command running in background with ID: " + task.id()
+            + ". Output is being written to: " + handle.getOutputPath(), null);
     }
 
     private ToolResult tryImageResult(String output) {
@@ -427,7 +440,7 @@ public class PowerShellTool extends AnnotatedTool<JsonNode, Object> {
             Process p = new ProcessBuilder(probeCommand(exe)).start();
             try { p.getOutputStream().close(); } catch (IOException _) {}
             if (!p.waitFor(2, TimeUnit.SECONDS)) {
-                p.destroyForcibly();
+                ProcessTreeTerminator.terminateNow(p);
                 return null;
             }
             return p.exitValue() == 0 ? exe : null;

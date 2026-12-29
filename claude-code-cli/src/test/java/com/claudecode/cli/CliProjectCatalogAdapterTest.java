@@ -60,7 +60,7 @@ class CliProjectCatalogAdapterTest {
 
         assertEquals(2, projects.size());
         ProjectCatalogPort.ProjectEntry b = projects.getFirst();
-        assertEquals("/proj/b", b.projectPath());
+        assertEquals(Path.of("/proj/b").toAbsolutePath().toString(), b.projectPath());
         assertEquals("b", b.projectName());
         assertEquals(1, b.sessionCount());
         assertEquals(3000, b.lastActivityMs());

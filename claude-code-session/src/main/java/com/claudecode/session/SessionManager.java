@@ -93,7 +93,7 @@ public class SessionManager {
         List<Path> result = new ArrayList<>();
         result.add(exact);
         if (sanitized.length() <= MAX_SANITIZED_LENGTH) return List.copyOf(result);
-        String prefix = sanitized.substring(0, MAX_SANITIZED_LENGTH) + "-";
+        String prefix = compatibleDirectoryKey(sanitized);
         if (!Files.isDirectory(projectsRoot)) return List.copyOf(result);
         try (DirectoryStream<Path> dirs = Files.newDirectoryStream(projectsRoot,
                 p -> Files.isDirectory(p) && Strings.CS.startsWith(p.getFileName().toString(), prefix))) {
@@ -104,6 +104,13 @@ public class SessionManager {
         result.sort(Comparator.comparing(Path::toString));
         if (result.remove(exact)) result.addFirst(exact);
         return List.copyOf(result);
+    }
+
+    // Other runtimes may use a different hash after the same 200-character prefix.
+    // Match that prefix during discovery and verify the recorded cwd during enrichment.
+    static String compatibleDirectoryKey(String sanitized) {
+        return sanitized.length() <= MAX_SANITIZED_LENGTH
+            ? sanitized : sanitized.substring(0, MAX_SANITIZED_LENGTH) + "-";
     }
 
     /**
@@ -810,14 +817,6 @@ public class SessionManager {
     }
 
     private static String extractCwd(String line) {
-        int idx = line.indexOf("\"cwd\":\"");
-        if (idx >= 0) {
-            int start = idx + 7;
-            int end = line.indexOf('"', start);
-            if (end > start) {
-                return line.substring(start, end);
-            }
-        }
         if (!Strings.CS.contains(line, "\"cwd\"")) {
             return null;
         }
@@ -844,6 +843,13 @@ public class SessionManager {
         if (limit <= 0) return List.of();
         return SessionCatalog.forProject(this, _ -> false).loadMore(limit).stream()
             .map(SessionCatalog.Entry::info).toList();
+    }
+
+    /** Includes previous CLI print turns without exposing SDK-only sessions in the picker. */
+    public List<SessionInfo> listSessionsForPrintContinuation(int limit) {
+        if (limit <= 0) return List.of();
+        return SessionCatalog.forProject(this, _ -> false, SessionCatalog.Visibility.PRINT)
+            .loadMore(limit).stream().map(SessionCatalog.Entry::info).toList();
     }
 
     public List<SessionInfo> listAllProjectsSessions(int limit) {
@@ -993,11 +999,13 @@ public class SessionManager {
 
     private static String unescapeJsonString(String s) {
         if (!Strings.CS.contains(s, "\\")) return s;
-        return s.replace("\\\"", "\"")
-                .replace("\\n", "\n")
-                .replace("\\r", "\r")
-                .replace("\\t", "\t")
-                .replace("\\\\", "\\");
+        // Replacing escape sequences in multiple passes turns the second
+        // backslash in a JSON-encoded Windows path into a newline or tab.
+        try {
+            return JsonUtils.getMapper().readTree('"' + s + '"').textValue();
+        } catch (IOException _) {
+            return null;
+        }
     }
 
     /** Sanitizes a path string for use as a directory name. */

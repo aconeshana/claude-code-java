@@ -31,6 +31,12 @@ public sealed interface SessionLinkEndpoint
      */
     int MAX_UNIX_SOCKET_PATH_BYTES = 100;
 
+    /** Prefer a short Unix socket path. On Windows "/tmp" is drive-relative. */
+    static Path socketTempRoot() {
+        Path root = Path.of("/tmp");
+        return root.isAbsolute() ? root : Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath();
+    }
+
     /** Value written to {@code WebWorkerRegistration.socket()}. */
     String toRegistrationString();
 

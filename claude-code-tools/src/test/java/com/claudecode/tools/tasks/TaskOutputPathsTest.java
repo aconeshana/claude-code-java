@@ -24,7 +24,7 @@ class TaskOutputPathsTest {
 
         assertEquals(
             claudeTempDir
-                .resolve("-Users-example-my-project")
+                .resolve(originalCwd.toAbsolutePath().toString().replaceAll("[^a-zA-Z0-9]", "-"))
                 .resolve("session-123")
                 .resolve("tasks")
                 .resolve("babc1234.output"),

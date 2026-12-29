@@ -51,19 +51,20 @@ class HookEngineWorktreeHookTest {
     }
 
     @Test
-    void dispatchWorktreeCreate_acceptsReleasedStructuredPath() {
+    void dispatchWorktreeCreate_acceptsReleasedStructuredPath(@TempDir Path dir) {
+        String path = dir.resolve("from-structured-hook").toString();
         var callback = new CallbackHook("worktree", (_, _) -> {
             var root = JsonUtils.getMapper().createObjectNode();
             var specific = root.putObject("hookSpecificOutput");
             specific.put("hookEventName", "WorktreeCreate");
-            specific.put("worktreePath", "/tmp/from-structured-hook");
+            specific.put("worktreePath", path);
             return root;
         }, Optional.empty());
         HookEngine engine = new HookEngine(new HooksSettings(Map.of(
             HookEvent.WORKTREE_CREATE,
             List.of(new HookMatcher(Optional.empty(), List.of(callback))))), "/tmp");
 
-        assertEquals("/tmp/from-structured-hook",
+        assertEquals(path,
             engine.dispatchWorktreeCreate("slug").orElseThrow());
     }
 

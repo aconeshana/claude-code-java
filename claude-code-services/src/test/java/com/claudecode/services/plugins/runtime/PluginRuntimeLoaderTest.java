@@ -24,7 +24,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-
+import java.io.File;
 import java.io.IOException;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -49,6 +49,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * touched.
  */
 class PluginRuntimeLoaderTest {
+
+    private static String portable(Path path) {
+        return path.toString().replace(File.separatorChar, '/');
+    }
 
     @TempDir
     Path tmp;
@@ -299,7 +303,7 @@ class PluginRuntimeLoaderTest {
 
         PluginRuntimeSnapshot snapshot = loader.loadAll();
         String prompt = command(snapshot, "myplugin:call").orElseThrow().prompt();
-        assertEquals("Run " + root
+        assertEquals("Run " + portable(root)
             + "/bin/x against https://api.example.com in ${CLAUDE_SESSION_ID}", prompt);
     }
 
@@ -361,7 +365,7 @@ class PluginRuntimeLoaderTest {
         PluginCommandDefinition def = command(loader.loadAll(), "myplugin:full").orElseThrow();
 
         assertAll(
-            () -> assertEquals(List.of("Read", "Edit(" + root + "/**)"), def.allowedTools()),
+            () -> assertEquals(List.of("Read", "Edit(" + portable(root) + "/**)"), def.allowedTools()),
             () -> assertEquals("sonnet", def.model()),
             () -> assertEquals("medium", def.effort()),
             () -> assertEquals("powershell", def.shell()),
@@ -483,7 +487,7 @@ class PluginRuntimeLoaderTest {
         assertEquals("haiku", agent.model());
         assertEquals("blue", agent.color());
         assertEquals(12, agent.maxTurns());
-        assertEquals("Review files under " + root + "/rules.", agent.systemPrompt());
+        assertEquals("Review files under " + portable(root) + "/rules.", agent.systemPrompt());
         // permissionMode is deliberately ignored for plugin agents (PR #22558) —
         // the definition carries no escalation from it.
         assertTrue(agent.mcpServers().isEmpty());
@@ -637,7 +641,7 @@ class PluginRuntimeLoaderTest {
         assertEquals(1, matchers.size());
         assertEquals("Bash", matchers.getFirst().matcher().orElseThrow());
         assertEquals(1, snapshot.hookCommandCount());
-        assertTrue(Strings.CS.contains(matchers.getFirst().hooks().getFirst().toString(), root.toString()),
+        assertTrue(Strings.CS.contains(matchers.getFirst().hooks().getFirst().toString(), portable(root)),
             "hook command should have ${CLAUDE_PLUGIN_ROOT} substituted");
     }
 
@@ -696,8 +700,8 @@ class PluginRuntimeLoaderTest {
         assertEquals(1, snapshot.mcpServers().size());
         McpServerConfig config = snapshot.mcpServers().getFirst();
         assertEquals("plugin:myplugin:srv", config.name());
-        assertEquals(root + "/bin/server", config.command());
-        assertEquals(List.of("--data", dirs.pluginDataDir("myplugin@mkt").toString()),
+        assertEquals(portable(root) + "/bin/server", config.command());
+        assertEquals(List.of("--data", portable(dirs.pluginDataDir("myplugin@mkt"))),
             config.args());
         assertEquals("k-123", config.env().get("API_KEY"));
         assertEquals(root.toString(), config.env().get("CLAUDE_PLUGIN_ROOT"));
@@ -730,9 +734,9 @@ class PluginRuntimeLoaderTest {
         assertEquals(1, snapshot.lspServers().size());
         JsonNode server = snapshot.lspServers().get("plugin:myplugin:srv");
         assertNotNull(server);
-        assertEquals(root + "/bin/server", server.get("command").asText());
+        assertEquals(portable(root) + "/bin/server", server.get("command").asText());
         assertEquals("--data", server.get("args").get(0).asText());
-        assertEquals(dirs.pluginDataDir("myplugin@mkt").toString(),
+        assertEquals(portable(dirs.pluginDataDir("myplugin@mkt")),
             server.get("args").get(1).asText());
         assertEquals("k-123", server.get("env").get("API_KEY").asText());
         assertEquals(root.toString(), server.get("env").get("CLAUDE_PLUGIN_ROOT").asText());
@@ -740,7 +744,7 @@ class PluginRuntimeLoaderTest {
             server.get("env").get("CLAUDE_PLUGIN_DATA").asText());
         assertEquals("typescript", server.get("extensionToLanguage").get(".ts").asText());
         assertEquals("stdio", server.get("transport").asText());
-        assertEquals(root.toString(), server.get("workspaceFolder").asText());
+        assertEquals(portable(root), server.get("workspaceFolder").asText());
     }
 
     @Test

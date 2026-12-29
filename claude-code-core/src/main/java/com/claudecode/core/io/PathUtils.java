@@ -162,6 +162,11 @@ public final class PathUtils {
         return path.replace('/', '\\');
     }
 
+    /** Render a path in a slash-delimited template without introducing Bash escapes on Windows. */
+    public static String toForwardSlashes(Path path) {
+        return path.toString().replace(path.getFileSystem().getSeparator(), "/");
+    }
+
     /**
      * Relativizes {@code absolutePath} only when it is inside {@code cwd}; otherwise returns
      * the original path, so paths outside the project remain unambiguous in tool output.

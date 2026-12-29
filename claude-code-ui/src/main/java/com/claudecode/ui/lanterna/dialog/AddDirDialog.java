@@ -1,5 +1,6 @@
 package com.claudecode.ui.lanterna.dialog;
 
+import java.nio.file.InvalidPathException;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
@@ -17,6 +18,7 @@ import com.googlecode.lanterna.input.KeyStroke;
 import com.googlecode.lanterna.input.KeyType;
 import com.claudecode.core.io.PathUtils;
 
+import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -425,14 +427,17 @@ public final class AddDirDialog extends Panel implements InlineOverlay {
 
     private static List<DirSuggestion> computeSuggestions(String rawInput) {
         if (StringUtils.isEmpty(rawInput)) return List.of();
-        String expanded = PathUtils.expandTilde(rawInput);
-        Path resolved = Path.of(expanded).isAbsolute()
-            ? Path.of(expanded)
-            : Path.of(System.getProperty("user.dir")).resolve(expanded);
+        Path resolved;
+        try {
+            resolved = Path.of(System.getProperty("user.dir")).resolve(PathUtils.expandTilde(rawInput));
+        } catch (InvalidPathException _) {
+            // Partial input and multi-path paste may not be valid filenames yet.
+            return List.of();
+        }
 
         Path directory;
         String prefix;
-        if (Strings.CS.endsWith(rawInput, "/")) {
+        if (Strings.CS.endsWith(rawInput, "/") || Strings.CS.endsWith(rawInput, File.separator)) {
             directory = resolved;
             prefix = "";
         } else {

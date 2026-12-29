@@ -307,10 +307,8 @@ public final class SandboxSettings {
 
     private static String resolvePermissionPath(String pattern, Path sourceRoot) {
         String expanded = PathUtils.expandTilde(pattern);
-        Path resolved =Strings.CS.startsWith( expanded, "/")
-            ? sourceRoot.resolve(expanded.substring(1))
-            : sourceRoot.resolve(expanded);
-        return stripTrailingGlob(resolved.normalize().toString());
+        return resolveGlob(sourceRoot, Strings.CS.startsWith(expanded, "/")
+            ? expanded.substring(1) : expanded);
     }
 
     private static void addResolvedFilesystemPaths(JsonNode paths, Path sourceRoot,
@@ -327,7 +325,20 @@ public final class SandboxSettings {
         String expanded = PathUtils.expandTilde(pattern);
         if (Strings.CS.startsWith(expanded, "//")) expanded = expanded.substring(1);
         if (Strings.CS.startsWith(expanded, "/")) return stripTrailingGlob(expanded);
-        return stripTrailingGlob(sourceRoot.resolve(expanded).normalize().toString());
+        return resolveGlob(sourceRoot, expanded);
+    }
+
+    // Glob metacharacters are not valid Windows filenames. Only resolve the
+    // literal directory prefix as a Path, preserving the rest as a pattern.
+    private static String resolveGlob(Path root, String pattern) {
+        String separator = root.getFileSystem().getSeparator();
+        String path = stripTrailingGlob(pattern.replace(separator, "/"));
+        int wildcard = StringUtils.indexOfAny(path, '*', '?');
+        if (wildcard < 0) return root.resolve(path).normalize().toString();
+        int prefixEnd = path.lastIndexOf('/', wildcard) + 1;
+        String prefix = root.resolve(path.substring(0, prefixEnd)).normalize().toString();
+        return prefix + (Strings.CS.endsWith(prefix, separator) ? "" : separator)
+            + path.substring(prefixEnd).replace("/", separator);
     }
 
     private static String stripTrailingGlob(String path) {

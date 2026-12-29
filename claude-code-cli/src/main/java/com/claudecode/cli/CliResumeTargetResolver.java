@@ -92,7 +92,8 @@ final class CliResumeTargetResolver {
                 : new Target.MissingSessionId(query);
         }
 
-        List<LocatedSession> matches = search.searchExactCustomTitle(query);
+        List<LocatedSession> matches = mode == Mode.PRINT
+            ? search.searchExactCustomTitleForPrint(query) : search.searchExactCustomTitle(query);
         if (matches.size() == 1) {
             LocatedSession only = matches.getFirst();
             return new Target.Session(only.id(), only.sessionFile());

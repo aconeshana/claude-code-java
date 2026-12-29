@@ -14,6 +14,7 @@ import com.claudecode.core.model.ModelNames;
 import com.claudecode.core.platform.Platform;
 import com.claudecode.core.process.DetachedSession;
 import com.claudecode.core.process.ExecutableFinder;
+import com.claudecode.core.process.ShellArguments;
 import com.claudecode.core.process.ProcessTreeTerminator;
 import com.claudecode.core.process.SubprocessEnvironment;
 import com.claudecode.core.telemetry.OtelNames;
@@ -28,6 +29,7 @@ import com.claudecode.runtime.interaction.SudoPasswordInteraction;
 import com.claudecode.session.SessionManager;
 import com.claudecode.tools.AnnotatedTool;
 import com.claudecode.tools.BuiltInTool;
+import com.claudecode.tools.ToolCallResult;
 import com.claudecode.tools.ToolTexts;
 import com.claudecode.tools.files.FileReadTool;
 import com.claudecode.tools.files.RipGrepUtil;
@@ -333,6 +335,11 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
 
     @Override
     public Object call(JsonNode input, ToolExecutionContext context) {
+        return callWithResult(input, context).rawResult();
+    }
+
+    @Override
+    public ToolCallResult<Object> callWithResult(JsonNode input, ToolExecutionContext context) {
         String command = input.has("command") ? input.get("command").asText("") : "";
 
         long defaultTimeoutMs = BashTimeouts.defaultTimeoutMs(envLookup);
@@ -355,11 +362,11 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         SandboxConfig sandboxConfig = context.sandboxConfig();
         SandboxDecision decision = sandboxManager.decide(command, dangerouslyDisableSandbox, sandboxConfig);
         if (decision.isReject()) {
-            return "Error: " + decision.rejectReason();
+            return failure("Error: " + decision.rejectReason());
         }
 
         if (org.apache.commons.lang3.StringUtils.isBlank(command)) {
-            return "Error: command is empty";
+            return failure("Error: command is empty");
         }
 
         // F2: block a leading `sleep N` (N >= 2s) that would stall the assistant.
@@ -367,18 +374,18 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
                 && MonitorFeatureGate.systemEnabled()) {
             String sleepBlock = detectBlockedSleepPattern(command);
             if (sleepBlock != null) {
-                return "Blocked: " + sleepBlock
+                return failure("Blocked: " + sleepBlock
                     + ". Run blocking commands in the background with run_in_background: true — "
                     + "you'll get a completion notification when done. For streaming events "
                     + "(watching logs, polling APIs), use the Monitor tool. If you genuinely need "
-                    + "a delay (rate limiting, deliberate pacing), keep it under 2 seconds.";
+                    + "a delay (rate limiting, deliberate pacing), keep it under 2 seconds.");
             }
         }
 
         ShellWorkingDirectoryTracker.CwdRecovery cwdRecovery =
             ShellWorkingDirectoryTracker.recoverIfMissing(context, envLookup);
         if (cwdRecovery instanceof ShellWorkingDirectoryTracker.CwdRecovery.Refused(String message)) {
-            return "Error: " + message;
+            return failure("Error: " + message);
         }
         Path effectiveCwd = switch (cwdRecovery) {
             case ShellWorkingDirectoryTracker.CwdRecovery.Intact(Path cwd) -> cwd;
@@ -390,14 +397,15 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         BackgroundHint backgroundHint = new BackgroundHint(context);
         try {
             if (runInBackground) {
-                return executeBackgroundCommand(command, effectiveCwd, context, decision);
+                return new ToolCallResult<>(
+                    executeBackgroundCommand(command, effectiveCwd, context, decision), null);
             }
             return executeCommand(command, effectiveCwd, timeoutMs, context, decision, backgroundHint);
         } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
-            return "Error: command was interrupted";
+            return failure("Error: command was interrupted", true);
         } catch (IOException e) {
-            return "Error: " + e.getMessage();
+            return failure("Error: " + e.getMessage());
         } finally {
             // Upstream tears the affordance down in a finally around the whole run, so
             // completion, timeout, interrupt, and failure are all covered by one statement.
@@ -405,7 +413,18 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         }
     }
 
-    private static String applySimulatedSedEdit(JsonNode simulated,
+    private static ToolCallResult<Object> failure(String message) {
+        return failure(message, false);
+    }
+
+    private static ToolCallResult<Object> failure(String message, boolean interrupted) {
+        ToolResult result = ToolResult.error(message).withToolUseResult(Map.of(
+            "stdout", "", "stderr", message, "interrupted", interrupted,
+            "isImage", false, "noOutputExpected", false));
+        return new ToolCallResult<>(message, result);
+    }
+
+    private static ToolCallResult<Object> applySimulatedSedEdit(JsonNode simulated,
                                                 ToolExecutionContext context) {
         String rawPath = simulated.path("filePath").asText("");
         String newContent = simulated.path("newContent").asText("");
@@ -415,9 +434,9 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         try {
             original = FileTextUtils.readWithMetadata(path);
         } catch (NoSuchFileException _) {
-            return "sed: " + rawPath + ": No such file or directory\nExit code 1";
+            return failure("sed: " + rawPath + ": No such file or directory\nExit code 1");
         } catch (IOException error) {
-            return "Error: " + error.getMessage();
+            return failure("Error: " + error.getMessage());
         }
         try {
             if (context.fileHistoryManager() != null) {
@@ -431,9 +450,9 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
                 new FileStateCache.FileState(
                     newContent, FileUtils.modificationTimeMillis(path),
                     null, null, false));
-            return "";
+            return new ToolCallResult<>("", null);
         } catch (IOException error) {
-            return "Error: " + error.getMessage();
+            return failure("Error: " + error.getMessage());
         }
     }
 
@@ -491,7 +510,7 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         return hasNonFallbackCommand;
     }
 
-    private Object executeCommand(String command, Path effectiveCwd, long timeoutMs,
+    private ToolCallResult<Object> executeCommand(String command, Path effectiveCwd, long timeoutMs,
                                    ToolExecutionContext context,
                                    SandboxDecision decision,
                                    BackgroundHint backgroundHint) throws IOException, InterruptedException {
@@ -526,7 +545,7 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
             OtelNames.SPAN_BASH_SUBPROCESS, "bash.subprocess", attrs, agentCtx);
     }
 
-    private Object executeCommandTraced(String command, Path effectiveCwd, long timeoutMs,
+    private ToolCallResult<Object> executeCommandTraced(String command, Path effectiveCwd, long timeoutMs,
                                         ToolExecutionContext context,
                                         SandboxDecision decision,
                                         BackgroundHint backgroundHint,
@@ -534,7 +553,7 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         SudoCommandAdapter.Result sudoResult =
             SudoCommandAdapter.prepare(command, sudoPasswordInteraction);
         if (sudoResult instanceof SudoCommandAdapter.Result.Rejected(var message)) {
-            return message;
+            return failure(message);
         }
         SudoCommandAdapter.Result.Prepared sudoCommand =
             sudoResult instanceof SudoCommandAdapter.Result.Prepared prepared ? prepared : null;
@@ -736,10 +755,10 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
                     bashSpan.setAttribute("stdout_bytes", totalBytes.get());
                     bashSpan.setAttribute("stderr_bytes", stderrBytes.get());
                 }
-                return "Command was manually backgrounded by user with ID: "
+                return new ToolCallResult<>("Command was manually backgrounded by user with ID: "
                     + liveForegroundHandle.getTaskId()
                     + ". Output is being written to: "
-                    + liveForegroundHandle.getOutputPath();
+                    + liveForegroundHandle.getOutputPath(), null);
             }
         }
         progressDone[0] = true;
@@ -764,10 +783,10 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
                 bashSpan.setAttribute("interrupted", true);
                 bashSpan.setAttribute("stdout_bytes", totalBytes.get());
                 bashSpan.setAttribute("stderr_bytes", stderrBytes.get());
-                bashSpan.setStatusError("command timed out after " + (timeoutMs / 1000) + " seconds");
+                bashSpan.setStatusError(timeoutMessage(timeoutMs));
             }
-            return "Error: command timed out after " + (timeoutMs / 1000) + " seconds\n"
-                    + stdout + stderr;
+            return failure("Error: " + timeoutMessage(timeoutMs) + "\n"
+                    + stdout + stderr, true);
         }
 
         stdoutThread.join(5000);
@@ -801,18 +820,18 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
                 SandboxManager.scrubBareGitRepoFiles(effectiveCwd, bareGitBefore);
             }
             cwdTracker.finish();
-            return "Command was manually backgrounded by user with ID: "
+            return new ToolCallResult<>("Command was manually backgrounded by user with ID: "
                 + liveForegroundHandle.getTaskId()
                 + ". Output is being written to: "
-                + liveForegroundHandle.getOutputPath();
+                + liveForegroundHandle.getOutputPath(), null);
         }
         String rawOutput = stdout.toString();
         String cwdResetWarning = cwdTracker.finish();
 
         // URI, return a real image block so the model sees the image — not a text note.
-        ToolResult imageResult = tryImageResult(rawOutput);
+        ToolResult imageResult = exitCode == 0 ? tryImageResult(rawOutput) : null;
         if (imageResult != null) {
-            return imageResult;
+            return new ToolCallResult<>(imageResult, imageResult);
         }
 
         HintExtraction outExtraction = ClaudeCodeHints.extractClaudeCodeHints(rawOutput, command);
@@ -878,7 +897,8 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         if (decision.isSandboxed()) {
             SandboxManager.scrubBareGitRepoFiles(effectiveCwd, bareGitBefore);
         }
-        return result.toString();
+        return interpretation.isError() ? failure(result.toString())
+            : new ToolCallResult<>(result.toString(), null);
     }
 
     private static void finishDetachedShell(
@@ -910,7 +930,7 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
                 handle.complete(process.exitValue());
             } else {
                 cwdTracker.discard();
-                handle.fail("command timed out after " + (timeoutMs / 1000) + " seconds");
+                handle.fail(timeoutMessage(timeoutMs));
             }
         } catch (Exception e) {
             closeDetachedOutput(detachedOutput.get());
@@ -1004,7 +1024,13 @@ public class BashTool extends AnnotatedTool<JsonNode, Object> {
         if (decision.isSandboxed()) {
             return sandboxManager.wrap(command, cwd, cfg);
         }
-        return List.of(ExecutableFinder.bashExecutable(), "-c", command);
+        return ShellArguments.bash(command);
+    }
+
+    static String timeoutMessage(long timeoutMs) {
+        return "command timed out after " + (timeoutMs % 1000 == 0
+            ? timeoutMs / 1000 + (timeoutMs == 1000 ? " second" : " seconds")
+            : timeoutMs + " milliseconds");
     }
 
     private String executeBackgroundCommand(String command,

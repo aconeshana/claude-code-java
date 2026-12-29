@@ -1,5 +1,6 @@
 package com.claudecode.tools.skills;
 
+import com.claudecode.core.io.PathUtils;
 import org.apache.commons.lang3.StringUtils;
 import com.claudecode.core.engine.SessionIdentity;
 import java.nio.file.Path;
@@ -29,7 +30,7 @@ public class ShellVariableInjector {
 
     /** Set the skill directory variable. */
     public void setSkillDir(Path skillDir) {
-        variables.put("CLAUDE_SKILL_DIR", skillDir.toAbsolutePath().toString());
+        variables.put("CLAUDE_SKILL_DIR", PathUtils.toForwardSlashes(skillDir.toAbsolutePath()));
     }
 
     /** Add a custom variable. */
