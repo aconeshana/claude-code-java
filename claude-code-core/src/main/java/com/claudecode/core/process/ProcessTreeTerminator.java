@@ -6,7 +6,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.locks.LockSupport;
 
-/** Best-effort descendant-first termination for subprocess lifecycle boundaries. */
+/** Best-effort process tree termination for subprocess lifecycle boundaries. */
 public final class ProcessTreeTerminator {
 
     private static final long POLL_NANOS = Duration.ofMillis(10).toNanos();
@@ -34,12 +34,20 @@ public final class ProcessTreeTerminator {
             .sorted(Comparator.comparingInt(ProcessTreeTerminator::depth).reversed())
             .toList();
 
-        descendants.forEach(ProcessTreeTerminator::destroy);
-        destroy(root);
-        awaitExit(root, descendants, gracePeriod);
-
-        descendants.forEach(ProcessTreeTerminator::destroyForcibly);
-        destroyForcibly(root);
+        if (gracePeriod == null || !gracePeriod.isPositive()) {
+            // Killing a foreground command first wakes its waiting shell,
+            // which can execute the next command before cancellation reaches
+            // it. Stop the interpreters first, using the snapshot above so
+            // Unix reparenting cannot hide the remaining children.
+            destroyForcibly(root);
+            descendants.reversed().forEach(ProcessTreeTerminator::destroyForcibly);
+        } else {
+            descendants.forEach(ProcessTreeTerminator::destroy);
+            destroy(root);
+            awaitExit(root, descendants, gracePeriod);
+            descendants.forEach(ProcessTreeTerminator::destroyForcibly);
+            destroyForcibly(root);
+        }
         awaitExit(root, descendants, Duration.ofMillis(250));
     }
 
